@@ -141,18 +141,12 @@ func (c *ControlPlane) watchEditableDesigns() {
 	period := time.NewTicker(time.Second)
 	defer period.Stop()
 	c.scanEditableDesigns(c.serverCtx)
-	notify := true
-	for c.serverCtx.Err() == nil {
-		if notify {
-			notify = c.deliverDesignUpdates(c.serverCtx)
-		}
+	for {
 		select {
 		case <-c.serverCtx.Done():
 			return
 		case <-period.C:
 			c.scanEditableDesigns(c.serverCtx)
-		case <-c.designUpdateWake:
-			notify = true
 		}
 	}
 }
@@ -253,7 +247,7 @@ func (c *ControlPlane) captureEditableDesign(
 	if err := c.cards.save(latest); err != nil {
 		return err
 	}
-	c.signalDesignUpdate()
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	return nil
 }
 

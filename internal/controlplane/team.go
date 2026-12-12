@@ -66,8 +66,6 @@ type (
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
 		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
-		// WakeDesignUpdate tells the Architect which change has a pending Design update.
-		WakeDesignUpdate(context.Context, string, string) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.
@@ -186,6 +184,9 @@ type (
 	// build and which unread assignment generations they owe. Unread holds a role
 	// only while that role has work and has not read its current assignment.
 	TeamAssignments struct {
+		// PendingDesignUpdates identifies each change's first unfinished update
+		// only while an Architect can take it.
+		PendingDesignUpdates map[ArchitectTask]struct{}
 		// BuildIdentity selects the currently observed saved build, including a dropped one.
 		BuildIdentity *BuildIdentity
 		// Target is the latest accepted build target, with its saved setup and pause.
@@ -624,7 +625,7 @@ func (c *ControlPlane) startTeamSupervisor() {
 // superviseTeam prevents an unexpected dependency return from ending the server or spinning.
 func (c *ControlPlane) superviseTeam() {
 	for c.serverCtx.Err() == nil {
-		err := c.team.Service.Supervise(c.serverCtx, c.assignmentGenerations, c.cards.buildChanged)
+		err := c.team.Service.Supervise(c.serverCtx, c.assignmentGenerations, c.cards.assignmentsChanged)
 		if err == nil || c.serverCtx.Err() != nil {
 			return
 		}
@@ -670,6 +671,14 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		for _, rec := range allCards {
 			if rec.owner != c.team.Owner {
 				continue
+			}
+			if head := rec.pendingDesignUpdate(); head != nil {
+				if result.PendingDesignUpdates == nil {
+					result.PendingDesignUpdates = make(map[ArchitectTask]struct{})
+				}
+				result.PendingDesignUpdates[ArchitectTask{
+					Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: head.Item.UpdateID,
+				}] = struct{}{}
 			}
 			waived := rec.earlyAgreementReview
 			if waived.ProposalRevision != "" && waived.ReportDigest == "" {

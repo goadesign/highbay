@@ -645,8 +645,6 @@ type (
 		teamWorker sync.WaitGroup
 		// editableDesignWorker notices saves to the person's local document copies.
 		editableDesignWorker sync.WaitGroup
-		// designUpdateWake requests delivery for a newly available queue item.
-		designUpdateWake chan struct{}
 	}
 )
 
@@ -858,7 +856,6 @@ func newWithWorkspaceGitTimeout(
 	if err := cp.resumeSavedBuildSetup(); err != nil {
 		return nil, errors.Join(err, cp.Close())
 	}
-	cp.designUpdateWake = make(chan struct{}, 1)
 	cp.editableDesignWorker.Go(cp.watchEditableDesigns)
 	cp.resumeFirstUseWork()
 	return cp, nil

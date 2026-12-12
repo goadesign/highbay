@@ -10,7 +10,6 @@ import (
 	"errors"
 	"maps"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1505,7 +1504,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 // TestStudioAnswerDecisionsBatchAtomicity proves answer_decisions validates the
 // entire batch before mutating the Change Card, rejects duplicates and stale
 // revisions without partial writes, and records immediate + queued choices in
-// one save with a single Architect wake.
+// one save with a single Design update ready for the Architect.
 func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	t.Parallel()
 
@@ -1523,18 +1522,12 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		Analysis:         studioCP1Analysis(),
 	})
 	require.NoError(t, err)
-	wakeCount := func() int {
-		team.mu.Lock()
-		defer team.mu.Unlock()
-		n := 0
-		for _, call := range team.calls {
-			if call == "wake_design_update:"+card.ChangeID {
-				n++
-			}
-		}
-		return n
+	readyUpdates := func() map[ArchitectTask]struct{} {
+		work, err := cp.assignmentGenerations(t.Context())
+		require.NoError(t, err)
+		return work.PendingDesignUpdates
 	}
-	assert.Equal(t, 0, wakeCount())
+	assert.Empty(t, readyUpdates())
 
 	// 1. Duplicate decision_key is rejected without writing anything.
 	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
@@ -1578,7 +1571,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Empty(t, unchangedSnap.DecisionAnswers, "failed batch must not persist the earlier valid submission")
-	assert.Equal(t, 0, wakeCount(), "failed batch must not notify the Architect")
+	assert.Empty(t, readyUpdates(), "failed batch must not give the Architect an update to take")
 
 	// 3. Stale revision is rejected with conflict.
 	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
@@ -1594,7 +1587,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 
-	// 4. Valid batch commits immediate + queued decisions together and wakes once.
+	// 4. Valid batch commits immediate + queued decisions in one update.
 	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
@@ -1617,14 +1610,13 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	ansRollback := findAnswerByKey(snap.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansRollback)
 	assert.Equal(t, decisionStatusPendingArchitect, ansRollback.Status)
-	require.Eventually(t, func() bool {
-		return wakeCount() == 1
-	}, 2*time.Second, 20*time.Millisecond, "batch must wake the Architect once")
-
 	updatedCard, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 	require.NoError(t, err)
 	require.Len(t, updatedCard.DesignUpdates.Items, 1)
 	assert.Equal(t, "answer", updatedCard.DesignUpdates.Items[0].Source)
+	assert.Equal(t, map[ArchitectTask]struct{}{{
+		Kind: ArchitectDesignUpdate, ChangeID: card.ChangeID, UpdateID: updatedCard.DesignUpdates.Items[0].UpdateID,
+	}: {}}, readyUpdates())
 }
 
 // TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented

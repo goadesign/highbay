@@ -479,7 +479,7 @@ func (c *ControlPlane) saveRevision(
 	}
 	if applying != nil {
 		c.retireDesignUpdateInputs(ctx, p.ChangeID, applying)
-		c.signalDesignUpdate()
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
 	c.suppressDraftDropNote(next.madeFrom)
 	span.SetAttributes(attribute.String("highbay.public_summary", summary))

@@ -61,13 +61,14 @@ interface AnswerReceiptProps {
   editing?: string;
   draftActions?: ReceiptDraftActions;
   onChange: (key: string) => void;
+  onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenUpdate, onNavigate,
+  changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenChannel, onOpenUpdate, onNavigate,
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
   const [draft, setDraft] = useState<{
@@ -161,7 +162,10 @@ export function AnswerReceipt({
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
           <strong role="status">{applied !== undefined ? appliedSummary(links) : status?.state === "applying"
-            ? "The Architect is applying your answers" : "Answers saved · The Architect will apply them"}</strong>
+            ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up"}</strong>
+          {status?.state === "pending" && onOpenChannel !== undefined ? (
+            <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
+          ) : null}
           {applied !== undefined && links.length > 0 ? (
             <div className="answer-receipt-links">
               {visibleLinks.map((change) => {

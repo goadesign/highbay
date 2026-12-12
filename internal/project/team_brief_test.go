@@ -116,7 +116,8 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 				Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
 			},
 			wake: func(ctx context.Context, server *Server, task controlplane.ArchitectTask) error {
-				return server.WakeDesignUpdate(ctx, task.ChangeID, task.UpdateID)
+				_, err := server.wakeArchitect(ctx, task, nil)
+				return err
 			},
 			want: "Call take_design_update for change `change-update`.",
 		},
@@ -164,7 +165,10 @@ func TestArchitectLaunchNotifiesDistinctDesignUpdate(t *testing.T) {
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) {
 		return controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-brief"}, nil
 	})
-	require.NoError(t, server.WakeDesignUpdate(userContext(server.state), "change-update", "update-1"))
+	_, err := server.wakeArchitect(userContext(server.state), controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
+	}, nil)
+	require.NoError(t, err)
 	require.Len(t, fakes.core.runs, 1)
 	argv := fakes.core.runs[0].Argv
 	assert.Contains(t, argv[len(argv)-1], "Call get_brief for change `change-brief`.")

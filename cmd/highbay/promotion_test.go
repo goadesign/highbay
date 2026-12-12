@@ -232,9 +232,6 @@ func (f *workflowTeamFixture) WakeRepositoryMigration(context.Context, string, g
 	return errors.New("the test host runs no agents")
 }
 
-// WakeDesignUpdate accepts a delivery to the fixture's Architect.
-func (f *workflowTeamFixture) WakeDesignUpdate(context.Context, string, string) error { return nil }
-
 // PrepareAgentChoices refuses because the test host runs no coding agents.
 func (f *workflowTeamFixture) PrepareAgentChoices(
 	context.Context, map[string]*genhighbay.RoleAgentChoice,

@@ -30,8 +30,6 @@ type savedDesignUpdate struct {
 	AppliedFrom string `json:"applied_from,omitempty"`
 	// ResolveAgainst records the proposal the user saw when choosing their edit.
 	ResolveAgainst string `json:"resolve_against,omitempty"`
-	// Notified says the Architect received a pointer to this pending item.
-	Notified bool `json:"notified,omitempty"`
 }
 
 // checkedDesignUpdate ties a publishable result to the assignment used when
@@ -110,7 +108,6 @@ func (c *ControlPlane) ResolveDesignUpdate(
 		switch p.Resolution {
 		case "use_user_edit":
 			update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
-			update.Notified = false
 		case "keep_architect_version":
 			update.Item.Status = genhighbay.NewDesignUpdateStateNotApplied(&genhighbay.DesignUpdateNotApplied{})
 			update.ResolveAgainst = ""
@@ -173,7 +170,7 @@ func (c *ControlPlane) acceptDesignUpdate(
 	if err := c.cards.save(record); err != nil {
 		return nil, err
 	}
-	c.signalDesignUpdate()
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	return saved, nil
 }
 
@@ -261,7 +258,7 @@ func (c *ControlPlane) transitionDesignUpdate(
 	if wasApplying && update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 		c.retireDesignUpdateInputs(ctx, changeID, update)
 	}
-	c.signalDesignUpdate()
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	return &update.Item, nil
 }
 
@@ -357,6 +354,16 @@ func (record storedChangeCard) firstUnfinishedDesignUpdate() *savedDesignUpdate 
 	return nil
 }
 
+// pendingDesignUpdate identifies the queue head available to an Architect.
+// An update already taken or waiting for the person holds later items in order.
+func (record storedChangeCard) pendingDesignUpdate() *savedDesignUpdate {
+	head := record.firstUnfinishedDesignUpdate()
+	if head != nil && head.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending {
+		return head
+	}
+	return nil
+}
+
 // designUpdateAgreementBlocker gives the proposal and the agreement operation
 // the same reason to wait for the next accepted Design update.
 func (record storedChangeCard) designUpdateAgreementBlocker() *genhighbay.StudioAgreementBlocker {
@@ -414,7 +421,6 @@ func (c *ControlPlane) ChangeDesignAnswer(
 		}
 		if status == genhighbay.DesignUpdateStateKindNeedsAttention {
 			update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
-			update.Notified = false
 		}
 		return nil
 	})
@@ -432,7 +438,6 @@ func (c *ControlPlane) acceptDecisionUpdate(
 			if question, ok := waiting.Attention.AsOpenedQuestion(); ok && question.QuestionID == choice.DecisionKey {
 				first.Item.Reply = choice
 				first.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
-				first.Notified = false
 				return first.Item.UpdateID, true, nil
 			}
 		}

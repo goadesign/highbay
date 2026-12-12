@@ -564,13 +564,13 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 	if err := syncDir(s.dir); err != nil {
 		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
 	}
-	notifyBuildChanged(s.buildChanged)
+	notifyAssignmentsChanged(s.assignmentsChanged)
 	return nil
 }
 
-// notifyBuildChanged asks the team to reread after an accepted build change.
+// notifyAssignmentsChanged asks the team to reread available work after a write.
 // One pending read covers any number of writes.
-func notifyBuildChanged(changed chan<- struct{}) {
+func notifyAssignmentsChanged(changed chan<- struct{}) {
 	select {
 	case changed <- struct{}{}:
 	default:
