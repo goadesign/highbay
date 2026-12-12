@@ -17296,6 +17296,23 @@ func unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(v *DesignAnswerRespo
 		Selection:    *v.Selection,
 		SeenRevision: *v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v.Previous)
+	}
+
+	return res
+}
+
+// unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment builds a
+// value of type *highbay.RecordedCommitment from a value of type
+// *RecordedCommitmentResponseBody.
+func unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v *RecordedCommitmentResponseBody) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v.Source)
 
 	return res
 }
@@ -18248,6 +18265,116 @@ func unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(
 		TargetKey: v.TargetKey,
 		Message:   *v.Message,
 	}
+
+	return res
+}
+
+// unmarshalDraftDecisionResponseBodyToHighbayDraftDecision builds a value of
+// type *highbay.DraftDecision from a value of type *DraftDecisionResponseBody.
+func unmarshalDraftDecisionResponseBodyToHighbayDraftDecision(v *DraftDecisionResponseBody) *highbay.DraftDecision {
+	res := &highbay.DraftDecision{
+		Key: *v.Key,
+	}
+	res.Assessment = unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment(v.Assessment)
+
+	return res
+}
+
+// unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment builds a
+// value of type *highbay.DecisionAssessment from a value of type
+// *DecisionAssessmentResponseBody.
+func unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment(v *DecisionAssessmentResponseBody) *highbay.DecisionAssessment {
+	res := &highbay.DecisionAssessment{}
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *highbay.OpenDecision
+		if actual != nil {
+			obj = unmarshalOpenDecisionResponseBodyToHighbayOpenDecision(actual)
+		}
+		u := res.Standing
+		u.SetOpen((*highbay.OpenDecision)(obj))
+		res.Standing = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *highbay.RecordedDecision
+		if actual != nil {
+			obj = unmarshalRecordedDecisionResponseBodyToHighbayRecordedDecision(actual)
+		}
+		u := res.Standing
+		u.SetRecordedHere((*highbay.RecordedDecision)(obj))
+		res.Standing = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *highbay.RecordedCommitment
+		if actual != nil {
+			obj = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(actual)
+		}
+		u := res.Standing
+		u.SetSettledInPredecessor((*highbay.RecordedCommitment)(obj))
+		res.Standing = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *highbay.RecordedCommitment
+		if actual != nil {
+			obj = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(actual)
+		}
+		u := res.Standing
+		u.SetChangedCommitment((*highbay.RecordedCommitment)(obj))
+		res.Standing = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *highbay.DecisionSource
+		if actual != nil {
+			obj = unmarshalDecisionSourceResponseBodyToHighbayDecisionSource(actual)
+		}
+		u := res.Standing
+		u.SetDecideInPredecessor((*highbay.DecisionSource)(obj))
+		res.Standing = u
+	}
+
+	return res
+}
+
+// unmarshalOpenDecisionResponseBodyToHighbayOpenDecision builds a value of
+// type *highbay.OpenDecision from a value of type *OpenDecisionResponseBody.
+func unmarshalOpenDecisionResponseBodyToHighbayOpenDecision(v *OpenDecisionResponseBody) *highbay.OpenDecision {
+	res := &highbay.OpenDecision{}
+
+	return res
+}
+
+// unmarshalRecordedDecisionResponseBodyToHighbayRecordedDecision builds a
+// value of type *highbay.RecordedDecision from a value of type
+// *RecordedDecisionResponseBody.
+func unmarshalRecordedDecisionResponseBodyToHighbayRecordedDecision(v *RecordedDecisionResponseBody) *highbay.RecordedDecision {
+	res := &highbay.RecordedDecision{}
+
+	return res
+}
+
+// unmarshalDecisionSourceResponseBodyToHighbayDecisionSource builds a value of
+// type *highbay.DecisionSource from a value of type
+// *DecisionSourceResponseBody.
+func unmarshalDecisionSourceResponseBodyToHighbayDecisionSource(v *DecisionSourceResponseBody) *highbay.DecisionSource {
+	res := &highbay.DecisionSource{
+		Summary: *v.Summary,
+	}
+	res.Source = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v.Source)
+
+	return res
+}
+
+// unmarshalDecisionRemovalResponseBodyToHighbayDecisionRemoval builds a value
+// of type *highbay.DecisionRemoval from a value of type
+// *DecisionRemovalResponseBody.
+func unmarshalDecisionRemovalResponseBodyToHighbayDecisionRemoval(v *DecisionRemovalResponseBody) *highbay.DecisionRemoval {
+	res := &highbay.DecisionRemoval{
+		DecisionKey: *v.DecisionKey,
+		Prompt:      *v.Prompt,
+	}
+	res.Previous = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v.Previous)
+	res.Assessment = unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment(v.Assessment)
 
 	return res
 }
@@ -21645,6 +21772,7 @@ func unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision(v *RevisionD
 		}
 		res.Options[i] = unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(val)
 	}
+	res.Assessment = unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment(v.Assessment)
 
 	return res
 }
@@ -22506,7 +22634,27 @@ func marshalHighbayDecisionSubmissionToDecisionSubmissionRequestBody(v *highbay.
 			u := res.Answer
 			u.SetCustomAnswer((string)(obj))
 			res.Answer = u
+		case "resolve_removal":
+			actual, _ := v.Answer.AsResolveRemoval()
+			var obj *DecisionChoiceResolveRemovalRequestBody
+			if actual != nil {
+				obj = marshalHighbayDecisionChoiceResolveRemovalToDecisionChoiceResolveRemovalRequestBody(actual)
+			}
+			u := res.Answer
+			u.SetResolveRemoval((*DecisionChoiceResolveRemovalRequestBody)(obj))
+			res.Answer = u
 		}
+	}
+
+	return res
+}
+
+// marshalHighbayDecisionChoiceResolveRemovalToDecisionChoiceResolveRemovalRequestBody
+// builds a value of type *DecisionChoiceResolveRemovalRequestBody from a value
+// of type *highbay.DecisionChoiceBranchResolveRemoval.
+func marshalHighbayDecisionChoiceResolveRemovalToDecisionChoiceResolveRemovalRequestBody(v *highbay.DecisionChoiceBranchResolveRemoval) *DecisionChoiceResolveRemovalRequestBody {
+	res := &DecisionChoiceResolveRemovalRequestBody{
+		Action: v.Action,
 	}
 
 	return res
@@ -22535,7 +22683,27 @@ func marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *Decision
 			u := res.Answer
 			u.SetCustomAnswer((highbay.DecisionChoiceBranchCustomAnswer)(obj))
 			res.Answer = u
+		case "resolve_removal":
+			actual, _ := v.Answer.AsResolveRemoval()
+			var obj *highbay.DecisionChoiceBranchResolveRemoval
+			if actual != nil {
+				obj = marshalDecisionChoiceResolveRemovalRequestBodyToHighbayDecisionChoiceResolveRemoval(actual)
+			}
+			u := res.Answer
+			u.SetResolveRemoval((*highbay.DecisionChoiceBranchResolveRemoval)(obj))
+			res.Answer = u
 		}
+	}
+
+	return res
+}
+
+// marshalDecisionChoiceResolveRemovalRequestBodyToHighbayDecisionChoiceResolveRemoval
+// builds a value of type *highbay.DecisionChoiceBranchResolveRemoval from a
+// value of type *DecisionChoiceResolveRemovalRequestBody.
+func marshalDecisionChoiceResolveRemovalRequestBodyToHighbayDecisionChoiceResolveRemoval(v *DecisionChoiceResolveRemovalRequestBody) *highbay.DecisionChoiceBranchResolveRemoval {
+	res := &highbay.DecisionChoiceBranchResolveRemoval{
+		Action: v.Action,
 	}
 
 	return res

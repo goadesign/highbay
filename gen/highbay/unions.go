@@ -2740,6 +2740,7 @@ type DecisionChoice struct {
 	kind           DecisionChoiceKind
 	selectedOption DecisionChoiceBranchSelectedOption
 	customAnswer   DecisionChoiceBranchCustomAnswer
+	resolveRemoval *DecisionChoiceBranchResolveRemoval
 }
 
 // DecisionChoiceKind records which DecisionChoice branch is selected.
@@ -2750,6 +2751,8 @@ const (
 	DecisionChoiceKindSelectedOption DecisionChoiceKind = "selected_option"
 	// DecisionChoiceKindCustomAnswer identifies the custom_answer branch.
 	DecisionChoiceKindCustomAnswer DecisionChoiceKind = "custom_answer"
+	// DecisionChoiceKindResolveRemoval identifies the resolve_removal branch.
+	DecisionChoiceKindResolveRemoval DecisionChoiceKind = "resolve_removal"
 )
 
 // Kind returns the selected branch.
@@ -2805,6 +2808,30 @@ func (u *DecisionChoice) SetCustomAnswer(v DecisionChoiceBranchCustomAnswer) {
 	}
 }
 
+// NewDecisionChoiceResolveRemoval constructs DecisionChoice with the resolve_removal branch set.
+func NewDecisionChoiceResolveRemoval(v *DecisionChoiceBranchResolveRemoval) DecisionChoice {
+	return DecisionChoice{
+		kind:           DecisionChoiceKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
+// AsResolveRemoval returns the value when the resolve_removal branch is selected.
+func (u DecisionChoice) AsResolveRemoval() (_ *DecisionChoiceBranchResolveRemoval, ok bool) {
+	if u.kind != DecisionChoiceKindResolveRemoval {
+		return
+	}
+	return u.resolveRemoval, true
+}
+
+// SetResolveRemoval selects the resolve_removal branch and stores v.
+func (u *DecisionChoice) SetResolveRemoval(v *DecisionChoiceBranchResolveRemoval) {
+	*u = DecisionChoice{
+		kind:           DecisionChoiceKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u DecisionChoice) Validate() error {
 	_, err := u.Value()
@@ -2819,15 +2846,22 @@ func (u DecisionChoice) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(DecisionChoiceKindSelectedOption),
 			string(DecisionChoiceKindCustomAnswer),
+			string(DecisionChoiceKindResolveRemoval),
 		})
 	case DecisionChoiceKindSelectedOption:
 		return u.selectedOption, nil
 	case DecisionChoiceKindCustomAnswer:
 		return u.customAnswer, nil
+	case DecisionChoiceKindResolveRemoval:
+		if u.resolveRemoval == nil {
+			return nil, goa.MissingFieldError("value", "DecisionChoice")
+		}
+		return u.resolveRemoval, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(DecisionChoiceKindSelectedOption),
 			string(DecisionChoiceKindCustomAnswer),
+			string(DecisionChoiceKindResolveRemoval),
 		})
 	}
 }
@@ -2875,6 +2909,12 @@ func (u *DecisionChoice) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCustomAnswer(v)
+	case string(DecisionChoiceKindResolveRemoval):
+		var v *DecisionChoiceBranchResolveRemoval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveRemoval(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "DecisionChoice")
@@ -2882,6 +2922,312 @@ func (u *DecisionChoice) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(DecisionChoiceKindSelectedOption),
 			string(DecisionChoiceKindCustomAnswer),
+			string(DecisionChoiceKindResolveRemoval),
+		})
+	}
+	return nil
+}
+
+// DecisionStanding holds exactly one of its branch values.
+type DecisionStanding struct {
+	kind                 DecisionStandingKind
+	open                 *OpenDecision
+	recordedHere         *RecordedDecision
+	settledInPredecessor *RecordedCommitment
+	changedCommitment    *RecordedCommitment
+	decideInPredecessor  *DecisionSource
+}
+
+// DecisionStandingKind records which DecisionStanding branch is selected.
+type DecisionStandingKind string
+
+const (
+	// DecisionStandingKindOpen identifies the open branch.
+	DecisionStandingKindOpen DecisionStandingKind = "open"
+	// DecisionStandingKindRecordedHere identifies the recorded_here branch.
+	DecisionStandingKindRecordedHere DecisionStandingKind = "recorded_here"
+	// DecisionStandingKindSettledInPredecessor identifies the settled_in_predecessor branch.
+	DecisionStandingKindSettledInPredecessor DecisionStandingKind = "settled_in_predecessor"
+	// DecisionStandingKindChangedCommitment identifies the changed_commitment branch.
+	DecisionStandingKindChangedCommitment DecisionStandingKind = "changed_commitment"
+	// DecisionStandingKindDecideInPredecessor identifies the decide_in_predecessor branch.
+	DecisionStandingKindDecideInPredecessor DecisionStandingKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u DecisionStanding) Kind() DecisionStandingKind {
+	return u.kind
+}
+
+// NewDecisionStandingOpen constructs DecisionStanding with the open branch set.
+func NewDecisionStandingOpen(v *OpenDecision) DecisionStanding {
+	return DecisionStanding{
+		kind: DecisionStandingKindOpen,
+		open: v,
+	}
+}
+
+// AsOpen returns the value when the open branch is selected.
+func (u DecisionStanding) AsOpen() (_ *OpenDecision, ok bool) {
+	if u.kind != DecisionStandingKindOpen {
+		return
+	}
+	return u.open, true
+}
+
+// SetOpen selects the open branch and stores v.
+func (u *DecisionStanding) SetOpen(v *OpenDecision) {
+	*u = DecisionStanding{
+		kind: DecisionStandingKindOpen,
+		open: v,
+	}
+}
+
+// NewDecisionStandingRecordedHere constructs DecisionStanding with the recorded_here branch set.
+func NewDecisionStandingRecordedHere(v *RecordedDecision) DecisionStanding {
+	return DecisionStanding{
+		kind:         DecisionStandingKindRecordedHere,
+		recordedHere: v,
+	}
+}
+
+// AsRecordedHere returns the value when the recorded_here branch is selected.
+func (u DecisionStanding) AsRecordedHere() (_ *RecordedDecision, ok bool) {
+	if u.kind != DecisionStandingKindRecordedHere {
+		return
+	}
+	return u.recordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch and stores v.
+func (u *DecisionStanding) SetRecordedHere(v *RecordedDecision) {
+	*u = DecisionStanding{
+		kind:         DecisionStandingKindRecordedHere,
+		recordedHere: v,
+	}
+}
+
+// NewDecisionStandingSettledInPredecessor constructs DecisionStanding with the settled_in_predecessor branch set.
+func NewDecisionStandingSettledInPredecessor(v *RecordedCommitment) DecisionStanding {
+	return DecisionStanding{
+		kind:                 DecisionStandingKindSettledInPredecessor,
+		settledInPredecessor: v,
+	}
+}
+
+// AsSettledInPredecessor returns the value when the settled_in_predecessor branch is selected.
+func (u DecisionStanding) AsSettledInPredecessor() (_ *RecordedCommitment, ok bool) {
+	if u.kind != DecisionStandingKindSettledInPredecessor {
+		return
+	}
+	return u.settledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch and stores v.
+func (u *DecisionStanding) SetSettledInPredecessor(v *RecordedCommitment) {
+	*u = DecisionStanding{
+		kind:                 DecisionStandingKindSettledInPredecessor,
+		settledInPredecessor: v,
+	}
+}
+
+// NewDecisionStandingChangedCommitment constructs DecisionStanding with the changed_commitment branch set.
+func NewDecisionStandingChangedCommitment(v *RecordedCommitment) DecisionStanding {
+	return DecisionStanding{
+		kind:              DecisionStandingKindChangedCommitment,
+		changedCommitment: v,
+	}
+}
+
+// AsChangedCommitment returns the value when the changed_commitment branch is selected.
+func (u DecisionStanding) AsChangedCommitment() (_ *RecordedCommitment, ok bool) {
+	if u.kind != DecisionStandingKindChangedCommitment {
+		return
+	}
+	return u.changedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch and stores v.
+func (u *DecisionStanding) SetChangedCommitment(v *RecordedCommitment) {
+	*u = DecisionStanding{
+		kind:              DecisionStandingKindChangedCommitment,
+		changedCommitment: v,
+	}
+}
+
+// NewDecisionStandingDecideInPredecessor constructs DecisionStanding with the decide_in_predecessor branch set.
+func NewDecisionStandingDecideInPredecessor(v *DecisionSource) DecisionStanding {
+	return DecisionStanding{
+		kind:                DecisionStandingKindDecideInPredecessor,
+		decideInPredecessor: v,
+	}
+}
+
+// AsDecideInPredecessor returns the value when the decide_in_predecessor branch is selected.
+func (u DecisionStanding) AsDecideInPredecessor() (_ *DecisionSource, ok bool) {
+	if u.kind != DecisionStandingKindDecideInPredecessor {
+		return
+	}
+	return u.decideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch and stores v.
+func (u *DecisionStanding) SetDecideInPredecessor(v *DecisionSource) {
+	*u = DecisionStanding{
+		kind:                DecisionStandingKindDecideInPredecessor,
+		decideInPredecessor: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DecisionStanding) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DecisionStanding) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DecisionStandingKindOpen),
+			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindSettledInPredecessor),
+			string(DecisionStandingKindChangedCommitment),
+			string(DecisionStandingKindDecideInPredecessor),
+		})
+	case DecisionStandingKindOpen:
+		if u.open == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.open, nil
+	case DecisionStandingKindRecordedHere:
+		if u.recordedHere == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.recordedHere, nil
+	case DecisionStandingKindSettledInPredecessor:
+		if u.settledInPredecessor == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.settledInPredecessor, nil
+	case DecisionStandingKindChangedCommitment:
+		if u.changedCommitment == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.changedCommitment, nil
+	case DecisionStandingKindDecideInPredecessor:
+		if u.decideInPredecessor == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.decideInPredecessor, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DecisionStandingKindOpen),
+			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindSettledInPredecessor),
+			string(DecisionStandingKindChangedCommitment),
+			string(DecisionStandingKindDecideInPredecessor),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DecisionStanding) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DecisionStanding branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DecisionStanding")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DecisionStandingKindOpen):
+		var v *OpenDecision
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpen(v)
+	case string(DecisionStandingKindRecordedHere):
+		var v *RecordedDecision
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordedHere(v)
+	case string(DecisionStandingKindSettledInPredecessor):
+		var v *RecordedCommitment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSettledInPredecessor(v)
+	case string(DecisionStandingKindChangedCommitment):
+		var v *RecordedCommitment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangedCommitment(v)
+	case string(DecisionStandingKindDecideInPredecessor):
+		var v *DecisionSource
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDecideInPredecessor(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DecisionStanding")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DecisionStandingKindOpen),
+			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindSettledInPredecessor),
+			string(DecisionStandingKindChangedCommitment),
+			string(DecisionStandingKindDecideInPredecessor),
 		})
 	}
 	return nil

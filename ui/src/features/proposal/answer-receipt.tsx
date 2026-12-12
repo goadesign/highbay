@@ -14,6 +14,7 @@ export interface ReceiptChoice {
   question?: string;
   seenRevision: string;
   answer: string;
+  removal?: boolean;
 }
 
 // ReceiptDraftActions lets an applied receipt show the current evaluated question
@@ -39,7 +40,15 @@ export function savedReceiptChoices(
     if (answer !== undefined) add(answer.decision_key, answer.answer, answer.seen_revision);
   } else if (update !== undefined) {
     for (const choice of savedUpdateAnswers(update)) {
-      add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
+      if (choice.selection === "keep_decision" || choice.selection === "remove_decision") {
+        choices.set(choice.decision_key, {
+          key: choice.decision_key, seenRevision: choice.seen_revision, updateID: update.update_id, removal: true,
+          question: snapshot?.decision_removals.find((item) => item.decision_key === choice.decision_key)?.prompt,
+          answer: choice.selection === "keep_decision" ? "Keep earlier choice" : "Remove question",
+        });
+      } else {
+        add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
+      }
     }
   }
   const openedRevision = update?.base.from.kind === "revision"
@@ -132,7 +141,7 @@ export function AnswerReceipt({
       <ul>
         {choices.map((choice) => {
           const storage = proposalDecisionStorageKey(changeID, choice.seenRevision, choice.key, choice.updateID);
-          const words = choice.updateID === undefined ? "" : readProposalAnswer(storage).words;
+          const words = choice.updateID === undefined || choice.removal ? "" : readProposalAnswer(storage).words;
           const reserveAction = !compact && choice.updateID !== undefined &&
             (waiting || applied !== undefined) && words === "";
           return (

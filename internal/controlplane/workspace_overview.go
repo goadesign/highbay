@@ -283,21 +283,28 @@ func (c *ControlPlane) appendProposalRequests(
 			}),
 		})
 	}
-	decisions, answers, unfinishedFlows := studioDecisionsAndAnswers(revision)
+	c.mu.RLock()
+	assessment, err := c.assessRevisionDecisions(record, revision)
+	c.mu.RUnlock()
+	if err != nil {
+		return err
+	}
 	questionBlocksAgreement := false
-	for _, decision := range decisions {
-		if decision == nil {
-			continue
+	if revision.systemEval != nil {
+		for _, decision := range revision.systemEval.Decisions {
+			if decision == nil {
+				continue
+			}
+			questionBlocksAgreement = questionBlocksAgreement || assessment.blocks(decision)
+			if assessment.question(decision.Key) {
+				question(decision.Key, decision.Prompt)
+			}
 		}
-		answer := answers[decision.Key]
-		if isDecisionResolvedForAgreement(answer, answers) {
-			continue
-		}
-		if !unfinishedFlows[decision.FlowKey] {
-			questionBlocksAgreement = true
-		}
-		if answer == nil || answer.Status == decisionStatusOptionsUpdated || answer.Status == decisionStatusSuperseded {
-			question(decision.Key, decision.Prompt)
+	}
+	for _, removal := range assessment.removals {
+		questionBlocksAgreement = true
+		if assessment.question(removal.DecisionKey) {
+			question(removal.DecisionKey, fmt.Sprintf("Keep the earlier choice or remove this Decision? %s", removal.Prompt))
 		}
 	}
 	accepted, pending := record.answers.views(card.Ambiguities)
@@ -336,7 +343,7 @@ func (c *ControlPlane) appendProposalRequests(
 			return err
 		}
 		readiness := computeStudioAgreementReadiness(
-			revision, baseline.evaluation, serviceChanges, refreshState, diagnostics, revision.skepticStatus, nil,
+			revision, assessment, baseline.evaluation, serviceChanges, refreshState, diagnostics, revision.skepticStatus, nil,
 		)
 		if readiness.State == "blocked" {
 			return nil

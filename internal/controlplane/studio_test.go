@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,9 +25,9 @@ const (
 	studioOwner = "responder@example.com"
 )
 
-// TestStoryRefreshAdvisesOnChangedConfirmedCommitment lets the Architect restore
-// exact words before saving, while a change in meaning still reopens the decision.
-func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
+// TestStoryRefreshReportsChangedCommitment compares an evaluated option with
+// the accepted promise before the Architect saves the next revision.
+func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	t.Parallel()
 	const (
 		decisionKey = "rollback_gate"
@@ -35,7 +36,7 @@ func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
 		reworded    = "Show each rollback only for a member signed in."
 		widened     = "Show each rollback to every signed-in member."
 	)
-	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
 	guide := asCaller(studioOwner, CallerGuide)
 	user := asCaller(studioOwner, CallerUser)
 	first := baseStudioSystemEval()
@@ -71,12 +72,23 @@ func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
 		evaluation.Structural.Containers["audit_sink"] = designeval.ContainerSnap{Kind: "service", Fingerprint: "fp-audit-sink"}
 		evaluation.Structural.Calls[designeval.CallSnapKey("commander", "audit_sink", "record_rollback")] =
 			designeval.CallSnap{GRPC: "fp-record-rollback"}
-		option := findDecisionOption(findDecision(evaluation.Decisions, decisionKey).Options, selected)
-		option.Commitment = new(commitment)
-		option.NoStructuralChange = true
-		option.Deltas = []*genhighbay.StudioProposedDelta{}
+		if commitment == "" {
+			evaluation.Decisions = slices.DeleteFunc(evaluation.Decisions, func(decision *genhighbay.StudioDecision) bool {
+				return decision.Key == decisionKey
+			})
+		} else {
+			option := findDecisionOption(findDecision(evaluation.Decisions, decisionKey).Options, selected)
+			option.Commitment = new(commitment)
+			option.NoStructuralChange = true
+			option.Deltas = []*genhighbay.StudioProposedDelta{}
+		}
 		files := maps.Clone(authored)
 		files["docs/design/audit.md"] = "# Rollback audit\n\n" + commitment + "\n"
+		if commitment == "" {
+			// Distinguish the saved proposal and the applied result so a
+			// reader can reopen both even though both omit the Decision.
+			files["docs/design/audit.md"] += "Audit design with the question removed (" + id + ").\n"
+		}
 		op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, id, commitment, evaluation, files)
 		// The seeded evaluation uses the same saved source order as a real refresh.
 		provenance, exists, err := cp.cards.loadMadeFrom()
@@ -110,20 +122,32 @@ func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
 	require.Equal(t, decisionStatusConfirmed, confirmed.Status)
 	require.Equal(t, &implemented.RequestRevision, confirmed.VerifiedAtRevision)
 
+	standing := func(refresh *genhighbay.StoryRefresh) genhighbay.DecisionStanding {
+		t.Helper()
+		for _, decision := range refresh.Decisions {
+			if decision.Key == decisionKey {
+				return decision.Assessment.Standing
+			}
+		}
+		t.Fatalf("refresh is missing decision %q", decisionKey)
+		return genhighbay.DecisionStanding{}
+	}
 	seedDraft("33333333333333333333333333333333", reworded)
 	refresh, err := cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
 	assert.Equal(t, storyRefreshStateSucceeded, refresh.State)
 	assert.Equal(t, new(designeval.OutcomeSucceeded), refresh.EvalOutcome)
 	assert.Empty(t, refresh.Diagnostics)
-	assert.Contains(t, refresh.Message,
-		`Decision rollback_gate's confirmed commitment changed from "`+original+`" to "`+reworded+`".`)
-	assert.Contains(t, refresh.Message, `restore "`+original+`" so the person isn't asked again`)
+	previous, ok := standing(refresh).AsChangedCommitment()
+	require.True(t, ok)
+	assert.Equal(t, original, previous.Commitment)
+	assert.Equal(t, implemented.RequestRevision, previous.Source.RequestRevision)
 
 	restoredOp := seedDraft("44444444444444444444444444444444", original)
 	refresh, err = cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
-	assert.NotContains(t, refresh.Message, "confirmed commitment changed")
+	_, ok = standing(refresh).AsRecordedHere()
+	assert.True(t, ok)
 	restored := revise(implemented, restoredOp, "Clarify the audit presentation", nil)
 	kept := readDecisionSnapshot(t, cp, user, restored.ChangeID, restored.RequestRevision)
 	assert.Equal(t, confirmed, findAnswerByKey(kept.DecisionAnswers, decisionKey))
@@ -131,7 +155,9 @@ func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
 	widenedOp := seedDraft("55555555555555555555555555555555", widened)
 	refresh, err = cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
-	assert.Contains(t, refresh.Message, `keep "`+widened+`" and the person will be asked to confirm it`)
+	previous, ok = standing(refresh).AsChangedCommitment()
+	require.True(t, ok)
+	assert.Equal(t, original, previous.Commitment)
 	changed := revise(restored, widenedOp, "Widen access to the audit", nil)
 	reopened := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
 	assert.Empty(t, reopened.Diagnostics)
@@ -140,6 +166,86 @@ func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
 	accepted := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
 	assert.Equal(t, new(widened), findAnswerByKey(accepted.DecisionAnswers, decisionKey).Commitment)
 	assert.Equal(t, decisionStatusConfirmed, findAnswerByKey(accepted.DecisionAnswers, decisionKey).Status)
+
+	t.Run("keep or remove the accepted choice", func(t *testing.T) {
+		removedOp := seedDraft("66666666666666666666666666666666", "")
+		refresh, err := cp.GetStoryRefresh(guide)
+		require.NoError(t, err)
+		require.Len(t, refresh.DecisionRemovals, 1)
+		assert.Equal(t, widened, refresh.DecisionRemovals[0].Previous.Commitment)
+
+		missing := revise(changed, removedOp, "Remove the rollback audit question", nil)
+		before := readDecisionSnapshot(t, cp, user, missing.ChangeID, missing.RequestRevision)
+		require.Len(t, before.DecisionRemovals, 1)
+		assert.Equal(t, widened, before.DecisionRemovals[0].Previous.Commitment)
+		assert.Contains(t, decisionBlockerKeys(before.Agreement), decisionKey)
+		workspace, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.True(t, slices.ContainsFunc(workspace.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+			question, ok := attention.Request.AsQuestion()
+			return ok && question.ChangeID == missing.ChangeID && question.DecisionKey == decisionKey
+		}))
+
+		respond := func(card *genhighbay.ChangeCard, action string) string {
+			t.Helper()
+			response, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+				Answers: []*genhighbay.DecisionSubmission{{
+					DecisionKey: decisionKey,
+					Answer: genhighbay.NewDecisionChoiceResolveRemoval(
+						&genhighbay.DecisionChoiceBranchResolveRemoval{Action: action},
+					),
+				}},
+			})
+			require.NoError(t, err)
+			require.Len(t, response.Receipts, 1)
+			queued, ok := response.Receipts[0].Destination.AsQueued()
+			require.True(t, ok)
+			return queued.UpdateID
+		}
+		queueAndTake := func(card *genhighbay.ChangeCard, action string) string {
+			t.Helper()
+			update := respond(card, action)
+			assert.Equal(t, update, respond(card, action), "repeating the response reuses the saved update")
+			assigned, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+			require.NoError(t, err)
+			work, ok := assigned.Work.AsApplying()
+			require.True(t, ok)
+			assert.Equal(t, update, work.UpdateID)
+			return update
+		}
+		refuse := func(card *genhighbay.ChangeCard, update, op, message string) {
+			t.Helper()
+			_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+				RevisionNote: "Record the response", StoryRefreshOpID: &op, DesignUpdateID: &update,
+				Analysis: studioCP1RevisionAnalysis(card.Examples),
+			})
+			assert.ErrorContains(t, err, message)
+		}
+		keep := queueAndTake(missing, "keep")
+		refuse(missing, keep, removedOp, "restore the accepted commitment")
+		restoredOp := seedDraft("77777777777777777777777777777777", widened)
+		retained := revise(missing, restoredOp, "Restore the exact rollback audit promise", &keep)
+		afterKeep := readDecisionSnapshot(t, cp, user, retained.ChangeID, retained.RequestRevision)
+		assert.Empty(t, afterKeep.DecisionRemovals)
+		assert.NotContains(t, decisionBlockerKeys(afterKeep.Agreement), decisionKey)
+		require.NotNil(t, findAnswerByKey(afterKeep.DecisionAnswers, decisionKey))
+		assert.Equal(t, new(widened), findAnswerByKey(afterKeep.DecisionAnswers, decisionKey).Commitment)
+
+		removedOp = seedDraft("88888888888888888888888888888888", "")
+		missing = revise(retained, removedOp, "Propose dropping the audit question again", nil)
+		remove := queueAndTake(missing, "remove")
+		stillPresent := seedDraft("99999999999999999999999999999999", widened)
+		refuse(missing, remove, stillPresent, "remove decision")
+		finalOp := seedDraft("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "")
+		finished := revise(missing, finalOp, "Record the approved removal", &remove)
+		afterRemove := readDecisionSnapshot(t, cp, user, finished.ChangeID, finished.RequestRevision)
+		assert.Empty(t, afterRemove.DecisionRemovals)
+		assert.NotContains(t, decisionBlockerKeys(afterRemove.Agreement), decisionKey)
+		earlier := readDecisionSnapshot(t, cp, user, missing.ChangeID, missing.RequestRevision)
+		assert.Len(t, earlier.DecisionRemovals, 1, "a later answer cannot rewrite a saved version")
+	})
 }
 
 // TestStudioDecisionStateMachineAndStaleRefreshBanner verifies NoStructuralChange

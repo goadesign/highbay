@@ -83,9 +83,10 @@ var DesignAnswer = Type("DesignAnswer", func() {
 	Description("The Decision and option label or custom words the person asked the Architect to use.")
 	Attribute("decision_key", String, "Decision whose answer will change.", func() { MinLength(1) })
 	Attribute("answer", String, "The person's exact answer.", func() { Pattern(nonBlank) })
-	Attribute("selection", String, "Whether the person selected an option or entered words.", func() {
-		Enum("selected_option", "custom_answer")
+	Attribute("selection", String, "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.", func() {
+		Enum("selected_option", "custom_answer", "remove_decision", "keep_decision")
 	})
+	Attribute("previous", RecordedCommitment, "The exact accepted choice for a removal or restoration request.")
 	Attribute("seen_revision", String, "Exact proposal that defined the question and choices when the person answered.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})

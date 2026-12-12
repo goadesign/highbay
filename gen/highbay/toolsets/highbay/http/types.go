@@ -878,11 +878,14 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. A successful
-		// refresh lists confirmed commitments whose wording this draft changed while
-		// keeping the option label. After a dropped build remakes the draft and until
-		// a revision is saved from it, begins by naming the dropped change and saying
-		// that edits made before then are gone.
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecisionTransport `json:"decisions"`
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// GetStudioSnapshotPayloadTransport is the internal JSON transport type for GetStudioSnapshotPayload.
@@ -950,6 +953,8 @@ type (
 		ProposalFlowKeys []string `json:"proposal_flow_keys"`
 		// All Decisions across Flows and which options this revision implements.
 		Decisions []*RevisionDecisionTransport `json:"decisions"`
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
 		// Revision-bound Decision answer records.
 		DecisionAnswers []*DecisionAnswerStateTransport `json:"decision_answers"`
 		// Skeptic review state for this revision.
@@ -1588,11 +1593,14 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. A successful
-		// refresh lists confirmed commitments whose wording this draft changed while
-		// keeping the option label. After a dropped build remakes the draft and until
-		// a revision is saved from it, begins by naming the dropped change and saying
-		// that edits made before then are gone.
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecisionTransport `json:"decisions"`
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemovalTransport `json:"decision_removals"`
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// ReportDesignUpdateAttentionPayloadTransport is the internal JSON transport type for ReportDesignUpdateAttentionPayload.
@@ -2825,6 +2833,38 @@ type (
 		// verified_at_revision.
 		SupersededBy *string `json:"superseded_by,omitempty"`
 	}
+	// DecisionAssessmentTransport is the internal JSON transport type for DecisionAssessmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DecisionAssessmentTransport struct {
+		// How a Decision stands in this design.
+		Standing *DecisionStanding `json:"standing"`
+	}
+	// DecisionRemovalTransport is the internal JSON transport type for DecisionRemovalTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DecisionRemovalTransport struct {
+		// Stable key of the missing Decision.
+		DecisionKey *string `json:"decision_key"`
+		// Question the person previously answered.
+		Prompt *string `json:"prompt"`
+		// Exact choice this draft would remove.
+		Previous *RecordedCommitmentTransport `json:"previous"`
+		// Whether the person needs to respond here or in an earlier change.
+		Assessment *DecisionAssessmentTransport `json:"assessment"`
+	}
+	// DecisionSourceTransport is the internal JSON transport type for DecisionSourceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DecisionSourceTransport struct {
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevisionTransport `json:"source"`
+		// Name of the change where this Decision belongs.
+		Summary *string `json:"summary"`
+	}
 	// DesignAnswerTransport is the internal JSON transport type for DesignAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2834,8 +2874,11 @@ type (
 		DecisionKey *string `json:"decision_key"`
 		// The person's exact answer.
 		Answer *string `json:"answer"`
-		// Whether the person selected an option or entered words.
+		// Whether the person selected an option, entered words, removed a Decision, or
+		// asked to restore it.
 		Selection *string `json:"selection"`
+		// The exact accepted choice for a removal or restoration request.
+		Previous *RecordedCommitmentTransport `json:"previous,omitempty"`
 		// Exact proposal that defined the question and choices when the person
 		// answered.
 		SeenRevision *string `json:"seen_revision"`
@@ -3090,6 +3133,16 @@ type (
 		// parsed, with its line, or a go.mod that declares no module.
 		Problem *string `json:"problem"`
 	}
+	// DraftDecisionTransport is the internal JSON transport type for DraftDecisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DraftDecisionTransport struct {
+		// Key of the Decision in the evaluated draft.
+		Key *string `json:"key"`
+		// How the Decision stands in the evaluated draft.
+		Assessment *DecisionAssessmentTransport `json:"assessment"`
+	}
 	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3276,6 +3329,12 @@ type (
 		// When this numbered build first started.
 		StartedAt *string `json:"started_at"`
 	}
+	// OpenDecisionTransport is the internal JSON transport type for OpenDecisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	OpenDecisionTransport struct {
+	}
 	// OperatorEvaluatorTestsTransport is the internal JSON transport type for OperatorEvaluatorTestsTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3410,6 +3469,26 @@ type (
 		// removed or changed), in path order; empty when both were made from the same
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string `json:"changed_design_files"`
+	}
+	// RecordedCommitmentTransport is the internal JSON transport type for RecordedCommitmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordedCommitmentTransport struct {
+		// Label of the option the person chose.
+		Option *string `json:"option"`
+		// Exact promise the person authorized.
+		Commitment *string `json:"commitment"`
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevisionTransport `json:"source"`
+		// Name of the change where this Decision belongs.
+		Summary *string `json:"summary"`
+	}
+	// RecordedDecisionTransport is the internal JSON transport type for RecordedDecisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordedDecisionTransport struct {
 	}
 	// RecordedRunStoryTransport is the internal JSON transport type for RecordedRunStoryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3617,6 +3696,8 @@ type (
 		AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
 		// Choices and their status in the displayed draft.
 		Options []*RevisionOptionTransport `json:"options"`
+		// How the Decision stands on this revision.
+		Assessment *DecisionAssessmentTransport `json:"assessment"`
 	}
 	// RevisionOptionTransport is the internal JSON transport type for RevisionOptionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

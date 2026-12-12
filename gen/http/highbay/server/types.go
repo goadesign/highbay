@@ -1597,11 +1597,14 @@ type RefreshStoryResponseBody struct {
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. A successful
-	// refresh lists confirmed commitments whose wording this draft changed while
-	// keeping the option label. After a dropped build remakes the draft and until
-	// a revision is saved from it, begins by naming the dropped change and saying
-	// that edits made before then are gone.
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1638,11 +1641,14 @@ type GetStoryRefreshResponseBody struct {
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. A successful
-	// refresh lists confirmed commitments whose wording this draft changed while
-	// keeping the option label. After a dropped build remakes the draft and until
-	// a revision is saved from it, begins by naming the dropped change and saying
-	// that edits made before then are gone.
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*DraftDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -3150,6 +3156,8 @@ type GetStudioSnapshotResponseBody struct {
 	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All Decisions across Flows and which options this revision implements.
 	Decisions []*RevisionDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*DecisionRemovalResponseBody `form:"decision_removals" json:"decision_removals" xml:"decision_removals"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -11942,11 +11950,27 @@ type DesignAnswerResponseBody struct {
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// The person's exact answer.
 	Answer string `form:"answer" json:"answer" xml:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection string `form:"selection" json:"selection" xml:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *RecordedCommitmentResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision string `form:"seen_revision" json:"seen_revision" xml:"seen_revision"`
+}
+
+// RecordedCommitmentResponseBody is used to define fields on response body
+// types.
+type RecordedCommitmentResponseBody struct {
+	// Label of the option the person chose.
+	Option string `form:"option" json:"option" xml:"option"`
+	// Exact promise the person authorized.
+	Commitment string `form:"commitment" json:"commitment" xml:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
 // DesignUpdateEditDocumentEditResponseBody is used to define fields on
@@ -12478,6 +12502,49 @@ type StudioDesignDiagnosticResponseBody struct {
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// DraftDecisionResponseBody is used to define fields on response body types.
+type DraftDecisionResponseBody struct {
+	// Key of the Decision in the evaluated draft.
+	Key string `form:"key" json:"key" xml:"key"`
+	// How the Decision stands in the evaluated draft.
+	Assessment *DecisionAssessmentResponseBody `form:"assessment" json:"assessment" xml:"assessment"`
+}
+
+// DecisionAssessmentResponseBody is used to define fields on response body
+// types.
+type DecisionAssessmentResponseBody struct {
+	// How a Decision stands in this design.
+	Standing DecisionStandingResponseBody `form:"standing" json:"standing" xml:"standing"`
+}
+
+// OpenDecisionResponseBody is used to define fields on response body types.
+type OpenDecisionResponseBody struct {
+}
+
+// RecordedDecisionResponseBody is used to define fields on response body types.
+type RecordedDecisionResponseBody struct {
+}
+
+// DecisionSourceResponseBody is used to define fields on response body types.
+type DecisionSourceResponseBody struct {
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+}
+
+// DecisionRemovalResponseBody is used to define fields on response body types.
+type DecisionRemovalResponseBody struct {
+	// Stable key of the missing Decision.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Question the person previously answered.
+	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *RecordedCommitmentResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *DecisionAssessmentResponseBody `form:"assessment" json:"assessment" xml:"assessment"`
 }
 
 // DraftCorrectionResponseBody is used to define fields on response body types.
@@ -14288,6 +14355,8 @@ type RevisionDecisionResponseBody struct {
 	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
 	// Choices and their status in the displayed draft.
 	Options []*RevisionOptionResponseBody `form:"options" json:"options" xml:"options"`
+	// How the Decision stands on this revision.
+	Assessment *DecisionAssessmentResponseBody `form:"assessment" json:"assessment" xml:"assessment"`
 }
 
 // RevisionOptionResponseBody is used to define fields on response body types.
@@ -15259,9 +15328,16 @@ type StudioSourceRevisionRequestBody struct {
 type DecisionSubmissionRequestBody struct {
 	// Answered Decision key.
 	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
-	// Select an option by its label or give the Architect an answer in the
-	// person's own words.
+	// Select an option, answer in the person's own words, or respond to a proposed
+	// removal.
 	Answer *DecisionChoiceRequestBody `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+}
+
+// DecisionChoiceResolveRemovalRequestBody is used to define fields on request
+// body types.
+type DecisionChoiceResolveRemovalRequestBody struct {
+	// Remove the Decision, or ask the Architect to restore the accepted commitment.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // ReportedSkepticFindingRequestBody is used to define fields on request body
@@ -18208,6 +18284,7 @@ type DecisionChoiceRequestBody struct {
 	kind           DecisionChoiceRequestBodyKind
 	selectedOption string
 	customAnswer   string
+	resolveRemoval *DecisionChoiceResolveRemovalRequestBody
 }
 
 // DecisionChoiceRequestBodyKind records which DecisionChoiceRequestBody branch is selected.
@@ -18218,6 +18295,8 @@ const (
 	DecisionChoiceRequestBodyKindSelectedOption DecisionChoiceRequestBodyKind = "selected_option"
 	// DecisionChoiceRequestBodyKindCustomAnswer identifies the custom_answer branch.
 	DecisionChoiceRequestBodyKindCustomAnswer DecisionChoiceRequestBodyKind = "custom_answer"
+	// DecisionChoiceRequestBodyKindResolveRemoval identifies the resolve_removal branch.
+	DecisionChoiceRequestBodyKindResolveRemoval DecisionChoiceRequestBodyKind = "resolve_removal"
 )
 
 // Kind returns the selected branch.
@@ -18273,6 +18352,30 @@ func (u *DecisionChoiceRequestBody) SetCustomAnswer(v string) {
 	}
 }
 
+// NewDecisionChoiceRequestBodyResolveRemoval constructs DecisionChoiceRequestBody with the resolve_removal branch set.
+func NewDecisionChoiceRequestBodyResolveRemoval(v *DecisionChoiceResolveRemovalRequestBody) DecisionChoiceRequestBody {
+	return DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
+// AsResolveRemoval returns the value when the resolve_removal branch is selected.
+func (u DecisionChoiceRequestBody) AsResolveRemoval() (_ *DecisionChoiceResolveRemovalRequestBody, ok bool) {
+	if u.kind != DecisionChoiceRequestBodyKindResolveRemoval {
+		return
+	}
+	return u.resolveRemoval, true
+}
+
+// SetResolveRemoval selects the resolve_removal branch and stores v.
+func (u *DecisionChoiceRequestBody) SetResolveRemoval(v *DecisionChoiceResolveRemovalRequestBody) {
+	*u = DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u DecisionChoiceRequestBody) Validate() error {
 	_, err := u.Value()
@@ -18287,15 +18390,22 @@ func (u DecisionChoiceRequestBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
+			string(DecisionChoiceRequestBodyKindResolveRemoval),
 		})
 	case DecisionChoiceRequestBodyKindSelectedOption:
 		return u.selectedOption, nil
 	case DecisionChoiceRequestBodyKindCustomAnswer:
 		return u.customAnswer, nil
+	case DecisionChoiceRequestBodyKindResolveRemoval:
+		if u.resolveRemoval == nil {
+			return nil, goa.MissingFieldError("value", "DecisionChoiceRequestBody")
+		}
+		return u.resolveRemoval, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
+			string(DecisionChoiceRequestBodyKindResolveRemoval),
 		})
 	}
 }
@@ -18343,6 +18453,12 @@ func (u *DecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCustomAnswer(v)
+	case string(DecisionChoiceRequestBodyKindResolveRemoval):
+		var v *DecisionChoiceResolveRemovalRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveRemoval(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "DecisionChoiceRequestBody")
@@ -18350,6 +18466,312 @@ func (u *DecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
+			string(DecisionChoiceRequestBodyKindResolveRemoval),
+		})
+	}
+	return nil
+}
+
+// DecisionStandingResponseBody holds exactly one of its branch values.
+type DecisionStandingResponseBody struct {
+	kind                 DecisionStandingResponseBodyKind
+	open                 *OpenDecisionResponseBody
+	recordedHere         *RecordedDecisionResponseBody
+	settledInPredecessor *RecordedCommitmentResponseBody
+	changedCommitment    *RecordedCommitmentResponseBody
+	decideInPredecessor  *DecisionSourceResponseBody
+}
+
+// DecisionStandingResponseBodyKind records which DecisionStandingResponseBody branch is selected.
+type DecisionStandingResponseBodyKind string
+
+const (
+	// DecisionStandingResponseBodyKindOpen identifies the open branch.
+	DecisionStandingResponseBodyKindOpen DecisionStandingResponseBodyKind = "open"
+	// DecisionStandingResponseBodyKindRecordedHere identifies the recorded_here branch.
+	DecisionStandingResponseBodyKindRecordedHere DecisionStandingResponseBodyKind = "recorded_here"
+	// DecisionStandingResponseBodyKindSettledInPredecessor identifies the settled_in_predecessor branch.
+	DecisionStandingResponseBodyKindSettledInPredecessor DecisionStandingResponseBodyKind = "settled_in_predecessor"
+	// DecisionStandingResponseBodyKindChangedCommitment identifies the changed_commitment branch.
+	DecisionStandingResponseBodyKindChangedCommitment DecisionStandingResponseBodyKind = "changed_commitment"
+	// DecisionStandingResponseBodyKindDecideInPredecessor identifies the decide_in_predecessor branch.
+	DecisionStandingResponseBodyKindDecideInPredecessor DecisionStandingResponseBodyKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u DecisionStandingResponseBody) Kind() DecisionStandingResponseBodyKind {
+	return u.kind
+}
+
+// NewDecisionStandingResponseBodyOpen constructs DecisionStandingResponseBody with the open branch set.
+func NewDecisionStandingResponseBodyOpen(v *OpenDecisionResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind: DecisionStandingResponseBodyKindOpen,
+		open: v,
+	}
+}
+
+// AsOpen returns the value when the open branch is selected.
+func (u DecisionStandingResponseBody) AsOpen() (_ *OpenDecisionResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindOpen {
+		return
+	}
+	return u.open, true
+}
+
+// SetOpen selects the open branch and stores v.
+func (u *DecisionStandingResponseBody) SetOpen(v *OpenDecisionResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind: DecisionStandingResponseBodyKindOpen,
+		open: v,
+	}
+}
+
+// NewDecisionStandingResponseBodyRecordedHere constructs DecisionStandingResponseBody with the recorded_here branch set.
+func NewDecisionStandingResponseBodyRecordedHere(v *RecordedDecisionResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:         DecisionStandingResponseBodyKindRecordedHere,
+		recordedHere: v,
+	}
+}
+
+// AsRecordedHere returns the value when the recorded_here branch is selected.
+func (u DecisionStandingResponseBody) AsRecordedHere() (_ *RecordedDecisionResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindRecordedHere {
+		return
+	}
+	return u.recordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch and stores v.
+func (u *DecisionStandingResponseBody) SetRecordedHere(v *RecordedDecisionResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:         DecisionStandingResponseBodyKindRecordedHere,
+		recordedHere: v,
+	}
+}
+
+// NewDecisionStandingResponseBodySettledInPredecessor constructs DecisionStandingResponseBody with the settled_in_predecessor branch set.
+func NewDecisionStandingResponseBodySettledInPredecessor(v *RecordedCommitmentResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:                 DecisionStandingResponseBodyKindSettledInPredecessor,
+		settledInPredecessor: v,
+	}
+}
+
+// AsSettledInPredecessor returns the value when the settled_in_predecessor branch is selected.
+func (u DecisionStandingResponseBody) AsSettledInPredecessor() (_ *RecordedCommitmentResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindSettledInPredecessor {
+		return
+	}
+	return u.settledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch and stores v.
+func (u *DecisionStandingResponseBody) SetSettledInPredecessor(v *RecordedCommitmentResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:                 DecisionStandingResponseBodyKindSettledInPredecessor,
+		settledInPredecessor: v,
+	}
+}
+
+// NewDecisionStandingResponseBodyChangedCommitment constructs DecisionStandingResponseBody with the changed_commitment branch set.
+func NewDecisionStandingResponseBodyChangedCommitment(v *RecordedCommitmentResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:              DecisionStandingResponseBodyKindChangedCommitment,
+		changedCommitment: v,
+	}
+}
+
+// AsChangedCommitment returns the value when the changed_commitment branch is selected.
+func (u DecisionStandingResponseBody) AsChangedCommitment() (_ *RecordedCommitmentResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindChangedCommitment {
+		return
+	}
+	return u.changedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch and stores v.
+func (u *DecisionStandingResponseBody) SetChangedCommitment(v *RecordedCommitmentResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:              DecisionStandingResponseBodyKindChangedCommitment,
+		changedCommitment: v,
+	}
+}
+
+// NewDecisionStandingResponseBodyDecideInPredecessor constructs DecisionStandingResponseBody with the decide_in_predecessor branch set.
+func NewDecisionStandingResponseBodyDecideInPredecessor(v *DecisionSourceResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:                DecisionStandingResponseBodyKindDecideInPredecessor,
+		decideInPredecessor: v,
+	}
+}
+
+// AsDecideInPredecessor returns the value when the decide_in_predecessor branch is selected.
+func (u DecisionStandingResponseBody) AsDecideInPredecessor() (_ *DecisionSourceResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindDecideInPredecessor {
+		return
+	}
+	return u.decideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch and stores v.
+func (u *DecisionStandingResponseBody) SetDecideInPredecessor(v *DecisionSourceResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:                DecisionStandingResponseBodyKindDecideInPredecessor,
+		decideInPredecessor: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DecisionStandingResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DecisionStandingResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DecisionStandingResponseBodyKindOpen),
+			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindSettledInPredecessor),
+			string(DecisionStandingResponseBodyKindChangedCommitment),
+			string(DecisionStandingResponseBodyKindDecideInPredecessor),
+		})
+	case DecisionStandingResponseBodyKindOpen:
+		if u.open == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.open, nil
+	case DecisionStandingResponseBodyKindRecordedHere:
+		if u.recordedHere == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.recordedHere, nil
+	case DecisionStandingResponseBodyKindSettledInPredecessor:
+		if u.settledInPredecessor == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.settledInPredecessor, nil
+	case DecisionStandingResponseBodyKindChangedCommitment:
+		if u.changedCommitment == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.changedCommitment, nil
+	case DecisionStandingResponseBodyKindDecideInPredecessor:
+		if u.decideInPredecessor == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.decideInPredecessor, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DecisionStandingResponseBodyKindOpen),
+			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindSettledInPredecessor),
+			string(DecisionStandingResponseBodyKindChangedCommitment),
+			string(DecisionStandingResponseBodyKindDecideInPredecessor),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DecisionStandingResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DecisionStandingResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DecisionStandingResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DecisionStandingResponseBodyKindOpen):
+		var v *OpenDecisionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOpen(v)
+	case string(DecisionStandingResponseBodyKindRecordedHere):
+		var v *RecordedDecisionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordedHere(v)
+	case string(DecisionStandingResponseBodyKindSettledInPredecessor):
+		var v *RecordedCommitmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSettledInPredecessor(v)
+	case string(DecisionStandingResponseBodyKindChangedCommitment):
+		var v *RecordedCommitmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangedCommitment(v)
+	case string(DecisionStandingResponseBodyKindDecideInPredecessor):
+		var v *DecisionSourceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDecideInPredecessor(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DecisionStandingResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DecisionStandingResponseBodyKindOpen),
+			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindSettledInPredecessor),
+			string(DecisionStandingResponseBodyKindChangedCommitment),
+			string(DecisionStandingResponseBodyKindDecideInPredecessor),
 		})
 	}
 	return nil
@@ -26176,6 +26598,30 @@ func NewRefreshStoryResponseBody(res *highbay.StoryRefresh) *RefreshStoryRespons
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
 	}
+	if res.Decisions != nil {
+		body.Decisions = make([]*DraftDecisionResponseBody, len(res.Decisions))
+		for i, val := range res.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = marshalHighbayDraftDecisionToDraftDecisionResponseBody(val)
+		}
+	} else {
+		body.Decisions = []*DraftDecisionResponseBody{}
+	}
+	if res.DecisionRemovals != nil {
+		body.DecisionRemovals = make([]*DecisionRemovalResponseBody, len(res.DecisionRemovals))
+		for i, val := range res.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = marshalHighbayDecisionRemovalToDecisionRemovalResponseBody(val)
+		}
+	} else {
+		body.DecisionRemovals = []*DecisionRemovalResponseBody{}
+	}
 	return body
 }
 
@@ -26214,6 +26660,30 @@ func NewGetStoryRefreshResponseBody(res *highbay.StoryRefresh) *GetStoryRefreshR
 		}
 	} else {
 		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
+	}
+	if res.Decisions != nil {
+		body.Decisions = make([]*DraftDecisionResponseBody, len(res.Decisions))
+		for i, val := range res.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = marshalHighbayDraftDecisionToDraftDecisionResponseBody(val)
+		}
+	} else {
+		body.Decisions = []*DraftDecisionResponseBody{}
+	}
+	if res.DecisionRemovals != nil {
+		body.DecisionRemovals = make([]*DecisionRemovalResponseBody, len(res.DecisionRemovals))
+		for i, val := range res.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = marshalHighbayDecisionRemovalToDecisionRemovalResponseBody(val)
+		}
+	} else {
+		body.DecisionRemovals = []*DecisionRemovalResponseBody{}
 	}
 	return body
 }
@@ -28926,6 +29396,18 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.Decisions = []*RevisionDecisionResponseBody{}
+	}
+	if res.DecisionRemovals != nil {
+		body.DecisionRemovals = make([]*DecisionRemovalResponseBody, len(res.DecisionRemovals))
+		for i, val := range res.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = marshalHighbayDecisionRemovalToDecisionRemovalResponseBody(val)
+		}
+	} else {
+		body.DecisionRemovals = []*DecisionRemovalResponseBody{}
 	}
 	if res.DecisionAnswers != nil {
 		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))
@@ -40844,6 +41326,13 @@ func ValidateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody) 
 			case "custom_answer":
 				actual, _ := body.Answer.AsCustomAnswer()
 				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "resolve_removal":
+				actual, _ := body.Answer.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolveRemovalRequestBody(actual, "body.answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -40877,9 +41366,45 @@ func validateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody, 
 			case "custom_answer":
 				actual, _ := body.Answer.AsCustomAnswer()
 				err = goa.MergeErrors(err, goa.ValidatePattern(path+".answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			case "resolve_removal":
+				actual, _ := body.Answer.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolveRemovalRequestBody(actual, path+".answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateDecisionChoiceResolveRemovalRequestBody runs the validations defined
+// on DecisionChoiceResolve_removal
+func ValidateDecisionChoiceResolveRemovalRequestBody(body *DecisionChoiceResolveRemovalRequestBody) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "remove" || *body.Action == "keep") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"remove", "keep"}))
+		}
+	}
+	return
+}
+
+// validateDecisionChoiceResolveRemovalRequestBody checks
+// DecisionChoiceResolve_removal and reports errors using the path supplied by
+// its caller
+func validateDecisionChoiceResolveRemovalRequestBody(body *DecisionChoiceResolveRemovalRequestBody, path string) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "remove" || *body.Action == "keep") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"remove", "keep"}))
+		}
 	}
 	return
 }

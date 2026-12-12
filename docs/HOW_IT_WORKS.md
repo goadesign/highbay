@@ -171,6 +171,12 @@ If the Architect stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and other
 actions that require a response.
 
+When a proposal builds on an earlier request, open **Design decisions** to see
+where a choice was settled or still needs an answer. Highbay carries a choice
+forward when its promise still matches. If the proposal changes that promise,
+**Needs you** asks you to choose again. If it leaves the choice out, you can
+remove the question or ask the Architect to restore your earlier choice.
+
 When Highbay evaluates a draft for the open proposal, the activity panel
 shows that work while you keep reading the saved design. If the checks block
 agreement, use **View design checks** beside **Agree and build** to see why.

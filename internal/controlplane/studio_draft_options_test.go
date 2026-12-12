@@ -60,7 +60,8 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 					DecisionKey: key, Answer: oldLabel, Commitment: new(promise), Status: test.status,
 				}},
 			}
-			choices := studioSnapshotDecisions(authored, record.studioAppliedAnswers(revision))[0].Options
+			assessment := revisionDecisionAssessment{applied: record.studioAppliedAnswers(revision)}
+			choices := studioSnapshotDecisions(authored, assessment)[0].Options
 			assert.False(t, choices[0].InDraft, "the old label identifies a different promise")
 			assert.Equal(t, test.want, choices[1].InDraft, choices[1].Label)
 		})

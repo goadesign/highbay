@@ -393,9 +393,25 @@ func (c *ControlPlane) saveRevision(
 	}
 	next.card.RequestRevision = rev
 	var appliedAnswers map[string]bool
+	var restoredAnswers []*genhighbay.DecisionAnswerState
 	if applying != nil {
 		appliedAnswers = make(map[string]bool)
 		for accepted := range answersForUpdate(*applying) {
+			switch accepted.Selection {
+			case "remove_decision":
+				continue
+			case "keep_decision":
+				// The checked update restored this exact commitment. Record
+				// it on the result even if restoring the design reused an
+				// earlier revision digest.
+				decision := findDecision(next.systemEval.Decisions, accepted.DecisionKey)
+				option := optionWithCommitment(decision, accepted.Previous.Commitment)
+				restoredAnswers = append(restoredAnswers, &genhighbay.DecisionAnswerState{
+					DecisionKey: decision.Key, Answer: option.Label, Commitment: option.Commitment,
+					SeenRevision: accepted.SeenRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
+				})
+				continue
+			}
 			answer, check, err := current.designAnswerState(accepted)
 			if err != nil {
 				return storedChangeCard{}, err
@@ -432,6 +448,9 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	applyRevisionStudioTransitions(priorRev, &next, refreshed, appliedAnswers, optionDiagnostics)
+	for _, answer := range restoredAnswers {
+		setRevisionDecision(&next, answer, nil)
+	}
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card:                 next.card,

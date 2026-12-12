@@ -18,7 +18,7 @@ import {
   type DesignNoteDraft,
 } from "../../workspace-route";
 import {
-  DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
+  DecisionImpactRail, DecisionStepper, EarlierDecisionLink, proposalDecisionQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
@@ -116,7 +116,6 @@ export function ProposalView({
   const hasDesignDoc = snapshot.design_docs.files.length > 0;
   const changedDocs = replacingBuild && snapshot.compared_with === "confirmed_revision"
     ? snapshot.changes.filter((change) => change.kind === "doc") : [];
-  const answers = snapshot.decision_answers;
   const findings = snapshot.skeptic_findings;
   const repairIDs = new Set(snapshot.agreement?.blockers
     .filter((item) => item.kind === "defect").map((item) => item.target_key));
@@ -129,17 +128,7 @@ export function ProposalView({
   const laterAnswer = openEdit?.later;
 
   const questions: ProposalQuestionItem[] = [
-    ...snapshot.decisions.map((item) => {
-      const record = answers.find((answer) => answer.decision_key === item.key);
-      return {
-        key: item.key,
-        text: item.prompt,
-        fromFlow: true,
-        answer: record?.answer,
-        answerStatus: record?.status,
-        decision: item,
-      };
-    }),
+    ...proposalDecisionQuestions(snapshot),
     ...(revision.ambiguities ?? []).map((item) => ({
       key: item.id,
       text: item.question,
@@ -149,6 +138,7 @@ export function ProposalView({
     })),
   ];
   const answered = questions.filter((item) => item.answer !== undefined);
+  const earlier = questions.filter((item) => item.earlier !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
   const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
   const removedAnswers = readProposalRevisionDrafts(changeID, revision.request_revision)
@@ -335,7 +325,7 @@ export function ProposalView({
         } else {
           draftChoice(activeQuestionKey, nextDraft, editingUpdate);
         }
-      }} onAnswer={(question, answer) => void sendAnswer(question, answer)}
+      }} onAnswer={(question, answer) => void sendAnswer(question, answer)} onNavigate={onNavigate}
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}
       onBack={editingAnswer !== undefined ? finishEdit
         : decisionKey !== undefined && skipQuestion === undefined ? () => onDecision(undefined) : undefined}
@@ -349,10 +339,10 @@ export function ProposalView({
       <LinkButton key="doc" variant="text" onClick={() => onNavigate(designAddress({ kind: "document" }))}>Design doc</LinkButton>,
     );
   }
-  if (answered.some((item) => !receiptChoices.has(item.key))) {
+  if (earlier.length > 0 || answered.some((item) => !receiptChoices.has(item.key))) {
     metadataItems.push(
       <LinkButton key="answers" variant="text" onClick={() => setAnswersOpen(true)}>
-        {answered.length === 1 ? "1 answer" : `${answered.length} answers`}
+        {earlier.length > 0 ? "Design decisions" : answered.length === 1 ? "1 answer" : `${answered.length} answers`}
       </LinkButton>,
     );
   }
@@ -417,8 +407,8 @@ export function ProposalView({
       ) : snapshot.skeptic_status === "reviewed" ? <p>The Skeptic reviewed this proposal and found no issues.</p>
         : <p>The independent review has yet to report on this proposal.</p>}
     </ModalDialog>
-    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title="Your answers" onClose={() => setAnswersOpen(false)}>
-      <p className="overview-status">Changing an answer updates the proposal.</p>
+    <ModalDialog id="workspace-proposal-answers" open={answersOpen} title={earlier.length > 0 ? "Design decisions" : "Your answers"} onClose={() => setAnswersOpen(false)}>
+      {answered.length === 0 ? null : <p className="overview-status">Changing an answer updates the proposal.</p>}
       <Ledger label="Recorded answers">
         {answered.map((item) => (
           <LedgerRow key={item.key} correction={{ label: "Edit answer: " + item.text, disabled, onClick: () => {
@@ -429,6 +419,13 @@ export function ProposalView({
             {item.answer === undefined ? null : renderMessageMarkdown(item.answer, { softBreak: "space" })}
           </LedgerRow>
         ))}
+        {earlier.map((item) => item.earlier === undefined ? null : <LedgerRow key={item.key}>
+          <strong>{item.text}</strong>
+          <EarlierDecisionLink decisionKey={item.key} standing={item.earlier} onNavigate={(target) => {
+            setAnswersOpen(false);
+            onNavigate(target);
+          }} />
+        </LedgerRow>)}
       </Ledger>
     </ModalDialog>
     <ModalDialog id="workspace-proposal-assumptions" open={assumptionsOpen} title="What the Architect assumed" onClose={() => setAssumptionsOpen(false)}>
@@ -485,7 +482,8 @@ export function ProposalView({
 
   // Focused question view (opened from Needs you, a review finding, or editing a recorded answer).
   if (decisionKey !== undefined) {
-    const questionFlow = activeQuestion?.decision?.flow_key !== undefined
+    const questionFlow = activeQuestion?.removal !== undefined ? undefined
+      : activeQuestion?.decision?.flow_key !== undefined
       ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key)
       : snapshot.flows[0];
     return (

@@ -3741,7 +3741,42 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -3854,7 +3889,84 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -6540,7 +6652,42 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -6653,7 +6800,84 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -8719,7 +8943,42 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -8832,7 +9091,84 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -14162,7 +14498,42 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -14275,7 +14646,84 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -15610,9 +16058,583 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 		Description: "Safe failure or timeout diagnostic when state is failed; omitted otherwise.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
+		JSONType:    "array",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Key of the Decision in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "How the Decision stands in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals")},
+		JSONType:    "array",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the missing Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Question the person previously answered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "Exact choice this draft would remove.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "Whether the person needs to respond here or in an earlier change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
 	},
 }
 var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
@@ -16409,6 +17431,565 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("no_structural_change")},
 		JSONType:    "boolean",
 		Description: "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "How the Decision stands on this revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals")},
+		JSONType:    "array",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the missing Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Question the person previously answered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "Exact choice this draft would remove.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "Whether the person needs to respond here or in an earlier change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decision_answers")},
@@ -24810,7 +26391,42 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -24923,7 +26539,84 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -25933,9 +27626,583 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 		Description: "Safe failure or timeout diagnostic when state is failed; omitted otherwise.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
+		JSONType:    "array",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
+		JSONType:    "string",
+		Description: "Key of the Decision in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "How the Decision stands in the evaluated draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals")},
+		JSONType:    "array",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Previously accepted choices whose removal still needs a response.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the missing Decision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("prompt")},
+		JSONType:    "string",
+		Description: "Question the person previously answered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "Exact choice this draft would remove.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment")},
+		JSONType:    "object",
+		Description: "Whether the person needs to respond here or in an earlier change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "How a Decision stands in this design.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"open",
+			"recorded_here",
+			"settled_in_predecessor",
+			"changed_commitment",
+			"decide_in_predecessor",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person can answer this Decision on this proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "open",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person answered on this change. The saved answer states whether the Architect still owes work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "recorded_here",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "An earlier agreed change authorized the exact commitment this draft offers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "settled_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "This draft removed the accepted commitment from the Decision's options. The person must choose again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "changed_commitment",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing")},
+		JSONType:    "object",
+		Description: "The person needs to settle the Decision in this earlier change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("decision_removals"), tools.DynamicField{}, tools.FixedField("assessment"), tools.FixedField("standing"), tools.FixedField("kind")},
+				Value:         "decide_in_predecessor",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
 	},
 }
 var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
@@ -30418,7 +32685,42 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
@@ -30531,7 +32833,84 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
-		Description: "Whether the person selected an option or entered words.",
+		Description: "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact accepted choice for a removal or restoration request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the option the person chose.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise the person authorized.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -39753,6 +42132,22 @@ func MarshalGetStoryRefreshResult(v *GetStoryRefreshResult) ([]byte, error) {
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
+	out.Decisions = make([]*toolhttp.DraftDecisionTransport, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = encodeDraftDecisionToDraftDecisionTransport(val)
+	}
+	out.DecisionRemovals = make([]*toolhttp.DecisionRemovalTransport, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = encodeDecisionRemovalToDecisionRemovalTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -39800,6 +42195,22 @@ func UnmarshalGetStoryRefreshResult(data []byte) (*GetStoryRefreshResult, error)
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
+	}
+	out.Decisions = make([]*DraftDecision, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = decodeDraftDecisionTransportToDraftDecision(val)
+	}
+	out.DecisionRemovals = make([]*DecisionRemoval, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = decodeDecisionRemovalTransportToDecisionRemoval(val)
 	}
 	return out, nil
 }
@@ -39932,6 +42343,14 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 			continue
 		}
 		out.Decisions[i] = encodeRevisionDecisionToRevisionDecisionTransport(val)
+	}
+	out.DecisionRemovals = make([]*toolhttp.DecisionRemovalTransport, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = encodeDecisionRemovalToDecisionRemovalTransport(val)
 	}
 	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateTransport, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -40103,6 +42522,14 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Decisions[i] = decodeRevisionDecisionTransportToRevisionDecision(val)
+	}
+	out.DecisionRemovals = make([]*DecisionRemoval, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = decodeDecisionRemovalTransportToDecisionRemoval(val)
 	}
 	out.DecisionAnswers = make([]*DecisionAnswerState, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -42118,6 +44545,22 @@ func MarshalRefreshStoryResult(v *RefreshStoryResult) ([]byte, error) {
 		}
 		out.Diagnostics[i] = encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(val)
 	}
+	out.Decisions = make([]*toolhttp.DraftDecisionTransport, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = encodeDraftDecisionToDraftDecisionTransport(val)
+	}
+	out.DecisionRemovals = make([]*toolhttp.DecisionRemovalTransport, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = encodeDecisionRemovalToDecisionRemovalTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -42165,6 +44608,22 @@ func UnmarshalRefreshStoryResult(data []byte) (*RefreshStoryResult, error) {
 			continue
 		}
 		out.Diagnostics[i] = decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(val)
+	}
+	out.Decisions = make([]*DraftDecision, len(in.Decisions))
+	for i, val := range in.Decisions {
+		if val == nil {
+			out.Decisions[i] = nil
+			continue
+		}
+		out.Decisions[i] = decodeDraftDecisionTransportToDraftDecision(val)
+	}
+	out.DecisionRemovals = make([]*DecisionRemoval, len(in.DecisionRemovals))
+	for i, val := range in.DecisionRemovals {
+		if val == nil {
+			out.DecisionRemovals[i] = nil
+			continue
+		}
+		out.DecisionRemovals[i] = decodeDecisionRemovalTransportToDecisionRemoval(val)
 	}
 	return out, nil
 }
@@ -46484,6 +48943,13 @@ func validateProposeChangeResultDesignAnswerTransportJSONValue(path string, valu
 			); err != nil {
 				return err
 			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedCommitmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact accepted choice for a removal or restoration request.",
+			); err != nil {
+				return err
+			}
 		case "seen_revision":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -46494,7 +48960,7 @@ func validateProposeChangeResultDesignAnswerTransportJSONValue(path string, valu
 		case "selection":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether the person selected an option or entered words.",
+				typed[key], "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.",
 			); err != nil {
 				return err
 			}
@@ -46502,8 +48968,69 @@ func validateProposeChangeResultDesignAnswerTransportJSONValue(path string, valu
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
 				"decision_key",
+				"previous",
 				"seen_revision",
 				"selection",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRecordedCommitmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRecordedCommitmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise the person authorized.",
+			); err != nil {
+				return err
+			}
+		case "option":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Label of the option the person chose.",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change and revision that recorded the choice.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the change where this Decision belongs.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commitment",
+				"option",
+				"source",
+				"summary",
 			})
 		}
 	}
@@ -52097,6 +54624,20 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "decision_removals":
+			if err := validateRefreshStoryResultRootDecisionRemovalsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Previously accepted choices whose removal still needs a response.",
+			); err != nil {
+				return err
+			}
+		case "decisions":
+			if err := validateRefreshStoryResultRootDecisionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.",
+			); err != nil {
+				return err
+			}
 		case "diagnostic":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -52128,7 +54669,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+				typed[key], "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.",
 			); err != nil {
 				return err
 			}
@@ -52162,6 +54703,8 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"decision_removals",
+				"decisions",
 				"diagnostic",
 				"diagnostics",
 				"draft_folder",
@@ -52171,6 +54714,278 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 				"snapshot_digest",
 				"state",
 				"stories",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultRootDecisionRemovalsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultRootDecisionRemovalsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateRefreshStoryResultDecisionRemovalTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultDecisionRemovalTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultDecisionRemovalTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "assessment":
+			if err := validateRefreshStoryResultDecisionAssessmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the person needs to respond here or in an earlier change.",
+			); err != nil {
+				return err
+			}
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the missing Decision.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedCommitmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact choice this draft would remove.",
+			); err != nil {
+				return err
+			}
+		case "prompt":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Question the person previously answered.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"assessment",
+				"decision_key",
+				"previous",
+				"prompt",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultDecisionAssessmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultDecisionAssessmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "standing":
+			if err := validateRefreshStoryResultDecisionAssessmentTransportStandingJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How a Decision stands in this design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"standing",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultDecisionAssessmentTransportStandingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultDecisionAssessmentTransportStandingJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"open", "recorded_here", "settled_in_predecessor", "changed_commitment", "decide_in_predecessor"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "open":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "recorded_here":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "settled_in_predecessor":
+		return validateProposeChangeResultRecordedCommitmentTransportJSONValue(path, branch, "An earlier agreed change authorized the exact commitment this draft offers.")
+	case "changed_commitment":
+		return validateProposeChangeResultRecordedCommitmentTransportJSONValue(path, branch, "This draft removed the accepted commitment from the Decision's options. The person must choose again.")
+	case "decide_in_predecessor":
+		return validateRefreshStoryResultDecisionSourceTransportJSONValue(path, branch, "The person needs to settle the Decision in this earlier change.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"open", "recorded_here", "settled_in_predecessor", "changed_commitment", "decide_in_predecessor"})
+	}
+}
+
+// validateRefreshStoryResultDecisionSourceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultDecisionSourceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "source":
+			if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change and revision that recorded the choice.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the change where this Decision belongs.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"source",
+				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultRootDecisionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultRootDecisionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateRefreshStoryResultDraftDecisionTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRefreshStoryResultDraftDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRefreshStoryResultDraftDecisionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "assessment":
+			if err := validateRefreshStoryResultDecisionAssessmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the Decision stands in the evaluated draft.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Key of the Decision in the evaluated draft.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"assessment",
+				"key",
 			})
 		}
 	}
@@ -58006,6 +60821,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "decision_removals":
+			if err := validateRefreshStoryResultRootDecisionRemovalsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Previously accepted choices whose removal still needs a response.",
+			); err != nil {
+				return err
+			}
 		case "decisions":
 			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -58179,6 +61001,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"changes",
 				"compared_with",
 				"decision_answers",
+				"decision_removals",
 				"decisions",
 				"defects_to_recheck",
 				"design_docs",
@@ -58594,6 +61417,13 @@ func validateGetStudioSnapshotResultRevisionDecisionTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "assessment":
+			if err := validateRefreshStoryResultDecisionAssessmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the Decision stands on this revision.",
+			); err != nil {
+				return err
+			}
 		case "flow_key":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -58633,6 +61463,7 @@ func validateGetStudioSnapshotResultRevisionDecisionTransportJSONValue(path stri
 			return unknownJSONFieldError(path, key, []string{
 				"addresses_finding_id",
 				"architect_view",
+				"assessment",
 				"flow_key",
 				"key",
 				"options",
@@ -63593,6 +66424,19 @@ func decodeDesignAnswerTransportToDesignAnswer(v *toolhttp.DesignAnswerTransport
 		Selection:    *v.Selection,
 		SeenRevision: *v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = decodeRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+	}
+
+	return res
+}
+func decodeRecordedCommitmentTransportToRecordedCommitment(v *toolhttp.RecordedCommitmentTransport) *RecordedCommitment {
+	res := &RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = decodeChangeRevisionTransportToChangeRevision(v.Source)
 
 	return res
 }
@@ -64285,6 +67129,19 @@ func encodeDesignAnswerToDesignAnswerTransport(v *DesignAnswer) *toolhttp.Design
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToRecordedCommitmentTransport(v.Previous)
+	}
+
+	return res
+}
+func encodeRecordedCommitmentToRecordedCommitmentTransport(v *RecordedCommitment) *toolhttp.RecordedCommitmentTransport {
+	res := &toolhttp.RecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
 
 	return res
 }
@@ -66451,6 +69308,94 @@ func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *toolhttp.S
 
 	return res
 }
+func decodeDraftDecisionTransportToDraftDecision(v *toolhttp.DraftDecisionTransport) *DraftDecision {
+	res := &DraftDecision{
+		Key: *v.Key,
+	}
+	res.Assessment = decodeDecisionAssessmentTransportToDecisionAssessment(v.Assessment)
+
+	return res
+}
+func decodeDecisionAssessmentTransportToDecisionAssessment(v *toolhttp.DecisionAssessmentTransport) *DecisionAssessment {
+	res := &DecisionAssessment{}
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *OpenDecision
+		if actual != nil {
+			obj = decodeOpenDecisionTransportToOpenDecision(actual)
+		}
+		u := res.Standing
+		u.SetOpen((*OpenDecision)(obj))
+		res.Standing = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RecordedDecision
+		if actual != nil {
+			obj = decodeRecordedDecisionTransportToRecordedDecision(actual)
+		}
+		u := res.Standing
+		u.SetRecordedHere((*RecordedDecision)(obj))
+		res.Standing = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RecordedCommitment
+		if actual != nil {
+			obj = decodeRecordedCommitmentTransportToRecordedCommitment(actual)
+		}
+		u := res.Standing
+		u.SetSettledInPredecessor((*RecordedCommitment)(obj))
+		res.Standing = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RecordedCommitment
+		if actual != nil {
+			obj = decodeRecordedCommitmentTransportToRecordedCommitment(actual)
+		}
+		u := res.Standing
+		u.SetChangedCommitment((*RecordedCommitment)(obj))
+		res.Standing = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *DecisionSource
+		if actual != nil {
+			obj = decodeDecisionSourceTransportToDecisionSource(actual)
+		}
+		u := res.Standing
+		u.SetDecideInPredecessor((*DecisionSource)(obj))
+		res.Standing = u
+	}
+
+	return res
+}
+func decodeOpenDecisionTransportToOpenDecision(v *toolhttp.OpenDecisionTransport) *OpenDecision {
+	res := &OpenDecision{}
+
+	return res
+}
+func decodeRecordedDecisionTransportToRecordedDecision(v *toolhttp.RecordedDecisionTransport) *RecordedDecision {
+	res := &RecordedDecision{}
+
+	return res
+}
+func decodeDecisionSourceTransportToDecisionSource(v *toolhttp.DecisionSourceTransport) *DecisionSource {
+	res := &DecisionSource{
+		Summary: *v.Summary,
+	}
+	res.Source = decodeChangeRevisionTransportToChangeRevision(v.Source)
+
+	return res
+}
+func decodeDecisionRemovalTransportToDecisionRemoval(v *toolhttp.DecisionRemovalTransport) *DecisionRemoval {
+	res := &DecisionRemoval{
+		DecisionKey: *v.DecisionKey,
+		Prompt:      *v.Prompt,
+	}
+	res.Previous = decodeRecordedCommitmentTransportToRecordedCommitment(v.Previous)
+	res.Assessment = decodeDecisionAssessmentTransportToDecisionAssessment(v.Assessment)
+
+	return res
+}
 func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *toolhttp.StudioDesignDiagnosticTransport {
 	res := &toolhttp.StudioDesignDiagnosticTransport{
 		Code:      &v.Code,
@@ -66460,6 +69405,96 @@ func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesi
 		TargetKey: v.TargetKey,
 		Message:   &v.Message,
 	}
+
+	return res
+}
+func encodeDraftDecisionToDraftDecisionTransport(v *DraftDecision) *toolhttp.DraftDecisionTransport {
+	res := &toolhttp.DraftDecisionTransport{
+		Key: &v.Key,
+	}
+	res.Assessment = encodeDecisionAssessmentToDecisionAssessmentTransport(v.Assessment)
+
+	return res
+}
+func encodeDecisionAssessmentToDecisionAssessmentTransport(v *DecisionAssessment) *toolhttp.DecisionAssessmentTransport {
+	res := &toolhttp.DecisionAssessmentTransport{}
+	var standingValue toolhttp.DecisionStanding
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *toolhttp.OpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*toolhttp.OpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *toolhttp.RecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*toolhttp.RecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *toolhttp.RecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*toolhttp.RecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *toolhttp.RecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*toolhttp.RecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *toolhttp.DecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*toolhttp.DecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+func encodeOpenDecisionToOpenDecisionTransport(v *OpenDecision) *toolhttp.OpenDecisionTransport {
+	res := &toolhttp.OpenDecisionTransport{}
+
+	return res
+}
+func encodeRecordedDecisionToRecordedDecisionTransport(v *RecordedDecision) *toolhttp.RecordedDecisionTransport {
+	res := &toolhttp.RecordedDecisionTransport{}
+
+	return res
+}
+func encodeDecisionSourceToDecisionSourceTransport(v *DecisionSource) *toolhttp.DecisionSourceTransport {
+	res := &toolhttp.DecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
+
+	return res
+}
+func encodeDecisionRemovalToDecisionRemovalTransport(v *DecisionRemoval) *toolhttp.DecisionRemovalTransport {
+	res := &toolhttp.DecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToRecordedCommitmentTransport(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToDecisionAssessmentTransport(v.Assessment)
 
 	return res
 }
@@ -66713,6 +69748,7 @@ func decodeRevisionDecisionTransportToRevisionDecision(v *toolhttp.RevisionDecis
 		}
 		res.Options[i] = decodeRevisionOptionTransportToRevisionOption(val)
 	}
+	res.Assessment = decodeDecisionAssessmentTransportToDecisionAssessment(v.Assessment)
 
 	return res
 }
@@ -67625,6 +70661,7 @@ func encodeRevisionDecisionToRevisionDecisionTransport(v *RevisionDecision) *too
 		}
 		res.Options[i] = encodeRevisionOptionToRevisionOptionTransport(val)
 	}
+	res.Assessment = encodeDecisionAssessmentToDecisionAssessmentTransport(v.Assessment)
 
 	return res
 }

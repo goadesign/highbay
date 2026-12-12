@@ -142,8 +142,7 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
      and open product/boundary choices with `Decision(key, prompt, func() { ... })`.
      Declare reversible defaults with `Assumption(...)` on the step that uses
      them, including branch steps. Give each finalized option a `Commitment(...)`
-     that states what the person authorizes. Keep that wording exact when only
-     the implementation changes.
+     that states what the person authorizes.
      Declare what each finalized option changes with `AddsContainer`,
      `AddsCall`, `AddsStream`, `AddsConfirmation`, `MovesArea`, or other
      structural deltas. Use `NoStructuralChange()` when it leaves that structure

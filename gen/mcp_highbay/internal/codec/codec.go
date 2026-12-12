@@ -311,8 +311,11 @@ type ApproveMergeResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *ApproveMergeResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -344,8 +347,13 @@ func ValidateApproveMergeResultDesignAnswerTransport(value *ApproveMergeResultDe
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateApproveMergeResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -1264,6 +1272,53 @@ func ValidateApproveMergeResultProposedRevisionTransport(value *ApproveMergeResu
 			if err2 := ValidateApproveMergeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ApproveMergeResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ApproveMergeResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateApproveMergeResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultRecordedCommitmentTransport(value *ApproveMergeResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateApproveMergeResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -3257,8 +3312,11 @@ type ConfirmIntentResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *ConfirmIntentResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -3290,8 +3348,13 @@ func ValidateConfirmIntentResultDesignAnswerTransport(value *ConfirmIntentResult
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateConfirmIntentResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -4210,6 +4273,53 @@ func ValidateConfirmIntentResultProposedRevisionTransport(value *ConfirmIntentRe
 			if err2 := ValidateConfirmIntentResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ConfirmIntentResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateConfirmIntentResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultRecordedCommitmentTransport(value *ConfirmIntentResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateConfirmIntentResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -5200,8 +5310,11 @@ type DeclineRevisionResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *DeclineRevisionResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -5233,8 +5346,13 @@ func ValidateDeclineRevisionResultDesignAnswerTransport(value *DeclineRevisionRe
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateDeclineRevisionResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -6153,6 +6271,53 @@ func ValidateDeclineRevisionResultProposedRevisionTransport(value *DeclineRevisi
 			if err2 := ValidateDeclineRevisionResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *DeclineRevisionResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateDeclineRevisionResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultRecordedCommitmentTransport(value *DeclineRevisionResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateDeclineRevisionResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -10090,8 +10255,11 @@ type GetChangeResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *GetChangeResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -10123,8 +10291,13 @@ func ValidateGetChangeResultDesignAnswerTransport(value *GetChangeResultDesignAn
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateGetChangeResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -11043,6 +11216,53 @@ func ValidateGetChangeResultProposedRevisionTransport(value *GetChangeResultProp
 			if err2 := ValidateGetChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetChangeResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type GetChangeResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *GetChangeResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateGetChangeResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultRecordedCommitmentTransport(value *GetChangeResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetChangeResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -12401,6 +12621,266 @@ func ValidateGetLiveTargetResultTransport(value *GetLiveTargetResultTransport) (
 	return err
 }
 
+// GetStoryRefreshResultChangeRevisionTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetStoryRefreshResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultChangeRevisionTransport(value *GetStoryRefreshResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// GetStoryRefreshResultDecisionAssessmentTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultDecisionAssessmentTransport struct {
+	// How a Decision stands in this design.
+	Standing *GetStoryRefreshResultDecisionStandingTransport `json:"standing"`
+}
+
+// ValidateGetStoryRefreshResultDecisionAssessmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultDecisionAssessmentTransport(value *GetStoryRefreshResultDecisionAssessmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Standing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("standing", "body"))
+	}
+	if value.Standing != nil {
+
+		if err2 := value.Standing.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Standing.Kind()) {
+			case "settled_in_predecessor":
+				actual, _ := value.Standing.AsSettledInPredecessor()
+				if actual != nil {
+					if err2 := ValidateGetStoryRefreshResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "changed_commitment":
+				actual, _ := value.Standing.AsChangedCommitment()
+				if actual != nil {
+					if err2 := ValidateGetStoryRefreshResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "decide_in_predecessor":
+				actual, _ := value.Standing.AsDecideInPredecessor()
+				if actual != nil {
+					if err2 := ValidateGetStoryRefreshResultDecisionSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetStoryRefreshResultDecisionRemovalTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultDecisionRemovalTransport struct {
+	// Stable key of the missing Decision.
+	DecisionKey *string `json:"decision_key"`
+	// Question the person previously answered.
+	Prompt *string `json:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *GetStoryRefreshResultRecordedCommitmentTransport `json:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *GetStoryRefreshResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateGetStoryRefreshResultDecisionRemovalTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultDecisionRemovalTransport(value *GetStoryRefreshResultDecisionRemovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateGetStoryRefreshResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateGetStoryRefreshResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStoryRefreshResultDecisionSourceTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultDecisionSourceTransport struct {
+	// Saved change and revision that recorded the choice.
+	Source *GetStoryRefreshResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateGetStoryRefreshResultDecisionSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultDecisionSourceTransport(value *GetStoryRefreshResultDecisionSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetStoryRefreshResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStoryRefreshResultDraftDecisionTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultDraftDecisionTransport struct {
+	// Key of the Decision in the evaluated draft.
+	Key *string `json:"key"`
+	// How the Decision stands in the evaluated draft.
+	Assessment *GetStoryRefreshResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateGetStoryRefreshResultDraftDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultDraftDecisionTransport(value *GetStoryRefreshResultDraftDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateGetStoryRefreshResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStoryRefreshResultOpenDecisionTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultOpenDecisionTransport struct {
+}
+
+// ValidateGetStoryRefreshResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultOpenDecisionTransport(value *GetStoryRefreshResultOpenDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetStoryRefreshResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *GetStoryRefreshResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateGetStoryRefreshResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultRecordedCommitmentTransport(value *GetStoryRefreshResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetStoryRefreshResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStoryRefreshResultRecordedDecisionTransport stores JSON fields until they have been validated.
+type GetStoryRefreshResultRecordedDecisionTransport struct {
+}
+
+// ValidateGetStoryRefreshResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStoryRefreshResultRecordedDecisionTransport(value *GetStoryRefreshResultRecordedDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetStoryRefreshResultStoryActorTransport stores JSON fields until they have been validated.
 type GetStoryRefreshResultStoryActorTransport struct {
 	// Story-scoped actor key.
@@ -12685,11 +13165,14 @@ type GetStoryRefreshResultTransport struct {
 	Diagnostics []*GetStoryRefreshResultStudioDesignDiagnosticTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. A successful
-	// refresh lists confirmed commitments whose wording this draft changed while
-	// keeping the option label. After a dropped build remakes the draft and until
-	// a revision is saved from it, begins by naming the dropped change and saying
-	// that edits made before then are gone.
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*GetStoryRefreshResultDraftDecisionTransport `json:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*GetStoryRefreshResultDecisionRemovalTransport `json:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
 	Message *string `json:"message"`
 }
 
@@ -12706,6 +13189,12 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 	}
 	if value.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if value.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -12733,6 +13222,20 @@ func ValidateGetStoryRefreshResultTransport(value *GetStoryRefreshResultTranspor
 	for _, e := range value.Diagnostics {
 		if e != nil {
 			if err2 := ValidateGetStoryRefreshResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Decisions {
+		if e != nil {
+			if err2 := ValidateGetStoryRefreshResultDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateGetStoryRefreshResultDecisionRemovalTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -12936,6 +13439,201 @@ func ValidateGetStudioSnapshotResultDecisionAnswerStateTransport(value *GetStudi
 	return err
 }
 
+// GetStudioSnapshotResultDecisionAssessmentTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultDecisionAssessmentTransport struct {
+	// How a Decision stands in this design.
+	Standing *GetStudioSnapshotResultDecisionStandingTransport `json:"standing"`
+}
+
+// ValidateGetStudioSnapshotResultDecisionAssessmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultDecisionAssessmentTransport(value *GetStudioSnapshotResultDecisionAssessmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Standing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("standing", "body"))
+	}
+	if value.Standing != nil {
+
+		if err2 := value.Standing.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Standing.Kind()) {
+			case "settled_in_predecessor":
+				actual, _ := value.Standing.AsSettledInPredecessor()
+				if actual != nil {
+					if err2 := ValidateGetStudioSnapshotResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "changed_commitment":
+				actual, _ := value.Standing.AsChangedCommitment()
+				if actual != nil {
+					if err2 := ValidateGetStudioSnapshotResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "decide_in_predecessor":
+				actual, _ := value.Standing.AsDecideInPredecessor()
+				if actual != nil {
+					if err2 := ValidateGetStudioSnapshotResultDecisionSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetStudioSnapshotResultDecisionRemovalTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultDecisionRemovalTransport struct {
+	// Stable key of the missing Decision.
+	DecisionKey *string `json:"decision_key"`
+	// Question the person previously answered.
+	Prompt *string `json:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *GetStudioSnapshotResultRecordedCommitmentTransport `json:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *GetStudioSnapshotResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateGetStudioSnapshotResultDecisionRemovalTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultDecisionRemovalTransport(value *GetStudioSnapshotResultDecisionRemovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateGetStudioSnapshotResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateGetStudioSnapshotResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultDecisionSourceTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultDecisionSourceTransport struct {
+	// Saved change and revision that recorded the choice.
+	Source *GetStudioSnapshotResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateGetStudioSnapshotResultDecisionSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultDecisionSourceTransport(value *GetStudioSnapshotResultDecisionSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetStudioSnapshotResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultOpenDecisionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultOpenDecisionTransport struct {
+}
+
+// ValidateGetStudioSnapshotResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultOpenDecisionTransport(value *GetStudioSnapshotResultOpenDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetStudioSnapshotResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *GetStudioSnapshotResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateGetStudioSnapshotResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultRecordedCommitmentTransport(value *GetStudioSnapshotResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateGetStudioSnapshotResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultRecordedDecisionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultRecordedDecisionTransport struct {
+}
+
+// ValidateGetStudioSnapshotResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultRecordedDecisionTransport(value *GetStudioSnapshotResultRecordedDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetStudioSnapshotResultRevisionDecisionTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultRevisionDecisionTransport struct {
 	// Stable Decision key.
@@ -12952,6 +13650,8 @@ type GetStudioSnapshotResultRevisionDecisionTransport struct {
 	AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
 	// Choices and their status in the displayed draft.
 	Options []*GetStudioSnapshotResultRevisionOptionTransport `json:"options"`
+	// How the Decision stands on this revision.
+	Assessment *GetStudioSnapshotResultDecisionAssessmentTransport `json:"assessment"`
 }
 
 // ValidateGetStudioSnapshotResultRevisionDecisionTransport checks decoded JSON before it becomes a service value.
@@ -12971,6 +13671,9 @@ func ValidateGetStudioSnapshotResultRevisionDecisionTransport(value *GetStudioSn
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
 	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
@@ -12986,6 +13689,11 @@ func ValidateGetStudioSnapshotResultRevisionDecisionTransport(value *GetStudioSn
 			if err2 := ValidateGetStudioSnapshotResultRevisionOptionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateGetStudioSnapshotResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -15553,6 +16261,8 @@ type GetStudioSnapshotResultTransport struct {
 	ProposalFlowKeys []string `json:"proposal_flow_keys"`
 	// All Decisions across Flows and which options this revision implements.
 	Decisions []*GetStudioSnapshotResultRevisionDecisionTransport `json:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*GetStudioSnapshotResultDecisionRemovalTransport `json:"decision_removals"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*GetStudioSnapshotResultDecisionAnswerStateTransport `json:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -15640,6 +16350,9 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	if value.Decisions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if value.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
 	}
 	if value.DecisionAnswers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("decision_answers", "body"))
@@ -15741,6 +16454,13 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	for _, e := range value.Decisions {
 		if e != nil {
 			if err2 := ValidateGetStudioSnapshotResultRevisionDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultDecisionRemovalTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -20164,8 +20884,11 @@ type ProposeChangeResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *ProposeChangeResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -20197,8 +20920,13 @@ func ValidateProposeChangeResultDesignAnswerTransport(value *ProposeChangeResult
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateProposeChangeResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -21117,6 +21845,53 @@ func ValidateProposeChangeResultProposedRevisionTransport(value *ProposeChangeRe
 			if err2 := ValidateProposeChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ProposeChangeResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ProposeChangeResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateProposeChangeResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultRecordedCommitmentTransport(value *ProposeChangeResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateProposeChangeResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -22437,6 +23212,266 @@ func ValidateRecordDissentResponseResultTransport(value *RecordDissentResponseRe
 	return err
 }
 
+// RefreshStoryResultChangeRevisionTransport stores JSON fields until they have been validated.
+type RefreshStoryResultChangeRevisionTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateRefreshStoryResultChangeRevisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultChangeRevisionTransport(value *RefreshStoryResultChangeRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// RefreshStoryResultDecisionAssessmentTransport stores JSON fields until they have been validated.
+type RefreshStoryResultDecisionAssessmentTransport struct {
+	// How a Decision stands in this design.
+	Standing *RefreshStoryResultDecisionStandingTransport `json:"standing"`
+}
+
+// ValidateRefreshStoryResultDecisionAssessmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultDecisionAssessmentTransport(value *RefreshStoryResultDecisionAssessmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Standing == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("standing", "body"))
+	}
+	if value.Standing != nil {
+
+		if err2 := value.Standing.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Standing.Kind()) {
+			case "settled_in_predecessor":
+				actual, _ := value.Standing.AsSettledInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshStoryResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "changed_commitment":
+				actual, _ := value.Standing.AsChangedCommitment()
+				if actual != nil {
+					if err2 := ValidateRefreshStoryResultRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "decide_in_predecessor":
+				actual, _ := value.Standing.AsDecideInPredecessor()
+				if actual != nil {
+					if err2 := ValidateRefreshStoryResultDecisionSourceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// RefreshStoryResultDecisionRemovalTransport stores JSON fields until they have been validated.
+type RefreshStoryResultDecisionRemovalTransport struct {
+	// Stable key of the missing Decision.
+	DecisionKey *string `json:"decision_key"`
+	// Question the person previously answered.
+	Prompt *string `json:"prompt"`
+	// Exact choice this draft would remove.
+	Previous *RefreshStoryResultRecordedCommitmentTransport `json:"previous"`
+	// Whether the person needs to respond here or in an earlier change.
+	Assessment *RefreshStoryResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshStoryResultDecisionRemovalTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultDecisionRemovalTransport(value *RefreshStoryResultDecisionRemovalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateRefreshStoryResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshStoryResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshStoryResultDecisionSourceTransport stores JSON fields until they have been validated.
+type RefreshStoryResultDecisionSourceTransport struct {
+	// Saved change and revision that recorded the choice.
+	Source *RefreshStoryResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshStoryResultDecisionSourceTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultDecisionSourceTransport(value *RefreshStoryResultDecisionSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshStoryResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshStoryResultDraftDecisionTransport stores JSON fields until they have been validated.
+type RefreshStoryResultDraftDecisionTransport struct {
+	// Key of the Decision in the evaluated draft.
+	Key *string `json:"key"`
+	// How the Decision stands in the evaluated draft.
+	Assessment *RefreshStoryResultDecisionAssessmentTransport `json:"assessment"`
+}
+
+// ValidateRefreshStoryResultDraftDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultDraftDecisionTransport(value *RefreshStoryResultDraftDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Assessment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assessment", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Assessment != nil {
+		if err2 := ValidateRefreshStoryResultDecisionAssessmentTransport(value.Assessment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshStoryResultOpenDecisionTransport stores JSON fields until they have been validated.
+type RefreshStoryResultOpenDecisionTransport struct {
+}
+
+// ValidateRefreshStoryResultOpenDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultOpenDecisionTransport(value *RefreshStoryResultOpenDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// RefreshStoryResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type RefreshStoryResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *RefreshStoryResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateRefreshStoryResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultRecordedCommitmentTransport(value *RefreshStoryResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateRefreshStoryResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// RefreshStoryResultRecordedDecisionTransport stores JSON fields until they have been validated.
+type RefreshStoryResultRecordedDecisionTransport struct {
+}
+
+// ValidateRefreshStoryResultRecordedDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateRefreshStoryResultRecordedDecisionTransport(value *RefreshStoryResultRecordedDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // RefreshStoryResultStoryActorTransport stores JSON fields until they have been validated.
 type RefreshStoryResultStoryActorTransport struct {
 	// Story-scoped actor key.
@@ -22721,11 +23756,14 @@ type RefreshStoryResultTransport struct {
 	Diagnostics []*RefreshStoryResultStudioDesignDiagnosticTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. A successful
-	// refresh lists confirmed commitments whose wording this draft changed while
-	// keeping the option label. After a dropped build remakes the draft and until
-	// a revision is saved from it, begins by naming the dropped change and saying
-	// that edits made before then are gone.
+	// Standing of Decisions evaluated from this draft. Empty until evaluation
+	// succeeds.
+	Decisions []*RefreshStoryResultDraftDecisionTransport `json:"decisions"`
+	// Previously accepted choices whose removal still needs a response.
+	DecisionRemovals []*RefreshStoryResultDecisionRemovalTransport `json:"decision_removals"`
+	// Summary of the current Story refresh state and next action. After a dropped
+	// build remakes the draft and until a revision is saved from it, names the
+	// dropped change and says that edits made before then are gone.
 	Message *string `json:"message"`
 }
 
@@ -22742,6 +23780,12 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	}
 	if value.Diagnostics == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if value.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if value.DecisionRemovals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_removals", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -22769,6 +23813,20 @@ func ValidateRefreshStoryResultTransport(value *RefreshStoryResultTransport) (er
 	for _, e := range value.Diagnostics {
 		if e != nil {
 			if err2 := ValidateRefreshStoryResultStudioDesignDiagnosticTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Decisions {
+		if e != nil {
+			if err2 := ValidateRefreshStoryResultDraftDecisionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.DecisionRemovals {
+		if e != nil {
+			if err2 := ValidateRefreshStoryResultDecisionRemovalTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -25566,8 +26624,11 @@ type ReviseChangeResultDesignAnswerTransport struct {
 	DecisionKey *string `json:"decision_key"`
 	// The person's exact answer.
 	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
+	// Whether the person selected an option, entered words, removed a Decision, or
+	// asked to restore it.
 	Selection *string `json:"selection"`
+	// The exact accepted choice for a removal or restoration request.
+	Previous *ReviseChangeResultRecordedCommitmentTransport `json:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `json:"seen_revision"`
@@ -25599,8 +26660,13 @@ func ValidateReviseChangeResultDesignAnswerTransport(value *ReviseChangeResultDe
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer" || *value.Selection == "remove_decision" || *value.Selection == "keep_decision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		}
+	}
+	if value.Previous != nil {
+		if err2 := ValidateReviseChangeResultRecordedCommitmentTransport(value.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.SeenRevision != nil {
@@ -26519,6 +27585,53 @@ func ValidateReviseChangeResultProposedRevisionTransport(value *ReviseChangeResu
 			if err2 := ValidateReviseChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultRecordedCommitmentTransport stores JSON fields until they have been validated.
+type ReviseChangeResultRecordedCommitmentTransport struct {
+	// Label of the option the person chose.
+	Option *string `json:"option"`
+	// Exact promise the person authorized.
+	Commitment *string `json:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ReviseChangeResultChangeRevisionTransport `json:"source"`
+	// Name of the change where this Decision belongs.
+	Summary *string `json:"summary"`
+}
+
+// ValidateReviseChangeResultRecordedCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultRecordedCommitmentTransport(value *ReviseChangeResultRecordedCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Option != nil {
+		if utf8.RuneCountInString(*value.Option) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.option", *value.Option, utf8.RuneCountInString(*value.Option), 1, true))
+		}
+	}
+	if value.Commitment != nil {
+		if utf8.RuneCountInString(*value.Commitment) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.commitment", *value.Commitment, utf8.RuneCountInString(*value.Commitment), 1, true))
+		}
+	}
+	if value.Source != nil {
+		if err2 := ValidateReviseChangeResultChangeRevisionTransport(value.Source); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -33950,6 +35063,402 @@ func (u GetLiveTargetResultModelEndpointTransport) MarshalJSON() ([]byte, error)
 	return json.Marshal(fields)
 }
 
+// GetStoryRefreshResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
+type GetStoryRefreshResultDecisionStandingTransport struct {
+	kind                 GetStoryRefreshResultDecisionStandingTransportKind
+	Open                 *GetStoryRefreshResultOpenDecisionTransport
+	RecordedHere         *GetStoryRefreshResultRecordedDecisionTransport
+	SettledInPredecessor *GetStoryRefreshResultRecordedCommitmentTransport
+	ChangedCommitment    *GetStoryRefreshResultRecordedCommitmentTransport
+	DecideInPredecessor  *GetStoryRefreshResultDecisionSourceTransport
+}
+
+// GetStoryRefreshResultDecisionStandingTransportKind identifies the selected branch of GetStoryRefreshResultDecisionStandingTransport.
+type GetStoryRefreshResultDecisionStandingTransportKind string
+
+const (
+	GetStoryRefreshResultDecisionStandingTransportKindOpen                 GetStoryRefreshResultDecisionStandingTransportKind = "open"
+	GetStoryRefreshResultDecisionStandingTransportKindRecordedHere         GetStoryRefreshResultDecisionStandingTransportKind = "recorded_here"
+	GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor GetStoryRefreshResultDecisionStandingTransportKind = "settled_in_predecessor"
+	GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment    GetStoryRefreshResultDecisionStandingTransportKind = "changed_commitment"
+	GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor  GetStoryRefreshResultDecisionStandingTransportKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u GetStoryRefreshResultDecisionStandingTransport) Kind() GetStoryRefreshResultDecisionStandingTransportKind {
+	return u.kind
+}
+
+// NewGetStoryRefreshResultDecisionStandingTransportOpen creates GetStoryRefreshResultDecisionStandingTransport with its open branch selected.
+func NewGetStoryRefreshResultDecisionStandingTransportOpen(value *GetStoryRefreshResultOpenDecisionTransport) GetStoryRefreshResultDecisionStandingTransport {
+	return GetStoryRefreshResultDecisionStandingTransport{kind: GetStoryRefreshResultDecisionStandingTransportKindOpen, Open: value}
+}
+
+// AsOpen returns the open branch when it is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) AsOpen() (_ *GetStoryRefreshResultOpenDecisionTransport, ok bool) {
+	if u.kind != GetStoryRefreshResultDecisionStandingTransportKindOpen {
+		return
+	}
+	return u.Open, true
+}
+
+// SetOpen selects the open branch.
+func (u *GetStoryRefreshResultDecisionStandingTransport) SetOpen(value *GetStoryRefreshResultOpenDecisionTransport) {
+	u.kind = GetStoryRefreshResultDecisionStandingTransportKindOpen
+	u.Open = value
+}
+
+// NewGetStoryRefreshResultDecisionStandingTransportRecordedHere creates GetStoryRefreshResultDecisionStandingTransport with its recorded_here branch selected.
+func NewGetStoryRefreshResultDecisionStandingTransportRecordedHere(value *GetStoryRefreshResultRecordedDecisionTransport) GetStoryRefreshResultDecisionStandingTransport {
+	return GetStoryRefreshResultDecisionStandingTransport{kind: GetStoryRefreshResultDecisionStandingTransportKindRecordedHere, RecordedHere: value}
+}
+
+// AsRecordedHere returns the recorded_here branch when it is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) AsRecordedHere() (_ *GetStoryRefreshResultRecordedDecisionTransport, ok bool) {
+	if u.kind != GetStoryRefreshResultDecisionStandingTransportKindRecordedHere {
+		return
+	}
+	return u.RecordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch.
+func (u *GetStoryRefreshResultDecisionStandingTransport) SetRecordedHere(value *GetStoryRefreshResultRecordedDecisionTransport) {
+	u.kind = GetStoryRefreshResultDecisionStandingTransportKindRecordedHere
+	u.RecordedHere = value
+}
+
+// NewGetStoryRefreshResultDecisionStandingTransportSettledInPredecessor creates GetStoryRefreshResultDecisionStandingTransport with its settled_in_predecessor branch selected.
+func NewGetStoryRefreshResultDecisionStandingTransportSettledInPredecessor(value *GetStoryRefreshResultRecordedCommitmentTransport) GetStoryRefreshResultDecisionStandingTransport {
+	return GetStoryRefreshResultDecisionStandingTransport{kind: GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor, SettledInPredecessor: value}
+}
+
+// AsSettledInPredecessor returns the settled_in_predecessor branch when it is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) AsSettledInPredecessor() (_ *GetStoryRefreshResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor {
+		return
+	}
+	return u.SettledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch.
+func (u *GetStoryRefreshResultDecisionStandingTransport) SetSettledInPredecessor(value *GetStoryRefreshResultRecordedCommitmentTransport) {
+	u.kind = GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor
+	u.SettledInPredecessor = value
+}
+
+// NewGetStoryRefreshResultDecisionStandingTransportChangedCommitment creates GetStoryRefreshResultDecisionStandingTransport with its changed_commitment branch selected.
+func NewGetStoryRefreshResultDecisionStandingTransportChangedCommitment(value *GetStoryRefreshResultRecordedCommitmentTransport) GetStoryRefreshResultDecisionStandingTransport {
+	return GetStoryRefreshResultDecisionStandingTransport{kind: GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment, ChangedCommitment: value}
+}
+
+// AsChangedCommitment returns the changed_commitment branch when it is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) AsChangedCommitment() (_ *GetStoryRefreshResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment {
+		return
+	}
+	return u.ChangedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch.
+func (u *GetStoryRefreshResultDecisionStandingTransport) SetChangedCommitment(value *GetStoryRefreshResultRecordedCommitmentTransport) {
+	u.kind = GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment
+	u.ChangedCommitment = value
+}
+
+// NewGetStoryRefreshResultDecisionStandingTransportDecideInPredecessor creates GetStoryRefreshResultDecisionStandingTransport with its decide_in_predecessor branch selected.
+func NewGetStoryRefreshResultDecisionStandingTransportDecideInPredecessor(value *GetStoryRefreshResultDecisionSourceTransport) GetStoryRefreshResultDecisionStandingTransport {
+	return GetStoryRefreshResultDecisionStandingTransport{kind: GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor, DecideInPredecessor: value}
+}
+
+// AsDecideInPredecessor returns the decide_in_predecessor branch when it is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) AsDecideInPredecessor() (_ *GetStoryRefreshResultDecisionSourceTransport, ok bool) {
+	if u.kind != GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor {
+		return
+	}
+	return u.DecideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch.
+func (u *GetStoryRefreshResultDecisionStandingTransport) SetDecideInPredecessor(value *GetStoryRefreshResultDecisionSourceTransport) {
+	u.kind = GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor
+	u.DecideInPredecessor = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetStoryRefreshResultDecisionStandingTransport) Validate() error {
+	switch u.kind {
+	case GetStoryRefreshResultDecisionStandingTransportKindOpen:
+		if u.Open == nil {
+			return goa.MissingFieldError("value", "GetStoryRefreshResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStoryRefreshResultDecisionStandingTransportKindRecordedHere:
+		if u.RecordedHere == nil {
+			return goa.MissingFieldError("value", "GetStoryRefreshResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor:
+		if u.SettledInPredecessor == nil {
+			return goa.MissingFieldError("value", "GetStoryRefreshResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment:
+		if u.ChangedCommitment == nil {
+			return goa.MissingFieldError("value", "GetStoryRefreshResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor:
+		if u.DecideInPredecessor == nil {
+			return goa.MissingFieldError("value", "GetStoryRefreshResultDecisionStandingTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetStoryRefreshResultDecisionStandingTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetStoryRefreshResultDecisionStandingTransportKindOpen), string(GetStoryRefreshResultDecisionStandingTransportKindRecordedHere), string(GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor), string(GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment), string(GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetStoryRefreshResultDecisionStandingTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetStoryRefreshResultDecisionStandingTransportKindOpen:
+		value = u.Open
+	case GetStoryRefreshResultDecisionStandingTransportKindRecordedHere:
+		value = u.RecordedHere
+	case GetStoryRefreshResultDecisionStandingTransportKindSettledInPredecessor:
+		value = u.SettledInPredecessor
+	case GetStoryRefreshResultDecisionStandingTransportKindChangedCommitment:
+		value = u.ChangedCommitment
+	case GetStoryRefreshResultDecisionStandingTransportKindDecideInPredecessor:
+		value = u.DecideInPredecessor
+	default:
+		return nil, fmt.Errorf("unexpected GetStoryRefreshResultDecisionStandingTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetStoryRefreshResultDecisionStandingTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// GetStudioSnapshotResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
+type GetStudioSnapshotResultDecisionStandingTransport struct {
+	kind                 GetStudioSnapshotResultDecisionStandingTransportKind
+	Open                 *GetStudioSnapshotResultOpenDecisionTransport
+	RecordedHere         *GetStudioSnapshotResultRecordedDecisionTransport
+	SettledInPredecessor *GetStudioSnapshotResultRecordedCommitmentTransport
+	ChangedCommitment    *GetStudioSnapshotResultRecordedCommitmentTransport
+	DecideInPredecessor  *GetStudioSnapshotResultDecisionSourceTransport
+}
+
+// GetStudioSnapshotResultDecisionStandingTransportKind identifies the selected branch of GetStudioSnapshotResultDecisionStandingTransport.
+type GetStudioSnapshotResultDecisionStandingTransportKind string
+
+const (
+	GetStudioSnapshotResultDecisionStandingTransportKindOpen                 GetStudioSnapshotResultDecisionStandingTransportKind = "open"
+	GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere         GetStudioSnapshotResultDecisionStandingTransportKind = "recorded_here"
+	GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor GetStudioSnapshotResultDecisionStandingTransportKind = "settled_in_predecessor"
+	GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment    GetStudioSnapshotResultDecisionStandingTransportKind = "changed_commitment"
+	GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor  GetStudioSnapshotResultDecisionStandingTransportKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u GetStudioSnapshotResultDecisionStandingTransport) Kind() GetStudioSnapshotResultDecisionStandingTransportKind {
+	return u.kind
+}
+
+// NewGetStudioSnapshotResultDecisionStandingTransportOpen creates GetStudioSnapshotResultDecisionStandingTransport with its open branch selected.
+func NewGetStudioSnapshotResultDecisionStandingTransportOpen(value *GetStudioSnapshotResultOpenDecisionTransport) GetStudioSnapshotResultDecisionStandingTransport {
+	return GetStudioSnapshotResultDecisionStandingTransport{kind: GetStudioSnapshotResultDecisionStandingTransportKindOpen, Open: value}
+}
+
+// AsOpen returns the open branch when it is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) AsOpen() (_ *GetStudioSnapshotResultOpenDecisionTransport, ok bool) {
+	if u.kind != GetStudioSnapshotResultDecisionStandingTransportKindOpen {
+		return
+	}
+	return u.Open, true
+}
+
+// SetOpen selects the open branch.
+func (u *GetStudioSnapshotResultDecisionStandingTransport) SetOpen(value *GetStudioSnapshotResultOpenDecisionTransport) {
+	u.kind = GetStudioSnapshotResultDecisionStandingTransportKindOpen
+	u.Open = value
+}
+
+// NewGetStudioSnapshotResultDecisionStandingTransportRecordedHere creates GetStudioSnapshotResultDecisionStandingTransport with its recorded_here branch selected.
+func NewGetStudioSnapshotResultDecisionStandingTransportRecordedHere(value *GetStudioSnapshotResultRecordedDecisionTransport) GetStudioSnapshotResultDecisionStandingTransport {
+	return GetStudioSnapshotResultDecisionStandingTransport{kind: GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere, RecordedHere: value}
+}
+
+// AsRecordedHere returns the recorded_here branch when it is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) AsRecordedHere() (_ *GetStudioSnapshotResultRecordedDecisionTransport, ok bool) {
+	if u.kind != GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere {
+		return
+	}
+	return u.RecordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch.
+func (u *GetStudioSnapshotResultDecisionStandingTransport) SetRecordedHere(value *GetStudioSnapshotResultRecordedDecisionTransport) {
+	u.kind = GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere
+	u.RecordedHere = value
+}
+
+// NewGetStudioSnapshotResultDecisionStandingTransportSettledInPredecessor creates GetStudioSnapshotResultDecisionStandingTransport with its settled_in_predecessor branch selected.
+func NewGetStudioSnapshotResultDecisionStandingTransportSettledInPredecessor(value *GetStudioSnapshotResultRecordedCommitmentTransport) GetStudioSnapshotResultDecisionStandingTransport {
+	return GetStudioSnapshotResultDecisionStandingTransport{kind: GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor, SettledInPredecessor: value}
+}
+
+// AsSettledInPredecessor returns the settled_in_predecessor branch when it is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) AsSettledInPredecessor() (_ *GetStudioSnapshotResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor {
+		return
+	}
+	return u.SettledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch.
+func (u *GetStudioSnapshotResultDecisionStandingTransport) SetSettledInPredecessor(value *GetStudioSnapshotResultRecordedCommitmentTransport) {
+	u.kind = GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor
+	u.SettledInPredecessor = value
+}
+
+// NewGetStudioSnapshotResultDecisionStandingTransportChangedCommitment creates GetStudioSnapshotResultDecisionStandingTransport with its changed_commitment branch selected.
+func NewGetStudioSnapshotResultDecisionStandingTransportChangedCommitment(value *GetStudioSnapshotResultRecordedCommitmentTransport) GetStudioSnapshotResultDecisionStandingTransport {
+	return GetStudioSnapshotResultDecisionStandingTransport{kind: GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment, ChangedCommitment: value}
+}
+
+// AsChangedCommitment returns the changed_commitment branch when it is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) AsChangedCommitment() (_ *GetStudioSnapshotResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment {
+		return
+	}
+	return u.ChangedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch.
+func (u *GetStudioSnapshotResultDecisionStandingTransport) SetChangedCommitment(value *GetStudioSnapshotResultRecordedCommitmentTransport) {
+	u.kind = GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment
+	u.ChangedCommitment = value
+}
+
+// NewGetStudioSnapshotResultDecisionStandingTransportDecideInPredecessor creates GetStudioSnapshotResultDecisionStandingTransport with its decide_in_predecessor branch selected.
+func NewGetStudioSnapshotResultDecisionStandingTransportDecideInPredecessor(value *GetStudioSnapshotResultDecisionSourceTransport) GetStudioSnapshotResultDecisionStandingTransport {
+	return GetStudioSnapshotResultDecisionStandingTransport{kind: GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor, DecideInPredecessor: value}
+}
+
+// AsDecideInPredecessor returns the decide_in_predecessor branch when it is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) AsDecideInPredecessor() (_ *GetStudioSnapshotResultDecisionSourceTransport, ok bool) {
+	if u.kind != GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor {
+		return
+	}
+	return u.DecideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch.
+func (u *GetStudioSnapshotResultDecisionStandingTransport) SetDecideInPredecessor(value *GetStudioSnapshotResultDecisionSourceTransport) {
+	u.kind = GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor
+	u.DecideInPredecessor = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetStudioSnapshotResultDecisionStandingTransport) Validate() error {
+	switch u.kind {
+	case GetStudioSnapshotResultDecisionStandingTransportKindOpen:
+		if u.Open == nil {
+			return goa.MissingFieldError("value", "GetStudioSnapshotResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere:
+		if u.RecordedHere == nil {
+			return goa.MissingFieldError("value", "GetStudioSnapshotResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor:
+		if u.SettledInPredecessor == nil {
+			return goa.MissingFieldError("value", "GetStudioSnapshotResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment:
+		if u.ChangedCommitment == nil {
+			return goa.MissingFieldError("value", "GetStudioSnapshotResultDecisionStandingTransport")
+		}
+		return nil
+	case GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor:
+		if u.DecideInPredecessor == nil {
+			return goa.MissingFieldError("value", "GetStudioSnapshotResultDecisionStandingTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetStudioSnapshotResultDecisionStandingTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetStudioSnapshotResultDecisionStandingTransportKindOpen), string(GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere), string(GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor), string(GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment), string(GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetStudioSnapshotResultDecisionStandingTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetStudioSnapshotResultDecisionStandingTransportKindOpen:
+		value = u.Open
+	case GetStudioSnapshotResultDecisionStandingTransportKindRecordedHere:
+		value = u.RecordedHere
+	case GetStudioSnapshotResultDecisionStandingTransportKindSettledInPredecessor:
+		value = u.SettledInPredecessor
+	case GetStudioSnapshotResultDecisionStandingTransportKindChangedCommitment:
+		value = u.ChangedCommitment
+	case GetStudioSnapshotResultDecisionStandingTransportKindDecideInPredecessor:
+		value = u.DecideInPredecessor
+	default:
+		return nil, fmt.Errorf("unexpected GetStudioSnapshotResultDecisionStandingTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetStudioSnapshotResultDecisionStandingTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // GetTestWriterAssignmentResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type GetTestWriterAssignmentResultWrittenTestProgressTransport struct {
 	kind         GetTestWriterAssignmentResultWrittenTestProgressTransportKind
@@ -36179,6 +37688,204 @@ func (u ProposeChangeResultVerificationTestSourceTransport) MarshalJSON() ([]byt
 		return nil, err
 	}
 	fields["source"] = tag
+	return json.Marshal(fields)
+}
+
+// RefreshStoryResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
+type RefreshStoryResultDecisionStandingTransport struct {
+	kind                 RefreshStoryResultDecisionStandingTransportKind
+	Open                 *RefreshStoryResultOpenDecisionTransport
+	RecordedHere         *RefreshStoryResultRecordedDecisionTransport
+	SettledInPredecessor *RefreshStoryResultRecordedCommitmentTransport
+	ChangedCommitment    *RefreshStoryResultRecordedCommitmentTransport
+	DecideInPredecessor  *RefreshStoryResultDecisionSourceTransport
+}
+
+// RefreshStoryResultDecisionStandingTransportKind identifies the selected branch of RefreshStoryResultDecisionStandingTransport.
+type RefreshStoryResultDecisionStandingTransportKind string
+
+const (
+	RefreshStoryResultDecisionStandingTransportKindOpen                 RefreshStoryResultDecisionStandingTransportKind = "open"
+	RefreshStoryResultDecisionStandingTransportKindRecordedHere         RefreshStoryResultDecisionStandingTransportKind = "recorded_here"
+	RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor RefreshStoryResultDecisionStandingTransportKind = "settled_in_predecessor"
+	RefreshStoryResultDecisionStandingTransportKindChangedCommitment    RefreshStoryResultDecisionStandingTransportKind = "changed_commitment"
+	RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor  RefreshStoryResultDecisionStandingTransportKind = "decide_in_predecessor"
+)
+
+// Kind returns the selected branch.
+func (u RefreshStoryResultDecisionStandingTransport) Kind() RefreshStoryResultDecisionStandingTransportKind {
+	return u.kind
+}
+
+// NewRefreshStoryResultDecisionStandingTransportOpen creates RefreshStoryResultDecisionStandingTransport with its open branch selected.
+func NewRefreshStoryResultDecisionStandingTransportOpen(value *RefreshStoryResultOpenDecisionTransport) RefreshStoryResultDecisionStandingTransport {
+	return RefreshStoryResultDecisionStandingTransport{kind: RefreshStoryResultDecisionStandingTransportKindOpen, Open: value}
+}
+
+// AsOpen returns the open branch when it is selected.
+func (u RefreshStoryResultDecisionStandingTransport) AsOpen() (_ *RefreshStoryResultOpenDecisionTransport, ok bool) {
+	if u.kind != RefreshStoryResultDecisionStandingTransportKindOpen {
+		return
+	}
+	return u.Open, true
+}
+
+// SetOpen selects the open branch.
+func (u *RefreshStoryResultDecisionStandingTransport) SetOpen(value *RefreshStoryResultOpenDecisionTransport) {
+	u.kind = RefreshStoryResultDecisionStandingTransportKindOpen
+	u.Open = value
+}
+
+// NewRefreshStoryResultDecisionStandingTransportRecordedHere creates RefreshStoryResultDecisionStandingTransport with its recorded_here branch selected.
+func NewRefreshStoryResultDecisionStandingTransportRecordedHere(value *RefreshStoryResultRecordedDecisionTransport) RefreshStoryResultDecisionStandingTransport {
+	return RefreshStoryResultDecisionStandingTransport{kind: RefreshStoryResultDecisionStandingTransportKindRecordedHere, RecordedHere: value}
+}
+
+// AsRecordedHere returns the recorded_here branch when it is selected.
+func (u RefreshStoryResultDecisionStandingTransport) AsRecordedHere() (_ *RefreshStoryResultRecordedDecisionTransport, ok bool) {
+	if u.kind != RefreshStoryResultDecisionStandingTransportKindRecordedHere {
+		return
+	}
+	return u.RecordedHere, true
+}
+
+// SetRecordedHere selects the recorded_here branch.
+func (u *RefreshStoryResultDecisionStandingTransport) SetRecordedHere(value *RefreshStoryResultRecordedDecisionTransport) {
+	u.kind = RefreshStoryResultDecisionStandingTransportKindRecordedHere
+	u.RecordedHere = value
+}
+
+// NewRefreshStoryResultDecisionStandingTransportSettledInPredecessor creates RefreshStoryResultDecisionStandingTransport with its settled_in_predecessor branch selected.
+func NewRefreshStoryResultDecisionStandingTransportSettledInPredecessor(value *RefreshStoryResultRecordedCommitmentTransport) RefreshStoryResultDecisionStandingTransport {
+	return RefreshStoryResultDecisionStandingTransport{kind: RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor, SettledInPredecessor: value}
+}
+
+// AsSettledInPredecessor returns the settled_in_predecessor branch when it is selected.
+func (u RefreshStoryResultDecisionStandingTransport) AsSettledInPredecessor() (_ *RefreshStoryResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor {
+		return
+	}
+	return u.SettledInPredecessor, true
+}
+
+// SetSettledInPredecessor selects the settled_in_predecessor branch.
+func (u *RefreshStoryResultDecisionStandingTransport) SetSettledInPredecessor(value *RefreshStoryResultRecordedCommitmentTransport) {
+	u.kind = RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor
+	u.SettledInPredecessor = value
+}
+
+// NewRefreshStoryResultDecisionStandingTransportChangedCommitment creates RefreshStoryResultDecisionStandingTransport with its changed_commitment branch selected.
+func NewRefreshStoryResultDecisionStandingTransportChangedCommitment(value *RefreshStoryResultRecordedCommitmentTransport) RefreshStoryResultDecisionStandingTransport {
+	return RefreshStoryResultDecisionStandingTransport{kind: RefreshStoryResultDecisionStandingTransportKindChangedCommitment, ChangedCommitment: value}
+}
+
+// AsChangedCommitment returns the changed_commitment branch when it is selected.
+func (u RefreshStoryResultDecisionStandingTransport) AsChangedCommitment() (_ *RefreshStoryResultRecordedCommitmentTransport, ok bool) {
+	if u.kind != RefreshStoryResultDecisionStandingTransportKindChangedCommitment {
+		return
+	}
+	return u.ChangedCommitment, true
+}
+
+// SetChangedCommitment selects the changed_commitment branch.
+func (u *RefreshStoryResultDecisionStandingTransport) SetChangedCommitment(value *RefreshStoryResultRecordedCommitmentTransport) {
+	u.kind = RefreshStoryResultDecisionStandingTransportKindChangedCommitment
+	u.ChangedCommitment = value
+}
+
+// NewRefreshStoryResultDecisionStandingTransportDecideInPredecessor creates RefreshStoryResultDecisionStandingTransport with its decide_in_predecessor branch selected.
+func NewRefreshStoryResultDecisionStandingTransportDecideInPredecessor(value *RefreshStoryResultDecisionSourceTransport) RefreshStoryResultDecisionStandingTransport {
+	return RefreshStoryResultDecisionStandingTransport{kind: RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor, DecideInPredecessor: value}
+}
+
+// AsDecideInPredecessor returns the decide_in_predecessor branch when it is selected.
+func (u RefreshStoryResultDecisionStandingTransport) AsDecideInPredecessor() (_ *RefreshStoryResultDecisionSourceTransport, ok bool) {
+	if u.kind != RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor {
+		return
+	}
+	return u.DecideInPredecessor, true
+}
+
+// SetDecideInPredecessor selects the decide_in_predecessor branch.
+func (u *RefreshStoryResultDecisionStandingTransport) SetDecideInPredecessor(value *RefreshStoryResultDecisionSourceTransport) {
+	u.kind = RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor
+	u.DecideInPredecessor = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u RefreshStoryResultDecisionStandingTransport) Validate() error {
+	switch u.kind {
+	case RefreshStoryResultDecisionStandingTransportKindOpen:
+		if u.Open == nil {
+			return goa.MissingFieldError("value", "RefreshStoryResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshStoryResultDecisionStandingTransportKindRecordedHere:
+		if u.RecordedHere == nil {
+			return goa.MissingFieldError("value", "RefreshStoryResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor:
+		if u.SettledInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshStoryResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshStoryResultDecisionStandingTransportKindChangedCommitment:
+		if u.ChangedCommitment == nil {
+			return goa.MissingFieldError("value", "RefreshStoryResultDecisionStandingTransport")
+		}
+		return nil
+	case RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor:
+		if u.DecideInPredecessor == nil {
+			return goa.MissingFieldError("value", "RefreshStoryResultDecisionStandingTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "RefreshStoryResultDecisionStandingTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(RefreshStoryResultDecisionStandingTransportKindOpen), string(RefreshStoryResultDecisionStandingTransportKindRecordedHere), string(RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor), string(RefreshStoryResultDecisionStandingTransportKindChangedCommitment), string(RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u RefreshStoryResultDecisionStandingTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case RefreshStoryResultDecisionStandingTransportKindOpen:
+		value = u.Open
+	case RefreshStoryResultDecisionStandingTransportKindRecordedHere:
+		value = u.RecordedHere
+	case RefreshStoryResultDecisionStandingTransportKindSettledInPredecessor:
+		value = u.SettledInPredecessor
+	case RefreshStoryResultDecisionStandingTransportKindChangedCommitment:
+		value = u.ChangedCommitment
+	case RefreshStoryResultDecisionStandingTransportKindDecideInPredecessor:
+		value = u.DecideInPredecessor
+	default:
+		return nil, fmt.Errorf("unexpected RefreshStoryResultDecisionStandingTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("RefreshStoryResultDecisionStandingTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
 	return json.Marshal(fields)
 }
 
@@ -40342,6 +42049,22 @@ func EncodeGetStoryRefreshResult(in *highbay.StoryRefresh) ([]byte, error) {
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticToGetStoryRefreshResultStudioDesignDiagnosticTransport(val)
 		}
+		body.Decisions = make([]*GetStoryRefreshResultDraftDecisionTransport, len(in.Decisions))
+		for i, val := range in.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = encodeDraftDecisionToGetStoryRefreshResultDraftDecisionTransport(val)
+		}
+		body.DecisionRemovals = make([]*GetStoryRefreshResultDecisionRemovalTransport, len(in.DecisionRemovals))
+		for i, val := range in.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = encodeDecisionRemovalToGetStoryRefreshResultDecisionRemovalTransport(val)
+		}
 	}
 	if err := ValidateGetStoryRefreshResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetStoryRefreshResult JSON: %w", err)
@@ -40466,6 +42189,14 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 				continue
 			}
 			body.Decisions[i] = encodeRevisionDecisionToGetStudioSnapshotResultRevisionDecisionTransport(val)
+		}
+		body.DecisionRemovals = make([]*GetStudioSnapshotResultDecisionRemovalTransport, len(in.DecisionRemovals))
+		for i, val := range in.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = encodeDecisionRemovalToGetStudioSnapshotResultDecisionRemovalTransport(val)
 		}
 		body.DecisionAnswers = make([]*GetStudioSnapshotResultDecisionAnswerStateTransport, len(in.DecisionAnswers))
 		for i, val := range in.DecisionAnswers {
@@ -41464,6 +43195,22 @@ func EncodeRefreshStoryResult(in *highbay.StoryRefresh) ([]byte, error) {
 				continue
 			}
 			body.Diagnostics[i] = encodeStudioDesignDiagnosticToRefreshStoryResultStudioDesignDiagnosticTransport(val)
+		}
+		body.Decisions = make([]*RefreshStoryResultDraftDecisionTransport, len(in.Decisions))
+		for i, val := range in.Decisions {
+			if val == nil {
+				body.Decisions[i] = nil
+				continue
+			}
+			body.Decisions[i] = encodeDraftDecisionToRefreshStoryResultDraftDecisionTransport(val)
+		}
+		body.DecisionRemovals = make([]*RefreshStoryResultDecisionRemovalTransport, len(in.DecisionRemovals))
+		for i, val := range in.DecisionRemovals {
+			if val == nil {
+				body.DecisionRemovals[i] = nil
+				continue
+			}
+			body.DecisionRemovals[i] = encodeDecisionRemovalToRefreshStoryResultDecisionRemovalTransport(val)
 		}
 	}
 	if err := ValidateRefreshStoryResultTransport(body); err != nil {
@@ -44379,6 +46126,24 @@ func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport2(v *highbay
 	return res
 }
 
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToApproveMergeResultChangeRevisionTransport4(v *highbay.ChangeRevision) *ApproveMergeResultChangeRevisionTransport {
+	res := &ApproveMergeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
 	res := &ConfirmIntentResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -44389,6 +46154,24 @@ func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport(v *highbay
 }
 
 func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
+	res := &ConfirmIntentResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport4(v *highbay.ChangeRevision) *ConfirmIntentResultChangeRevisionTransport {
 	res := &ConfirmIntentResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -44415,6 +46198,24 @@ func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport2(v *high
 	return res
 }
 
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport3(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport4(v *highbay.ChangeRevision) *DeclineRevisionResultChangeRevisionTransport {
+	res := &DeclineRevisionResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToGetChangeResultChangeRevisionTransport(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
 	res := &GetChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -44433,7 +46234,151 @@ func encodeChangeRevisionToGetChangeResultChangeRevisionTransport2(v *highbay.Ch
 	return res
 }
 
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetChangeResultChangeRevisionTransport4(v *highbay.ChangeRevision) *GetChangeResultChangeRevisionTransport {
+	res := &GetChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport2(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport3(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport4(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport5(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport6(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport7(v *highbay.ChangeRevision) *GetStoryRefreshResultChangeRevisionTransport {
+	res := &GetStoryRefreshResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport2(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport3(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport4(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport5(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport6(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport7(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
+	res := &GetStudioSnapshotResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport8(v *highbay.ChangeRevision) *GetStudioSnapshotResultChangeRevisionTransport {
 	res := &GetStudioSnapshotResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -44460,6 +46405,87 @@ func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport2(v *highba
 	return res
 }
 
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToProposeChangeResultChangeRevisionTransport4(v *highbay.ChangeRevision) *ProposeChangeResultChangeRevisionTransport {
+	res := &ProposeChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport2(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport3(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport4(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport5(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport6(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport7(v *highbay.ChangeRevision) *RefreshStoryResultChangeRevisionTransport {
+	res := &RefreshStoryResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
@@ -44470,6 +46496,24 @@ func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport(v *highbay.
 }
 
 func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport2(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport3(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
+	res := &ReviseChangeResultChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeChangeRevisionToReviseChangeResultChangeRevisionTransport4(v *highbay.ChangeRevision) *ReviseChangeResultChangeRevisionTransport {
 	res := &ReviseChangeResultChangeRevisionTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
@@ -44541,12 +46585,432 @@ func encodeDecisionAnswerStateToGetStudioSnapshotResultDecisionAnswerStateTransp
 	return res
 }
 
+func encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *GetStoryRefreshResultDecisionAssessmentTransport {
+	res := &GetStoryRefreshResultDecisionAssessmentTransport{}
+	var standingValue GetStoryRefreshResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *GetStoryRefreshResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*GetStoryRefreshResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *GetStoryRefreshResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*GetStoryRefreshResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *GetStoryRefreshResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*GetStoryRefreshResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *GetStoryRefreshResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport2(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*GetStoryRefreshResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *GetStoryRefreshResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToGetStoryRefreshResultDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*GetStoryRefreshResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport2(v *highbay.DecisionAssessment) *GetStoryRefreshResultDecisionAssessmentTransport {
+	res := &GetStoryRefreshResultDecisionAssessmentTransport{}
+	var standingValue GetStoryRefreshResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *GetStoryRefreshResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetOpen((*GetStoryRefreshResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *GetStoryRefreshResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*GetStoryRefreshResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *GetStoryRefreshResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport4(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*GetStoryRefreshResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *GetStoryRefreshResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport5(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*GetStoryRefreshResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *GetStoryRefreshResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToGetStoryRefreshResultDecisionSourceTransport2(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*GetStoryRefreshResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToGetStudioSnapshotResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *GetStudioSnapshotResultDecisionAssessmentTransport {
+	res := &GetStudioSnapshotResultDecisionAssessmentTransport{}
+	var standingValue GetStudioSnapshotResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *GetStudioSnapshotResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToGetStudioSnapshotResultOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*GetStudioSnapshotResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *GetStudioSnapshotResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToGetStudioSnapshotResultRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*GetStudioSnapshotResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *GetStudioSnapshotResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*GetStudioSnapshotResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *GetStudioSnapshotResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport2(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*GetStudioSnapshotResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *GetStudioSnapshotResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToGetStudioSnapshotResultDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*GetStudioSnapshotResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToGetStudioSnapshotResultDecisionAssessmentTransport2(v *highbay.DecisionAssessment) *GetStudioSnapshotResultDecisionAssessmentTransport {
+	res := &GetStudioSnapshotResultDecisionAssessmentTransport{}
+	var standingValue GetStudioSnapshotResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *GetStudioSnapshotResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToGetStudioSnapshotResultOpenDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetOpen((*GetStudioSnapshotResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *GetStudioSnapshotResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToGetStudioSnapshotResultRecordedDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*GetStudioSnapshotResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *GetStudioSnapshotResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport4(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*GetStudioSnapshotResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *GetStudioSnapshotResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport5(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*GetStudioSnapshotResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *GetStudioSnapshotResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToGetStudioSnapshotResultDecisionSourceTransport2(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*GetStudioSnapshotResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport(v *highbay.DecisionAssessment) *RefreshStoryResultDecisionAssessmentTransport {
+	res := &RefreshStoryResultDecisionAssessmentTransport{}
+	var standingValue RefreshStoryResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshStoryResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshStoryResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshStoryResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshStoryResultRecordedDecisionTransport(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshStoryResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshStoryResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshStoryResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshStoryResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport2(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshStoryResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshStoryResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshStoryResultDecisionSourceTransport(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshStoryResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport2(v *highbay.DecisionAssessment) *RefreshStoryResultDecisionAssessmentTransport {
+	res := &RefreshStoryResultDecisionAssessmentTransport{}
+	var standingValue RefreshStoryResultDecisionStandingTransport
+	switch string(v.Standing.Kind()) {
+	case "open":
+		actual, _ := v.Standing.AsOpen()
+		var obj *RefreshStoryResultOpenDecisionTransport
+		if actual != nil {
+			obj = encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetOpen((*RefreshStoryResultOpenDecisionTransport)(obj))
+		standingValue = u
+	case "recorded_here":
+		actual, _ := v.Standing.AsRecordedHere()
+		var obj *RefreshStoryResultRecordedDecisionTransport
+		if actual != nil {
+			obj = encodeRecordedDecisionToRefreshStoryResultRecordedDecisionTransport2(actual)
+		}
+		u := standingValue
+		u.SetRecordedHere((*RefreshStoryResultRecordedDecisionTransport)(obj))
+		standingValue = u
+	case "settled_in_predecessor":
+		actual, _ := v.Standing.AsSettledInPredecessor()
+		var obj *RefreshStoryResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport4(actual)
+		}
+		u := standingValue
+		u.SetSettledInPredecessor((*RefreshStoryResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "changed_commitment":
+		actual, _ := v.Standing.AsChangedCommitment()
+		var obj *RefreshStoryResultRecordedCommitmentTransport
+		if actual != nil {
+			obj = encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport5(actual)
+		}
+		u := standingValue
+		u.SetChangedCommitment((*RefreshStoryResultRecordedCommitmentTransport)(obj))
+		standingValue = u
+	case "decide_in_predecessor":
+		actual, _ := v.Standing.AsDecideInPredecessor()
+		var obj *RefreshStoryResultDecisionSourceTransport
+		if actual != nil {
+			obj = encodeDecisionSourceToRefreshStoryResultDecisionSourceTransport2(actual)
+		}
+		u := standingValue
+		u.SetDecideInPredecessor((*RefreshStoryResultDecisionSourceTransport)(obj))
+		standingValue = u
+	}
+	res.Standing = &standingValue
+
+	return res
+}
+
+func encodeDecisionRemovalToGetStoryRefreshResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *GetStoryRefreshResultDecisionRemovalTransport {
+	res := &GetStoryRefreshResultDecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport3(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport2(v.Assessment)
+
+	return res
+}
+
+func encodeDecisionRemovalToGetStudioSnapshotResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *GetStudioSnapshotResultDecisionRemovalTransport {
+	res := &GetStudioSnapshotResultDecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport3(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToGetStudioSnapshotResultDecisionAssessmentTransport2(v.Assessment)
+
+	return res
+}
+
+func encodeDecisionRemovalToRefreshStoryResultDecisionRemovalTransport(v *highbay.DecisionRemoval) *RefreshStoryResultDecisionRemovalTransport {
+	res := &RefreshStoryResultDecisionRemovalTransport{
+		DecisionKey: &v.DecisionKey,
+		Prompt:      &v.Prompt,
+	}
+	res.Previous = encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport3(v.Previous)
+	res.Assessment = encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport2(v.Assessment)
+
+	return res
+}
+
+func encodeDecisionSourceToGetStoryRefreshResultDecisionSourceTransport(v *highbay.DecisionSource) *GetStoryRefreshResultDecisionSourceTransport {
+	res := &GetStoryRefreshResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToGetStoryRefreshResultDecisionSourceTransport2(v *highbay.DecisionSource) *GetStoryRefreshResultDecisionSourceTransport {
+	res := &GetStoryRefreshResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport7(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToGetStudioSnapshotResultDecisionSourceTransport(v *highbay.DecisionSource) *GetStudioSnapshotResultDecisionSourceTransport {
+	res := &GetStudioSnapshotResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToGetStudioSnapshotResultDecisionSourceTransport2(v *highbay.DecisionSource) *GetStudioSnapshotResultDecisionSourceTransport {
+	res := &GetStudioSnapshotResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport8(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshStoryResultDecisionSourceTransport(v *highbay.DecisionSource) *RefreshStoryResultDecisionSourceTransport {
+	res := &RefreshStoryResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeDecisionSourceToRefreshStoryResultDecisionSourceTransport2(v *highbay.DecisionSource) *RefreshStoryResultDecisionSourceTransport {
+	res := &RefreshStoryResultDecisionSourceTransport{
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport7(v.Source)
+
+	return res
+}
+
 func encodeDesignAnswerToApproveMergeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ApproveMergeResultDesignAnswerTransport {
 	res := &ApproveMergeResultDesignAnswerTransport{
 		DecisionKey:  &v.DecisionKey,
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToApproveMergeResultRecordedCommitmentTransport(v.Previous)
 	}
 
 	return res
@@ -44559,6 +47023,9 @@ func encodeDesignAnswerToApproveMergeResultDesignAnswerTransport2(v *highbay.Des
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToApproveMergeResultRecordedCommitmentTransport2(v.Previous)
+	}
 
 	return res
 }
@@ -44569,6 +47036,9 @@ func encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport(v *highbay.Des
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToConfirmIntentResultRecordedCommitmentTransport(v.Previous)
 	}
 
 	return res
@@ -44581,6 +47051,9 @@ func encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport2(v *highbay.De
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToConfirmIntentResultRecordedCommitmentTransport2(v.Previous)
+	}
 
 	return res
 }
@@ -44591,6 +47064,9 @@ func encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport(v *highbay.D
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToDeclineRevisionResultRecordedCommitmentTransport(v.Previous)
 	}
 
 	return res
@@ -44603,6 +47079,9 @@ func encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport2(v *highbay.
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToDeclineRevisionResultRecordedCommitmentTransport2(v.Previous)
+	}
 
 	return res
 }
@@ -44613,6 +47092,9 @@ func encodeDesignAnswerToGetChangeResultDesignAnswerTransport(v *highbay.DesignA
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToGetChangeResultRecordedCommitmentTransport(v.Previous)
 	}
 
 	return res
@@ -44625,6 +47107,9 @@ func encodeDesignAnswerToGetChangeResultDesignAnswerTransport2(v *highbay.Design
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToGetChangeResultRecordedCommitmentTransport2(v.Previous)
+	}
 
 	return res
 }
@@ -44635,6 +47120,9 @@ func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport(v *highbay.Des
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport(v.Previous)
 	}
 
 	return res
@@ -44647,6 +47135,9 @@ func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport2(v *highbay.De
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport2(v.Previous)
+	}
 
 	return res
 }
@@ -44658,6 +47149,9 @@ func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport(v *highbay.Desi
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
 	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport(v.Previous)
+	}
 
 	return res
 }
@@ -44668,6 +47162,9 @@ func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(v *highbay.Des
 		Answer:       &v.Answer,
 		Selection:    &v.Selection,
 		SeenRevision: &v.SeenRevision,
+	}
+	if v.Previous != nil {
+		res.Previous = encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport2(v.Previous)
 	}
 
 	return res
@@ -46636,6 +49133,24 @@ func encodeDraftCorrectionToUpdateDraftResultDraftCorrectionTransport(v *highbay
 	return res
 }
 
+func encodeDraftDecisionToGetStoryRefreshResultDraftDecisionTransport(v *highbay.DraftDecision) *GetStoryRefreshResultDraftDecisionTransport {
+	res := &GetStoryRefreshResultDraftDecisionTransport{
+		Key: &v.Key,
+	}
+	res.Assessment = encodeDecisionAssessmentToGetStoryRefreshResultDecisionAssessmentTransport(v.Assessment)
+
+	return res
+}
+
+func encodeDraftDecisionToRefreshStoryResultDraftDecisionTransport(v *highbay.DraftDecision) *RefreshStoryResultDraftDecisionTransport {
+	res := &RefreshStoryResultDraftDecisionTransport{
+		Key: &v.Key,
+	}
+	res.Assessment = encodeDecisionAssessmentToRefreshStoryResultDecisionAssessmentTransport(v.Assessment)
+
+	return res
+}
+
 func encodeEarlyAgreementReviewToApproveMergeResultEarlyAgreementReviewTransport(v *highbay.EarlyAgreementReview) *ApproveMergeResultEarlyAgreementReviewTransport {
 	res := &ApproveMergeResultEarlyAgreementReviewTransport{
 		ProposalRevision: &v.ProposalRevision,
@@ -47074,6 +49589,42 @@ func encodeOpenBuildSummaryToListChangesResultOpenBuildSummaryTransport(v *highb
 		RequestRevision: &v.RequestRevision,
 		StartedAt:       &v.StartedAt,
 	}
+
+	return res
+}
+
+func encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport(v *highbay.OpenDecision) *GetStoryRefreshResultOpenDecisionTransport {
+	res := &GetStoryRefreshResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToGetStoryRefreshResultOpenDecisionTransport2(v *highbay.OpenDecision) *GetStoryRefreshResultOpenDecisionTransport {
+	res := &GetStoryRefreshResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToGetStudioSnapshotResultOpenDecisionTransport(v *highbay.OpenDecision) *GetStudioSnapshotResultOpenDecisionTransport {
+	res := &GetStudioSnapshotResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToGetStudioSnapshotResultOpenDecisionTransport2(v *highbay.OpenDecision) *GetStudioSnapshotResultOpenDecisionTransport {
+	res := &GetStudioSnapshotResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport(v *highbay.OpenDecision) *RefreshStoryResultOpenDecisionTransport {
+	res := &RefreshStoryResultOpenDecisionTransport{}
+
+	return res
+}
+
+func encodeOpenDecisionToRefreshStoryResultOpenDecisionTransport2(v *highbay.OpenDecision) *RefreshStoryResultOpenDecisionTransport {
+	res := &RefreshStoryResultOpenDecisionTransport{}
 
 	return res
 }
@@ -48807,6 +51358,339 @@ func encodeProposedRevisionToReviseChangeResultProposedRevisionTransport(v *high
 	return res
 }
 
+func encodeRecordedCommitmentToApproveMergeResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *ApproveMergeResultRecordedCommitmentTransport {
+	res := &ApproveMergeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToApproveMergeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ApproveMergeResultRecordedCommitmentTransport {
+	res := &ApproveMergeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToApproveMergeResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToConfirmIntentResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *ConfirmIntentResultRecordedCommitmentTransport {
+	res := &ConfirmIntentResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToConfirmIntentResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ConfirmIntentResultRecordedCommitmentTransport {
+	res := &ConfirmIntentResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToConfirmIntentResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToDeclineRevisionResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *DeclineRevisionResultRecordedCommitmentTransport {
+	res := &DeclineRevisionResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToDeclineRevisionResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *DeclineRevisionResultRecordedCommitmentTransport {
+	res := &DeclineRevisionResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToDeclineRevisionResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetChangeResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *GetChangeResultRecordedCommitmentTransport {
+	res := &GetChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetChangeResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetChangeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *GetChangeResultRecordedCommitmentTransport {
+	res := &GetChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetChangeResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *GetStoryRefreshResultRecordedCommitmentTransport {
+	res := &GetStoryRefreshResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *GetStoryRefreshResultRecordedCommitmentTransport {
+	res := &GetStoryRefreshResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport2(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport3(v *highbay.RecordedCommitment) *GetStoryRefreshResultRecordedCommitmentTransport {
+	res := &GetStoryRefreshResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport4(v *highbay.RecordedCommitment) *GetStoryRefreshResultRecordedCommitmentTransport {
+	res := &GetStoryRefreshResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport5(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStoryRefreshResultRecordedCommitmentTransport5(v *highbay.RecordedCommitment) *GetStoryRefreshResultRecordedCommitmentTransport {
+	res := &GetStoryRefreshResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStoryRefreshResultChangeRevisionTransport6(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *GetStudioSnapshotResultRecordedCommitmentTransport {
+	res := &GetStudioSnapshotResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport2(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *GetStudioSnapshotResultRecordedCommitmentTransport {
+	res := &GetStudioSnapshotResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport3(v *highbay.RecordedCommitment) *GetStudioSnapshotResultRecordedCommitmentTransport {
+	res := &GetStudioSnapshotResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport5(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport4(v *highbay.RecordedCommitment) *GetStudioSnapshotResultRecordedCommitmentTransport {
+	res := &GetStudioSnapshotResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport6(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToGetStudioSnapshotResultRecordedCommitmentTransport5(v *highbay.RecordedCommitment) *GetStudioSnapshotResultRecordedCommitmentTransport {
+	res := &GetStudioSnapshotResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToGetStudioSnapshotResultChangeRevisionTransport7(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *ProposeChangeResultRecordedCommitmentTransport {
+	res := &ProposeChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToProposeChangeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ProposeChangeResultRecordedCommitmentTransport {
+	res := &ProposeChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToProposeChangeResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
+	res := &RefreshStoryResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
+	res := &RefreshStoryResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport2(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport3(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
+	res := &RefreshStoryResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport4(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
+	res := &RefreshStoryResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport5(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToRefreshStoryResultRecordedCommitmentTransport5(v *highbay.RecordedCommitment) *RefreshStoryResultRecordedCommitmentTransport {
+	res := &RefreshStoryResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToRefreshStoryResultChangeRevisionTransport6(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport(v *highbay.RecordedCommitment) *ReviseChangeResultRecordedCommitmentTransport {
+	res := &ReviseChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport3(v.Source)
+
+	return res
+}
+
+func encodeRecordedCommitmentToReviseChangeResultRecordedCommitmentTransport2(v *highbay.RecordedCommitment) *ReviseChangeResultRecordedCommitmentTransport {
+	res := &ReviseChangeResultRecordedCommitmentTransport{
+		Option:     &v.Option,
+		Commitment: &v.Commitment,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToReviseChangeResultChangeRevisionTransport4(v.Source)
+
+	return res
+}
+
+func encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport(v *highbay.RecordedDecision) *GetStoryRefreshResultRecordedDecisionTransport {
+	res := &GetStoryRefreshResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToGetStoryRefreshResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *GetStoryRefreshResultRecordedDecisionTransport {
+	res := &GetStoryRefreshResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToGetStudioSnapshotResultRecordedDecisionTransport(v *highbay.RecordedDecision) *GetStudioSnapshotResultRecordedDecisionTransport {
+	res := &GetStudioSnapshotResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToGetStudioSnapshotResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *GetStudioSnapshotResultRecordedDecisionTransport {
+	res := &GetStudioSnapshotResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshStoryResultRecordedDecisionTransport(v *highbay.RecordedDecision) *RefreshStoryResultRecordedDecisionTransport {
+	res := &RefreshStoryResultRecordedDecisionTransport{}
+
+	return res
+}
+
+func encodeRecordedDecisionToRefreshStoryResultRecordedDecisionTransport2(v *highbay.RecordedDecision) *RefreshStoryResultRecordedDecisionTransport {
+	res := &RefreshStoryResultRecordedDecisionTransport{}
+
+	return res
+}
+
 func encodeRecordedRunStoryToReviewVerificationResultRecordedRunStoryTransport(v *highbay.RecordedRunStory) *ReviewVerificationResultRecordedRunStoryTransport {
 	res := &ReviewVerificationResultRecordedRunStoryTransport{
 		BuildNumber:    &v.BuildNumber,
@@ -49240,6 +52124,7 @@ func encodeRevisionDecisionToGetStudioSnapshotResultRevisionDecisionTransport(v 
 		}
 		res.Options[i] = encodeRevisionOptionToGetStudioSnapshotResultRevisionOptionTransport(val)
 	}
+	res.Assessment = encodeDecisionAssessmentToGetStudioSnapshotResultDecisionAssessmentTransport(v.Assessment)
 
 	return res
 }

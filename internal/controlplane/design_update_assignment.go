@@ -113,7 +113,8 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	if err := p.Attention.Validate(); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
+	update, err := c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
+		revision := record.latest()
 		if revision.card.RequestRevision != p.RequestRevision || update.AppliedFrom != p.RequestRevision ||
 			update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplying {
 			return genhighbay.MakeConflict(errors.New("this Design update is not assigned against that revision"))

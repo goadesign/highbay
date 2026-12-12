@@ -7130,8 +7130,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -7148,8 +7155,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -7166,8 +7180,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -13376,8 +13397,15 @@ paths:
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: undo
                                 status:
                                     state: pending
@@ -13493,22 +13521,50 @@ paths:
                                     choices:
                                         - answer: "\U000D860F"
                                           decision_key: szs
+                                          previous:
+                                            commitment: u
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
                                           seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
+                                          selection: keep_decision
                                         - answer: "\U000D860F"
                                           decision_key: szs
+                                          previous:
+                                            commitment: u
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
                                           seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
+                                          selection: keep_decision
                                         - answer: "\U000D860F"
                                           decision_key: szs
+                                          previous:
+                                            commitment: u
+                                            option: a
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Corrupti fugit aut eos ea consectetur.
                                           seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
+                                          selection: keep_decision
                                     kind: answer
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: document
                                 status:
                                     state: pending
@@ -13726,8 +13782,15 @@ paths:
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: outside_file
                                 status:
                                     attention:
@@ -13844,8 +13907,15 @@ paths:
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: answer
                                 status:
                                     changes:
@@ -13983,8 +14053,15 @@ paths:
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: document
                                 status:
                                     state: applying
@@ -14090,8 +14167,15 @@ paths:
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                    selection: custom_answer
+                                    selection: keep_decision
                                 source: answer
                                 status:
                                     state: pending
@@ -14825,8 +14909,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -14843,8 +14934,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -14861,8 +14959,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -19661,8 +19766,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -19679,8 +19791,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -19697,8 +19816,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -24467,8 +24593,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -24485,8 +24618,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -24503,8 +24643,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -28184,8 +28331,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -28202,8 +28356,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -28220,8 +28381,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -31655,8 +31823,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -31673,8 +31848,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -31691,8 +31873,15 @@ paths:
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
+                                            previous:
+                                                commitment: u
+                                                option: a
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Corrupti fugit aut eos ea consectetur.
                                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                            selection: custom_answer
+                                            selection: keep_decision
                                           source: undo
                                           status:
                                             state: applying
@@ -36786,9 +36975,49 @@ paths:
                                       status: superseded
                                       superseded_by: Voluptatem eos voluptas dignissimos harum at.
                                       verified_at_revision: Est dolores magni illo dolores vitae.
+                                decision_removals:
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
                                 decisions:
                                     - addresses_finding_id: Aut labore iure velit quia.
                                       architect_view: Quis doloremque et voluptatem quo porro.
+                                      assessment:
+                                        standing:
+                                            kind: open
                                       flow_key: p8n
                                       key: g
                                       options:
@@ -36908,6 +37137,9 @@ paths:
                                       step_key: Exercitationem est.
                                     - addresses_finding_id: Aut labore iure velit quia.
                                       architect_view: Quis doloremque et voluptatem quo porro.
+                                      assessment:
+                                        standing:
+                                            kind: open
                                       flow_key: p8n
                                       key: g
                                       options:
@@ -45397,6 +45629,52 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/StoryRefresh'
                             example:
+                                decision_removals:
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                decisions:
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      key: "2"
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      key: "2"
                                 diagnostic: Natus tenetur laborum aut veniam est delectus.
                                 diagnostics:
                                     - code: option_mismatch
@@ -46875,6 +47153,44 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/StoryRefresh'
                             example:
+                                decision_removals:
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      decision_key: wm
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
+                                      prompt: Modi dolorum sequi sit laboriosam.
+                                decisions:
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      key: "2"
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      key: "2"
+                                    - assessment:
+                                        standing:
+                                            kind: open
+                                      key: "2"
                                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                                 diagnostics:
                                     - code: option_mismatch
@@ -54959,8 +55275,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -54977,8 +55300,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -54995,8 +55325,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -59178,17 +59515,194 @@ components:
                 - answer
                 - seen_revision
                 - status
+        DecisionAssessment:
+            type: object
+            properties:
+                standing:
+                    type: object
+                    description: How a Decision stands in this design.
+                    example:
+                        kind: open
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - open
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - recorded_here
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            commitment:
+                                type: string
+                                description: Exact promise the person authorized.
+                                example: v
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - settled_in_predecessor
+                            option:
+                                type: string
+                                description: Label of the option the person chose.
+                                example: ct
+                                minLength: 1
+                            source:
+                                $ref: '#/components/schemas/ChangeRevision'
+                            summary:
+                                type: string
+                                description: Name of the change where this Decision belongs.
+                                example: Et placeat voluptatem.
+                          description: An earlier agreed change authorized the exact commitment this draft offers.
+                          example:
+                            commitment: v
+                            option: ct
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Et placeat voluptatem.
+                          required:
+                            - option
+                            - commitment
+                            - source
+                            - summary
+                            - kind
+                        - type: object
+                          properties:
+                            commitment:
+                                type: string
+                                description: Exact promise the person authorized.
+                                example: lb
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - changed_commitment
+                            option:
+                                type: string
+                                description: Label of the option the person chose.
+                                example: "4"
+                                minLength: 1
+                            source:
+                                $ref: '#/components/schemas/ChangeRevision'
+                            summary:
+                                type: string
+                                description: Name of the change where this Decision belongs.
+                                example: Numquam velit blanditiis consectetur.
+                          description: This draft removed the accepted commitment from the Decision's options. The person must choose again.
+                          example:
+                            commitment: lb
+                            option: "4"
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Numquam velit blanditiis consectetur.
+                          required:
+                            - option
+                            - commitment
+                            - source
+                            - summary
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - decide_in_predecessor
+                            source:
+                                $ref: '#/components/schemas/ChangeRevision'
+                            summary:
+                                type: string
+                                description: Name of the change where this Decision belongs.
+                                example: Quod quidem.
+                          description: The person needs to settle the Decision in this earlier change.
+                          example:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Quod quidem.
+                          required:
+                            - source
+                            - summary
+                            - kind
+            description: Whether this Decision has an answer here or inherits work or authorization from an earlier change.
+            example:
+                standing:
+                    kind: open
+            required:
+                - standing
+        DecisionChoiceResolveRemoval:
+            type: object
+            properties:
+                action:
+                    type: string
+                    description: Remove the Decision, or ask the Architect to restore the accepted commitment.
+                    example: keep
+                    enum:
+                        - remove
+                        - keep
+            description: The person's response to a proposed removal of their previously accepted choice.
+            example:
+                action: keep
+            required:
+                - action
         DecisionChoiceSelectedOption:
             type: string
             description: Exact label of the option on this proposal.
             example: "\U00012F9B"
             pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+        DecisionRemoval:
+            type: object
+            properties:
+                assessment:
+                    $ref: '#/components/schemas/DecisionAssessment'
+                decision_key:
+                    type: string
+                    description: Stable key of the missing Decision.
+                    example: wm
+                    minLength: 1
+                previous:
+                    $ref: '#/components/schemas/RecordedCommitment'
+                prompt:
+                    type: string
+                    description: Question the person previously answered.
+                    example: Modi dolorum sequi sit laboriosam.
+            description: A Decision is absent from the evaluated draft but still has an authorized commitment. The person can accept removal or ask the Architect to restore the choice.
+            example:
+                assessment:
+                    standing:
+                        kind: open
+                decision_key: wm
+                previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
+                prompt: Modi dolorum sequi sit laboriosam.
+            required:
+                - decision_key
+                - prompt
+                - previous
+                - assessment
         DecisionSubmission:
             type: object
             properties:
                 answer:
                     type: object
-                    description: Select an option by its label or give the Architect an answer in the person's own words.
+                    description: Select an option, answer in the person's own words, or respond to a proposed removal.
                     example:
                         type: selected_option
                         value: "\U000DA5A1"
@@ -59212,6 +59726,17 @@ components:
                                     - custom_answer
                             value:
                                 $ref: '#/components/schemas/DecisionChoiceSelectedOption'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - resolve_removal
+                            value:
+                                $ref: '#/components/schemas/DecisionChoiceResolveRemoval'
                           required:
                             - type
                             - value
@@ -59262,6 +59787,8 @@ components:
                     description: Decision whose answer will change.
                     example: szs
                     minLength: 1
+                previous:
+                    $ref: '#/components/schemas/RecordedCommitment'
                 seen_revision:
                     type: string
                     description: Exact proposal that defined the question and choices when the person answered.
@@ -59269,17 +59796,26 @@ components:
                     pattern: ^[0-9a-f]{64}$
                 selection:
                     type: string
-                    description: Whether the person selected an option or entered words.
-                    example: custom_answer
+                    description: Whether the person selected an option, entered words, removed a Decision, or asked to restore it.
+                    example: keep_decision
                     enum:
                         - selected_option
                         - custom_answer
+                        - remove_decision
+                        - keep_decision
             description: The Decision and option label or custom words the person asked the Architect to use.
             example:
                 answer: "\U000D860F"
                 decision_key: szs
+                previous:
+                    commitment: u
+                    option: a
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Corrupti fugit aut eos ea consectetur.
                 seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                selection: custom_answer
+                selection: keep_decision
             required:
                 - decision_key
                 - answer
@@ -59403,16 +59939,37 @@ components:
                                 example:
                                     - answer: "\U000D860F"
                                       decision_key: szs
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                       seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                      selection: custom_answer
+                                      selection: keep_decision
                                     - answer: "\U000D860F"
                                       decision_key: szs
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                       seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                      selection: custom_answer
+                                      selection: keep_decision
                                     - answer: "\U000D860F"
                                       decision_key: szs
+                                      previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                       seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                      selection: custom_answer
+                                      selection: keep_decision
                                 minItems: 1
                             kind:
                                 type: string
@@ -59423,16 +59980,37 @@ components:
                             choices:
                                 - answer: "\U000D860F"
                                   decision_key: szs
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
                                   seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                  selection: custom_answer
+                                  selection: keep_decision
                                 - answer: "\U000D860F"
                                   decision_key: szs
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
                                   seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                  selection: custom_answer
+                                  selection: keep_decision
                                 - answer: "\U000D860F"
                                   decision_key: szs
+                                  previous:
+                                    commitment: u
+                                    option: a
+                                    source:
+                                        change_id: q
+                                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                    summary: Corrupti fugit aut eos ea consectetur.
                                   seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                  selection: custom_answer
+                                  selection: keep_decision
                           required:
                             - choices
                             - kind
@@ -59697,8 +60275,15 @@ components:
                 reply:
                     answer: "\U000D860F"
                     decision_key: szs
+                    previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
                     seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                    selection: custom_answer
+                    selection: keep_decision
                 source: undo
                 status:
                     state: applying
@@ -59822,8 +60407,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -59840,8 +60432,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -59858,8 +60457,15 @@ components:
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
+                            previous:
+                                commitment: u
+                                option: a
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Corrupti fugit aut eos ea consectetur.
                             seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                            selection: custom_answer
+                            selection: keep_decision
                           source: undo
                           status:
                             state: applying
@@ -59886,8 +60492,15 @@ components:
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
+                        previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                        selection: custom_answer
+                        selection: keep_decision
                       source: undo
                       status:
                         state: applying
@@ -59904,8 +60517,15 @@ components:
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
+                        previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                        selection: custom_answer
+                        selection: keep_decision
                       source: undo
                       status:
                         state: applying
@@ -59922,8 +60542,15 @@ components:
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
+                        previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
                         seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                        selection: custom_answer
+                        selection: keep_decision
                       source: undo
                       status:
                         state: applying
@@ -60143,6 +60770,25 @@ components:
                 - path
                 - folder
                 - problem
+        DraftDecision:
+            type: object
+            properties:
+                assessment:
+                    $ref: '#/components/schemas/DecisionAssessment'
+                key:
+                    type: string
+                    description: Key of the Decision in the evaluated draft.
+                    example: "2"
+                    minLength: 1
+            description: How a Decision from the evaluated draft relates to choices already saved in Highbay.
+            example:
+                assessment:
+                    standing:
+                        kind: open
+                key: "2"
+            required:
+                - key
+                - assessment
         DraftOverridePayload:
             type: object
             properties:
@@ -66936,6 +67582,38 @@ components:
             required:
                 - request_revision
                 - reason
+        RecordedCommitment:
+            type: object
+            properties:
+                commitment:
+                    type: string
+                    description: Exact promise the person authorized.
+                    example: u
+                    minLength: 1
+                option:
+                    type: string
+                    description: Label of the option the person chose.
+                    example: a
+                    minLength: 1
+                source:
+                    $ref: '#/components/schemas/ChangeRevision'
+                summary:
+                    type: string
+                    description: Name of the change where this Decision belongs.
+                    example: Corrupti fugit aut eos ea consectetur.
+            description: A saved Decision choice, with the design revision that records its authorization.
+            example:
+                commitment: u
+                option: a
+                source:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                summary: Corrupti fugit aut eos ea consectetur.
+            required:
+                - option
+                - commitment
+                - source
+                - summary
         RepairApprovalAvailable:
             type: object
             description: Highbay can apply this candidate to the original local branch if the owner approves it now.
@@ -67932,6 +68610,8 @@ components:
                     type: string
                     description: The Architect's recommendation and tradeoff in one or two plain sentences.
                     example: Quis doloremque et voluptatem quo porro.
+                assessment:
+                    $ref: '#/components/schemas/DecisionAssessment'
                 flow_key:
                     type: string
                     description: Owning Flow key.
@@ -68072,6 +68752,9 @@ components:
             example:
                 addresses_finding_id: Aut labore iure velit quia.
                 architect_view: Quis doloremque et voluptatem quo porro.
+                assessment:
+                    standing:
+                        kind: open
                 flow_key: p8n
                 key: g
                 options:
@@ -68194,6 +68877,7 @@ components:
                 - flow_key
                 - prompt
                 - options
+                - assessment
         RevisionOption:
             type: object
             properties:
@@ -70395,6 +71079,54 @@ components:
         StoryRefresh:
             type: object
             properties:
+                decision_removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DecisionRemoval'
+                    description: Previously accepted choices whose removal still needs a response.
+                    example:
+                        - assessment:
+                            standing:
+                                kind: open
+                          decision_key: wm
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          prompt: Modi dolorum sequi sit laboriosam.
+                        - assessment:
+                            standing:
+                                kind: open
+                          decision_key: wm
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          prompt: Modi dolorum sequi sit laboriosam.
+                decisions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DraftDecision'
+                    description: Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.
+                    example:
+                        - assessment:
+                            standing:
+                                kind: open
+                          key: "2"
+                        - assessment:
+                            standing:
+                                kind: open
+                          key: "2"
+                        - assessment:
+                            standing:
+                                kind: open
+                          key: "2"
                 diagnostic:
                     type: string
                     description: Safe failure or timeout diagnostic when state is failed; omitted otherwise.
@@ -70431,7 +71163,7 @@ components:
                         - failed
                 message:
                     type: string
-                    description: Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
+                    description: Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.
                     example: Et suscipit soluta repellat.
                 op_id:
                     type: string
@@ -71882,6 +72614,44 @@ components:
                           name: Voluptatem ut sed.
             description: 'Current Story refresh operation of the project''s owner for the guide''s draft: the user, the guide and the builder all act for the owner, so they read the same one. state is none when no refresh has run yet in this server process for the guide''s draft; running while evaluation is in progress; succeeded with the evaluated stories, optional eval_outcome, and structured diagnostics; or failed with a safe diagnostic.'
             example:
+                decision_removals:
+                    - assessment:
+                        standing:
+                            kind: open
+                      decision_key: wm
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      prompt: Modi dolorum sequi sit laboriosam.
+                    - assessment:
+                        standing:
+                            kind: open
+                      decision_key: wm
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      prompt: Modi dolorum sequi sit laboriosam.
+                decisions:
+                    - assessment:
+                        standing:
+                            kind: open
+                      key: "2"
+                    - assessment:
+                        standing:
+                            kind: open
+                      key: "2"
+                    - assessment:
+                        standing:
+                            kind: open
+                      key: "2"
                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                 diagnostics:
                     - code: option_mismatch
@@ -73331,6 +74101,8 @@ components:
                 - state
                 - stories
                 - diagnostics
+                - decisions
+                - decision_removals
                 - message
                 - draft_folder
         StoryStep:
@@ -79379,6 +80151,48 @@ components:
                           status: superseded
                           superseded_by: Voluptatem eos voluptas dignissimos harum at.
                           verified_at_revision: Est dolores magni illo dolores vitae.
+                decision_removals:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DecisionRemoval'
+                    description: Previously accepted choices whose removal still needs a response.
+                    example:
+                        - assessment:
+                            standing:
+                                kind: open
+                          decision_key: wm
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          prompt: Modi dolorum sequi sit laboriosam.
+                        - assessment:
+                            standing:
+                                kind: open
+                          decision_key: wm
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          prompt: Modi dolorum sequi sit laboriosam.
+                        - assessment:
+                            standing:
+                                kind: open
+                          decision_key: wm
+                          previous:
+                            commitment: u
+                            option: a
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Corrupti fugit aut eos ea consectetur.
+                          prompt: Modi dolorum sequi sit laboriosam.
                 decisions:
                     type: array
                     items:
@@ -79387,6 +80201,9 @@ components:
                     example:
                         - addresses_finding_id: Aut labore iure velit quia.
                           architect_view: Quis doloremque et voluptatem quo porro.
+                          assessment:
+                            standing:
+                                kind: open
                           flow_key: p8n
                           key: g
                           options:
@@ -79506,6 +80323,9 @@ components:
                           step_key: Exercitationem est.
                         - addresses_finding_id: Aut labore iure velit quia.
                           architect_view: Quis doloremque et voluptatem quo porro.
+                          assessment:
+                            standing:
+                                kind: open
                           flow_key: p8n
                           key: g
                           options:
@@ -82573,9 +83393,49 @@ components:
                       status: superseded
                       superseded_by: Voluptatem eos voluptas dignissimos harum at.
                       verified_at_revision: Est dolores magni illo dolores vitae.
+                decision_removals:
+                    - assessment:
+                        standing:
+                            kind: open
+                      decision_key: wm
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      prompt: Modi dolorum sequi sit laboriosam.
+                    - assessment:
+                        standing:
+                            kind: open
+                      decision_key: wm
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      prompt: Modi dolorum sequi sit laboriosam.
+                    - assessment:
+                        standing:
+                            kind: open
+                      decision_key: wm
+                      previous:
+                        commitment: u
+                        option: a
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Corrupti fugit aut eos ea consectetur.
+                      prompt: Modi dolorum sequi sit laboriosam.
                 decisions:
                     - addresses_finding_id: Aut labore iure velit quia.
                       architect_view: Quis doloremque et voluptatem quo porro.
+                      assessment:
+                        standing:
+                            kind: open
                       flow_key: p8n
                       key: g
                       options:
@@ -82695,6 +83555,9 @@ components:
                       step_key: Exercitationem est.
                     - addresses_finding_id: Aut labore iure velit quia.
                       architect_view: Quis doloremque et voluptatem quo porro.
+                      assessment:
+                        standing:
+                            kind: open
                       flow_key: p8n
                       key: g
                       options:
@@ -85592,6 +86455,7 @@ components:
                 - flows
                 - proposal_flow_keys
                 - decisions
+                - decision_removals
                 - decision_answers
                 - skeptic_status
                 - skeptic_findings
