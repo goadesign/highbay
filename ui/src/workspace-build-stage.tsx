@@ -246,6 +246,7 @@ export function WorkspaceBuildStage({
       busy={buildBusy}
       verdict={buildVerdict}
       notice={buildError ?? subjectError ?? undefined}
+      onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign
           flows={agreedFlows}

@@ -3,6 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import type { Failure } from "./transport";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
@@ -610,17 +611,25 @@ export async function readOpenBuild(
       found.result.started_at === testReport.started_at && found.result.report === testReport.test_writer.report &&
       check.state === "needs_changes" && found.result.checked_at === check.checked_at) {
       findings = found.result;
+    } else if (found.ok) {
+      findingsError = "The test report changed while opening its findings.";
     } else {
-      findingsError = found.ok ? "The test report changed while opening its findings." : found.message;
+      const name = found.body?.name;
+      findingsError = name === "not_found" || name === "conflict"
+        ? "These test findings are no longer available."
+        : found.message;
     }
   }
+  const subjectError = read === null || read.ok ? null
+    : read.body?.name === "not_found" ? "Highbay could not find the request for this build."
+    : read.message;
   return {
     aborted: false,
     buildDetails: saved,
     buildDesign: nextDesign,
     testFindings: findings,
     testFindingsError: findingsError,
-    subjectError: read === null || read.ok ? null : read.message,
+    subjectError,
   };
 }
 
@@ -632,14 +641,25 @@ export async function readBookmarkedVerdict(
 ): Promise<{ ok: true; read: VerdictRead } | { ok: false; aborted: boolean; error?: string }> {
   const origin = await request("review_verification", { run_id: current.runID }, signal);
   if (signal.aborted || (!origin.ok && origin.kind === "session")) return { ok: false, aborted: true };
-  if (!origin.ok) return { ok: false, aborted: false, error: origin.message };
+  if (!origin.ok) return { ok: false, aborted: false, error: verificationReadError(origin) };
   const run = origin.result;
   if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id)) {
     return { ok: false, aborted: false, error: "This result belongs to a different request." };
   }
   const history = await request("list_target_verifications", { target_id: run.target_id }, signal);
   if (signal.aborted || (!history.ok && history.kind === "session")) return { ok: false, aborted: true };
-  if (!history.ok) return { ok: false, aborted: false, error: history.message };
+  if (!history.ok) {
+    let error = history.message;
+    switch (history.body?.name) {
+      case "not_found":
+        error = "Highbay could not find the build for this verification result.";
+        break;
+      case "unavailable":
+        error = "Highbay could not read this build's verification history.";
+        break;
+    }
+    return { ok: false, aborted: false, error };
+  }
   let evidenceResult = run;
   const selectedRun = current.tab === "evidence" && current.evidenceRunID !== undefined
     ? current.evidenceRunID
@@ -651,13 +671,21 @@ export async function readBookmarkedVerdict(
     }
     const evidence = await request("review_verification", { run_id: selectedRun }, signal);
     if (signal.aborted || (!evidence.ok && evidence.kind === "session")) return { ok: false, aborted: true };
-    if (!evidence.ok) return { ok: false, aborted: false, error: evidence.message };
+    if (!evidence.ok) return { ok: false, aborted: false, error: verificationReadError(evidence) };
     if (evidence.result.run_id !== member.run_id || evidence.result.target_id !== member.target_id) {
       return { ok: false, aborted: false, error: "The selected check changed while it was opening." };
     }
     evidenceResult = evidence.result;
   }
   return { ok: true, read: { runKey: verdictRunKey(current), result: run, evidenceResult, history: history.result } };
+}
+
+// verificationReadError explains a missing result from either verification
+// read while retaining the details of other failures.
+function verificationReadError(failure: Failure): string {
+  return failure.body?.name === "not_found"
+    ? "Highbay could not find this verification result."
+    : failure.message;
 }
 
 // readSelectedChange loads the submitted brief, Change Card, and evaluated
@@ -700,7 +728,10 @@ export async function readSelectedChange(
       : briefRead.message;
     return { kind: "ok", subjectError };
   }
-  if (proposal !== null && !proposal.ok) return { kind: "ok", subjectError: proposal.message };
+  const missingDesign = "Highbay could not find a saved design for this request.";
+  if (proposal !== null && !proposal.ok) {
+    return { kind: "ok", subjectError: proposal.body?.name === "not_found" ? missingDesign : proposal.message };
+  }
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
   const card = proposal.result;
@@ -743,7 +774,17 @@ export async function readSelectedChange(
     };
   }
   if (resolved === undefined) {
-    return { kind: "ok", subjectError: !snapshot.ok ? snapshot.message : "The design changed while you were opening it." };
+    if (snapshot.ok) return { kind: "ok", subjectError: "The design changed while you were opening it." };
+    let subjectError = snapshot.message;
+    switch (snapshot.body?.name) {
+      case "not_found":
+        subjectError = missingDesign;
+        break;
+      case "conflict":
+        subjectError = "This link points to a design version that Highbay could not find.";
+        break;
+    }
+    return { kind: "ok", subjectError };
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;
