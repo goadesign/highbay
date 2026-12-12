@@ -125,8 +125,13 @@ jobs:
         run: |
           exec </dev/null
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update
-            sudo apt-get install -y redis-server
+            # Redis comes from Ubuntu's archive. Scope both commands to that source.
+            ubuntu_archive=(
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+              -o Dir::Etc::sourceparts=-
+            )
+            sudo -n apt-get "${ubuntu_archive[@]}" update
+            sudo -n apt-get "${ubuntu_archive[@]}" install -y redis-server
           else
             brew list --versions redis || brew install redis
           fi
