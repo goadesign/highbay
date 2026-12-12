@@ -2874,11 +2874,8 @@ type (
 		DecisionKey *string `json:"decision_key"`
 		// The person's exact answer.
 		Answer *string `json:"answer"`
-		// Whether the person selected an option, entered words, removed a Decision, or
-		// asked to restore it.
+		// Whether the person selected an option or entered words.
 		Selection *string `json:"selection"`
-		// The exact accepted choice for a removal or restoration request.
-		Previous *RecordedCommitmentTransport `json:"previous,omitempty"`
 		// Exact proposal that defined the question and choices when the person
 		// answered.
 		SeenRevision *string `json:"seen_revision"`
@@ -2967,6 +2964,18 @@ type (
 		Path *string `json:"path"`
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown *string `json:"markdown"`
+	}
+	// DesignUpdateEditResolveRemovalTransport is the internal JSON transport type for DesignUpdateEditResolveRemovalTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditResolveRemovalTransport struct {
+		// Decision the person wants to keep or remove.
+		DecisionKey *string `json:"decision_key"`
+		// Whether the person allows removal or wants the earlier commitment restored.
+		Action *string `json:"action"`
+		// Exact earlier choice the person wants to remove or restore.
+		Previous *RecordedCommitmentTransport `json:"previous"`
 	}
 	// DesignUpdateEditRestoreTransport is the internal JSON transport type for DesignUpdateEditRestoreTransport.
 	// It lives in the toolset-local http package and is used only for JSON

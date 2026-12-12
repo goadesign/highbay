@@ -12513,6 +12513,15 @@ func marshalHighbayDesignUpdateToDesignUpdateResponseBody(v *highbay.DesignUpdat
 			u := res.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			res.Input = u
+		case "resolve_removal":
+			actual, _ := v.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := res.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			res.Input = u
 		case "restore":
 			actual, _ := v.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -12657,25 +12666,6 @@ func marshalHighbayDesignAnswerToDesignAnswerResponseBody(v *highbay.DesignAnswe
 		Selection:    v.Selection,
 		SeenRevision: v.SeenRevision,
 	}
-	if v.Previous != nil {
-		res.Previous = marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(v.Previous)
-	}
-
-	return res
-}
-
-// marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody builds a
-// value of type *RecordedCommitmentResponseBody from a value of type
-// *highbay.RecordedCommitment.
-func marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(v *highbay.RecordedCommitment) *RecordedCommitmentResponseBody {
-	res := &RecordedCommitmentResponseBody{
-		Option:     v.Option,
-		Commitment: v.Commitment,
-		Summary:    v.Summary,
-	}
-	if v.Source != nil {
-		res.Source = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.Source)
-	}
 
 	return res
 }
@@ -12708,6 +12698,37 @@ func marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(v 
 		}
 	} else {
 		res.Choices = []*DesignAnswerResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody
+// builds a value of type *DesignUpdateEditResolveRemovalResponseBody from a
+// value of type *highbay.DesignUpdateEditBranchResolveRemoval.
+func marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(v *highbay.DesignUpdateEditBranchResolveRemoval) *DesignUpdateEditResolveRemovalResponseBody {
+	res := &DesignUpdateEditResolveRemovalResponseBody{
+		DecisionKey: v.DecisionKey,
+		Action:      v.Action,
+	}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(v.Previous)
+	}
+
+	return res
+}
+
+// marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody builds a
+// value of type *RecordedCommitmentResponseBody from a value of type
+// *highbay.RecordedCommitment.
+func marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(v *highbay.RecordedCommitment) *RecordedCommitmentResponseBody {
+	res := &RecordedCommitmentResponseBody{
+		Option:     v.Option,
+		Commitment: v.Commitment,
+		Summary:    v.Summary,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.Source)
 	}
 
 	return res
@@ -13604,6 +13625,15 @@ func marshalHighbayDecisionAssessmentToDecisionAssessmentResponseBody(v *highbay
 			}
 			u := res.Standing
 			u.SetRecordedHere((*RecordedDecisionResponseBody)(obj))
+			res.Standing = u
+		case "recorded_in_proposal":
+			actual, _ := v.Standing.AsRecordedInProposal()
+			var obj *RecordedCommitmentResponseBody
+			if actual != nil {
+				obj = marshalHighbayRecordedCommitmentToRecordedCommitmentResponseBody(actual)
+			}
+			u := res.Standing
+			u.SetRecordedInProposal((*RecordedCommitmentResponseBody)(obj))
 			res.Standing = u
 		case "settled_in_predecessor":
 			actual, _ := v.Standing.AsSettledInPredecessor()

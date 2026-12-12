@@ -41,6 +41,14 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 				continue
 			}
 		}
+		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
+			choice := studioAppliedChoice{}
+			saved := findRecordedDecisionAnswer(revision.decisionAnswers, removal.DecisionKey)
+			if removal.Action == "keep" && saved != nil && saved.Status != decisionStatusSuperseded {
+				choice.commitment = removal.Previous.Commitment
+			}
+			choices[removal.DecisionKey] = choice
+		}
 		for answer := range answersForUpdate(update) {
 			choice := studioAppliedChoice{}
 			saved := findRecordedDecisionAnswer(revision.decisionAnswers, answer.DecisionKey)
@@ -49,9 +57,6 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 				if saved.Answer == answer.Answer && saved.Commitment != nil {
 					choice.commitment = *saved.Commitment
 				}
-			}
-			if answer.Selection == "keep_decision" && saved != nil && saved.Status != decisionStatusSuperseded {
-				choice.commitment = answer.Previous.Commitment
 			}
 			choices[answer.DecisionKey] = choice
 		}

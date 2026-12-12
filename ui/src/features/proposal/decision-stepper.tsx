@@ -1,9 +1,10 @@
 // The current design question and a separate preview of each option’s effects.
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
+import { decisionRemovalLabel } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSource, DecisionSubmission, ChangeCard,
+  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSubmission, ChangeCard, RecordedCommitment,
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
@@ -80,7 +81,7 @@ export function EarlierDecision({ decisionKey, standing, implemented, onNavigate
 
 // RecordedChoiceLink opens the saved design that supplies the earlier answer.
 function RecordedChoiceLink({ choice, onNavigate }: {
-  choice: DecisionSource;
+  choice: RecordedCommitment;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   return <>“<WorkspaceLink variant="accent" address={{
@@ -173,9 +174,9 @@ export function DecisionStepper({
           <p className="ui-question-current"><strong>{previous.option}</strong> · {previous.commitment}</p>
           <div className="workspace-actions">
             <Button variant="primary" disabled={disabled}
-              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>Keep my choice</Button>
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>{decisionRemovalLabel.keep}</Button>
             <Button variant="secondary" disabled={disabled}
-              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>Let this change drop it</Button>
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>{decisionRemovalLabel.remove}</Button>
           </div>
           {onBack === undefined && onSkip === undefined && reviewLater === undefined ? null : (
             <div className="workspace-actions">

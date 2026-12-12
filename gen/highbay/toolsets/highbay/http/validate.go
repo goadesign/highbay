@@ -4330,6 +4330,13 @@ func ValidateDecisionAssessmentTransport(body *DecisionAssessmentTransport) (err
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Standing.Kind()) {
+			case "recorded_in_proposal":
+				actual, _ := body.Standing.AsRecordedInProposal()
+				if actual != nil {
+					if err2 := ValidateRecordedCommitmentTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "settled_in_predecessor":
 				actual, _ := body.Standing.AsSettledInPredecessor()
 				if actual != nil {
@@ -4429,13 +4436,8 @@ func ValidateDesignAnswerTransport(body *DesignAnswerTransport) (err error) {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *body.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if body.Selection != nil {
-		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer" || *body.Selection == "remove_decision" || *body.Selection == "keep_decision") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
-		}
-	}
-	if body.Previous != nil {
-		if err2 := ValidateRecordedCommitmentTransport(body.Previous); err2 != nil {
-			err = goa.MergeErrors(err, err2)
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
 		}
 	}
 	if body.SeenRevision != nil {
@@ -4586,6 +4588,35 @@ func ValidateDesignUpdateEditDocumentEditTransport(body *DesignUpdateEditDocumen
 	return
 }
 
+// ValidateDesignUpdateEditResolveRemovalTransport runs the validations defined on DesignUpdateEditResolveRemovalTransport.
+func ValidateDesignUpdateEditResolveRemovalTransport(body *DesignUpdateEditResolveRemovalTransport) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "remove" || *body.Action == "keep") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"remove", "keep"}))
+		}
+	}
+	if body.Previous != nil {
+		if err2 := ValidateRecordedCommitmentTransport(body.Previous); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateDesignUpdateEditRestoreTransport runs the validations defined on DesignUpdateEditRestoreTransport.
 func ValidateDesignUpdateEditRestoreTransport(body *DesignUpdateEditRestoreTransport) (err error) {
 	if body.TargetRevision == nil {
@@ -4724,6 +4755,13 @@ func ValidateDesignUpdateTransport(body *DesignUpdateTransport) (err error) {
 				actual, _ := body.Input.AsAnswer()
 				if actual != nil {
 					if err2 := ValidateDesignUpdateEditAnswerTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := ValidateDesignUpdateEditResolveRemovalTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}

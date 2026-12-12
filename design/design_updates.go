@@ -83,10 +83,9 @@ var DesignAnswer = Type("DesignAnswer", func() {
 	Description("The Decision and option label or custom words the person asked the Architect to use.")
 	Attribute("decision_key", String, "Decision whose answer will change.", func() { MinLength(1) })
 	Attribute("answer", String, "The person's exact answer.", func() { Pattern(nonBlank) })
-	Attribute("selection", String, "Whether the person selected an option, entered words, removed a Decision, or asked to restore it.", func() {
-		Enum("selected_option", "custom_answer", "remove_decision", "keep_decision")
+	Attribute("selection", String, "Whether the person selected an option or entered words.", func() {
+		Enum("selected_option", "custom_answer")
 	})
-	Attribute("previous", RecordedCommitment, "The exact accepted choice for a removal or restoration request.")
 	Attribute("seen_revision", String, "Exact proposal that defined the question and choices when the person answered.", func() {
 		Pattern("^[0-9a-f]{64}$")
 	})
@@ -112,6 +111,15 @@ var designUpdateEdits = []struct {
 			MinLength(1)
 		})
 		Required("choices")
+	}},
+	{"resolve_removal", func() {
+		Description("The person's response to a proposal that drops an accepted Decision.")
+		Attribute("decision_key", String, "Decision the person wants to keep or remove.", func() { MinLength(1) })
+		Attribute("action", String, "Whether the person allows removal or wants the earlier commitment restored.", func() {
+			Enum("remove", "keep")
+		})
+		Attribute("previous", RecordedCommitment, "Exact earlier choice the person wants to remove or restore.")
+		Required("decision_key", "action", "previous")
 	}},
 	{"restore", func() {
 		Description("An earlier design the person wants to restore as a new proposal.")

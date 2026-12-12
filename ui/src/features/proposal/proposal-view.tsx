@@ -178,6 +178,7 @@ export function ProposalView({
   for (const update of designUpdates) {
     if (update.status.state !== "pending" && update.status.state !== "applying") continue;
     for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
+    if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
   }
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);

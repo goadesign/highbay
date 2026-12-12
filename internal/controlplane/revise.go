@@ -393,25 +393,21 @@ func (c *ControlPlane) saveRevision(
 	}
 	next.card.RequestRevision = rev
 	var appliedAnswers map[string]bool
-	var restoredAnswers []*genhighbay.DecisionAnswerState
+	var restoredAnswer *genhighbay.DecisionAnswerState
 	if applying != nil {
 		appliedAnswers = make(map[string]bool)
-		for accepted := range answersForUpdate(*applying) {
-			switch accepted.Selection {
-			case "remove_decision":
-				continue
-			case "keep_decision":
-				// The checked update restored this exact commitment. Record
-				// it on the result even if restoring the design reused an
-				// earlier revision digest.
-				decision := findDecision(next.systemEval.Decisions, accepted.DecisionKey)
-				option := optionWithCommitment(decision, accepted.Previous.Commitment)
-				restoredAnswers = append(restoredAnswers, &genhighbay.DecisionAnswerState{
-					DecisionKey: decision.Key, Answer: option.Label, Commitment: option.Commitment,
-					SeenRevision: accepted.SeenRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
-				})
-				continue
+		if response, removal := applying.Item.Input.AsResolveRemoval(); removal && response.Action == "keep" {
+			// The checked update restored this exact commitment. Record it
+			// on the result even when the design reuses an earlier digest.
+			decision := findDecision(next.systemEval.Decisions, response.DecisionKey)
+			option := optionWithCommitment(decision, response.Previous.Commitment)
+			base, _ := applying.Item.Base.From.AsRevision()
+			restoredAnswer = &genhighbay.DecisionAnswerState{
+				DecisionKey: decision.Key, Answer: option.Label, Commitment: option.Commitment,
+				SeenRevision: base.RequestRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
 			}
+		}
+		for accepted := range answersForUpdate(*applying) {
 			answer, check, err := current.designAnswerState(accepted)
 			if err != nil {
 				return storedChangeCard{}, err
@@ -448,8 +444,8 @@ func (c *ControlPlane) saveRevision(
 		}
 	}
 	applyRevisionStudioTransitions(priorRev, &next, refreshed, appliedAnswers, optionDiagnostics)
-	for _, answer := range restoredAnswers {
-		setRevisionDecision(&next, answer, nil)
+	if restoredAnswer != nil {
+		setRevisionDecision(&next, restoredAnswer, nil)
 	}
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{

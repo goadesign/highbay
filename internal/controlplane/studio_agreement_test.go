@@ -698,7 +698,7 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 			}},
 		},
 	}
-	assessment := (decisionBasis{}).assess(draft.systemEval, nil)
+	assessment := (decisionBasis{}).assess("", draft.systemEval, nil)
 	_, err := validateStudioAgreementGate(draft, assessment, nil, nil, "", "", false)
 	assert.ErrorContains(t, err, message)
 

@@ -2424,11 +2424,8 @@ type (
 		DecisionKey string
 		// The person's exact answer.
 		Answer string
-		// Whether the person selected an option, entered words, removed a Decision, or
-		// asked to restore it.
+		// Whether the person selected an option or entered words.
 		Selection string
-		// The exact accepted choice for a removal or restoration request.
-		Previous *RecordedCommitment
 		// Exact proposal that defined the question and choices when the person
 		// answered.
 		SeenRevision string
@@ -2502,6 +2499,15 @@ type (
 		Path string
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
+	}
+	// DesignUpdateEditResolveRemoval is a nested type used by the generated JSON contract.
+	DesignUpdateEditResolveRemoval = struct {
+		// Decision the person wants to keep or remove.
+		DecisionKey string
+		// Whether the person allows removal or wants the earlier commitment restored.
+		Action string
+		// Exact earlier choice the person wants to remove or restore.
+		Previous *RecordedCommitment
 	}
 	// DesignUpdateEditRestore is a nested type used by the generated JSON contract.
 	DesignUpdateEditRestore = struct {

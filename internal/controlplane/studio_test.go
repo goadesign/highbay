@@ -7,8 +7,10 @@ package controlplane
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
+	"os"
 	"slices"
 	"testing"
 
@@ -146,8 +148,9 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	restoredOp := seedDraft("44444444444444444444444444444444", original)
 	refresh, err = cp.GetStoryRefresh(guide)
 	require.NoError(t, err)
-	_, ok = standing(refresh).AsRecordedHere()
-	assert.True(t, ok)
+	recorded, ok := standing(refresh).AsRecordedInProposal()
+	require.True(t, ok)
+	assert.Equal(t, implemented.ChangeID, recorded.Source.ChangeID)
 	restored := revise(implemented, restoredOp, "Clarify the audit presentation", nil)
 	kept := readDecisionSnapshot(t, cp, user, restored.ChangeID, restored.RequestRevision)
 	assert.Equal(t, confirmed, findAnswerByKey(kept.DecisionAnswers, decisionKey))
@@ -205,13 +208,42 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 		}
 		queueAndTake := func(card *genhighbay.ChangeCard, action string) string {
 			t.Helper()
+			var edited string
+			if action == "keep" {
+				edited = respond(card, "remove")
+				corrected, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, UpdateID: edited,
+					Answer: &genhighbay.DecisionSubmission{
+						DecisionKey: decisionKey,
+						Answer: genhighbay.NewDecisionChoiceResolveRemoval(&genhighbay.DecisionChoiceBranchResolveRemoval{
+							Action: "keep",
+						}),
+					},
+				})
+				require.NoError(t, err)
+				assert.Equal(t, edited, corrected.UpdateID)
+			}
 			update := respond(card, action)
+			if edited != "" {
+				assert.Equal(t, edited, update)
+			}
 			assert.Equal(t, update, respond(card, action), "repeating the response reuses the saved update")
 			assigned, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
 			require.NoError(t, err)
 			work, ok := assigned.Work.AsApplying()
 			require.True(t, ok)
 			assert.Equal(t, update, work.UpdateID)
+			acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
+			require.NoError(t, err)
+			var saved struct {
+				Input genhighbay.DesignUpdateEdit
+			}
+			require.NoError(t, json.Unmarshal(acceptedInput, &saved))
+			response, ok := saved.Input.AsResolveRemoval()
+			require.True(t, ok)
+			assert.Equal(t, action, response.Action)
+			assert.Equal(t, widened, response.Previous.Commitment)
+			assert.NotContains(t, string(acceptedInput), "seen_revision")
 			return update
 		}
 		refuse := func(card *genhighbay.ChangeCard, update, op, message string) {

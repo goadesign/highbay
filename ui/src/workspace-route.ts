@@ -19,6 +19,8 @@ export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
 export type AgentsTab = "channel" | "terminals" | "models";
 export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 
+export const decisionRemovalLabel = { keep: "Keep my choice", remove: "Let this change drop it" };
+
 export type DesignNoteContext =
   | { kind: "correction" }
   | { kind: "walk"; location: string; flowKey: string }

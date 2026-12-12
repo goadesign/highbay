@@ -2933,6 +2933,7 @@ type DecisionStanding struct {
 	kind                 DecisionStandingKind
 	open                 *OpenDecision
 	recordedHere         *RecordedDecision
+	recordedInProposal   *RecordedCommitment
 	settledInPredecessor *RecordedCommitment
 	changedCommitment    *RecordedCommitment
 	decideInPredecessor  *DecisionSource
@@ -2946,6 +2947,8 @@ const (
 	DecisionStandingKindOpen DecisionStandingKind = "open"
 	// DecisionStandingKindRecordedHere identifies the recorded_here branch.
 	DecisionStandingKindRecordedHere DecisionStandingKind = "recorded_here"
+	// DecisionStandingKindRecordedInProposal identifies the recorded_in_proposal branch.
+	DecisionStandingKindRecordedInProposal DecisionStandingKind = "recorded_in_proposal"
 	// DecisionStandingKindSettledInPredecessor identifies the settled_in_predecessor branch.
 	DecisionStandingKindSettledInPredecessor DecisionStandingKind = "settled_in_predecessor"
 	// DecisionStandingKindChangedCommitment identifies the changed_commitment branch.
@@ -3004,6 +3007,30 @@ func (u *DecisionStanding) SetRecordedHere(v *RecordedDecision) {
 	*u = DecisionStanding{
 		kind:         DecisionStandingKindRecordedHere,
 		recordedHere: v,
+	}
+}
+
+// NewDecisionStandingRecordedInProposal constructs DecisionStanding with the recorded_in_proposal branch set.
+func NewDecisionStandingRecordedInProposal(v *RecordedCommitment) DecisionStanding {
+	return DecisionStanding{
+		kind:               DecisionStandingKindRecordedInProposal,
+		recordedInProposal: v,
+	}
+}
+
+// AsRecordedInProposal returns the value when the recorded_in_proposal branch is selected.
+func (u DecisionStanding) AsRecordedInProposal() (_ *RecordedCommitment, ok bool) {
+	if u.kind != DecisionStandingKindRecordedInProposal {
+		return
+	}
+	return u.recordedInProposal, true
+}
+
+// SetRecordedInProposal selects the recorded_in_proposal branch and stores v.
+func (u *DecisionStanding) SetRecordedInProposal(v *RecordedCommitment) {
+	*u = DecisionStanding{
+		kind:               DecisionStandingKindRecordedInProposal,
+		recordedInProposal: v,
 	}
 }
 
@@ -3093,6 +3120,7 @@ func (u DecisionStanding) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DecisionStandingKindOpen),
 			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindRecordedInProposal),
 			string(DecisionStandingKindSettledInPredecessor),
 			string(DecisionStandingKindChangedCommitment),
 			string(DecisionStandingKindDecideInPredecessor),
@@ -3107,6 +3135,11 @@ func (u DecisionStanding) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DecisionStanding")
 		}
 		return u.recordedHere, nil
+	case DecisionStandingKindRecordedInProposal:
+		if u.recordedInProposal == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStanding")
+		}
+		return u.recordedInProposal, nil
 	case DecisionStandingKindSettledInPredecessor:
 		if u.settledInPredecessor == nil {
 			return nil, goa.MissingFieldError("value", "DecisionStanding")
@@ -3126,6 +3159,7 @@ func (u DecisionStanding) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DecisionStandingKindOpen),
 			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindRecordedInProposal),
 			string(DecisionStandingKindSettledInPredecessor),
 			string(DecisionStandingKindChangedCommitment),
 			string(DecisionStandingKindDecideInPredecessor),
@@ -3200,6 +3234,12 @@ func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRecordedHere(v)
+	case string(DecisionStandingKindRecordedInProposal):
+		var v *RecordedCommitment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordedInProposal(v)
 	case string(DecisionStandingKindSettledInPredecessor):
 		var v *RecordedCommitment
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -3225,6 +3265,7 @@ func (u *DecisionStanding) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DecisionStandingKindOpen),
 			string(DecisionStandingKindRecordedHere),
+			string(DecisionStandingKindRecordedInProposal),
 			string(DecisionStandingKindSettledInPredecessor),
 			string(DecisionStandingKindChangedCommitment),
 			string(DecisionStandingKindDecideInPredecessor),
@@ -3417,11 +3458,12 @@ func (u *DesignTextSource) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEdit holds exactly one of its branch values.
 type DesignUpdateEdit struct {
-	kind         DesignUpdateEditKind
-	documentEdit *DesignUpdateEditBranchDocumentEdit
-	answer       *DesignUpdateEditBranchAnswer
-	restore      *DesignUpdateEditBranchRestore
-	undo         *DesignUpdateEditBranchUndo
+	kind           DesignUpdateEditKind
+	documentEdit   *DesignUpdateEditBranchDocumentEdit
+	answer         *DesignUpdateEditBranchAnswer
+	resolveRemoval *DesignUpdateEditBranchResolveRemoval
+	restore        *DesignUpdateEditBranchRestore
+	undo           *DesignUpdateEditBranchUndo
 }
 
 // DesignUpdateEditKind records which DesignUpdateEdit branch is selected.
@@ -3432,6 +3474,8 @@ const (
 	DesignUpdateEditKindDocumentEdit DesignUpdateEditKind = "document_edit"
 	// DesignUpdateEditKindAnswer identifies the answer branch.
 	DesignUpdateEditKindAnswer DesignUpdateEditKind = "answer"
+	// DesignUpdateEditKindResolveRemoval identifies the resolve_removal branch.
+	DesignUpdateEditKindResolveRemoval DesignUpdateEditKind = "resolve_removal"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
 	// DesignUpdateEditKindUndo identifies the undo branch.
@@ -3488,6 +3532,30 @@ func (u *DesignUpdateEdit) SetAnswer(v *DesignUpdateEditBranchAnswer) {
 	*u = DesignUpdateEdit{
 		kind:   DesignUpdateEditKindAnswer,
 		answer: v,
+	}
+}
+
+// NewDesignUpdateEditResolveRemoval constructs DesignUpdateEdit with the resolve_removal branch set.
+func NewDesignUpdateEditResolveRemoval(v *DesignUpdateEditBranchResolveRemoval) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:           DesignUpdateEditKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
+// AsResolveRemoval returns the value when the resolve_removal branch is selected.
+func (u DesignUpdateEdit) AsResolveRemoval() (_ *DesignUpdateEditBranchResolveRemoval, ok bool) {
+	if u.kind != DesignUpdateEditKindResolveRemoval {
+		return
+	}
+	return u.resolveRemoval, true
+}
+
+// SetResolveRemoval selects the resolve_removal branch and stores v.
+func (u *DesignUpdateEdit) SetResolveRemoval(v *DesignUpdateEditBranchResolveRemoval) {
+	*u = DesignUpdateEdit{
+		kind:           DesignUpdateEditKindResolveRemoval,
+		resolveRemoval: v,
 	}
 }
 
@@ -3553,6 +3621,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -3566,6 +3635,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.answer, nil
+	case DesignUpdateEditKindResolveRemoval:
+		if u.resolveRemoval == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.resolveRemoval, nil
 	case DesignUpdateEditKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -3580,6 +3654,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -3653,6 +3728,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAnswer(v)
+	case string(DesignUpdateEditKindResolveRemoval):
+		var v *DesignUpdateEditBranchResolveRemoval
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveRemoval(v)
 	case string(DesignUpdateEditKindRestore):
 		var v *DesignUpdateEditBranchRestore
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -3672,6 +3753,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
+			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})

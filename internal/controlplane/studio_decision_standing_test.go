@@ -56,6 +56,13 @@ func TestViewsPageKeepsAnAgreedPredecessorChoice(t *testing.T) {
 		Ref: changeRevision{ChangeID: first.ChangeID, RequestRevision: first.RequestRevision}, InDraft: true,
 	}}
 	cp.storyRefreshMu.Unlock()
+	refresh, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	require.Len(t, refresh.Decisions, 1)
+	source, ok := refresh.Decisions[0].Assessment.Standing.AsRecordedInProposal()
+	require.True(t, ok)
+	assert.Equal(t, first.ChangeID, source.Source.ChangeID)
+	assert.Equal(t, first.RequestRevision, source.Source.RequestRevision)
 	secondAnalysis := studioCP1Analysis()
 	secondAnalysis.Summary = "Show service readiness"
 	second, err := proposeWithBriefFixture(t, cp, guide, "Show service readiness", &genhighbay.ProposeChangePayload{

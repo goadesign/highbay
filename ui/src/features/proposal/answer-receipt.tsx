@@ -6,7 +6,7 @@ import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
-import { proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
+import { decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -39,17 +39,15 @@ export function savedReceiptChoices(
     const answer = answers.find((item) => item.decision_key === receipt.decisionKey);
     if (answer !== undefined) add(answer.decision_key, answer.answer, answer.seen_revision);
   } else if (update !== undefined) {
-    for (const choice of savedUpdateAnswers(update)) {
-      if (choice.selection === "keep_decision" || choice.selection === "remove_decision") {
-        choices.set(choice.decision_key, {
-          key: choice.decision_key, seenRevision: choice.seen_revision, updateID: update.update_id, removal: true,
-          question: snapshot?.decision_removals.find((item) => item.decision_key === choice.decision_key)?.prompt,
-          answer: choice.selection === "keep_decision" ? "Keep my choice" : "Let this change drop it",
-        });
-      } else {
-        add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
-      }
+    const { input, base } = update;
+    if (input.kind === "resolve_removal" && base.from.kind === "revision") {
+      choices.set(input.decision_key, {
+        key: input.decision_key, seenRevision: base.from.request_revision, updateID: update.update_id, removal: true,
+        question: snapshot?.decision_removals.find((item) => item.decision_key === input.decision_key)?.prompt,
+        answer: decisionRemovalLabel[input.action],
+      });
     }
+    for (const choice of savedUpdateAnswers(update)) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
   }
   const openedRevision = update?.base.from.kind === "revision"
     ? update.base.from.request_revision : update?.reply?.seen_revision ?? snapshot?.request_revision;

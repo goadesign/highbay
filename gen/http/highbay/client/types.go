@@ -11950,27 +11950,11 @@ type DesignAnswerResponseBody struct {
 	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
 	// The person's exact answer.
 	Answer *string `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
-	// Whether the person selected an option, entered words, removed a Decision, or
-	// asked to restore it.
+	// Whether the person selected an option or entered words.
 	Selection *string `form:"selection,omitempty" json:"selection,omitempty" xml:"selection,omitempty"`
-	// The exact accepted choice for a removal or restoration request.
-	Previous *RecordedCommitmentResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision *string `form:"seen_revision,omitempty" json:"seen_revision,omitempty" xml:"seen_revision,omitempty"`
-}
-
-// RecordedCommitmentResponseBody is used to define fields on response body
-// types.
-type RecordedCommitmentResponseBody struct {
-	// Label of the option the person chose.
-	Option *string `form:"option,omitempty" json:"option,omitempty" xml:"option,omitempty"`
-	// Exact promise the person authorized.
-	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
-	// Saved change and revision that recorded the choice.
-	Source *ChangeRevisionResponseBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
-	// Name of the change where this Decision belongs.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
 // DesignUpdateEditDocumentEditResponseBody is used to define fields on
@@ -11987,6 +11971,30 @@ type DesignUpdateEditDocumentEditResponseBody struct {
 type DesignUpdateEditAnswerResponseBody struct {
 	// Accepted choices in order, each for a distinct Decision.
 	Choices []*DesignAnswerResponseBody `form:"choices,omitempty" json:"choices,omitempty" xml:"choices,omitempty"`
+}
+
+// DesignUpdateEditResolveRemovalResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditResolveRemovalResponseBody struct {
+	// Decision the person wants to keep or remove.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Whether the person allows removal or wants the earlier commitment restored.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+	// Exact earlier choice the person wants to remove or restore.
+	Previous *RecordedCommitmentResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
+}
+
+// RecordedCommitmentResponseBody is used to define fields on response body
+// types.
+type RecordedCommitmentResponseBody struct {
+	// Label of the option the person chose.
+	Option *string `form:"option,omitempty" json:"option,omitempty" xml:"option,omitempty"`
+	// Exact promise the person authorized.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Name of the change where this Decision belongs.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
 // DesignUpdateEditRestoreResponseBody is used to define fields on response
@@ -18477,6 +18485,7 @@ type DecisionStandingResponseBody struct {
 	kind                 DecisionStandingResponseBodyKind
 	open                 *OpenDecisionResponseBody
 	recordedHere         *RecordedDecisionResponseBody
+	recordedInProposal   *RecordedCommitmentResponseBody
 	settledInPredecessor *RecordedCommitmentResponseBody
 	changedCommitment    *RecordedCommitmentResponseBody
 	decideInPredecessor  *DecisionSourceResponseBody
@@ -18490,6 +18499,8 @@ const (
 	DecisionStandingResponseBodyKindOpen DecisionStandingResponseBodyKind = "open"
 	// DecisionStandingResponseBodyKindRecordedHere identifies the recorded_here branch.
 	DecisionStandingResponseBodyKindRecordedHere DecisionStandingResponseBodyKind = "recorded_here"
+	// DecisionStandingResponseBodyKindRecordedInProposal identifies the recorded_in_proposal branch.
+	DecisionStandingResponseBodyKindRecordedInProposal DecisionStandingResponseBodyKind = "recorded_in_proposal"
 	// DecisionStandingResponseBodyKindSettledInPredecessor identifies the settled_in_predecessor branch.
 	DecisionStandingResponseBodyKindSettledInPredecessor DecisionStandingResponseBodyKind = "settled_in_predecessor"
 	// DecisionStandingResponseBodyKindChangedCommitment identifies the changed_commitment branch.
@@ -18548,6 +18559,30 @@ func (u *DecisionStandingResponseBody) SetRecordedHere(v *RecordedDecisionRespon
 	*u = DecisionStandingResponseBody{
 		kind:         DecisionStandingResponseBodyKindRecordedHere,
 		recordedHere: v,
+	}
+}
+
+// NewDecisionStandingResponseBodyRecordedInProposal constructs DecisionStandingResponseBody with the recorded_in_proposal branch set.
+func NewDecisionStandingResponseBodyRecordedInProposal(v *RecordedCommitmentResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:               DecisionStandingResponseBodyKindRecordedInProposal,
+		recordedInProposal: v,
+	}
+}
+
+// AsRecordedInProposal returns the value when the recorded_in_proposal branch is selected.
+func (u DecisionStandingResponseBody) AsRecordedInProposal() (_ *RecordedCommitmentResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindRecordedInProposal {
+		return
+	}
+	return u.recordedInProposal, true
+}
+
+// SetRecordedInProposal selects the recorded_in_proposal branch and stores v.
+func (u *DecisionStandingResponseBody) SetRecordedInProposal(v *RecordedCommitmentResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:               DecisionStandingResponseBodyKindRecordedInProposal,
+		recordedInProposal: v,
 	}
 }
 
@@ -18637,6 +18672,7 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -18651,6 +18687,11 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
 		}
 		return u.recordedHere, nil
+	case DecisionStandingResponseBodyKindRecordedInProposal:
+		if u.recordedInProposal == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.recordedInProposal, nil
 	case DecisionStandingResponseBodyKindSettledInPredecessor:
 		if u.settledInPredecessor == nil {
 			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
@@ -18670,6 +18711,7 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -18744,6 +18786,12 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRecordedHere(v)
+	case string(DecisionStandingResponseBodyKindRecordedInProposal):
+		var v *RecordedCommitmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordedInProposal(v)
 	case string(DecisionStandingResponseBodyKindSettledInPredecessor):
 		var v *RecordedCommitmentResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -18769,6 +18817,7 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -19143,11 +19192,12 @@ func (u *DesignTextSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEditResponseBody holds exactly one of its branch values.
 type DesignUpdateEditResponseBody struct {
-	kind         DesignUpdateEditResponseBodyKind
-	documentEdit *DesignUpdateEditDocumentEditResponseBody
-	answer       *DesignUpdateEditAnswerResponseBody
-	restore      *DesignUpdateEditRestoreResponseBody
-	undo         *DesignUpdateEditUndoResponseBody
+	kind           DesignUpdateEditResponseBodyKind
+	documentEdit   *DesignUpdateEditDocumentEditResponseBody
+	answer         *DesignUpdateEditAnswerResponseBody
+	resolveRemoval *DesignUpdateEditResolveRemovalResponseBody
+	restore        *DesignUpdateEditRestoreResponseBody
+	undo           *DesignUpdateEditUndoResponseBody
 }
 
 // DesignUpdateEditResponseBodyKind records which DesignUpdateEditResponseBody branch is selected.
@@ -19158,6 +19208,8 @@ const (
 	DesignUpdateEditResponseBodyKindDocumentEdit DesignUpdateEditResponseBodyKind = "document_edit"
 	// DesignUpdateEditResponseBodyKindAnswer identifies the answer branch.
 	DesignUpdateEditResponseBodyKindAnswer DesignUpdateEditResponseBodyKind = "answer"
+	// DesignUpdateEditResponseBodyKindResolveRemoval identifies the resolve_removal branch.
+	DesignUpdateEditResponseBodyKindResolveRemoval DesignUpdateEditResponseBodyKind = "resolve_removal"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
@@ -19214,6 +19266,30 @@ func (u *DesignUpdateEditResponseBody) SetAnswer(v *DesignUpdateEditAnswerRespon
 	*u = DesignUpdateEditResponseBody{
 		kind:   DesignUpdateEditResponseBodyKindAnswer,
 		answer: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyResolveRemoval constructs DesignUpdateEditResponseBody with the resolve_removal branch set.
+func NewDesignUpdateEditResponseBodyResolveRemoval(v *DesignUpdateEditResolveRemovalResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
+// AsResolveRemoval returns the value when the resolve_removal branch is selected.
+func (u DesignUpdateEditResponseBody) AsResolveRemoval() (_ *DesignUpdateEditResolveRemovalResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindResolveRemoval {
+		return
+	}
+	return u.resolveRemoval, true
+}
+
+// SetResolveRemoval selects the resolve_removal branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetResolveRemoval(v *DesignUpdateEditResolveRemovalResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindResolveRemoval,
+		resolveRemoval: v,
 	}
 }
 
@@ -19279,6 +19355,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19292,6 +19369,11 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.answer, nil
+	case DesignUpdateEditResponseBodyKindResolveRemoval:
+		if u.resolveRemoval == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.resolveRemoval, nil
 	case DesignUpdateEditResponseBodyKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -19306,6 +19388,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19379,6 +19462,12 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAnswer(v)
+	case string(DesignUpdateEditResponseBodyKindResolveRemoval):
+		var v *DesignUpdateEditResolveRemovalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveRemoval(v)
 	case string(DesignUpdateEditResponseBodyKindRestore):
 		var v *DesignUpdateEditRestoreResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -19398,6 +19487,7 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -35788,6 +35878,15 @@ func NewChangeDesignAnswerDesignUpdateOK(body *ChangeDesignAnswerResponseBody) *
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
 		var obj *highbay.DesignUpdateEditBranchRestore
@@ -36338,6 +36437,15 @@ func NewSubmitDesignUpdateDesignUpdateAccepted(body *SubmitDesignUpdateResponseB
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
 		var obj *highbay.DesignUpdateEditBranchRestore
@@ -36579,6 +36687,15 @@ func NewCancelDesignUpdateDesignUpdateOK(body *CancelDesignUpdateResponseBody) *
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
 		var obj *highbay.DesignUpdateEditBranchRestore
@@ -36748,6 +36865,15 @@ func NewResolveDesignUpdateDesignUpdateOK(body *ResolveDesignUpdateResponseBody)
 		}
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
+		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
 		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
@@ -36919,6 +37045,15 @@ func NewUndoDesignUpdateDesignUpdateAccepted(body *UndoDesignUpdateResponseBody)
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
 		var obj *highbay.DesignUpdateEditBranchRestore
@@ -37088,6 +37223,15 @@ func NewRestoreDesignRevisionDesignUpdateAccepted(body *RestoreDesignRevisionRes
 		}
 		u := v.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
+		v.Input = u
+	case "resolve_removal":
+		actual, _ := body.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := v.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
 		v.Input = u
 	case "restore":
 		actual, _ := body.Input.AsRestore()
@@ -42412,6 +42556,13 @@ func ValidateChangeDesignAnswerResponseBody(body *ChangeDesignAnswerResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "restore":
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
@@ -42659,6 +42810,13 @@ func ValidateSubmitDesignUpdateResponseBody(body *SubmitDesignUpdateResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "restore":
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
@@ -42780,6 +42938,13 @@ func ValidateCancelDesignUpdateResponseBody(body *CancelDesignUpdateResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "restore":
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
@@ -42881,6 +43046,13 @@ func ValidateResolveDesignUpdateResponseBody(body *ResolveDesignUpdateResponseBo
 				actual, _ := body.Input.AsAnswer()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditAnswerResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -42988,6 +43160,13 @@ func ValidateUndoDesignUpdateResponseBody(body *UndoDesignUpdateResponseBody) (e
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "restore":
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
@@ -43089,6 +43268,13 @@ func ValidateRestoreDesignRevisionResponseBody(body *RestoreDesignRevisionRespon
 				actual, _ := body.Input.AsAnswer()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditAnswerResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -55119,6 +55305,13 @@ func ValidateDesignUpdateResponseBody(body *DesignUpdateResponseBody) (err error
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, "body.input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "restore":
 				actual, _ := body.Input.AsRestore()
 				if actual != nil {
@@ -55220,6 +55413,13 @@ func validateDesignUpdateResponseBody(body *DesignUpdateResponseBody, path strin
 				actual, _ := body.Input.AsAnswer()
 				if actual != nil {
 					if err2 := validateDesignUpdateEditAnswerResponseBody(actual, path+".input.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_removal":
+				actual, _ := body.Input.AsResolveRemoval()
+				if actual != nil {
+					if err2 := validateDesignUpdateEditResolveRemovalResponseBody(actual, path+".input.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -55413,13 +55613,8 @@ func ValidateDesignAnswerResponseBody(body *DesignAnswerResponseBody) (err error
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *body.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if body.Selection != nil {
-		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer" || *body.Selection == "remove_decision" || *body.Selection == "keep_decision") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
-		}
-	}
-	if body.Previous != nil {
-		if err2 := validateRecordedCommitmentResponseBody(body.Previous, "body.previous"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
 		}
 	}
 	if body.SeenRevision != nil {
@@ -55452,17 +55647,136 @@ func validateDesignAnswerResponseBody(body *DesignAnswerResponseBody, path strin
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".answer", *body.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if body.Selection != nil {
-		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer" || *body.Selection == "remove_decision" || *body.Selection == "keep_decision") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".selection", *body.Selection, []any{"selected_option", "custom_answer", "remove_decision", "keep_decision"}))
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if body.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".seen_revision", *body.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateDesignUpdateEditDocumentEditResponseBody runs the validations
+// defined on DesignUpdateEditDocument_edit
+func ValidateDesignUpdateEditDocumentEditResponseBody(body *DesignUpdateEditDocumentEditResponseBody) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
+	}
+	return
+}
+
+// validateDesignUpdateEditDocumentEditResponseBody checks
+// DesignUpdateEditDocument_edit and reports errors using the path supplied by
+// its caller
+func validateDesignUpdateEditDocumentEditResponseBody(body *DesignUpdateEditDocumentEditResponseBody, path string) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
+	}
+	if body.Markdown == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", path))
+	}
+	return
+}
+
+// ValidateDesignUpdateEditAnswerResponseBody runs the validations defined on
+// DesignUpdateEditAnswer
+func ValidateDesignUpdateEditAnswerResponseBody(body *DesignUpdateEditAnswerResponseBody) (err error) {
+	if body.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
+	}
+	if len(body.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", body.Choices, len(body.Choices), 1, true))
+	}
+	for _, e := range body.Choices {
+		if e != nil {
+			if err2 := validateDesignAnswerResponseBody(e, "body.choices[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateDesignUpdateEditAnswerResponseBody checks DesignUpdateEditAnswer and
+// reports errors using the path supplied by its caller
+func validateDesignUpdateEditAnswerResponseBody(body *DesignUpdateEditAnswerResponseBody, path string) (err error) {
+	if body.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", path))
+	}
+	if len(body.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".choices", body.Choices, len(body.Choices), 1, true))
+	}
+	for _, e := range body.Choices {
+		if e != nil {
+			if err2 := validateDesignAnswerResponseBody(e, path+".choices[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateDesignUpdateEditResolveRemovalResponseBody runs the validations
+// defined on DesignUpdateEditResolve_removal
+func ValidateDesignUpdateEditResolveRemovalResponseBody(body *DesignUpdateEditResolveRemovalResponseBody) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "remove" || *body.Action == "keep") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"remove", "keep"}))
+		}
+	}
+	if body.Previous != nil {
+		if err2 := validateRecordedCommitmentResponseBody(body.Previous, "body.previous"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateDesignUpdateEditResolveRemovalResponseBody checks
+// DesignUpdateEditResolve_removal and reports errors using the path supplied
+// by its caller
+func validateDesignUpdateEditResolveRemovalResponseBody(body *DesignUpdateEditResolveRemovalResponseBody, path string) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", path))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Previous == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("previous", path))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "remove" || *body.Action == "keep") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"remove", "keep"}))
 		}
 	}
 	if body.Previous != nil {
 		if err2 := validateRecordedCommitmentResponseBody(body.Previous, path+".previous"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
-	}
-	if body.SeenRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".seen_revision", *body.SeenRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }
@@ -55528,69 +55842,6 @@ func validateRecordedCommitmentResponseBody(body *RecordedCommitmentResponseBody
 	if body.Source != nil {
 		if err2 := validateChangeRevisionResponseBody(body.Source, path+".source"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateDesignUpdateEditDocumentEditResponseBody runs the validations
-// defined on DesignUpdateEditDocument_edit
-func ValidateDesignUpdateEditDocumentEditResponseBody(body *DesignUpdateEditDocumentEditResponseBody) (err error) {
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
-	}
-	if body.Markdown == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", "body"))
-	}
-	return
-}
-
-// validateDesignUpdateEditDocumentEditResponseBody checks
-// DesignUpdateEditDocument_edit and reports errors using the path supplied by
-// its caller
-func validateDesignUpdateEditDocumentEditResponseBody(body *DesignUpdateEditDocumentEditResponseBody, path string) (err error) {
-	if body.Path == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("path", path))
-	}
-	if body.Markdown == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("markdown", path))
-	}
-	return
-}
-
-// ValidateDesignUpdateEditAnswerResponseBody runs the validations defined on
-// DesignUpdateEditAnswer
-func ValidateDesignUpdateEditAnswerResponseBody(body *DesignUpdateEditAnswerResponseBody) (err error) {
-	if body.Choices == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
-	}
-	if len(body.Choices) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", body.Choices, len(body.Choices), 1, true))
-	}
-	for _, e := range body.Choices {
-		if e != nil {
-			if err2 := validateDesignAnswerResponseBody(e, "body.choices[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// validateDesignUpdateEditAnswerResponseBody checks DesignUpdateEditAnswer and
-// reports errors using the path supplied by its caller
-func validateDesignUpdateEditAnswerResponseBody(body *DesignUpdateEditAnswerResponseBody, path string) (err error) {
-	if body.Choices == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("choices", path))
-	}
-	if len(body.Choices) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".choices", body.Choices, len(body.Choices), 1, true))
-	}
-	for _, e := range body.Choices {
-		if e != nil {
-			if err2 := validateDesignAnswerResponseBody(e, path+".choices[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return
@@ -57526,6 +57777,13 @@ func ValidateDecisionAssessmentResponseBody(body *DecisionAssessmentResponseBody
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Standing.Kind()) {
+			case "recorded_in_proposal":
+				actual, _ := body.Standing.AsRecordedInProposal()
+				if actual != nil {
+					if err2 := validateRecordedCommitmentResponseBody(actual, "body.standing.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "settled_in_predecessor":
 				actual, _ := body.Standing.AsSettledInPredecessor()
 				if actual != nil {
@@ -57566,6 +57824,13 @@ func validateDecisionAssessmentResponseBody(body *DecisionAssessmentResponseBody
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Standing.Kind()) {
+			case "recorded_in_proposal":
+				actual, _ := body.Standing.AsRecordedInProposal()
+				if actual != nil {
+					if err2 := validateRecordedCommitmentResponseBody(actual, path+".standing.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "settled_in_predecessor":
 				actual, _ := body.Standing.AsSettledInPredecessor()
 				if actual != nil {
@@ -59530,8 +59795,8 @@ func ValidateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpda
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "restore" || *body.Kind == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"document_edit", "answer", "restore", "undo"}))
+		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "restore" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"document_edit", "answer", "resolve_removal", "restore", "undo"}))
 		}
 	}
 	if body.Phase != nil {
@@ -59572,8 +59837,8 @@ func validateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpda
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "restore" || *body.Kind == "undo") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"document_edit", "answer", "restore", "undo"}))
+		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "resolve_removal" || *body.Kind == "restore" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"document_edit", "answer", "resolve_removal", "restore", "undo"}))
 		}
 	}
 	if body.Phase != nil {

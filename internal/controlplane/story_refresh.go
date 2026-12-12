@@ -745,7 +745,7 @@ func (c *ControlPlane) readStoryRefreshResult(
 	if err != nil {
 		return nil, err
 	}
-	assessment := basis.assess(evaluation, nil)
+	assessment := basis.assess("", evaluation, nil)
 	for _, decision := range evaluation.Decisions {
 		result.Decisions = append(result.Decisions, &genhighbay.DraftDecision{
 			Key:        decision.Key,

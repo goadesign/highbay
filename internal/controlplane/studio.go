@@ -119,7 +119,7 @@ func (c *ControlPlane) AnswerDecisions(
 
 // preparedDecisionSubmission binds validated words to the proposal they answer.
 type preparedDecisionSubmission struct {
-	choice       *genhighbay.DesignAnswer
+	edit         genhighbay.DesignUpdateEdit
 	item         *genhighbay.DecisionAnswerState
 	pendingCheck *pendingDecisionOptionCheck
 }
@@ -164,16 +164,29 @@ func (c *ControlPlane) saveDecisionChoices(
 	receipts := make([]*genhighbay.DecisionAnswerReceipt, 0, len(prepared))
 	anyQueued := false
 	anyImmediate := false
-	for _, entry := range prepared {
-		key := entry.choice.DecisionKey
+	for index, entry := range prepared {
+		key := submissions[index].DecisionKey
+		receipt := &genhighbay.DecisionAnswerReceipt{DecisionKey: key}
+		if removal, ok := entry.edit.AsResolveRemoval(); ok {
+			updateID, changed, err := c.acceptRemovalResponse(ctx, &record, requestRevision, removal)
+			if err != nil {
+				return nil, err
+			}
+			receipt.Destination = genhighbay.NewDecisionAnswerDestinationQueued(
+				&genhighbay.DecisionAnswerDestinationBranchQueued{UpdateID: updateID},
+			)
+			anyQueued = anyQueued || changed
+			receipts = append(receipts, receipt)
+			continue
+		}
+		answer, _ := entry.edit.AsAnswer()
 		recorded := findRecordedDecisionAnswer(latest.decisionAnswers, key)
-		unchanged := entry.item != nil && sameDecisionChoice(recorded, entry.item)
-		needsUpdate := !unchanged && (entry.item == nil || latest.card.Status == StatusConfirmed || entry.item.Status != decisionStatusConfirmed)
-		updateID, changed, err := c.acceptDecisionUpdate(ctx, &record, entry.choice, needsUpdate)
+		unchanged := sameDecisionChoice(recorded, entry.item)
+		needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || entry.item.Status != decisionStatusConfirmed)
+		updateID, changed, err := c.acceptDecisionUpdate(ctx, &record, answer.Choices[0], needsUpdate)
 		if err != nil {
 			return nil, err
 		}
-		receipt := &genhighbay.DecisionAnswerReceipt{DecisionKey: key}
 		switch {
 		case updateID != "":
 			receipt.Destination = genhighbay.NewDecisionAnswerDestinationQueued(
@@ -224,19 +237,12 @@ func prepareDecisionSubmission(
 			if prior.DecisionKey != submission.DecisionKey {
 				continue
 			}
-			var selection string
-			switch removal.Action {
-			case "keep":
-				selection = "keep_decision"
-			case "remove":
-				selection = "remove_decision"
-			default:
+			if removal.Action != "keep" && removal.Action != "remove" {
 				return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose keep or remove"))
 			}
-			return preparedDecisionSubmission{choice: &genhighbay.DesignAnswer{
-				DecisionKey: prior.DecisionKey, Answer: prior.Previous.Option,
-				Selection: selection, SeenRevision: revision.card.RequestRevision, Previous: prior.Previous,
-			}}, nil
+			return preparedDecisionSubmission{edit: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
+				DecisionKey: prior.DecisionKey, Action: removal.Action, Previous: prior.Previous,
+			})}, nil
 		}
 		return preparedDecisionSubmission{}, genhighbay.MakeNotFound(errors.New("the proposal has no removal to answer for this Decision"))
 	}
@@ -251,12 +257,12 @@ func prepareDecisionSubmission(
 		return preparedDecisionSubmission{}, err
 	}
 	return preparedDecisionSubmission{
-		choice: &genhighbay.DesignAnswer{
+		edit: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{Choices: []*genhighbay.DesignAnswer{{
 			DecisionKey:  submission.DecisionKey,
 			Answer:       item.Answer,
 			Selection:    string(submission.Answer.Kind()),
 			SeenRevision: revision.card.RequestRevision,
-		},
+		}}}),
 		item:         item,
 		pendingCheck: pendingCheck,
 	}, nil

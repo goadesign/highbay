@@ -212,6 +212,7 @@ var DecisionAssessment = Type("DecisionAssessment", func() {
 		Meta("oneof:type:field", "kind")
 		Attribute("open", OpenDecision)
 		Attribute("recorded_here", RecordedDecision)
+		Attribute("recorded_in_proposal", RecordedCommitment, "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.")
 		Attribute("settled_in_predecessor", RecordedCommitment, "An earlier agreed change authorized the exact commitment this draft offers.")
 		Attribute("changed_commitment", RecordedCommitment, "This draft removed the accepted commitment from the Decision's options. The person must choose again.")
 		Attribute("decide_in_predecessor", DecisionSource, "The person needs to settle the Decision in this earlier change.")

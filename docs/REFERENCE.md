@@ -2221,7 +2221,9 @@ succeeded_with_diagnostics` and the structured `diagnostics` (described under
 [design evaluation](#design-evaluation)), so the Architect sees them before it
 proposes or revises the change; `diagnostics` is empty when there are none.
 A succeeded evaluation also reports each Decision's `assessment` and any
-`decision_removals` against the saved revisions in that draft.
+`decision_removals` against the saved revisions in that draft. If the person
+answered on a proposal that still awaits Agreement, the refresh names that
+proposal and its saved revision.
 
 | Refusal | When |
 | --- | --- |

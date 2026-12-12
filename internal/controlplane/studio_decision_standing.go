@@ -64,7 +64,7 @@ func (c *ControlPlane) assessRevisionDecisions(
 	if err := record.readEarlierDecisionChoices(revision, basis); err != nil {
 		return revisionDecisionAssessment{}, err
 	}
-	return basis.assess(revision.systemEval, revision.decisionAnswers), nil
+	return basis.assess(revision.card.ChangeID, revision.systemEval, revision.decisionAnswers), nil
 }
 
 // readEarlierDecisionChoices includes answers recorded before this revision,
@@ -201,7 +201,7 @@ func (b decisionBasis) acceptChoices(prior storedRevision) {
 // assess compares the saved commitments with the evaluated options by their
 // exact wording. A label has no authority to preserve a changed promise.
 func (b decisionBasis) assess(
-	evaluation *designeval.SystemEvaluation, answers []*genhighbay.DecisionAnswerState,
+	changeID string, evaluation *designeval.SystemEvaluation, answers []*genhighbay.DecisionAnswerState,
 ) revisionDecisionAssessment {
 	assessment := revisionDecisionAssessment{
 		standing: make(map[string]genhighbay.DecisionStanding),
@@ -238,10 +238,13 @@ func (b decisionBasis) assess(
 				assessment.standing[key] = genhighbay.NewDecisionStandingChangedCommitment(previous.choice)
 				continue
 			}
-			if previous.agreed {
+			switch {
+			case previous.agreed:
 				assessment.standing[key] = genhighbay.NewDecisionStandingSettledInPredecessor(previous.choice)
-			} else {
+			case previous.choice.Source.ChangeID == changeID:
 				assessment.standing[key] = genhighbay.NewDecisionStandingRecordedHere(&genhighbay.RecordedDecision{})
+			default:
+				assessment.standing[key] = genhighbay.NewDecisionStandingRecordedInProposal(previous.choice)
 			}
 			assessment.answers[key] = previous.answer
 			assessment.inDraft[key] = option
@@ -282,11 +285,10 @@ func (record storedChangeCard) clearAcceptedRemovals(
 		if applied.RequestRevision != id && (appliedSeq == 0 || appliedSeq > seq) {
 			continue
 		}
-		for answer := range answersForUpdate(update) {
-			prior := choices[answer.DecisionKey].choice
-			if answer.Selection == "remove_decision" && prior != nil &&
-				*prior.Source == *answer.Previous.Source && prior.Commitment == answer.Previous.Commitment {
-				delete(choices, answer.DecisionKey)
+		if response, removal := update.Item.Input.AsResolveRemoval(); removal && response.Action == "remove" {
+			prior := choices[response.DecisionKey].choice
+			if prior != nil && *prior.Source == *response.Previous.Source && prior.Commitment == response.Previous.Commitment {
+				delete(choices, response.DecisionKey)
 			}
 		}
 	}

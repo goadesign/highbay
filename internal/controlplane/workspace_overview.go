@@ -260,6 +260,9 @@ func (c *ControlPlane) appendProposalRequests(
 		for answer := range answersForUpdate(update) {
 			handled[answer.DecisionKey] = true
 		}
+		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
+			handled[removal.DecisionKey] = true
+		}
 		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
 			if question, ok := waiting.Attention.AsOpenedQuestion(); ok {
 				handled[question.QuestionID] = true

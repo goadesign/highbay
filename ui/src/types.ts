@@ -360,7 +360,7 @@ export interface DecisionAnswerState {
 }
 
 export interface DecisionAssessment {
-  standing: ({ "kind": "open" } | { "kind": "recorded_here" } | { "commitment": string; "kind": "settled_in_predecessor"; "option": string; "source": ChangeRevision; "summary": string } | { "commitment": string; "kind": "changed_commitment"; "option": string; "source": ChangeRevision; "summary": string } | { "kind": "decide_in_predecessor"; "source": ChangeRevision; "summary": string });
+  standing: ({ "kind": "open" } | { "kind": "recorded_here" } | { "commitment": string; "kind": "recorded_in_proposal"; "option": string; "source": ChangeRevision; "summary": string } | { "commitment": string; "kind": "settled_in_predecessor"; "option": string; "source": ChangeRevision; "summary": string } | { "commitment": string; "kind": "changed_commitment"; "option": string; "source": ChangeRevision; "summary": string } | { "kind": "decide_in_predecessor"; "source": ChangeRevision; "summary": string });
 }
 
 export interface DecisionChoiceResolveRemoval {
@@ -387,9 +387,8 @@ export interface DeclineRevisionPayload {
 export interface DesignAnswer {
   answer: string;
   decision_key: string;
-  previous?: RecordedCommitment;
   seen_revision: string;
-  selection: "selected_option" | "custom_answer" | "remove_decision" | "keep_decision";
+  selection: "selected_option" | "custom_answer";
 }
 
 export interface DesignTextOrigin {
@@ -399,7 +398,7 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
@@ -1735,7 +1734,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "document_edit" | "answer" | "restore" | "undo";
+  kind: "document_edit" | "answer" | "resolve_removal" | "restore" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -4944,6 +4943,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "kind": {
                 "type": "string",
                 "enum": [
+                  "recorded_in_proposal"
+                ]
+              },
+              "option": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/ChangeRevision"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "option",
+              "commitment",
+              "source",
+              "summary",
+              "kind"
+            ],
+            "properties": {
+              "commitment": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
                   "settled_in_predecessor"
                 ]
               },
@@ -5164,9 +5194,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "decision_key": {
         "type": "string"
       },
-      "previous": {
-        "$ref": "#/$defs/RecordedCommitment"
-      },
       "seen_revision": {
         "type": "string"
       },
@@ -5174,9 +5201,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string",
         "enum": [
           "selected_option",
-          "custom_answer",
-          "remove_decision",
-          "keep_decision"
+          "custom_answer"
         ]
       }
     },
@@ -5296,6 +5321,37 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "answer"
                 ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "decision_key",
+              "action",
+              "previous",
+              "kind"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": [
+                  "remove",
+                  "keep"
+                ]
+              },
+              "decision_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "resolve_removal"
+                ]
+              },
+              "previous": {
+                "$ref": "#/$defs/RecordedCommitment"
               }
             },
             "additionalProperties": false
@@ -12900,6 +12956,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "document_edit",
           "answer",
+          "resolve_removal",
           "restore",
           "undo"
         ]

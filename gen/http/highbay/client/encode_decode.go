@@ -17157,6 +17157,15 @@ func unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate(v *DesignUpdateRespo
 		u := res.Input
 		u.SetAnswer((*highbay.DesignUpdateEditBranchAnswer)(obj))
 		res.Input = u
+	case "resolve_removal":
+		actual, _ := v.Input.AsResolveRemoval()
+		var obj *highbay.DesignUpdateEditBranchResolveRemoval
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(actual)
+		}
+		u := res.Input
+		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
 		var obj *highbay.DesignUpdateEditBranchRestore
@@ -17296,23 +17305,6 @@ func unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(v *DesignAnswerRespo
 		Selection:    *v.Selection,
 		SeenRevision: *v.SeenRevision,
 	}
-	if v.Previous != nil {
-		res.Previous = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v.Previous)
-	}
-
-	return res
-}
-
-// unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment builds a
-// value of type *highbay.RecordedCommitment from a value of type
-// *RecordedCommitmentResponseBody.
-func unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v *RecordedCommitmentResponseBody) *highbay.RecordedCommitment {
-	res := &highbay.RecordedCommitment{
-		Option:     *v.Option,
-		Commitment: *v.Commitment,
-		Summary:    *v.Summary,
-	}
-	res.Source = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v.Source)
 
 	return res
 }
@@ -17342,6 +17334,33 @@ func unmarshalDesignUpdateEditAnswerResponseBodyToHighbayDesignUpdateEditAnswer(
 		}
 		res.Choices[i] = unmarshalDesignAnswerResponseBodyToHighbayDesignAnswer(val)
 	}
+
+	return res
+}
+
+// unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval
+// builds a value of type *highbay.DesignUpdateEditBranchResolveRemoval from a
+// value of type *DesignUpdateEditResolveRemovalResponseBody.
+func unmarshalDesignUpdateEditResolveRemovalResponseBodyToHighbayDesignUpdateEditResolveRemoval(v *DesignUpdateEditResolveRemovalResponseBody) *highbay.DesignUpdateEditBranchResolveRemoval {
+	res := &highbay.DesignUpdateEditBranchResolveRemoval{
+		DecisionKey: *v.DecisionKey,
+		Action:      *v.Action,
+	}
+	res.Previous = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v.Previous)
+
+	return res
+}
+
+// unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment builds a
+// value of type *highbay.RecordedCommitment from a value of type
+// *RecordedCommitmentResponseBody.
+func unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v *RecordedCommitmentResponseBody) *highbay.RecordedCommitment {
+	res := &highbay.RecordedCommitment{
+		Option:     *v.Option,
+		Commitment: *v.Commitment,
+		Summary:    *v.Summary,
+	}
+	res.Source = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v.Source)
 
 	return res
 }
@@ -18303,6 +18322,15 @@ func unmarshalDecisionAssessmentResponseBodyToHighbayDecisionAssessment(v *Decis
 		}
 		u := res.Standing
 		u.SetRecordedHere((*highbay.RecordedDecision)(obj))
+		res.Standing = u
+	case "recorded_in_proposal":
+		actual, _ := v.Standing.AsRecordedInProposal()
+		var obj *highbay.RecordedCommitment
+		if actual != nil {
+			obj = unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(actual)
+		}
+		u := res.Standing
+		u.SetRecordedInProposal((*highbay.RecordedCommitment)(obj))
 		res.Standing = u
 	case "settled_in_predecessor":
 		actual, _ := v.Standing.AsSettledInPredecessor()

@@ -11950,27 +11950,11 @@ type DesignAnswerResponseBody struct {
 	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
 	// The person's exact answer.
 	Answer string `form:"answer" json:"answer" xml:"answer"`
-	// Whether the person selected an option, entered words, removed a Decision, or
-	// asked to restore it.
+	// Whether the person selected an option or entered words.
 	Selection string `form:"selection" json:"selection" xml:"selection"`
-	// The exact accepted choice for a removal or restoration request.
-	Previous *RecordedCommitmentResponseBody `form:"previous,omitempty" json:"previous,omitempty" xml:"previous,omitempty"`
 	// Exact proposal that defined the question and choices when the person
 	// answered.
 	SeenRevision string `form:"seen_revision" json:"seen_revision" xml:"seen_revision"`
-}
-
-// RecordedCommitmentResponseBody is used to define fields on response body
-// types.
-type RecordedCommitmentResponseBody struct {
-	// Label of the option the person chose.
-	Option string `form:"option" json:"option" xml:"option"`
-	// Exact promise the person authorized.
-	Commitment string `form:"commitment" json:"commitment" xml:"commitment"`
-	// Saved change and revision that recorded the choice.
-	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
-	// Name of the change where this Decision belongs.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
 // DesignUpdateEditDocumentEditResponseBody is used to define fields on
@@ -11987,6 +11971,30 @@ type DesignUpdateEditDocumentEditResponseBody struct {
 type DesignUpdateEditAnswerResponseBody struct {
 	// Accepted choices in order, each for a distinct Decision.
 	Choices []*DesignAnswerResponseBody `form:"choices" json:"choices" xml:"choices"`
+}
+
+// DesignUpdateEditResolveRemovalResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditResolveRemovalResponseBody struct {
+	// Decision the person wants to keep or remove.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Whether the person allows removal or wants the earlier commitment restored.
+	Action string `form:"action" json:"action" xml:"action"`
+	// Exact earlier choice the person wants to remove or restore.
+	Previous *RecordedCommitmentResponseBody `form:"previous" json:"previous" xml:"previous"`
+}
+
+// RecordedCommitmentResponseBody is used to define fields on response body
+// types.
+type RecordedCommitmentResponseBody struct {
+	// Label of the option the person chose.
+	Option string `form:"option" json:"option" xml:"option"`
+	// Exact promise the person authorized.
+	Commitment string `form:"commitment" json:"commitment" xml:"commitment"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
 // DesignUpdateEditRestoreResponseBody is used to define fields on response
@@ -18477,6 +18485,7 @@ type DecisionStandingResponseBody struct {
 	kind                 DecisionStandingResponseBodyKind
 	open                 *OpenDecisionResponseBody
 	recordedHere         *RecordedDecisionResponseBody
+	recordedInProposal   *RecordedCommitmentResponseBody
 	settledInPredecessor *RecordedCommitmentResponseBody
 	changedCommitment    *RecordedCommitmentResponseBody
 	decideInPredecessor  *DecisionSourceResponseBody
@@ -18490,6 +18499,8 @@ const (
 	DecisionStandingResponseBodyKindOpen DecisionStandingResponseBodyKind = "open"
 	// DecisionStandingResponseBodyKindRecordedHere identifies the recorded_here branch.
 	DecisionStandingResponseBodyKindRecordedHere DecisionStandingResponseBodyKind = "recorded_here"
+	// DecisionStandingResponseBodyKindRecordedInProposal identifies the recorded_in_proposal branch.
+	DecisionStandingResponseBodyKindRecordedInProposal DecisionStandingResponseBodyKind = "recorded_in_proposal"
 	// DecisionStandingResponseBodyKindSettledInPredecessor identifies the settled_in_predecessor branch.
 	DecisionStandingResponseBodyKindSettledInPredecessor DecisionStandingResponseBodyKind = "settled_in_predecessor"
 	// DecisionStandingResponseBodyKindChangedCommitment identifies the changed_commitment branch.
@@ -18548,6 +18559,30 @@ func (u *DecisionStandingResponseBody) SetRecordedHere(v *RecordedDecisionRespon
 	*u = DecisionStandingResponseBody{
 		kind:         DecisionStandingResponseBodyKindRecordedHere,
 		recordedHere: v,
+	}
+}
+
+// NewDecisionStandingResponseBodyRecordedInProposal constructs DecisionStandingResponseBody with the recorded_in_proposal branch set.
+func NewDecisionStandingResponseBodyRecordedInProposal(v *RecordedCommitmentResponseBody) DecisionStandingResponseBody {
+	return DecisionStandingResponseBody{
+		kind:               DecisionStandingResponseBodyKindRecordedInProposal,
+		recordedInProposal: v,
+	}
+}
+
+// AsRecordedInProposal returns the value when the recorded_in_proposal branch is selected.
+func (u DecisionStandingResponseBody) AsRecordedInProposal() (_ *RecordedCommitmentResponseBody, ok bool) {
+	if u.kind != DecisionStandingResponseBodyKindRecordedInProposal {
+		return
+	}
+	return u.recordedInProposal, true
+}
+
+// SetRecordedInProposal selects the recorded_in_proposal branch and stores v.
+func (u *DecisionStandingResponseBody) SetRecordedInProposal(v *RecordedCommitmentResponseBody) {
+	*u = DecisionStandingResponseBody{
+		kind:               DecisionStandingResponseBodyKindRecordedInProposal,
+		recordedInProposal: v,
 	}
 }
 
@@ -18637,6 +18672,7 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -18651,6 +18687,11 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
 		}
 		return u.recordedHere, nil
+	case DecisionStandingResponseBodyKindRecordedInProposal:
+		if u.recordedInProposal == nil {
+			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
+		}
+		return u.recordedInProposal, nil
 	case DecisionStandingResponseBodyKindSettledInPredecessor:
 		if u.settledInPredecessor == nil {
 			return nil, goa.MissingFieldError("value", "DecisionStandingResponseBody")
@@ -18670,6 +18711,7 @@ func (u DecisionStandingResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -18744,6 +18786,12 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetRecordedHere(v)
+	case string(DecisionStandingResponseBodyKindRecordedInProposal):
+		var v *RecordedCommitmentResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecordedInProposal(v)
 	case string(DecisionStandingResponseBodyKindSettledInPredecessor):
 		var v *RecordedCommitmentResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -18769,6 +18817,7 @@ func (u *DecisionStandingResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DecisionStandingResponseBodyKindOpen),
 			string(DecisionStandingResponseBodyKindRecordedHere),
+			string(DecisionStandingResponseBodyKindRecordedInProposal),
 			string(DecisionStandingResponseBodyKindSettledInPredecessor),
 			string(DecisionStandingResponseBodyKindChangedCommitment),
 			string(DecisionStandingResponseBodyKindDecideInPredecessor),
@@ -19143,11 +19192,12 @@ func (u *DesignTextSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEditResponseBody holds exactly one of its branch values.
 type DesignUpdateEditResponseBody struct {
-	kind         DesignUpdateEditResponseBodyKind
-	documentEdit *DesignUpdateEditDocumentEditResponseBody
-	answer       *DesignUpdateEditAnswerResponseBody
-	restore      *DesignUpdateEditRestoreResponseBody
-	undo         *DesignUpdateEditUndoResponseBody
+	kind           DesignUpdateEditResponseBodyKind
+	documentEdit   *DesignUpdateEditDocumentEditResponseBody
+	answer         *DesignUpdateEditAnswerResponseBody
+	resolveRemoval *DesignUpdateEditResolveRemovalResponseBody
+	restore        *DesignUpdateEditRestoreResponseBody
+	undo           *DesignUpdateEditUndoResponseBody
 }
 
 // DesignUpdateEditResponseBodyKind records which DesignUpdateEditResponseBody branch is selected.
@@ -19158,6 +19208,8 @@ const (
 	DesignUpdateEditResponseBodyKindDocumentEdit DesignUpdateEditResponseBodyKind = "document_edit"
 	// DesignUpdateEditResponseBodyKindAnswer identifies the answer branch.
 	DesignUpdateEditResponseBodyKindAnswer DesignUpdateEditResponseBodyKind = "answer"
+	// DesignUpdateEditResponseBodyKindResolveRemoval identifies the resolve_removal branch.
+	DesignUpdateEditResponseBodyKindResolveRemoval DesignUpdateEditResponseBodyKind = "resolve_removal"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
@@ -19214,6 +19266,30 @@ func (u *DesignUpdateEditResponseBody) SetAnswer(v *DesignUpdateEditAnswerRespon
 	*u = DesignUpdateEditResponseBody{
 		kind:   DesignUpdateEditResponseBodyKindAnswer,
 		answer: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyResolveRemoval constructs DesignUpdateEditResponseBody with the resolve_removal branch set.
+func NewDesignUpdateEditResponseBodyResolveRemoval(v *DesignUpdateEditResolveRemovalResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindResolveRemoval,
+		resolveRemoval: v,
+	}
+}
+
+// AsResolveRemoval returns the value when the resolve_removal branch is selected.
+func (u DesignUpdateEditResponseBody) AsResolveRemoval() (_ *DesignUpdateEditResolveRemovalResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindResolveRemoval {
+		return
+	}
+	return u.resolveRemoval, true
+}
+
+// SetResolveRemoval selects the resolve_removal branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetResolveRemoval(v *DesignUpdateEditResolveRemovalResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:           DesignUpdateEditResponseBodyKindResolveRemoval,
+		resolveRemoval: v,
 	}
 }
 
@@ -19279,6 +19355,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19292,6 +19369,11 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.answer, nil
+	case DesignUpdateEditResponseBodyKindResolveRemoval:
+		if u.resolveRemoval == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.resolveRemoval, nil
 	case DesignUpdateEditResponseBodyKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -19306,6 +19388,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19379,6 +19462,12 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAnswer(v)
+	case string(DesignUpdateEditResponseBodyKindResolveRemoval):
+		var v *DesignUpdateEditResolveRemovalResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveRemoval(v)
 	case string(DesignUpdateEditResponseBodyKindRestore):
 		var v *DesignUpdateEditRestoreResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -19398,6 +19487,7 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -29638,6 +29728,15 @@ func NewChangeDesignAnswerResponseBody(res *highbay.DesignUpdate) *ChangeDesignA
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -29836,6 +29935,15 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignU
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -29963,6 +30071,15 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignU
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -30077,6 +30194,15 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesig
 			}
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
@@ -30193,6 +30319,15 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdat
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -30307,6 +30442,15 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDes
 			}
 			u := body.Input
 			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_removal":
+			actual, _ := res.Input.AsResolveRemoval()
+			var obj *DesignUpdateEditResolveRemovalResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveRemovalToDesignUpdateEditResolveRemovalResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
