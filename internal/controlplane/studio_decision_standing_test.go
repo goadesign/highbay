@@ -105,12 +105,15 @@ func TestViewsPageKeepsAnAgreedPredecessorChoice(t *testing.T) {
 	view := startPageServer(t, reopened)
 	runPageScript(t, view, map[string]any{
 		"link": pageLink, "key": decision.Key, "change": second.ChangeID, "revision": second.RequestRevision,
-		"settled": "Settled in " + agreed.Summary + " · " + settled.Option,
+		"settled":       "Settled in " + agreed.Summary + " · " + settled.Option,
+		"currentOption": option.Label,
 	}, `
 const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, decision: input.key });
 const page = await openPage(origin, { search, link: input.link });
 await until(() => page.text(".ui-question-card").includes(input.settled), "the earlier answer was not visible");
 expect(!page.$(".ui-question-card .ui-question-pick"), "the settled request offered a duplicate answer");
+expect(page.text(".ui-question-card").includes(input.currentOption) && page.text(".ui-question-card").includes("In this draft"),
+  "the renamed inherited option did not show which choice this draft implements");
 page.close();
 `)
 

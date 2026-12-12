@@ -130,11 +130,22 @@ export function DecisionStepper({
   const decision = active.decision;
   const standing = decision?.assessment.standing;
   if (active.earlier !== undefined) {
+    const earlier = active.earlier;
+    const implemented = earlier.kind === "settled_in_predecessor"
+      ? decision?.options.find((option) => option.in_draft) : undefined;
     return (
       <section className="decision-stepper" aria-label="Design questions">
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
-          <EarlierDecisionLink decisionKey={active.key} standing={active.earlier} onNavigate={onNavigate} />
+          <div className="workspace-actions">
+            <EarlierDecisionLink decisionKey={active.key} standing={earlier} onNavigate={onNavigate} />
+            {earlier.kind === "settled_in_predecessor" && implemented !== undefined ? (
+              <>
+                {implemented.label === earlier.option ? null : <strong>{implemented.label}</strong>}
+                <Badge variant="accent">In this draft</Badge>
+              </>
+            ) : null}
+          </div>
           {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
         </div>
       </section>
