@@ -1,5 +1,6 @@
 // WorkspaceStageBody selects and renders the primary stage view for the current WorkspaceAddress.
 import React from "react";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import {
   AgreedBuildDesign, BuildStartRefused,
@@ -41,8 +42,8 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalDecisionStorageKey, reviseAnswersMessage, saveStoredValue,
-  selectedDesignRevisionFor, storedValue,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalDecisionStorageKey, reviseAnswersMessage,
+  selectedDesignRevisionFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";

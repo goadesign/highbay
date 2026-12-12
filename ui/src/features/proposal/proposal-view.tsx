@@ -5,6 +5,7 @@ import {
   Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
   PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
+import { saveStoredValue } from "../../browser-storage";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
@@ -12,7 +13,7 @@ import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioDecisionOption, StudioFlow, StudioSnapshot,
 } from "../../types";
 import type { Outcome } from "../../transport";
-import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue, savedUpdateAnswers, type DesignNoteDraft } from "../../workspace-route";
+import { proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, type DesignNoteDraft } from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
 } from "./decision-stepper";

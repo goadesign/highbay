@@ -1,6 +1,7 @@
 // Accessible resizable two-pane split layout with pointer drag, keyboard
 // adjustment, double-click reset, localStorage persistence, and mobile collapse.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { saveStoredValue, storedValue } from "../browser-storage";
 
 export interface SplitPaneProps {
   storageKey: string;
@@ -157,22 +158,10 @@ export function SplitPane({
 }
 
 function readStoredRatio(storageKey: string, fallback: number): number {
-  if (typeof window === "undefined") return fallback;
-  try {
-    const raw = window.localStorage.getItem(storageKey);
-    if (raw === null) return fallback;
-    const parsed = Number.parseFloat(raw);
-    return Number.isFinite(parsed) ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
+  const parsed = Number.parseFloat(storedValue(storageKey) ?? "");
+  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function writeStoredRatio(storageKey: string, ratio: number) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(storageKey, ratio.toFixed(4));
-  } catch {
-    // Private browsing or quota errors keep resizing working in memory.
-  }
+  saveStoredValue(storageKey, ratio.toFixed(4));
 }

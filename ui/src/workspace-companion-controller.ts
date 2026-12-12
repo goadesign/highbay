@@ -4,10 +4,8 @@ import type {
   LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
 import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
-import {
-  saveStoredValue, storedValue,
-  type DesignNoteContext, type DesignNoteDraft, type WorkspaceRequest,
-} from "./workspace-route";
+import { saveStoredValue, storedValue } from "./browser-storage";
+import type { DesignNoteContext, DesignNoteDraft, WorkspaceRequest } from "./workspace-route";
 
 export interface CompanionControllerHost {
   request: WorkspaceRequest;
