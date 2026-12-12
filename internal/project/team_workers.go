@@ -122,7 +122,7 @@ func (s *Server) startAgents(
 		return nil, err
 	}
 	record, roles = s.currentTeam()
-	return s.teamResult(record, roles, "The team's agents are starting. Follow them on the Highbay page."), nil
+	return s.teamResult(record, roles, "The agents are starting. Follow them on the Highbay page."), nil
 }
 
 // EnsureSkeptic starts the project's read-only Skeptic role when missing,

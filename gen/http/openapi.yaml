@@ -5364,7 +5364,7 @@ paths:
             tags:
                 - highbay
             summary: get_team highbay
-            description: Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.
+            description: Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.
             operationId: highbay#get_team
             responses:
                 "200":
@@ -17629,7 +17629,7 @@ definitions:
                 example: Nihil minus omnis.
             version:
                 type: string
-                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.
+                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.
                 example: Labore optio totam quia velit ea molestiae.
         description: The project's saved Change Cards, newest original brief submission first, with ties by change_id.
         example:

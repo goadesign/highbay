@@ -408,9 +408,9 @@ await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
 early.click();
 const form = await until(dialog, "the early agreement confirmation did not reopen");
-const buildTeam = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build team"),
-  "the Build team settings did not load");
-buildTeam.click();
+const buildAgents = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build agents"),
+  "the Build agents settings did not load");
+buildAgents.click();
 const skip = await until(() => page.$(".model-permissions input"), "the build launch permissions did not open");
 expect(skip.checked, "the permission option did not default on");
 skip.click();

@@ -72,7 +72,7 @@ func TestOpenViewsNamesTheConversation(t *testing.T) {
 			name: "opened", open: func(context.Context) error { return nil }, opened: true,
 			says: []string{
 				"Opened Highbay's browser workspace in the user's default browser.",
-				"the conversation with the team continues on that page",
+				"the conversation with the agents continues on that page",
 				"asking you to open Highbay views opens it again",
 			},
 		},

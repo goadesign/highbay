@@ -1879,7 +1879,7 @@ type RunBaselineCheckResponseBody struct {
 type GetWorkspaceResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -1951,7 +1951,7 @@ type ListChangesResponseBody struct {
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
-	// team's latest observed state change. Compare it only for equality.
+	// agents' latest observed state change. Compare it only for equality.
 	Version string `form:"version" json:"version" xml:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -2592,7 +2592,7 @@ type ReportTestsFinishedResponseBody struct {
 type DeferProposalResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -2810,7 +2810,7 @@ type StartBuildWorkersResponseBody struct {
 type SetAsideChangeResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -2878,7 +2878,7 @@ type SetAsideChangeResponseBody struct {
 type RestoreSetAsideChangeResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
