@@ -51,6 +51,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 	team, err := server.StartAgents(userContext(server.state), nil)
 	require.NoError(t, err)
 	assert.Equal(t, record.Team, team.Team)
+	assert.Equal(t, "The agents are starting. Follow them on the Highbay page.", team.Step)
 	require.Len(t, fakes.core.runs, 2)
 	for i, want := range []struct{ role, folder, client, program string }{
 		{"builder", builder, "codex", "/bin/codex"},
