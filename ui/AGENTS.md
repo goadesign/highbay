@@ -234,6 +234,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
 | `TerminalOutputLine` | Show the last printable line when the person opens one working agent's detail. The line belongs to that agent's current assignment. |
 | `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
+| `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
 
 Run the build to enforce these boundaries and regenerate the embedded page.

@@ -7,14 +7,15 @@ import type {
   ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
 } from "../../types";
 import {
-  Badge, Button, Icon, Ledger, LedgerRow, ModalDialog, StageLead, StageRail,
+  Badge, BuildScopeCard, Button, Icon, Ledger, LedgerRow, ModalDialog, ProgressChecklist, StageLead, StageRail,
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
-  verificationAdditionalTests, verificationEarlierFailures, verificationFlows, verificationHeading, verificationTime,
+  verificationAdditionalScenarios, verificationChecklist, verificationEarlierFailures, verificationFlows,
+  verificationHeading, verificationTime,
 } from "./verification-model";
 
 // PreviousVerifiedResult contains the exact agreements on the earlier mergeable result.
@@ -61,6 +62,7 @@ interface VerdictViewProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onMerge?: () => void;
   onCheckAgain?: () => void;
+  offline: boolean;
   onSetAside?: (agreement: AgreedChangeSummary) => void;
   pending: boolean;
   error?: string;
@@ -71,7 +73,7 @@ interface VerdictViewProps {
 export function VerdictView({
   address, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
   nextProposal, buildAddress, repairing = false, previous, liveTrial,
-  onNavigate, onMerge, onCheckAgain, onSetAside, pending, error,
+  onNavigate, onMerge, onCheckAgain, onSetAside, offline, pending, error,
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const activeTab: VerdictTab = address.tab ?? "overview";
@@ -107,8 +109,8 @@ export function VerdictView({
 
   const agreedFlows = verificationAgreedFlows(result);
   const hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped";
-  const additionalTests = hasMappedFlows
-    ? verificationAdditionalTests(story.changed_flow_keys, verificationFlows(result)) : [];
+  const additionalScenarios = hasMappedFlows
+    ? verificationAdditionalScenarios(story.changed_flow_keys, verificationFlows(result)) : [];
   const flowTitleCounts = new Map<string, number>();
   for (const flow of agreedFlows) {
     flowTitleCounts.set(flow.title, (flowTitleCounts.get(flow.title) ?? 0) + 1);
@@ -220,22 +222,39 @@ export function VerdictView({
     const earlier = history.runs.find(run => run.target_id === result.target_id &&
       run.run_id !== result.run_id && run.state.type !== "running" &&
       run.agreements.some(agreement => agreement.change_id === address.id));
+    const checklist = verificationChecklist(running.progress);
+    const failedScenarios = earlier?.state.type === "completed" && earlier.state.value.report.counts.failed > 0;
     return (
-      <WorkspaceStage layout="wide" view="verdict" motionKey={motionKey}>
-        {tabBar}
-        <section className="verification-record" aria-label="Current check">
-          <p role="status">Verification started {verificationTime(running.started_at)}.</p>
-          {result.test_source.source === "written_tests" ? <p>Checking the build against the accepted tests.</p> : null}
-        </section>
-        {earlier === undefined ? null : (
-          <section className="verification-record surface-card" aria-label="Previous run">
-            <h2>Previous run</h2>
-            <p>{verificationHeading(earlier)}</p>
-            <WorkspaceLink variant="quiet" address={{ ...evidenceAddress, evidenceRunID: earlier.run_id }} onNavigate={onNavigate}>
-              See previous evidence <Icon name="arrow" />
-            </WorkspaceLink>
+      <WorkspaceStage layout="split" view="verdict" motionKey={motionKey}>
+        <div className="verdict-split-header">{tabBar}</div>
+        <StageLead>
+          <section className="verification-progress-card surface-card" aria-label="Current check">
+            <span className="highbay-visually-hidden" role="status">{checklist.currentLabel}</span>
+            <ProgressChecklist steps={checklist.steps} animate={!offline} />
           </section>
-        )}
+          {earlier === undefined ? null : (
+            <section className="verification-record" aria-label="Previous run">
+              <h2 className="stage-eyebrow">Previous run</h2>
+              <div className="verification-previous-card surface-card" data-failed={failedScenarios || undefined}>
+                <div>
+                  <strong>{verificationHeading(earlier)}</strong>
+                  <time dateTime={earlier.accepted_at}>{verificationTime(earlier.accepted_at)}</time>
+                </div>
+                <WorkspaceLink variant="quiet" address={{ ...evidenceAddress, evidenceRunID: earlier.run_id }} onNavigate={onNavigate}>
+                  {failedScenarios ? "See the failures" : "See previous evidence"} <Icon name="arrow" />
+                </WorkspaceLink>
+              </div>
+            </section>
+          )}
+        </StageLead>
+        <StageRail>
+          <BuildScopeCard
+            requests={result.agreements.map(agreement => ({
+              id: changeRevisionKey(agreement), title: agreement.summary, address: agreementAddress(agreement),
+            }))}
+            onNavigate={onNavigate}
+          />
+        </StageRail>
       </WorkspaceStage>
     );
   }
@@ -343,9 +362,9 @@ export function VerdictView({
                   </section>
                 ) : null}
 
-                {additionalTests.length === 0 ? null : (
-                  <Ledger label="Additional tests">
-                    {additionalTests.map((group) => (
+                {additionalScenarios.length === 0 ? null : (
+                  <Ledger label="Additional scenarios">
+                    {additionalScenarios.map((group) => (
                       <LedgerRow
                         key={group.kind}
                         icon={group.status === "passed" ? "check" : group.status === "failed" ? "close" : "info"}
@@ -392,7 +411,7 @@ export function VerdictView({
                   <div className="verdict-evidence-foot">
                     <WorkspaceLink variant="accent" address={evidenceAddress} onNavigate={onNavigate}>
                       {result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1
-                        ? `See all ${result.state.value.report.counts.passed} passing tests`
+                        ? `See all ${result.state.value.report.counts.passed} passing scenarios`
                         : "See verification evidence"} <Icon name="chevron" />
                     </WorkspaceLink>
                   </div>
@@ -499,8 +518,8 @@ export function VerdictView({
           <ul className="verdict-next-steps" aria-label="What happens next">
             <li>Builders repair the failing services.</li>
             <li>{result.state.type === "completed" && result.state.value.report.counts.required > 1
-              ? `Highbay re-runs all ${result.state.value.report.counts.required} tests.`
-              : "Highbay re-runs all tests."}</li>
+              ? `Highbay re-runs all ${result.state.value.report.counts.required} scenarios.`
+              : "Highbay runs verification again."}</li>
             <li>This failed result stays on record for comparison.</li>
           </ul>
         ) : null}

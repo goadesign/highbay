@@ -368,8 +368,9 @@ the requests that affected them. Holdout results appear without scenario names.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. **Check again** starts another run for the current candidate.
-**Overview** leads with the active check, keeps the previous run within reach,
-and shows the latest result when the check ends.
+**Overview** marks the current step and shows the scenario total once the test
+suite declares it. The previous result stays available while the check runs.
+When the check ends, **Overview** shows the new result.
 Open an earlier run to compare its evidence. A run can finish after you close
 the browser or add another request to the build. It still belongs to the
 target it checked.

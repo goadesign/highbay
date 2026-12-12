@@ -81,7 +81,7 @@ const link = (page, text) => page.$$("main a").find(item => item.textContent.tri
 const search = "?change=" + input.change + "&verdict=" + input.run;
 let page = await openPage(origin, {link: input.link, search});
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
-expect(page.text("main h1") === "1 test passed", "the verdict did not show the current result");
+expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the current result");
 link(page, "See verification evidence").click();
 const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
 picker.focus();
@@ -89,7 +89,7 @@ picker.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubble
 const earlierOption = await until(() => page.$$('[role="option"]').find(el => el.getAttribute("aria-selected") === "false"), "the earlier run option did not open");
 earlierOption.focus();
 earlierOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-await until(() => page.text("main").includes("1 test failed"), "the earlier report did not reopen");
+await until(() => page.text("main").includes("1 scenario failed"), "the earlier report did not reopen");
 expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("tab=evidence") && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
 expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
@@ -203,6 +203,88 @@ page.close();
 await until(() => reopened.text("main h1") === "Approval on record",
   "reopening showed the active check in place of the approval");
 reopened.close();
+`)
+}
+
+// TestViewsPageTracksVerificationProgress reads the accepted check's actual
+// stage through Validate and keeps the earlier saved result within reach.
+func TestViewsPageTracksVerificationProgress(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	ps := startPageServer(t, fixture)
+	stages := map[string]genhighbay.VerificationProgress{
+		"compile": genhighbay.NewVerificationProgressPreparing(
+			&genhighbay.VerificationPreparation{Stage: "compile"}),
+		"describe": genhighbay.NewVerificationProgressPreparing(
+			&genhighbay.VerificationPreparation{Stage: "describe"}),
+		"suite": genhighbay.NewVerificationProgressRunningScenarios(
+			&genhighbay.VerificationScenarios{Stage: "suite", ScenarioTotal: 14}),
+		"report": genhighbay.NewVerificationProgressRunningScenarios(
+			&genhighbay.VerificationScenarios{Stage: "report", ScenarioTotal: 14}),
+	}
+	for stage, progress := range stages {
+		ps.act(stage, func() {
+			fixture.mu.Lock()
+			defer fixture.mu.Unlock()
+			run, target := *fixture.current, *fixture.target
+			run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{
+				StartedAt: run.AcceptedAt, Progress: progress,
+			})
+			attempt := *target.Verification.LatestAttempt
+			attempt.Progress = progress
+			setFixtureVerification(&target, attempt)
+			fixture.current, fixture.target = &run, &target
+		})
+	}
+	runPageScript(t, ps, map[string]any{
+		"change": original.ChangeID, "run": original.RunID, "earlier": fixture.earlier.RunID,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run + "&tab=evidence"});
+const again = await until(() => page.$$("main button").find(button => button.textContent.trim() === "Check again"),
+  "the current result did not offer another check");
+again.click();
+const check = '[aria-label="Current check"]';
+const earlier = '[aria-label="Previous run"]';
+const titles = () => page.$$(check + " li").map(row => row.querySelector(".progress-step-copy span").textContent);
+const activeRow = () => page.$(check + ' [aria-current="step"]');
+await until(() => activeRow()?.textContent.includes("Build the services"), "the accepted check did not show the first step");
+expect(titles().join("|") === "Build the services|Compile the tests|Run the scenarios|Check what the scenarios prove",
+  "the progress list did not show the four verification steps");
+expect(page.text(earlier).includes("1 scenario failed"), "the earlier failure disappeared when a new check started");
+expect(activeRow().dataset.animated === "true", "the running step did not show the working indicator");
+const request = page.$('[aria-label="In this build"] a');
+const requested = new page.win.URL(request.href);
+expect(requested.searchParams.get("change") === input.change && requested.searchParams.get("version") === "saved",
+  "the build scope did not link to the request's saved agreement");
+const search = page.win.location.search;
+for (const [stage, title, completed] of [
+  ["compile", "Compile the tests", 1],
+  ["describe", "Read the scenario list", 1],
+  ["suite", "Run 14 scenarios", 2],
+  ["report", "Check what the scenarios prove", 3],
+]) {
+  await control(origin, "act", {key: stage});
+  await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: stage}});
+  await until(() => activeRow()?.textContent.includes(title), "the recorded step did not appear: " + stage);
+  expect(page.$$(check + ' [data-status="done"]').length === completed, "the checklist marked the wrong steps done");
+  expect(page.win.location.search === search && page.text(earlier).includes("1 scenario failed"),
+    "progress changed the current address or erased the earlier failure");
+}
+expect(titles()[2] === "Run 14 scenarios" && !page.text(check).includes("14 of"),
+  "only the declared total may appear in the checklist");
+await control(origin, "hold", {key: "GET /workspace/overview"});
+await control(origin, "reply", {
+  key: "GET /change-updates", status: 500,
+  body: {name: "fault", id: "offline", message: "Disconnected.", temporary: false, timeout: false, fault: true},
+});
+await until(() => activeRow()?.textContent.includes("Check what the scenarios prove") &&
+  !activeRow().hasAttribute("data-animated"), "the last observed step kept animating while disconnected");
+await control(origin, "release", {key: "GET /workspace/overview"});
+page.$(earlier + " a").click();
+await until(() => new page.win.URLSearchParams(page.win.location.search).get("run") === input.earlier,
+  "the previous result link did not address the earlier check");
+page.close();
 `)
 }
 
@@ -382,7 +464,7 @@ const page = await openPage(origin, {link: input.link,
   search: "?change=" + input.change + "&verdict=" + input.run + "&tab=evidence&run=" + input.earlier});
 const check = await until(() => page.$$("main button").find(button => button.textContent === "Check current build" && !button.disabled),
   "earlier evidence could not start a fresh check of the current target");
-expect(page.text("main").includes("1 test failed"), "the check action displaced the earlier evidence");
+expect(page.text("main").includes("1 scenario failed"), "the check action displaced the earlier evidence");
 check.click();
 await until(() => page.sent("POST", "/build/target/" + input.target + "/verify").length === 1,
   "Check again did not send the current target");

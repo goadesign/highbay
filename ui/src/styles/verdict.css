@@ -378,6 +378,37 @@
   display: grid;
   gap: 8px;
 }
+.verification-progress-card .progress-checklist {
+  gap: 0;
+}
+
+.verification-progress-card .progress-checklist > li {
+  align-items: center;
+  gap: var(--s3);
+  padding: 9px var(--s3);
+  border-radius: var(--r-md);
+  font-size: 15px;
+}
+
+.verification-progress-card .progress-checklist > li[data-status="done"] {
+  color: var(--text);
+}
+
+.verification-progress-card .progress-checklist > li[aria-current="step"] {
+  background: var(--accent-soft);
+}
+
+.verification-previous-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.verification-previous-card[data-failed="true"] strong { color: var(--danger); }
+.verification-previous-card time { display: block; color: var(--muted); font-size: 13.5px; }
+
 .verification-record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .verification-record dl { display: grid; grid-template-columns: minmax(7rem, auto) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0; }
 @media (max-width: 520px) { .verification-record dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

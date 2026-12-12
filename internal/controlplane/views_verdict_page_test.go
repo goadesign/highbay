@@ -260,7 +260,7 @@ requests.click();
 const verdict = await until(() => page.$('#highbay-needs-you-tray a[href="' + address + '"]'), "the verdict was not listed");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
-expect(page.text("main h1") === "1 test passed", "the verdict did not show the verification result");
+expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the verification result");
 expect(page.text('.workspace-journey [aria-current="step"]') === "Validate", "the workspace did not mark the Validate stage");
 await control(origin, "act", { key: "file-late-review" });
 await until(() => review()?.textContent.includes(input.want), "the open verdict did not show the submitted review");
@@ -391,7 +391,7 @@ await until(() => page.$('main[data-view="build"]') && page.text("main h1") === 
 const reviewLink = page.$$("main a").find((link) => link.textContent.trim() === "Review result");
 expect(reviewLink !== undefined, "Build lost the Review result link for the failed run");
 reviewLink.click();
-await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 test failed",
+await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 scenario failed",
   "Review result did not open the failed verification result");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Approve and merge")),
   "a failed verdict must not expose Approve and merge");
@@ -410,7 +410,7 @@ expect(!banner.includes("Approve and merge"),
 const openCurrent = page.$(".verdict-current-banner a");
 expect(openCurrent !== null, "earlier-run banner lost Open current result link");
 openCurrent.click();
-await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 test failed",
+await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 scenario failed",
   "Open current result did not return to the current failed verdict");
 page.close();
 `)

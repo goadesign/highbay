@@ -10801,7 +10801,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   };
   const evalFlows = verificationAgreedFlows(evalSuiteResult);
   assert.ok(evalFlows.every((flow) => flow.status === "unmapped" && flow.summary === "Flow mapping not recorded" && !flow.summary.includes("Not covered")),
-    "evaluator suite without flow mapping never claims Not covered by a test");
+    "evaluator suite without flow mapping never claims Not covered by a scenario");
   const evalOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: evalSuiteResult,
@@ -10809,7 +10809,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(evalOverviewHtml.includes("Enforces the $500 refund cap.") && !evalOverviewHtml.includes("Not covered by a test"),
+  assert.ok(evalOverviewHtml.includes("Enforces the $500 refund cap.") && !evalOverviewHtml.includes("Not covered by a scenario"),
     "evaluator suite overview keeps the test list visible alongside agreed flows");
   const stoppedFlows = verificationAgreedFlows(earlierStopped);
   assert.ok(stoppedFlows.every((flow) => flow.status === "not_completed" && flow.summary === "Did not finish"),
@@ -10828,7 +10828,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.equal(missingReportFlows[0].status, "not_reported");
   assert.equal(missingReportFlows[0].summary, "Not reported in this run");
   assert.equal(missingReportFlows[1].status, "uncovered");
-  assert.equal(missingReportFlows[1].summary, "Not covered by a test");
+  assert.equal(missingReportFlows[1].summary, "Not covered by a scenario");
 
   // 3b. Overview renders repaired attempt wording, covered/uncovered flows, and places Approve and merge
   //     inside StageRail with data-primary-decision="true" even with 15 agreed flows.
@@ -10846,10 +10846,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.ok(overviewHtml.includes("Overview") && overviewHtml.includes("Try it live") && overviewHtml.includes("Evidence &amp; runs"),
     "Validate renders all three tabs on a passing verification");
-  assert.ok(overviewHtml.includes("Approve refund") && overviewHtml.includes("1 test passed") && overviewHtml.includes("Enforces the $500 refund cap."),
+  assert.ok(overviewHtml.includes("Approve refund") && overviewHtml.includes("1 scenario passed") && overviewHtml.includes("Enforces the $500 refund cap."),
     "Validate Overview renders covered agreed flow with its test count and explanation");
-  assert.ok(overviewHtml.includes("Export audit log") && overviewHtml.includes("Not covered by a test"),
-    "Validate Overview honestly labels an uncovered agreed flow as Not covered by a test");
+  assert.ok(overviewHtml.includes("Export audit log") && overviewHtml.includes("Not covered by a scenario"),
+    "Validate Overview honestly labels an uncovered agreed flow as Not covered by a scenario");
   assert.ok(overviewHtml.includes("1 earlier failed attempt on this build was repaired.") && overviewHtml.includes("Inspect earlier run"),
     "Validate Overview counts only repaired failed attempts and uses attempt terminology");
   const fifteenFlows = Array.from({ length: 15 }, (_, idx) => ({ key: `flow_${idx + 1}`, title: `Flow ${idx + 1}` }));
@@ -10897,8 +10897,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.ok(earlierEvidenceHtml.includes("<h1>1 test passed</h1>") && earlierEvidenceHtml.includes("Try it live") &&
-    earlierEvidenceHtml.includes("<h2>1 test failed</h2>") && earlierEvidenceHtml.includes("Cap exceeded"),
+  assert.ok(earlierEvidenceHtml.includes("<h1>1 scenario passed</h1>") && earlierEvidenceHtml.includes("Try it live") &&
+    earlierEvidenceHtml.includes("<h2>1 scenario failed</h2>") && earlierEvidenceHtml.includes("Cap exceeded"),
     "Inspecting an earlier failed run changes only the Evidence panel while keeping the passing header and Try it live tab");
   const sameRunEvidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" },
@@ -10910,7 +10910,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
     pending: false,
   }));
-  assert.equal(sameRunEvidenceHtml.includes("<h2>1 test passed</h2>"), false,
+  assert.equal(sameRunEvidenceHtml.includes("<h2>1 scenario passed</h2>"), false,
     "Evidence panel omits duplicate heading when showing the same run as the Validate page header");
 
   // 3d. Merged verdict avoids repeating Merged badge and duplicate short commit, and ChangeHeader omits extra Merged badge.
@@ -11268,13 +11268,13 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   }));
   assert.equal(failedOverviewHtml.includes('data-primary-decision="true"'), false,
     "failed VerdictView keeps failing Agreed flows ahead of passive rail boilerplate on narrow screens");
-  assert.match(failedOverviewHtml, /<h1>1 test failed<\/h1>/);
-  assert.match(failedOverviewHtml, /Catalog discovery(?:(?!<\/li>).)*>1 test did not run<\/span>/);
-  assert.match(failedOverviewHtml, /Member loans(?:(?!<\/li>).)*>1 test could not run<\/span>/);
-  assert.match(failedOverviewHtml, /Member notices(?:(?!<\/li>).)*>1 test failed<\/span>/);
-  assert.match(failedOverviewHtml, /Search the catalog.*?Unchanged.*?1 test did not run · 1 test could not run/);
-  assert.match(failedOverviewHtml, /Other tests.*?1 test passed · 1 test could not run/);
-  assert.doesNotMatch(failedOverviewHtml, /private_check/, "other tests go into the summary without exposing raw IDs here");
+  assert.match(failedOverviewHtml, /<h1>1 scenario failed<\/h1>/);
+  assert.match(failedOverviewHtml, /Catalog discovery(?:(?!<\/li>).)*>1 scenario did not run<\/span>/);
+  assert.match(failedOverviewHtml, /Member loans(?:(?!<\/li>).)*>1 scenario could not run<\/span>/);
+  assert.match(failedOverviewHtml, /Member notices(?:(?!<\/li>).)*>1 scenario failed<\/span>/);
+  assert.match(failedOverviewHtml, /Search the catalog.*?Unchanged.*?1 scenario did not run · 1 scenario could not run/);
+  assert.match(failedOverviewHtml, /Other scenarios.*?1 scenario passed · 1 scenario could not run/);
+  assert.doesNotMatch(failedOverviewHtml, /private_check/, "other scenarios go into the summary without exposing raw IDs here");
   assert.ok(failedOverviewHtml.includes('data-tone="danger"'),
     "failed flows use red danger icons rather than amber human-attention warning icons");
 
