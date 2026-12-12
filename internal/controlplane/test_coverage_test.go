@@ -74,6 +74,9 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 	card := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
 	base := mustOpenBuildFile(t, cp)
+	// Seed a complete flow so the build has the refund_over_limit scenario
+	// its statements name; coverage candidates are scoped per scenario.
+	base.Stories = refundStory("Refund over the limit")
 	base.ReportNumber, base.TestWriter.State = 1, testsReported
 	for _, tc := range []struct {
 		name string
@@ -84,7 +87,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 		{name: "accepted structure", edit: func(*buildFile) {}},
 		{name: "null row", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0] = nil }, want: "stored coverage statement"},
 		{name: "empty explanation", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].Explanation = "" }, want: "stored coverage statement"},
-		{name: "foreign example", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].ExampleIds[0] = "foreign" }, want: "outside the built agreement"},
+		{name: "foreign example", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].ExampleIds[0] = "foreign" }, want: `scenario "refund_over_limit" names example "foreign" outside its candidate Example IDs in the assignment`},
 		{name: "invalid answer basis", edit: func(saved *buildFile) { saved.Answers = []*genhighbay.ConfirmedAnswer{nil} }, want: "stored coverage answer"},
 		{name: "invalid example basis", edit: func(saved *buildFile) { saved.Examples = []*genhighbay.AcceptanceExample{nil} }, want: "stored coverage example"},
 		{name: "unreported statements", edit: func(saved *buildFile) { saved.ReportNumber, saved.TestWriter.State = 0, testsAssigned }, want: "unreported or builder-only"},
@@ -93,7 +96,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			saved := base
 			saved.TestWriter.CoverageStatements = []*genhighbay.TestCoverageStatement{{
-				Scenario: "refund", QuestionIds: []genhighbay.TestCoverageReference{},
+				Scenario: "refund_over_limit", QuestionIds: []genhighbay.TestCoverageReference{},
 				ExampleIds:  []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(base.Examples[0].ID)},
 				Explanation: "Checks the refund example.",
 			}}
@@ -114,13 +117,24 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 // temporary branch state. It proves orchestration without another compilation.
 func TestReportedCoverageCorrection(t *testing.T) {
 	t.Parallel()
-	copy := &standInCopy{check: func(context.Context, int) (testwriter.Verdict, error) {
-		return testwriter.Verdict{DeclaredScenarios: []string{"extra_refund"}}, nil
+	// The first check declares only a scenario the tests wrote beyond the
+	// required one; after the test writer writes the required hook, the
+	// second check declares it and the same statement passes.
+	copy := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) {
+		if call == 1 {
+			return testwriter.Verdict{DeclaredScenarios: []string{"extra_refund"}}, nil
+		}
+		return testwriter.Verdict{DeclaredScenarios: []string{"refund_over_limit"}}, nil
 	}}
 	cp, revision := newReportFixture(t, Options{}, copy)
 	readBothAssignments(t, cp)
 	basis := mustOpenBuildFile(t, cp)
-	rows := []*genhighbay.TestCoverageStatement{{Scenario: "unknown", QuestionIds: []genhighbay.TestCoverageReference{},
+	basis.Stories = refundStory("Refund over the limit")
+	cp.mu.Lock()
+	require.NoError(t, cp.cards.saveOpenBuild(basis))
+	cp.mu.Unlock()
+	basis = mustOpenBuildFile(t, cp)
+	rows := []*genhighbay.TestCoverageStatement{{Scenario: "refund_over_limit", QuestionIds: []genhighbay.TestCoverageReference{},
 		ExampleIds:  []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(basis.Examples[0].ID)},
 		Explanation: "Checks the agreed refund example."}}
 	_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
@@ -133,7 +147,6 @@ func TestReportedCoverageCorrection(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, strings.Join(assignment.Findings, " "), "undeclared scenario")
 	assert.Equal(t, rows, assignment.CoverageStatements)
-	rows[0].Scenario = "extra_refund"
 	_, err = cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 		ChangeID: "chg", RequestRevision: revision, CoverageStatements: rows,
 	})
@@ -141,7 +154,7 @@ func TestReportedCoverageCorrection(t *testing.T) {
 	rows[0].Explanation = "A caller changed its own input after reporting."
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	require.Len(t, build.CoverageStatements, 1)
-	assert.Equal(t, genhighbay.TestCoverageReference("extra_refund"), build.CoverageStatements[0].Scenario)
+	assert.Equal(t, genhighbay.TestCoverageReference("refund_over_limit"), build.CoverageStatements[0].Scenario)
 	assert.Equal(t, "Checks the agreed refund example.", build.CoverageStatements[0].Explanation)
 	assert.Len(t, copy.recorded(), 1)
 }
@@ -156,9 +169,10 @@ func TestWrittenTestSelectionKeepsItsAcceptedCoverage(t *testing.T) {
 	card := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
 	saved := mustOpenBuildFile(t, cp)
+	saved.Stories = refundStory("Refund over the limit")
 	saved.ReportNumber = 1
 	saved.TestWriter = testWriterAssignment{State: testsAccepted, Commit: standInCommit, CheckedAt: time.Now().UTC(),
-		CoverageStatements: []*genhighbay.TestCoverageStatement{{Scenario: "refund", QuestionIds: []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(saved.Answers[0].ID)},
+		CoverageStatements: []*genhighbay.TestCoverageStatement{{Scenario: "refund_over_limit", QuestionIds: []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(saved.Answers[0].ID)},
 			ExampleIds: []genhighbay.TestCoverageReference{}, Explanation: "Report one's tax-boundary assertion."}},
 	}
 	cp.mu.Lock()

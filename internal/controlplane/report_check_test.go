@@ -202,7 +202,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 				checking <- call
 				<-release
 				if accept {
-					return testwriter.Verdict{DeclaredScenarios: []string{"refund_case"}}, nil
+					return testwriter.Verdict{DeclaredScenarios: []string{"refund_over_limit"}}, nil
 				}
 				return needsChanges(fmt.Sprintf("finding of check %d", call)), nil
 			}, record: func(_ context.Context, call int, _ string) (string, error) {
@@ -213,10 +213,15 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			readBothAssignments(t, cp)
 
 			basis := mustOpenBuildFile(t, cp)
+			basis.Stories = refundStory("Refund over the limit")
+			cp.mu.Lock()
+			require.NoError(t, cp.cards.saveOpenBuild(basis))
+			cp.mu.Unlock()
+			basis = mustOpenBuildFile(t, cp)
 			report := func(explanation string) {
 				_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 					ChangeID: "chg", RequestRevision: revision,
-					CoverageStatements: []*genhighbay.TestCoverageStatement{{Scenario: "refund_case",
+					CoverageStatements: []*genhighbay.TestCoverageStatement{{Scenario: "refund_over_limit",
 						QuestionIds: []genhighbay.TestCoverageReference{},
 						ExampleIds:  []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(basis.Examples[0].ID)},
 						Explanation: explanation}},
@@ -802,13 +807,10 @@ func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
 	assert.NotContains(t, body, finding)
 	status, body = httpCall(t, srv.URL, "tests", http.MethodGet, "/assignments/test-writer", "")
 	require.Equal(t, http.StatusOK, status, body)
-	assert.NotContains(t, body, finding, "the list of assignments counts findings")
-	status, body = httpCall(t, srv.URL, "tests", http.MethodGet, "/assignments/test-writer/chg", "")
-	require.Equal(t, http.StatusOK, status, body)
-	assert.JSONEq(t, `["`+finding+`"]`, jsonAt(t, []byte(body), "findings"), "the test writer reads the text over HTTP")
-	failure, result := mcpToolCall(t, srv.URL, "tests", "get_test_writer_assignment", `{"change_id":"chg"}`)
+	assert.JSONEq(t, `["`+finding+`"]`, jsonAt(t, []byte(body), "work", "assignment", "findings"), "the test writer reads the text over HTTP")
+	failure, result := mcpToolCall(t, srv.URL, "tests", "get_test_writer_assignment", `{}`)
 	require.Empty(t, failure)
-	assert.JSONEq(t, `["`+finding+`"]`, jsonAt(t, result, "findings"), "the test writer reads the text over MCP")
+	assert.JSONEq(t, `["`+finding+`"]`, jsonAt(t, result, "work", "assignment", "findings"), "the test writer reads the text over MCP")
 
 	status, body = httpCall(t, srv.URL, "user", http.MethodGet, "/changes/chg/build/findings", "")
 	require.Equal(t, http.StatusOK, status, body)
@@ -846,7 +848,8 @@ func TestAcceptedTestsCarryTheContractsSentence(t *testing.T) {
 // TestVerdictsGiveSupervisionNewGenerations reads both assignments, then
 // saves verdicts: findings owe the test writer a read of a new generation and
 // leave the builder's read; an acceptance finishes the test writer's work and
-// owes the builder a read of a generation it never had.
+// owes both the builder a generation it never had and the test writer a read
+// of its accepted outcome.
 func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	t.Parallel()
 	answers := []testwriter.Verdict{needsChanges("RefundOverLimit is not implemented"), {}}
@@ -881,8 +884,9 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, afterAcceptance.BuilderHasWork)
 	assert.False(t, afterAcceptance.TestWriterHasWork)
-	require.Len(t, afterAcceptance.Unread, 1)
+	require.Len(t, afterAcceptance.Unread, 2)
 	assert.Equal(t, "builder", afterAcceptance.Unread[0].Role)
+	assert.Equal(t, "test_writer", afterAcceptance.Unread[1].Role)
 	assert.NotEqual(t, unread.Unread[0].Generation, afterAcceptance.Unread[0].Generation)
 }
 

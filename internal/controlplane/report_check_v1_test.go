@@ -190,9 +190,9 @@ func TestReportV1TipGateChecksTheRealCopy(t *testing.T) {
 			} else if scenario == "wrong branch" || scenario == "detached" {
 				productionBuildGit(t, folder, "switch", "-q", "highbay/tests-1")
 			}
-			failure, result := mcpToolCall(t, server.URL, "tests", "get_test_writer_assignment", `{"change_id":"chg"}`)
+			failure, result := mcpToolCall(t, server.URL, "tests", "get_test_writer_assignment", `{}`)
 			require.Empty(t, failure)
-			assert.JSONEq(t, jsonAt(t, []byte(body), "findings"), jsonAt(t, result, "findings"))
+			assert.JSONEq(t, jsonAt(t, []byte(body), "findings"), jsonAt(t, result, "work", "assignment", "findings"))
 			assert.Zero(t, tests.recordCalls())
 		})
 	}

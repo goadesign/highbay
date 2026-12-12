@@ -212,9 +212,8 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	require.NotEmpty(t, adoptedScenarios)
 	// This historical written-test record remains readable when the server
 	// now uses a configured evaluator; current settings cannot supply its basis.
-	// The record predates base generations, so its coverage candidates are
-	// the full recorded example list, not one generation's flow examples.
-	f.req.StoryContext.BaseGeneration = nil
+	// The record predates Studio builds, so its coverage candidates are
+	// the full recorded example list, not one flow's examples.
 	f.req.Plan.Tests = verify.TestsWritten
 	f.req.StoryContext.TestCoverage = &verifyrun.TestCoverageSnapshot{
 		Report: 1, Answers: []*genhighbay.ConfirmedAnswer{}, Examples: f.card.Examples,

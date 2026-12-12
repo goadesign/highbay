@@ -246,7 +246,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 			}
 			return full.InForce, nil
 		}},
-		{name: "test writer report", 		read: func() (bool, error) {
+		{name: "test writer report", read: func() (bool, error) {
 			_, err := cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: first.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			if err != nil {
 				return false, err

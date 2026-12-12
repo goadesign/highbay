@@ -28,6 +28,11 @@ type (
 		TargetID string `json:"target_id,omitempty"`
 		// BaseGeneration binds a Studio verification run to one base generation.
 		BaseGeneration *int `json:"base_generation,omitempty"`
+		// StudioBuild records whether the accepted build was a Studio build;
+		// a Studio build scopes each scenario's coverage candidates to its
+		// own flow, while any other build offers every agreed answer and
+		// example as a candidate for every scenario.
+		StudioBuild bool `json:"studio_build,omitempty"`
 		// Stories is the immutable agreed Story; an empty recorded list is valid.
 		Stories []designeval.StorySummary `json:"stories,omitempty"`
 		// Agreements pins the ordered revisions and flow changes checked by this run.
@@ -127,12 +132,12 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 
 // check enforces build binding, validates recorded coverage references
 // against each scenario's candidate IDs from the recorded basis (a Studio
-// context is one carrying a base generation), and forbids evidence on a
+// build's candidates are its flows' own), and forbids evidence on a
 // not-recorded context.
 func (s StoryContext) check() error {
 	switch s.State {
 	case StoryNotRecorded:
-		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || len(s.Stories) != 0 || s.TestCoverage != nil ||
+		if s.BuildNumber != 0 || !s.BuildStartedAt.IsZero() || s.TargetID != "" || s.BaseGeneration != nil || s.StudioBuild || len(s.Stories) != 0 || s.TestCoverage != nil ||
 			len(s.Agreements) != 0 || len(s.CheckedServices) != 0 {
 			return errors.New("not-recorded Story context must not carry build evidence")
 		}
@@ -159,7 +164,7 @@ func (s StoryContext) check() error {
 		}
 		if s.TestCoverage != nil {
 			candidates := testwriter.CandidatesFor(
-				scenarios, s.TestCoverage.Answers, s.TestCoverage.Examples, s.BaseGeneration != nil,
+				scenarios, s.TestCoverage.Answers, s.TestCoverage.Examples, s.StudioBuild,
 			)
 			if err := testwriter.ValidateCoverageReferences(
 				s.TestCoverage.CoverageStatements, candidates,

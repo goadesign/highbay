@@ -692,7 +692,13 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 				assert.NotContains(t, tools, worker.denied)
 				assert.Contains(t, string(results["3"].Result), "Running Highbay: ")
 				assert.Contains(t, string(results["3"].Result), "highbay://golden-path")
-				assert.Contains(t, string(results["4"].Result), "assignments")
+				if worker.name == "tester" {
+					// The tester's one work read returns its outcome; with no
+					// build started it waits, then reports no work yet.
+					assert.Contains(t, string(results["4"].Result), `"state":"no_work"`)
+				} else {
+					assert.Contains(t, string(results["4"].Result), "assignments")
+				}
 				assert.Contains(t, string(results["5"].Result), "# Golden Path")
 				assert.Contains(t, string(results["6"].Result), `"isError":true`)
 				assert.Contains(t, string(results["6"].Result), "may not call "+worker.denied)
