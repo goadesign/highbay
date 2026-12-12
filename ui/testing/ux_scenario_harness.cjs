@@ -4270,12 +4270,14 @@ function stageActivityGeometry(cards) {
     const stage = document.querySelector("#highbay-workspace-view > main");
     const bounds = activity?.getBoundingClientRect();
     const shown = Array.from(document.querySelectorAll(${JSON.stringify(cards)}), card => card.getBoundingClientRect());
-    const margin = stage ? parseFloat(getComputedStyle(stage).marginBlockEnd) : 0;
+    const style = stage && getComputedStyle(stage);
+    const margin = style ? parseFloat(style.marginBlockEnd) : 0;
+    const padding = style ? parseFloat(style.scrollPaddingBlockEnd) : 0;
     const height = activity?.offsetHeight ?? 0;
     const roles = Array.from(document.querySelectorAll(".activity-panel-role-title strong"), title => title.textContent);
     const clear = height > 0 && margin >= height && shown.length > 0 &&
       shown.every(card => card.bottom <= bounds.top || card.right <= bounds.left || card.left >= bounds.right);
-    return { clear, margin, height, roles, viewport: [innerWidth, innerHeight], panel: bounds?.toJSON(), cards: shown.map(card => card.toJSON()) };
+    return { clear, margin, padding, height, roles, viewport: [innerWidth, innerHeight], panel: bounds?.toJSON(), cards: shown.map(card => card.toJSON()) };
   })()`;
 }
 
@@ -4309,6 +4311,13 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     await evaluate(reader, `(${disclosure}).focus(), (${disclosure}).click()`);
     const opened = await until(reader, 'document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button") !== null');
     if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
+    const room = await until(reader, `(() => {
+      const result = ${geometry};
+      return result.height > 0 && result.padding >= result.height;
+    })()`);
+    if (room.timed_out) {
+      throw new Error(`Build scroll padding did not follow the expanded panel: ${JSON.stringify(await evaluate(reader, geometry))}`);
+    }
     await evaluate(reader, `(() => {
       const action = document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button");
       action.focus();
@@ -4318,6 +4327,20 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     if (closed.timed_out) throw new Error("Escape did not collapse Activity and return focus to its disclosure");
     const phone = viewports.find(viewport => viewport.mobile);
     await setViewportAndTheme(reader, phone, theme);
+    const headline = await until(reader, `(() => {
+      const line = document.querySelector(".activity-panel-line");
+      const phrase = "Reviewing pickup questions";
+      if (line?.querySelector("strong")?.textContent !== "Architect") return false;
+      const words = Array.from(line.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.textContent.includes(phrase));
+      if (words === undefined) return false;
+      const start = words.textContent.indexOf(phrase);
+      const range = document.createRange();
+      range.setStart(words, start);
+      range.setEnd(words, start + phrase.length);
+      return range.getBoundingClientRect().right <= line.getBoundingClientRect().right;
+    })()`);
+    if (headline.timed_out) throw new Error("the Architect and the start of the current step must fit in phone Activity");
+    if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "phone-activity-headline.png"));
     await setQuestionActivity(reader, true);
     const selected = await until(reader, `(() => {
       const row = document.getElementById("build-tab-tests");

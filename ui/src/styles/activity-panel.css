@@ -19,7 +19,9 @@
 }
 
 #highbay-workspace-view > main {
-  scroll-padding-block-end: 72px;
+  /* Keep the last stage content and scroll targets clear of the panel. */
+  margin-block-end: var(--workspace-activity-h);
+  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
 }
 
 #highbay-workspace-view [data-proposal-arrival] {
@@ -310,7 +312,7 @@
   }
 
   #highbay-workspace-view > main {
-    scroll-padding-block-end: 52px;
+    scroll-padding-block-end: var(--workspace-activity-h);
   }
 }
 

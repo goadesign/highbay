@@ -72,10 +72,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
 
   const { address, workspace, observed, delivery, onNavigate } = props;
   const url = workspaceURL(address);
-  const targetID = workspace.open_build?.target_progress?.target.id;
+  const target = workspace.open_build?.target_progress?.target;
+  const onBuild = target !== undefined && showsOpenBuild(address, workspace.open_build);
+  const visibleRequest = address.kind === "change" ? address.id
+    : onBuild && target.agreements.length === 1 ? target.agreements[0].change_id : undefined;
   const openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : undefined;
   const visible = openRunID !== undefined ? "verification:" + openRunID
-    : showsOpenBuild(address, workspace.open_build) && targetID !== undefined ? "build:" + targetID
+    : onBuild ? "build:" + target.id
       : address.kind === "change" ? "change:" + address.id : "project";
   useEffect(() => {
     const handoff = props.answerHandoff;
@@ -119,6 +122,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
 
   const groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
     const { id, title } = describeSubject(subject, props.changes);
+    const onPage = id === visible || (subject.type === "change" && subject.value === visibleRequest);
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
@@ -164,10 +168,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       } : undefined;
       return [describeOperation(actor.value, open, run?.run_id)];
     });
-    return presented.length === 0 ? [] : [{ id, title, presented }];
+    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, presented }];
   });
   const visibleIndex = groups.findIndex((group) => group.id === visible);
-  const visibleGroup = groups[visibleIndex];
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
@@ -175,13 +178,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     : undefined;
   if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, presented: [deliveryOnly] });
 
-  const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
-    workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
-    visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
   const requestedFocus = props.agents.state.activityFocusHandle;
   const focusHandle = observed.some(({ work }) => work.some(({ actor }) =>
     actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
-  const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
+  const expanded = focusHandle != null || preference === "open";
   useEffect(() => {
     if (!phone || !expanded || focusHandle !== null) return;
     function followBuildDetail(event: FocusEvent) {
@@ -214,13 +214,14 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
-    title: selectedGroup !== undefined && selectedGroup.id !== visible && address.kind !== "project" && selectedGroup.title !== undefined
-      ? selectedGroup.title + " · " + first.row.title : first.row.title,
-    detail: address.kind === "project" && workingAgents > 1 && first.role.working
-      ? `${workingAgents} agents working` : first.row.detail,
+    detail: [
+      address.kind === "project" && workingAgents > 1 && first.role.working
+        ? `${workingAgents} agents working` : first.row.detail,
+      address.kind === "project" ? undefined : selectedGroup?.title,
+    ].filter(Boolean).join(" · "),
   };
   const details: ActivityPanelGroup[] = shownGroups.map((group) => ({
-    id: group.id, title: group.id === visible ? undefined : group.title,
+    id: group.id, title: group.title,
     roles: group.presented.map(({ role }) => role),
   }));
   useLayoutEffect(() => {

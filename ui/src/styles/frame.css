@@ -488,11 +488,6 @@ button.workspace-link:disabled {
 }
 
 /* Shared Stage Frames (DDD .hb-stage, .hb-lead, .hb-rail, .hb-label) */
-#highbay-workspace-view > main {
-  /* Allow the last stage content to scroll above the floating Activity panel. */
-  margin-block-end: var(--workspace-activity-h);
-}
-
 .workspace-main {
   flex: 1;
   width: min(100%, 700px);
