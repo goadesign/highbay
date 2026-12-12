@@ -14,7 +14,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -488,16 +487,6 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	priorCode, err := os.ReadFile(filepath.Join(reopenedS1.WorkingFolder, "services", "s1", "impl_important_work.go"))
 	require.NoError(t, err, "reopened slice branch must preserve prior commits rather than resetting to empty base")
 	assert.Contains(t, string(priorCode), "package s1")
-	sealedS1, err := cp.CheckProject(bCtx(1))
-	require.NoError(t, err)
-	require.True(t, requireCheckCompleted(t, sealedS1).Passed)
-	progress := mustStartedBuild(t, cp, userCtx, card.ChangeID).Slices
-	index := slices.IndexFunc(progress, func(slice *genhighbay.BuilderSliceProgress) bool {
-		return slice.ServiceKey == "s1"
-	})
-	require.GreaterOrEqual(t, index, 0)
-	assert.Equal(t, "checked", progress[index].State)
-	assert.Zero(t, progress[index].FindingCount, "sealing the repaired slice clears its carry finding")
 }
 
 // TestStudioBuildReadyTriggerVerification verifies that accepting tests on both

@@ -790,7 +790,10 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 	saved.Builder.LastCheckAt = &now
 	if idx := activeSliceIndexForSlot(saved, slot); idx >= 0 && saved.Slices[idx].ServiceKey == svc {
 		sl := &saved.Slices[idx]
-		message := clipText(strings.TrimSpace(finding), maxSliceFailureMessageBytes)
+		// Git paths can contain invalid text bytes. Replace them before clipping
+		// so the decoded JSON message still fits the saved byte budget.
+		message := strings.ToValidUTF8(finding, "\uFFFD")
+		message = clipText(strings.TrimSpace(message), maxSliceFailureMessageBytes)
 		sl.State = "needs_changes"
 		sl.LatestCheckFailure = &sliceCheckFailure{
 			Count:   max(1, findingCount),
