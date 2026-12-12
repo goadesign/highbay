@@ -76,6 +76,26 @@
   font-size: 13px;
 }
 
+.unsent-answer {
+  max-inline-size: 62ch;
+}
+
+.unsent-answer-quote {
+  display: grid;
+  gap: var(--s1);
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-inline-start: 2px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+
+.unsent-answer-words {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .answer-receipt {
   min-inline-size: 0;
   border: 1px solid var(--border);

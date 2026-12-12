@@ -286,7 +286,10 @@ checks. If the choice changes, you choose again.
 
 Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
-Highbay keeps your draft so you can read the latest proposal before submitting.
+open the latest proposal to continue the question with your unsent answer.
+If the Architect removed the question, Highbay shows it with your draft.
+Use **Send as a message** to send both to the Architect, or **Discard** to
+remove the draft.
 **Skip for now** leaves the question open. **Not now** keeps the whole
 proposal for later and removes its questions from **Needs you**. Open the
 **Kept for later** row in Work to answer the remaining questions. Answering

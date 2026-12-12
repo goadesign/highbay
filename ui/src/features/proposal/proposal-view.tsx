@@ -13,12 +13,16 @@ import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioDecisionOption, StudioFlow, StudioSnapshot,
 } from "../../types";
 import type { Outcome } from "../../transport";
-import { proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers, type DesignNoteDraft } from "../../workspace-route";
+import {
+  proposalDecisionStorageKey, readProposalAnswer, readProposalRevisionDrafts, savedUpdateAnswers,
+  type DesignNoteDraft,
+} from "../../workspace-route";
 import {
   DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
+import { UnsentAnswer } from "./unsent-answer";
 
 // OpenDesignAction pairs a design version's visible name with its navigation.
 interface OpenDesignAction {
@@ -47,7 +51,8 @@ interface ProposalViewProps {
   draft: QuestionDraft;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
-  onDraft: (draft: QuestionDraft) => void;
+  onDraft: (draft: QuestionDraft, question: string) => void;
+  onSendUnsentAnswer: (question: string | undefined, words: string) => Promise<boolean>;
   openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
@@ -74,7 +79,7 @@ interface ProposalViewProps {
 export function ProposalView({
   changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources,
-  disabled, error, draft, activeNote, sendingNote, onDraft, openCurrent, onOpenAgreed,
+  disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
@@ -143,6 +148,8 @@ export function ProposalView({
   const answered = questions.filter((item) => item.answer !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
   const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
+  const removedAnswers = readProposalRevisionDrafts(changeID, revision.request_revision)
+    .filter((draft) => !questions.some((item) => item.key === draft.decisionKey));
   const stagedQuestion = questions.find((item) => {
     const key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key);
     const saved = inlineDrafts[key] ?? readProposalAnswer(key);
@@ -151,7 +158,7 @@ export function ProposalView({
 
   const nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key));
   const activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key
-    : decisionKey ?? nextQuestion?.key ?? stagedQuestion?.key);
+    : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key);
   const showInlineStepper = activeQuestionKey !== undefined && laterAnswer === undefined;
   const activeQuestion = questions.find((item) => item.key === activeQuestionKey);
   const previewOption = preview?.decision === activeQuestionKey
@@ -251,7 +258,8 @@ export function ProposalView({
   }
   function draftChoice(key: string, nextDraft: QuestionDraft, updateID?: string) {
     const storage = proposalDecisionStorageKey(changeID, revision.request_revision, key, updateID);
-    saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify(nextDraft));
+    const question = questions.find((item) => item.key === key)?.text;
+    saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
     setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
   }
   async function sendAnswer(question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) {
@@ -318,8 +326,11 @@ export function ProposalView({
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
       reviewLater={reviewLater}
       onDraft={(nextDraft) => {
-        if (decisionKey === activeQuestionKey && editingAnswer === undefined) onDraft(nextDraft);
-        else draftChoice(activeQuestionKey, nextDraft, editingUpdate);
+        if (decisionKey === activeQuestionKey && editingAnswer === undefined && activeQuestion !== undefined) {
+          onDraft(nextDraft, activeQuestion.text);
+        } else {
+          draftChoice(activeQuestionKey, nextDraft, editingUpdate);
+        }
       }} onAnswer={(question, answer) => void sendAnswer(question, answer)}
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}
       onBack={editingAnswer !== undefined ? finishEdit
@@ -454,6 +465,7 @@ export function ProposalView({
     {savedReceipt === null ? updateNotice : undefined}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+    {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
     {openCurrent === undefined && onOpenAgreed === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
@@ -539,7 +551,7 @@ export function ProposalView({
     />
   );
 
-  if (readyToWalk && savedReceipt === null) {
+  if (readyToWalk && savedReceipt === null && stagedQuestion === undefined) {
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk>
         {studioHeader}
@@ -557,8 +569,8 @@ export function ProposalView({
           metadata={metadataItems}
           boundary={boundary}
           original={submittedRequest}
+          actions={agreementBlock}
         />
-        {agreementBlock}
         {modals}
       </WorkspaceStage>
     );
@@ -736,7 +748,7 @@ export function ProposalReadFallback({
 function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   isSubjectOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, original,
+  metadata, boundary, original, actions,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
@@ -751,6 +763,7 @@ function ProposalPreview({
   metadata: readonly React.ReactNode[];
   boundary?: React.ReactNode;
   original: React.ReactNode;
+  actions: React.ReactNode;
 }) {
   const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string }>();
   const [showUnchanged, setShowUnchanged] = useState(false);
@@ -876,6 +889,7 @@ function ProposalPreview({
           </section>
         )}
         {original}
+        {actions}
           </div>
         }
         secondary={

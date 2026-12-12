@@ -96,7 +96,7 @@ export interface WorkspaceStageBodyProps {
   currentChangeID: string | null;
   questionDraft: QuestionDraft;
   unsentAnswer: string;
-  onDraftAnswer: (draft: QuestionDraft) => void;
+  onDraftAnswer: (draft: QuestionDraft, question: string) => void;
   historyButton: React.ReactNode;
   exportAgreed: AgreedDiagramExport;
   request: Transport;
@@ -831,6 +831,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
+        onSendUnsentAnswer={async (question, words) => {
+          const text = question === undefined ? words : "> " + question.replaceAll("\n", "\n> ") + "\n\n" + words;
+          const posted = await request("send_team_message", { to: "guide", text, attachments: [] });
+          if (posted.ok) agents.openChannel();
+          return posted.ok;
+        }}
         openCurrent={revisionNotice === undefined && (subjectError !== null || (successor !== undefined &&
           requestRevision !== successor.request_revision)) ? currentDesignAction : undefined}
         onOpenAgreed={savedCard?.status === "confirmed" && requestRevision !== savedCard.request_revision ? () => onNavigate({

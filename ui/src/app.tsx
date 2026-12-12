@@ -294,6 +294,7 @@ export function bootstrapViewsPage() {
           return false;
         }
         if (read.selected !== undefined) selected = read.selected;
+        if (answerDraft !== null && read.carriedDrafts?.has(answerDraft.key)) answerDraft = null;
         subjectError = read.subjectError;
         if (read.followAddress !== undefined) {
           address = read.followAddress;
@@ -874,10 +875,10 @@ export function bootstrapViewsPage() {
           currentChangeID={current}
           questionDraft={questionDraft}
           unsentAnswer={unsentAnswer}
-          onDraftAnswer={(nextDraft) => {
+          onDraftAnswer={(nextDraft, question) => {
             if (answerKey === null) return;
             answerDraft = { key: answerKey, value: nextDraft };
-            saveStoredValue(answerKey, JSON.stringify(nextDraft));
+            saveStoredValue(answerKey, nextDraft.words === "" ? null : JSON.stringify({ ...nextDraft, question }));
             render();
           }}
           historyButton={historyButton}
