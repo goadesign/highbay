@@ -690,8 +690,7 @@ export function bootstrapViewsPage() {
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
-    const showProjectHome = projectHasChanges || hasCurrentDesign || mergeNotice !== undefined;
-    const composer = brief.renderComposer(!showProjectHome, disabled);
+    const composer = brief.renderComposer(disabled);
 
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
@@ -740,7 +739,8 @@ export function bootstrapViewsPage() {
       item.change_id === current && item.request_revision === (subjectRevision ?? selected?.design?.revision.request_revision ?? card?.request_revision)));
     const showChangeHeader = stage !== undefined &&
       address.kind !== "project" && address.kind !== "project-design";
-    const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
+    const showProjectHeader = address.kind === "project-design" ||
+      (address.kind === "project" && (projectHasChanges || hasCurrentDesign || mergeNotice !== undefined));
     const showAgents = projectHasChanges || hasCurrentDesign || address.kind === "project-design" ||
       hasActiveAgent || team.recent_messages.length > 0 || agents.state.open || agentsAttention;
     const pauseBuildHandler = targetProgress?.paused === false &&
@@ -828,7 +828,6 @@ export function bootstrapViewsPage() {
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
           <WorkspaceStageBody
-          hasCurrentDesign={hasCurrentDesign}
           proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
