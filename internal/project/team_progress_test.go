@@ -88,6 +88,18 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 		}
 	}
 	checkType(reflect.TypeFor[managedAgentSession]())
+
+	// A new assignment field must survive a restart and affect the comparison.
+	savedAssignment := reflect.TypeFor[savedAgentAssignment]()
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[controlplane.BuildWork]()) {
+		if field.Anonymous {
+			continue
+		}
+		saved, ok := savedAssignment.FieldByName(field.Name)
+		if assert.True(t, ok, "the session file must preserve BuildWork.%s", field.Name) {
+			assert.Equal(t, field.Type, saved.Type, "type of BuildWork.%s", field.Name)
+		}
+	}
 }
 
 // TestWorkspaceKeepsStoppedReportAfterServerRestart checks the browser's
