@@ -3858,7 +3858,8 @@ A `no_output` reading has one of these values.
 | Value | Meaning |
 | --- | --- |
 | `stopped` | The terminal process stopped or the terminal disappeared during the read. |
-| `no_terminal` | Highbay could not identify one live terminal for the selected agent. |
+| `no_terminal` | Highbay found no terminal for the selected agent. |
+| `several_terminals` | More than one matching terminal is live, such as when the Highbay-managed Architect and an Architect session the owner attached are both running. Highbay does not choose a screen to read. |
 | `assignment_changed` | The selected assignment is no longer current or the terminal changed during the read. |
 | `no_printable_output` | The screen has no printable line after blank rows and spinner rows are skipped. |
 

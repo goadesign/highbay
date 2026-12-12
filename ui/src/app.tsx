@@ -13,7 +13,8 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
-import { hasAgentAttentionWaiting, hasLiveManagedWork, workingAgentHandles } from "./domain/roles";
+import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
+import { selectStageActivity } from "./workspace-stage-activity";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
@@ -264,7 +265,7 @@ export function bootstrapViewsPage() {
       testFindingsError = loaded.testFindingsError;
       subjectError = loaded.subjectError;
     } else if (current.kind === "verdict") {
-      const read = await readBookmarkedVerdict(current, controller.signal, request);
+      const read = await readBookmarkedVerdict(current, controller.signal, request, openBuild);
       if (!read.ok) {
         if (read.aborted) return false;
         verdictError = read.error ?? null;
@@ -345,13 +346,13 @@ export function bootstrapViewsPage() {
     render();
   }
 
-  async function checkTargetAgain(targetID: string, build: WorkspaceAddress, before: VerdictAddress) {
+  async function checkTargetAgain(targetID: string, before: VerdictAddress) {
     if (verdictPending || !canAct()) return;
     verdictPending = true;
     verdictActionError = undefined;
     render();
     const accepted = await request("verify_build_target", { target_id: targetID });
-    if (address === before && accepted.ok) navigate(build);
+    if (address === before && accepted.ok) navigate({ kind: "verdict", id: accepted.result.change_id, runID: accepted.result.run_id });
     else if (address === before && !accepted.ok && accepted.kind !== "session") {
       verdictActionError = accepted.message;
     }
@@ -692,7 +693,6 @@ export function bootstrapViewsPage() {
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
     const hasCurrentDesign = workspace.has_current_design;
     const composer = brief.renderComposer(disabled);
-
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
     const {
       agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,
@@ -721,10 +721,10 @@ export function bootstrapViewsPage() {
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const activity = disconnected ? [] : workspace.activity;
-    const working = workingAgentHandles(activity);
-    const buildWork = activity.filter(({ subject }) => subject.type === "build" && subject.value === targetProgress?.target.id);
-    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, workingAgentHandles(buildWork));
+    const { buildWork, guideWork, backgroundWork, working } = selectStageActivity(
+      address, workspace, subjectError === null || selected?.design !== undefined ? selected : null,
+      buildDetails, showBuild && !(refusedStart && refusedAgreement), disconnected, verdictError === null ? verdict : null);
+    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
     const agentsAttention = !disconnected && hasAgentAttentionWaiting(
       waiting,
@@ -852,7 +852,7 @@ export function bootstrapViewsPage() {
           waitingAgreements={waitingAgreements}
           preparingAgreements={preparingAgreements}
           setAsideAgreements={setAsideAgreements}
-          buildDetails={buildDetails}
+          buildWork={buildWork} guideWork={guideWork}
           buildDesign={buildDesign}
           testFindings={testFindings}
           testFindingsError={testFindingsError}
@@ -867,7 +867,7 @@ export function bootstrapViewsPage() {
           verdictPending={verdictPending}
           onSelectVerdictSetAside={(selection) => { verdictSetAside = selection; render(); }}
           onMergeVerdict={(op, payload, before) => void mergeVerdict(op, payload, before)}
-          onCheckTargetAgain={(targetID, build, before) => void checkTargetAgain(targetID, build, before)}
+          onCheckTargetAgain={(targetID, before) => void checkTargetAgain(targetID, before)}
           selected={selected}
           subjectError={subjectError}
           proposalError={proposalError}
@@ -919,6 +919,7 @@ export function bootstrapViewsPage() {
         />
         <WorkspaceOverlays
           address={address}
+          backgroundWork={backgroundWork}
           proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}

@@ -695,7 +695,9 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function consumeActivityFocus() {
+    if (state.activityFocusHandle === null) return;
     state.activityFocusHandle = null;
+    host.render();
   }
 
   function consumeTerminalAutoFocus() {

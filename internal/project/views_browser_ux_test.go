@@ -326,30 +326,29 @@ type (
 
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
-		DeliveryStatus           string                  `json:"delivery_status"`
-		URL                      string                  `json:"url"`
-		Route                    string                  `json:"route"`
-		Title                    string                  `json:"title"`
-		ViewportWidth            int                     `json:"viewport_width"`
-		ScrollWidth              int                     `json:"scroll_width"`
-		OverflowPx               int                     `json:"overflow_px"`
-		CLSTotal                 float64                 `json:"cls_total"`
-		LayoutShiftCount         int                     `json:"layout_shift_count"`
-		Anchors                  map[string]uxAnchorRect `json:"anchors"`
-		ChecklistCount           int                     `json:"checklist_count"`
-		ActivityChecklistLengths []int                   `json:"activity_checklist_lengths"`
-		ShiftSources             []string                `json:"shift_sources"`
-		BuildStageRows           []uxBuildStageRow       `json:"build_stage_rows"`
-		RecoveryButton           string                  `json:"recovery_button"`
-		FailureNotices           []string                `json:"failure_notices"`
-		StopwatchMatches         []string                `json:"stopwatch_matches"`
-		RawHandles               []string                `json:"raw_handles"`
-		RawAtTokens              []string                `json:"raw_at_tokens"`
-		RawSnakeBranches         []string                `json:"raw_snake_branches"`
-		ClippedInputs            []uxClippedInput        `json:"clipped_inputs"`
-		Diagrams                 []uxDiagramMetric       `json:"diagrams"`
-		OutlineCount             int                     `json:"outline_count"`
-		OpenDiagramLinks         int                     `json:"open_diagram_links"`
+		DeliveryStatus   string                  `json:"delivery_status"`
+		URL              string                  `json:"url"`
+		Route            string                  `json:"route"`
+		Title            string                  `json:"title"`
+		ViewportWidth    int                     `json:"viewport_width"`
+		ScrollWidth      int                     `json:"scroll_width"`
+		OverflowPx       int                     `json:"overflow_px"`
+		CLSTotal         float64                 `json:"cls_total"`
+		LayoutShiftCount int                     `json:"layout_shift_count"`
+		Anchors          map[string]uxAnchorRect `json:"anchors"`
+		ChecklistCount   int                     `json:"checklist_count"`
+		ShiftSources     []string                `json:"shift_sources"`
+		BuildStageRows   []uxBuildStageRow       `json:"build_stage_rows"`
+		RecoveryButton   string                  `json:"recovery_button"`
+		FailureNotices   []string                `json:"failure_notices"`
+		StopwatchMatches []string                `json:"stopwatch_matches"`
+		RawHandles       []string                `json:"raw_handles"`
+		RawAtTokens      []string                `json:"raw_at_tokens"`
+		RawSnakeBranches []string                `json:"raw_snake_branches"`
+		ClippedInputs    []uxClippedInput        `json:"clipped_inputs"`
+		Diagrams         []uxDiagramMetric       `json:"diagrams"`
+		OutlineCount     int                     `json:"outline_count"`
+		OpenDiagramLinks int                     `json:"open_diagram_links"`
 	}
 
 	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
@@ -544,9 +543,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DraftPreservation.Exercised, "draft preservation probe must run")
 				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
 				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
-				between := uxMilestone(t, sc, "workers-between-turns")
-				assert.ElementsMatch(t, []int{6, 6}, between.Metrics.ActivityChecklistLengths,
-					"both checklists stay in the activity panel during an idle turn")
+				uxMilestone(t, sc, "workers-between-turns")
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.DismissCheck, "long-notice Option 1 dismiss probe must run")
 				assert.True(t, sc.DismissCheck.ToastAppeared, "ArrivalToast must appear for new @You message")
@@ -656,10 +653,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
 				_, hasNeedsYouAssigned := assigned.Metrics.Anchors["needs_you"]
 				assert.False(t, hasNeedsYouAssigned, "Needs you must disappear once the Loans Builder continues")
-				assert.Empty(t, assigned.Metrics.ActivityChecklistLengths, "reading repair must not restore the previous checklists")
-				idle := uxMilestone(t, sc, "repair-workers-idle")
-				assert.ElementsMatch(t, []int{6, 6, 6}, idle.Metrics.ActivityChecklistLengths,
-					"all repair checklists stay in the activity panel during an idle turn")
+				uxMilestone(t, sc, "repair-workers-idle")
 			case "design-scale-reading":
 				assert.Len(t, sc.DesignTabs, 6, "must visit all five Design Studio tabs plus a multi-service flow")
 				assertDesignReadingInvariants(t, sc)

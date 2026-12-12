@@ -91,6 +91,68 @@ function generatedConsumer(openApi) {
   return module.exports;
 }
 
+test("terminal output identifies what was read and why a live read can be unavailable", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
+  const rootElement = dom.window.document.getElementById("root");
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/terminal-output-line.tsx")],
+    bundle: true, platform: "node", format: "cjs", write: false, external: ["react"],
+  });
+  const module = { exports: {} };
+  let scheduled;
+  vm.runInNewContext(bundle.outputFiles[0].text, {
+    module, exports: module.exports, require: uiRequire, AbortController, document: dom.window.document,
+    window: {
+      setTimeout: (read) => { scheduled = read; return 1; },
+      clearTimeout: () => { scheduled = undefined; },
+    },
+  });
+  const { TerminalOutputLine } = module.exports;
+  const oldWindow = globalThis.window;
+  const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
+  globalThis.window = dom.window;
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(rootElement);
+  const output = { ok: true, result: { reading: { type: "output", value: { line: "go test ./..." } } } };
+  let outcome = output;
+  const call = async () => outcome;
+  async function poll(next) {
+    outcome = next;
+    assert.equal(typeof scheduled, "function");
+    await React.act(async () => scheduled());
+  }
+  try {
+    await React.act(async () => root.render(React.createElement(TerminalOutputLine, {
+      call, request: { agent_handle: "architect", assignment: { type: "architect", value: "change" } },
+    })));
+    assert.equal(rootElement.querySelector("figcaption")?.textContent, "Latest terminal output");
+    assert.match(rootElement.textContent, /go test \.\/\.\.\./);
+    await poll({ ok: true, result: { reading: { type: "no_output", value: "no_terminal" } } });
+    assert.match(rootElement.textContent, /No terminal is available/);
+    await poll({ ok: true, result: { reading: { type: "no_output", value: "several_terminals" } } });
+    assert.equal(rootElement.textContent, "More than one Architect terminal is running, so no single line shows here.");
+    await poll(output);
+    for (let index = 0; index < 2; index++) {
+      await poll({ ok: false, kind: "network", message: "Dial failed" });
+      assert.doesNotMatch(rootElement.textContent, /Couldn’t read the terminal/);
+    }
+    await poll({ ok: false, kind: "network", message: "Dial failed" });
+    assert.match(rootElement.textContent, /Couldn’t read the terminal/);
+    await poll(output);
+    assert.match(rootElement.textContent, /go test \.\/\.\.\./);
+    assert.doesNotMatch(rootElement.textContent, /Couldn’t read the terminal/);
+  } finally {
+    React.act(() => root.unmount());
+    globalThis.window = oldWindow;
+    globalThis.IS_REACT_ACT_ENVIRONMENT = oldAct;
+    dom.window.close();
+  }
+});
+
 test("browser storage keeps the tab usable when storage is blocked", () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/browser-storage.ts")],
@@ -434,6 +496,45 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   const walkOther = stageScrollKey({ kind: "change", id: "chg-1", proposal: { revision: "r1", walk: { kind: "flow", flowKey: "f2", tick: 0 } } }, "Design", false);
   assert.equal(walkTick0, walkTick2);
   assert.notEqual(walkTick0, walkOther);
+});
+
+test("Activity keeps the Tester's recovery after acceptance tests are submitted", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-stage-activity.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+  const { selectStageActivity } = module.exports;
+  const role = {
+    role: "test_writer", handle: "tester", assignment: "active", active_change_id: "change",
+    state: "needs_you", attention: "question", has_terminal: true, terminal_managed: true, availability: "running",
+  };
+  const target = {
+    target: { id: "build", agreements: [{ change_id: "change" }] },
+    setup: { progress: { state: "ready" } }, worker_blockers: [], running_attached_workers: [],
+  };
+  const work = [{
+    actor: { type: "agent", value: { handle: role.handle, state: "question", steps: [] } },
+  }];
+  const subject = { type: "build", value: target.target.id };
+  const workspace = {
+    open_build: { target_progress: target }, team: { roles: [role] },
+    activity: [{ subject, work }],
+  };
+  for (const state of ["assigned", "reported", "accepted"]) {
+    const details = { state: "started", target_progress: target, slices: [], test_writer: { tests: { state } } };
+    const { buildWork, backgroundWork } = selectStageActivity(
+      { kind: "build" }, workspace, null, details, true, false, null,
+    );
+    if (state === "assigned") {
+      assert.equal(buildWork.testerActivity, work[0].actor.value);
+      assert.equal(backgroundWork.length, 0);
+    } else {
+      assert.equal(buildWork.testerActivity, undefined);
+      assert.equal(backgroundWork[0]?.work[0], work[0], state);
+    }
+  }
 });
 
 test("workspace reads explain known recovery failures and preserve other errors", async (t) => {
@@ -4064,7 +4165,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     expanded: true,
     onToggle: () => {},
   }));
-  assert.ok(panel.includes('aria-label="Team activity"') && panel.includes('aria-expanded="true"'));
+  assert.ok(panel.includes('aria-label="Activity"') && panel.includes('aria-expanded="true"'));
   assert.ok(panel.includes("Write service contracts") && panel.includes("Open in Project channel"));
   assert.equal(panel.includes("please also check partial refunds"), false, "activity links to messages without copying their words");
 
@@ -4074,12 +4175,12 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     progress: { ...baseRole.progress, headline: "Applying your design update", change_id: "chg-updating" },
   };
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    observed: [{
+      subject: { type: "change", value: "chg-updating" },
+      work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped", steps: [] } } }],
+    }],
     workspace: {
       designing: [], merged: [], waiting: [],
-      activity: [{
-        subject: { type: "change", value: "chg-updating" },
-        work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped", steps: [] } } }],
-      }],
       team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" },
     },
     address: { kind: "change", id: "chg-updating" },
@@ -4099,12 +4200,9 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
   const renderProjectActivity = (work, roles = roster) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    observed: [{ subject: { type: "project", value: {} }, work }],
     workspace: {
       designing: [], merged: [], waiting: [],
-      activity: [{
-        subject: { type: "project", value: {} },
-        work,
-      }],
       team: { roles, recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" },
@@ -4313,6 +4411,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // and Agents dock header carries active crew faces off the invariant top bar.
   const overlayEl = ov.WorkspaceOverlays({
     address: { kind: "project" },
+    backgroundWork: [],
     working: new Set(["builder-1"]),
     disabled: false,
     buildBusy: false,
@@ -6383,10 +6482,10 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Attempt #2"),
+  assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Run #2"),
     "running verification auto-selects Verify and displays current attempt number");
-  assert.ok(verifyingHtml.includes("Verifying fix for Attempt #1") && verifyingHtml.includes("Catalog stock check returned 500"),
-    "running re-verification keeps the Attempt #1 failure reason visible until it passes");
+  assert.ok(verifyingHtml.includes("Verifying fix for Run #1") && verifyingHtml.includes("Catalog stock check returned 500"),
+    "running re-verification keeps the Run #1 failure reason visible until it passes");
 
   // Passing build renders an in-place Completion Hero with one primary Review verified build CTA
   // (trying services lives exclusively in Validate as the final step).
@@ -6408,7 +6507,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Attempt #2") &&
+  assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Run #2") &&
     passedHtml.includes("Review verified build") && !passedHtml.includes("Try it live"),
     "review_ready renders the in-place Build Completion Hero with Review verified build only");
 
@@ -7274,7 +7373,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
 
   // buildServices + buildStageWorkers + buildBarStatus:
   // server-computed target.worker_blockers and phase govern top-bar pill, service rows, and Tester status.
-  const { buildBarStatus, buildServices, buildStageWorkers } = bundleModule("src/features/build/build-model.ts");
+  const { buildBarStatus, buildServices, buildStageWorkers, buildStageWork } = bundleModule("src/features/build/build-model.ts");
   const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
   const openBuildFixture = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
   const targetFixture = {
@@ -7317,10 +7416,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
 
   const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
   assert.equal(blockedRows[0].attention, true, "server needs_attention error blocker marks service row as attention");
-  assert.equal(blockedRows[0].detail, "Stopped with error");
+  assert.equal(blockedRows[0].detail, "Needs you");
 
   const blockedStageWorkers = buildStageWorkers(blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole]);
-  assert.equal(blockedStageWorkers.testerStatus?.label, "Needs permission",
+  assert.equal(blockedStageWorkers.testerStatus?.label, "Needs you",
     "server needs_attention permission blocker updates Acceptance tests label from Writing tests");
   assert.equal(blockedStageWorkers.testerStatus?.attention, true);
   assert.equal(blockedStageWorkers.testerStatus?.active, false);
@@ -7413,7 +7512,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
     included: [{ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }],
     waitingAgreements: [],
-    buildDetails: savedBuildFixture,
+    work: buildStageWork(blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], []),
     buildDesign: null,
     testFindings: null,
     testFindingsError: undefined,
@@ -7445,7 +7544,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.ok(
     blockedBuildHtml.includes('data-status="attention"') &&
     blockedBuildHtml.includes("Stopped with error") &&
-    blockedBuildHtml.includes("Needs permission") &&
+    (blockedBuildHtml.match(/Needs you/g) ?? []).length >= 2 &&
     !blockedBuildHtml.includes("Writing tests"),
     "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
   );
@@ -8039,7 +8138,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
     included: [{ id: "chg-orders", title: "Orders", address: { kind: "change", id: "chg-orders" } }],
     waitingAgreements: [],
-    buildDetails: null,
+    work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
     buildError: "Docker daemon is still starting",
     subjectError: null,
     buildBusy: false,
@@ -8463,7 +8562,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         agreementRow: (a) => ({ id: a.change_id, title: "Orders", address: { kind: "change", id: a.change_id } }),
         included: [{ id: "chg-orders", title: "Orders", address: { kind: "change", id: "chg-orders" } }],
         waitingAgreements: [],
-        buildDetails: null,
+        work: buildModel.buildStageWork(failedAutoVerifyTarget, null, [], []),
         buildError: "Docker daemon is still starting",
         subjectError: null,
         buildBusy: false,
@@ -9140,15 +9239,15 @@ test("Project channel and live workspace rows preserve reading and focus", async
     dom.window.localStorage.setItem("highbay.activity-panel", "open");
     let opened;
     React.act(() => root.render(React.createElement(WorkspaceActivity, {
+      observed: [{
+        subject: { type: "change", value: "receipts" },
+        work: [{ actor: { type: "design_update", value: {
+          update_id: "saved-reply", request_revision: "current-revision",
+          kind: "document_edit", phase: "applying", has_answers: true,
+        } } }],
+      }],
       workspace: {
         designing: [], merged: [], waiting: [],
-        activity: [{
-          subject: { type: "change", value: "receipts" },
-          work: [{ actor: { type: "design_update", value: {
-            update_id: "saved-reply", request_revision: "current-revision",
-            kind: "document_edit", phase: "applying", has_answers: true,
-          } } }],
-        }],
         team: { roles: [], recent_messages: [], channel: "#proj" },
       },
       address: { kind: "change", id: "receipts" },
@@ -10015,6 +10114,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
   const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
     url: "http://localhost/views?change=chg-lib",
   });
+  dom.window.matchMedia = () => ({ matches: false });
   const domGlobals = {
     window: dom.window,
     document: dom.window.document,
@@ -10361,7 +10461,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
       }));
     });
-    assert.ok(detail().textContent.includes("Attempt #1 failed") &&
+    assert.ok(detail().textContent.includes("Run #1 failed") &&
       !detail().textContent.includes("paused") &&
       !detail().textContent.includes("repair in progress") &&
       !detail().textContent.includes("Builders are repairing"),
@@ -11004,7 +11104,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
 
   // 2. ChangeHeader reflects only blockers for its own open build.
   const { ChangeHeader } = bundleModule("src/ui/workspace-bar.tsx");
-  const { buildStageStatus, buildBarStatus, buildServices } = bundleModule("src/features/build/build-model.ts");
+  const { buildStageStatus, buildBarStatus, buildServices, buildStageWork } = bundleModule("src/features/build/build-model.ts");
   const progress = {
     target: { id: "tgt-1", agreements: [{ change_id: "chg-1" }, { change_id: "chg-2" }] },
     paused: false, setup: { progress: { state: "ready" } }, worker_blockers: [],
@@ -11296,7 +11396,13 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onRefresh: () => {},
     onUpdateBuild: () => {},
   };
-  const buildStagePermissionHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, buildStageProps));
+  const renderBuildStage = ({ buildDetails, workspace, ...props }) =>
+    renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+      ...props,
+      workspace,
+      work: buildStageWork(workspace.open_build?.target_progress, buildDetails, workspace.team.roles, workspace.activity ?? []),
+    }));
+  const buildStagePermissionHtml = renderBuildStage(buildStageProps);
   assert.equal(buildStagePermissionHtml.includes("Open terminal"), false,
     "WorkspaceBuildStage leaves a finished worker's terminal request with Activity and Needs you");
 
@@ -11315,22 +11421,22 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     ...buildStageProps.buildDetails,
     target_progress: { ...earlierProgress, target: { ...earlierProgress.target, id: "tgt-2" } },
   };
-  const waitingForTargetHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+  const waitingForTargetHtml = renderBuildStage({
     ...buildStageProps,
     workspace: earlierWorkspace,
     heading: "Build in progress",
     buildDetails: laterDetails,
-  }));
+  });
   assert.match(waitingForTargetHtml, /Loading build progress…/,
     "a newer GetBuild response cannot make the earlier workspace appear loaded");
   assert.doesNotMatch(waitingForTargetHtml, /data-build-stage="service"/,
     "service rows wait for a matching target");
-  const matchingTargetHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+  const matchingTargetHtml = renderBuildStage({
     ...buildStageProps,
     workspace: earlierWorkspace,
     heading: "Build in progress",
     buildDetails: { ...laterDetails, target_progress: earlierProgress },
-  }));
+  });
   assert.match(matchingTargetHtml, /data-build-stage="service"/,
     "matching details show the displayed target's service rows");
   assert.doesNotMatch(matchingTargetHtml, /Loading build progress…/);
@@ -11353,7 +11459,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       },
     },
   };
-  const stoppedWorkerHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+  const stoppedWorkerHtml = renderBuildStage({
     ...buildStageProps,
     workspace: {
       ...buildStageProps.workspace,
@@ -11366,7 +11472,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       },
     },
     heading: "Verification failed",
-  }));
+  });
   assert.match(stoppedWorkerHtml, /The catalog check failed\.[\s\S]*Start the agents/,
     "a stopped Builder exposes target-wide recovery below the failed attempt");
 

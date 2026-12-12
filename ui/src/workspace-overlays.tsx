@@ -20,7 +20,7 @@ import {
   serverRoleAttentionByHandle, type RoleAttentionMap,
 } from "./domain/roles";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
-import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceOverview } from "./types";
+import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceActivity as ObservedActivity, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -106,6 +106,7 @@ export function WorkspaceNotices({
 
 export interface WorkspaceOverlaysProps {
   address: WorkspaceAddress;
+  backgroundWork: readonly ObservedActivity[];
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
@@ -172,7 +173,7 @@ function ProposalArrivalFocus({ proposalArrival, workspace }: {
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
+  address, backgroundWork, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
   onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
@@ -517,6 +518,7 @@ export function WorkspaceOverlays({
       />
       <WorkspaceActivity
         address={address}
+        observed={backgroundWork}
         answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}

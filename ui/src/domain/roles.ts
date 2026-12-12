@@ -15,6 +15,9 @@ export type AgentRole = TeamRoleState["role"];
 // and start/restart controls can be configured directly by the owner.
 export type ConfigurableAgentRole = Exclude<AgentRole, "test_repair" | "legacy_cleanup">;
 
+// needsYouLabel names work that requires the person to act.
+export const needsYouLabel = "Needs you";
+
 // isConfigurableAgentRole reports whether role supports Models choices and restart.
 export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAgentRole {
   return role !== "test_repair" && role !== "legacy_cleanup";
@@ -454,7 +457,7 @@ export function describeRoleAttention(
     case "error":
       return "Stopped with error";
     default:
-      return "Needs your input";
+      return needsYouLabel;
   }
 }
 

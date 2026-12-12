@@ -1028,10 +1028,9 @@ expect(page.requests.every(({ method, path }) => method !== "POST" || !path.incl
 picks[1].click();
 await until(() => page.text(".answer-receipt").includes("Explore webhook export"),
   "one click did not replace the question with its saved answer");
-await until(() => page.$(".workspace-activity-panel")?.dataset.expanded === "true",
-  "the saved answer did not open Team activity");
 const receipt = page.$(".answer-receipt").dataset.answerUpdate;
-expect(receipt && page.$("[data-activity-update='" + receipt + "']"), "activity did not link the exact saved answer");
+expect(receipt && !page.$("[data-activity-update='" + receipt + "']"),
+  "the exact saved answer also appeared in Activity");
 const submissions = page.requests.filter(({ method, path }) => method === "POST" && path.includes("/decisions/"));
 expect(submissions.length === 1 && submissions[0].path.endsWith("/decisions/answers"),
   "a single answer must use the same endpoint as multiple answers");

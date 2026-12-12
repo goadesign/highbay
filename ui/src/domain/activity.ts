@@ -11,6 +11,18 @@ interface ActivitySubjectRows {
   rows: readonly ActivityRow[];
 }
 
+// backgroundActivity leaves each exact subject's other work available when
+// the current stage already renders one of its actors.
+export function backgroundActivity(
+  observed: readonly WorkspaceActivity[], displayed: ReadonlySet<ActivityActor> | undefined,
+): readonly WorkspaceActivity[] {
+  if (displayed === undefined || displayed.size === 0) return observed;
+  return observed.flatMap(({ subject, work }) => {
+    const remaining = work.filter(({ actor }) => !displayed.has(actor));
+    return remaining.length === 0 ? [] : [{ subject, work: remaining }];
+  });
+}
+
 // selectActivityRows attaches registered roles to the server's assignment-scoped
 // work. Within each subject, attention comes first and live work second.
 // Rows of equal priority keep the server's fixed order and reported steps.

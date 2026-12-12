@@ -4,17 +4,18 @@
 import React from "react";
 import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import {
-  activeAutoVerifyFailure, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice,
+  activeAutoVerifyFailure, buildPreparationSteps,
+  buildWorkerName, type buildStageWork,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
 } from "./features/build/build-view";
 import type {
-  BuildAgreement, ChangeBuild, StudioSnapshot, TestFindings, WorkspaceOverview,
+  BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
+import type { Transport } from "./transport";
 import type { BuildOperation, ProposalArrival } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
@@ -29,7 +30,7 @@ export interface WorkspaceBuildStageProps {
   agreementRow: (agreement: BuildAgreement) => BuildAgreementRow;
   included: readonly BuildAgreementRow[];
   waitingAgreements: readonly BuildAgreementRow[];
-  buildDetails: ChangeBuild["build"] | null;
+  work: ReturnType<typeof buildStageWork>;
   buildDesign?: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings?: TestFindings | null;
   testFindingsError?: string;
@@ -38,6 +39,7 @@ export interface WorkspaceBuildStageProps {
   buildBusy: boolean;
   disconnected: boolean;
   agents: AgentsController;
+  request: Transport;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
@@ -48,8 +50,8 @@ export interface WorkspaceBuildStageProps {
 
 export function WorkspaceBuildStage({
   workspace, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
-  included, waitingAgreements, buildDetails, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, disconnected, agents,
+  included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
+  buildError, subjectError, buildBusy, disconnected, agents, request,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -57,7 +59,7 @@ export function WorkspaceBuildStage({
   const targetProgress = openBuild?.target_progress;
   const readyAgreements = workspace.ready_agreements;
 
-  if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
+  if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
     if (pendingAgreements.length > 0) {
       return (
@@ -153,8 +155,8 @@ export function WorkspaceBuildStage({
     }
   }
   const {
-    currentDetails, testerStatus, testerRole,
-  } = buildStageWorkers(targetProgress, buildDetails, team.roles);
+    currentDetails, testerStatus, testerRole, testerActivity, services: stageServices,
+  } = work;
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
     buildError === undefined &&
@@ -165,11 +167,9 @@ export function WorkspaceBuildStage({
     id: openBuild.change_id,
     proposal: { revision: openBuild.request_revision, saved: true, design },
   });
-  const rawServices = buildServices(targetProgress, buildDetails);
-  const services = rawServices.map((row) => {
+  const services = stageServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
-    const builder = builderRoleForSlice(team.roles, row, rawServices.length);
     const rawBlocker = paused ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
     const blocker = rawBlocker !== undefined && (rawBlocker.blocker.kind === "needs_attention" || !row.checked)
       ? rawBlocker : undefined;
@@ -179,7 +179,6 @@ export function WorkspaceBuildStage({
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-      builder,
       blocker,
     };
   });
@@ -228,6 +227,7 @@ export function WorkspaceBuildStage({
       services={services}
       testerStatus={testerStatus}
       testerRole={testerRole}
+      testerActivity={testerActivity}
       testerBlocker={testerBlocker}
       verification={verification}
       autoVerifyFailure={autoVerifyFailure}
@@ -237,6 +237,19 @@ export function WorkspaceBuildStage({
       waiting={waitingAgreements}
       onNavigate={onNavigate}
       offline={disconnected}
+      request={request}
+      activityFocusHandle={agents.state.activityFocusHandle ?? undefined}
+      onActivityFocused={agents.consumeActivityFocus}
+      workerActions={{
+        visibleTerminal: agents.state.visibleTerminalHandle,
+        restarting: agents.state.restartRole,
+        message: (role) => {
+          if (role.role === "builder") agents.openQuickMessage({ to: "builder", serviceKey: role.service_key });
+          if (role.role === "test_writer") agents.openQuickMessage({ to: "test_writer" });
+        },
+        terminal: agents.toggleTerminal,
+        restart: (role) => void agents.restartTerminal(role),
+      }}
       serviceTitles={serviceTitles}
       flowLabels={flowLabels}
       flowServices={flowServices}

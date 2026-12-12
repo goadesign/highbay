@@ -5,15 +5,16 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
+import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
-  TeamRoleState,
+  TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow,
+  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
 import {
-  buildVerifySummary, defaultSelectedBuildRow,
+  buildVerifySummary, buildWorkerStep, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
@@ -80,6 +81,7 @@ interface BuildViewProps {
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
   testerRole?: TeamRoleState;
+  testerActivity?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
@@ -89,6 +91,10 @@ interface BuildViewProps {
   discarded?: { id: string; title: string };
   onNavigate: (address: WorkspaceAddress) => void;
   offline?: boolean;
+  request?: Transport;
+  workerActions?: BuildWorkerActions;
+  activityFocusHandle?: string;
+  onActivityFocused?: () => void;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -254,6 +260,36 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
   </>;
 }
 
+// BuildRequestsView opens the full current build membership with the saved
+// actions for each request.
+export function BuildRequestsView({ build, included, setAside, busy, onNavigate }: {
+  build: WorkspaceAddress | undefined;
+  included: readonly BuildAgreementRow[];
+  setAside: readonly BuildAgreementRow[];
+  busy: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const [selection, select] = useState<SetAsideSelection>();
+  return <>
+    <WorkspaceStage>
+      <StageLead>
+        <div className="workspace-actions">
+          <WorkspaceLink address={build ?? { kind: "project" }} onNavigate={onNavigate}>
+            {build === undefined ? "Back to Work" : "Back to Build"}
+          </WorkspaceLink>
+        </div>
+        <h1>Requests in this build</h1>
+        {included.length === 0 ? <p>There are no requests in an active build.</p> : (
+          <ProjectAgreementList label="Requests in this build" agreements={included}
+            onNavigate={onNavigate} onSetAside={busy ? undefined : select} />
+        )}
+        <ProjectSetAside agreements={setAside} onNavigate={onNavigate} busy={busy} />
+      </StageLead>
+    </WorkspaceStage>
+    <SetAsideDialog selection={selection} busy={busy} onClose={() => select(undefined)} />
+  </>;
+}
+
 // ProjectSetAside keeps the names and resume actions available below merged agreements.
 export function ProjectSetAside({ agreements, onNavigate, busy }: {
   agreements: readonly BuildAgreementRow[];
@@ -300,9 +336,10 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
+  services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
   included, waiting, proposals, discarded, onNavigate,
-  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
+  offline = false, request, workerActions, activityFocusHandle, onActivityFocused,
+  serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
@@ -312,6 +349,7 @@ export function BuildView({
   const [focusPinned, setFocusPinned] = useState<{ targetID?: string; key: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLElement | null>(null);
+  const detailRequested = useRef(false);
   const railRef = useRef<HTMLDivElement | null>(null);
   const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
 
@@ -364,13 +402,15 @@ export function BuildView({
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
+    const currentStep = isActive ? buildWorkerStep(service.activity) : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
       summary: isChecked ? "Checked" : service.detail,
+      currentStep,
       status,
-      pulse: false,
+      pulse: currentStep !== undefined && !offline,
       settled: isChecked,
     });
   }
@@ -378,26 +418,30 @@ export function BuildView({
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
+    const currentStep = isActive ? buildWorkerStep(testerActivity) : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
       summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+      currentStep,
       status,
-      pulse: status === "active" && !offline && testerStatus.state === "reported",
+      pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),
       settled: testerStatus.ready,
     });
   }
-  const allReady = services.length > 0 && services.every((service) => service.checked) &&
-    (testerStatus === undefined || testerStatus.ready);
+  const servicesChecked = services.length > 0 && services.every((service) => service.checked);
+  const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
     const verifyMeta = buildVerifySummary(phase, verification, autoVerifyFailure, allReady, paused);
+    const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
+      : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
     rows.push({
       key: "verify",
       kind: "verify",
       title: "Verify",
-      summary: verifyMeta.summary,
+      summary,
       status: verifyMeta.status,
       pulse: verifyMeta.pulse && !offline && !paused,
       settled: verifyMeta.settled,
@@ -406,11 +450,30 @@ export function BuildView({
 
   const stickyKey = manualSelection !== null && manualSelection.targetID === targetID ? manualSelection.key : undefined;
   const focusKey = focusPinned !== null && focusPinned.targetID === targetID ? focusPinned.key : undefined;
-  const pinnedKey = stickyKey ?? focusKey;
+  const recoveryService = activityFocusHandle === undefined
+    ? undefined : services.find(service => service.activity?.handle === activityFocusHandle);
+  const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
+    : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
+  const pinnedKey = recoveryKey ?? stickyKey ?? focusKey;
   const activeKey = (pinnedKey !== undefined && rows.some((row) => row.key === pinnedKey))
     ? pinnedKey
     : defaultSelectedBuildRow(rows, phase);
   const selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
+
+  useLayoutEffect(() => {
+    if (recoveryKey === undefined && !detailRequested.current) return;
+    const detail = detailRef.current;
+    const action = recoveryKey === undefined ? null
+      : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
+    const destination = action ?? detail?.querySelector<HTMLElement>("h2");
+    detailRequested.current = false;
+    destination?.scrollIntoView?.({ block: recoveryKey === undefined ? "start" : "center" });
+    destination?.focus({ preventScroll: true });
+    if (recoveryKey !== undefined) {
+      if (stickyKey !== recoveryKey) setManualSelection({ targetID, key: recoveryKey });
+      onActivityFocused?.();
+    }
+  });
 
   const onSelectRow = (key: string) => {
     setFocusPinned(null);
@@ -473,6 +536,7 @@ export function BuildView({
           <ul className="build-list" role="tablist" aria-orientation="vertical" aria-label="Build stages">
             {rows.map((row, index) => {
               const selected = row.key === selectedRow?.key;
+              const descriptionID = `build-tab-description-${row.key}`;
               return (
                 <li key={row.key} role="presentation">
                   <Button
@@ -480,19 +544,29 @@ export function BuildView({
                     variant="step"
                     role="tab"
                     id={`build-tab-${row.key}`}
+                    aria-label={row.title}
+                    aria-describedby={descriptionID}
                     aria-selected={selected}
                     aria-controls="build-stage-detail"
                     tabIndex={selected ? 0 : -1}
                     data-status={row.status}
                     data-build-stage={row.kind}
                     data-checked={row.settled || undefined}
-                    onClick={() => onSelectRow(row.key)}
+                    onClick={() => {
+                      detailRequested.current = window.matchMedia("(max-width: 860px)").matches;
+                      onSelectRow(row.key);
+                    }}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
                   >
                     <BuildStatusMark key={targetID} status={row.status} animated={row.pulse} settle={!paused && !offline} />
                     <span className="build-list-copy">
                       <strong>{row.title}</strong>
-                      <span>{row.summary}</span>
+                      <span id={descriptionID} className="build-list-description">
+                        <span>{row.currentStep?.title ?? row.summary}</span>
+                        {row.currentStep?.count === undefined ? null : (
+                          <span className="build-list-count">{` · ${row.currentStep.count}`}</span>
+                        )}
+                      </span>
                     </span>
                   </Button>
                 </li>
@@ -545,7 +619,7 @@ export function BuildView({
               </div>
               <div className="build-membership">
                 {included.length === 0 ? null : <ul>
-                  {included.map((item, index) => <li key={item.id}>
+                  {included.slice(0, 3).map((item, index) => <li key={item.id}>
                     <div>
                       <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
                       {item.detail === undefined ? null : <small>{item.detail}</small>}
@@ -553,6 +627,11 @@ export function BuildView({
                     {busy || included.length === 1 ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
                   </li>)}
                 </ul>}
+                {included.length <= 3 ? null : (
+                  <WorkspaceLink variant="quiet" address={{ kind: "build-requests" }} onNavigate={onNavigate}>
+                    All {included.length} requests <Icon name="arrow" />
+                  </WorkspaceLink>
+                )}
                 {included.length < 2 ? agreedDesign : null}
               </div>
             </section>
@@ -580,6 +659,9 @@ export function BuildView({
         >
           <BuildDetailPane
             key={selectedRow?.key}
+            targetID={targetID}
+            request={request}
+            workerActions={workerActions}
             selectedRow={selectedRow}
             phase={phase}
             paused={paused}
@@ -592,6 +674,7 @@ export function BuildView({
             services={services}
             testerStatus={testerStatus}
             testerRole={testerRole}
+            testerActivity={testerActivity}
             testerBlocker={testerBlocker}
             verification={verification}
             autoVerifyFailure={autoVerifyFailure}

@@ -157,14 +157,13 @@ For example, if the Story says an alert triggers a notification, the
 evaluation checks that the declared services and call can implement it.
 The saved request links to the proposal and its earlier versions.
 
-Open the activity panel at the bottom of the workspace to follow the Architect
-drafting a proposal or the Builder and Tester working on the build. The request
-or build you are viewing appears first. Work that needs your attention leads
-each subject, and agents in the same state group keep their places as they
-report progress. When an agent waits between turns, the panel says **Between steps**
-and keeps the checklist for its current assignment. The panel links to each
-agent's terminal and recent posts in **Project channel**. If the Architect
-stops before opening a saved request, use
+The submitted request shows whether the Architect has opened it and what they
+are doing. Open **Design** to see the Architect’s checklist while the proposal
+takes shape. **Activity** shows work happening elsewhere. It keeps your
+place as agents report progress and points to arrivals outside the visible
+rows. An agent who is waiting keeps their current checklist under **Between
+steps**. The panel links to terminals and recent posts in **Project channel**.
+If the Architect stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and other
 actions that require a response.
 
@@ -316,9 +315,11 @@ requests the agents are building.
 Highbay generates code for the accepted design. Builders work in separate Git
 working copies for affected services, and a Tester writes scenarios for the
 agreed flows. **Build** presents a stage list (**Prepare**, affected service
-slices, **Acceptance tests**, and **Verify**) alongside a detail pane that
-shows live Builder and Tester checklists, verification attempts, failure causes
-during repair, and recovery actions without shifting the page. When you update
+slices, **Acceptance tests**, and **Verify**). Select a service or **Acceptance
+tests** to see its own checklist, latest terminal line, and agent controls. Use
+**All requests** when the build holds more requests than its summary shows.
+Verification attempts, repair evidence, and recovery actions stay with the
+affected row. When you update
 the build, Highbay carries committed work forward and checks it against the new
 design. A Builder's unfinished files stay in its working copy until it can take
 the new assignment.
@@ -367,6 +368,8 @@ the requests that affected them. Holdout results appear without scenario names.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. **Check again** starts another run for the current candidate.
+**Overview** leads with the active check, keeps the previous run within reach,
+and shows the latest result when the check ends.
 Open an earlier run to compare its evidence. A run can finish after you close
 the browser or add another request to the build. It still belongs to the
 target it checked.
@@ -392,9 +395,8 @@ Open **Needs you** to find proposals to review, unanswered questions even
 while the Architect is drafting their flows, agent requests (sign-in,
 permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and unanswered `@You` Project
-channel messages), and passing verifications. While agents work, live progress
-checklists appear inline inside **Discover** (as the Architect drafts) and
-inside the **Build** detail pane (for each Builder and Tester). Open **Agents**
+channel messages), and passing verifications. **Open activity** takes you to
+the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Selecting an agent focuses its latest
 message in **Project channel**; use **Terminals** under **Agents** (or **Open

@@ -141,6 +141,12 @@ func reportTesterWithOtherActivity(ctx context.Context, ws *workspace) error {
 	if err := reportTesterBeforeBuilder(ctx, ws); err != nil {
 		return fmt.Errorf("observe the Tester's first report: %w", err)
 	}
+	return reportOtherDesignActivity(ctx, ws)
+}
+
+// reportOtherDesignActivity adds the Architect on the saved change while the
+// panel remains open on the Tester's existing Build work.
+func reportOtherDesignActivity(ctx context.Context, ws *workspace) error {
 	if err := startArchitect(ctx, ws); err != nil {
 		return fmt.Errorf("start the Architect for the design group: %w", err)
 	}
