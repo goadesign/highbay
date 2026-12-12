@@ -1831,7 +1831,10 @@ Decision answers:
 
   A confirmed answer whose verified changes a later revision undid becomes
   `superseded`; `superseded_by` names the Decision whose changes undid them,
-  or `intervening_edit`. See
+  or `intervening_edit`. When the Architect applies a selected option, the
+  revised Story must mark only that option as implemented by the current draft.
+  A missing or incorrect mark produces an `option_mismatch` diagnostic, including
+  when the choice changes only policy. See
   [`answer_decisions`](#answer_decisions).
 
 | Refusal | When |

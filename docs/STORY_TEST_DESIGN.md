@@ -136,7 +136,7 @@ A flow is made of steps. The Studio's Flows view labels them **Trigger**,
 | `AsOutcome()` | Marks a `Happens` or `Reaction` step as an observable end of its flow or branch. |
 | `InArea`, `Calls`, `Publishes`, `Dispatches`, `Processes`, `RequiresConfirmation` | Where the step's rules live, and the service operation, Pulse stream topic or worker-pool job it uses. The design evaluator resolves these keys against the contracts and the C4 model. |
 | `Example(key, title, fn)` with `Input`, `StepValue`, `Expect`, `Kind` | A concrete case. `Kind` is `deterministic` (the default) or `model_judged`. |
-| `Decision(key, prompt, fn)` with `Option`, `DraftOption`, `ArchitectView`, `AddressesFinding` | An open choice. Each `Option` declares its structural changes, such as `AddsContainer` or `AddsCall`, or `NoStructuralChange()`. A `DraftOption` is an idea not yet modeled and declares no structural change. `AddressesFinding` links the Decision to a Skeptic review note. |
+| `Decision(key, prompt, fn)` with `Option`, `DraftOption`, `ArchitectView`, `AddressesFinding` | An open choice. Only the option the current draft implements uses `NoStructuralChange()`. Other options declare structural changes, such as `AddsContainer` or `AddsCall`, or use `DraftOption` for exploratory and policy-only alternatives. `AddressesFinding` links the Decision to a Skeptic review note. |
 
 A **finished flow** is exactly what `FlowExpr.Complete` in
 [`story/expr/expr.go`](../story/expr/expr.go) reports:

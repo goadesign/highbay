@@ -50,16 +50,13 @@ var _ = Story("Incident Response", func() {
 			AsOutcome()
 		})
 
-		// 2. State what choosing each option would authorize.
+		// 2. Mark the draft's approval rule and show an alternative.
 		Decision("rollback-approver", "Who may approve a rollback?", func() {
 			Option("Assigned responder", func() {
 				Commitment("Only the assigned responder may approve the rollback.")
 				NoStructuralChange()
 			})
-			Option("Any on-call responder", func() {
-				Commitment("Any on-call responder may approve the rollback.")
-				NoStructuralChange()
-			})
+			DraftOption("Any on-call responder")
 		})
 
 		Example("canary-regression", "Canary deploy causes 18% 5xx rate", func() {
