@@ -27,7 +27,7 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 	server, _ := teamServer(t)
 	agent, err := registerTestAgent(server, "builder-report", "builder", t.TempDir())
 	require.NoError(t, err)
-	started := server.now().In(time.FixedZone("PST", -8*60*60))
+	started := server.now().In(time.FixedZone("build-time", -5*60*60))
 	work := controlplane.BuildWork{
 		BuildIdentity: controlplane.BuildIdentity{ChangeID: "chg-pickup", StartedAt: started},
 		TargetID:      strings.Repeat("a", 32),
@@ -51,9 +51,6 @@ func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
 	assert.Equal(t, work.TargetID, report.Assignment.TargetID)
 	assert.Equal(t, work.ServiceKey, report.Assignment.ServiceKey)
 	assert.Equal(t, started.UTC(), report.Assignment.StartedAt)
-	offsetAssignment := *report.Assignment
-	offsetAssignment.StartedAt = started
-	assert.True(t, report.Assignment.same(offsetAssignment), "a time zone does not change the assignment")
 	build, ok := report.stoppedReport(work).Subject.AsBuild()
 	require.True(t, ok)
 	assert.True(t, build.CurrentAssignment)

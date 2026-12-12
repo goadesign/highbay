@@ -36,6 +36,9 @@ type (
 
 	// savedAgentAssignment distinguishes exact build, slice, repair and report
 	// generations so stopped work can keep its original subject.
+	// reportAssignment records StartedAt in UTC without a monotonic reading.
+	// Decoding the saved JSON preserves that form, so value equality compares
+	// the start instant along with the other assignment fields.
 	savedAgentAssignment struct {
 		// ChangeID and StartedAt distinguish rebuilds of the same request.
 		ChangeID  string    `json:"change_id"`
@@ -92,7 +95,7 @@ func newRoleProgress(
 
 // reportAssignment copies the identity used to accept and compare reports
 // without binding a stored field name to the control plane's Go types.
-// The project writes its start time in UTC.
+// Both sides use UTC so the comparison survives a JSON round trip.
 func reportAssignment(work controlplane.BuildWork) savedAgentAssignment {
 	return savedAgentAssignment{
 		ChangeID: work.ChangeID, StartedAt: work.StartedAt.UTC(), TargetID: work.TargetID,
@@ -128,7 +131,7 @@ func (r *savedAgentReport) stoppedReport(current controlplane.BuildWork) *genhig
 	}
 	if work := r.Assignment; work != nil && work.TargetID != "" {
 		subject := &genhighbay.AgentBuildReportSubject{
-			TargetID: genhighbay.BuildTargetID(work.TargetID), CurrentAssignment: work.same(reportAssignment(current)),
+			TargetID: genhighbay.BuildTargetID(work.TargetID), CurrentAssignment: *work == reportAssignment(current),
 		}
 		if work.ServiceKey != "" {
 			subject.ServiceKey = new(work.ServiceKey)
@@ -140,15 +143,6 @@ func (r *savedAgentReport) stoppedReport(current controlplane.BuildWork) *genhig
 		report.Subject = genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{})
 	}
 	return report
-}
-
-// same identifies one assignment by its start instant and all other fields.
-func (a savedAgentAssignment) same(b savedAgentAssignment) bool {
-	if !a.StartedAt.Equal(b.StartedAt) {
-		return false
-	}
-	a.StartedAt, b.StartedAt = time.Time{}, time.Time{}
-	return a == b
 }
 
 // checklist gives each caller its own wire steps in the accepted order.
