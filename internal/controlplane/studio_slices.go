@@ -182,10 +182,19 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 		if err := c.saveSliceConflicts(saved, sl.ServiceKey, targetGen, facts.ConflictPaths); err != nil {
 			return err
 		}
+		visible := facts.ConflictPaths[:min(5, len(facts.ConflictPaths))]
+		shown := make([]string, 0, len(visible))
+		for _, path := range visible {
+			shown = append(shown, testwriter.ShownName(path))
+		}
+		paths := strings.Join(shown, ", ")
+		if more := len(facts.ConflictPaths) - len(shown); more > 0 {
+			paths += fmt.Sprintf(" and %d more", more)
+		}
 		branch := sliceBranch
 		msg := fmt.Sprintf(
-			"Changes on %s conflict with base %s (%s). Highbay kept the copy. Ask the person which changes to preserve, then call %s again.",
-			sliceBranch, baseBranch, targetBase, operation,
+			"Rebasing %s onto base %s (%s) conflicts in %s. Highbay kept the copy. Rebase your assigned branch onto that base, resolve conflicts within your handwritten files under services/%s/, then call %s again.",
+			sliceBranch, baseBranch, targetBase, paths, sl.ServiceKey, operation,
 		)
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",

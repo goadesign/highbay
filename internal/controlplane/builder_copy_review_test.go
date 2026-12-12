@@ -4,6 +4,7 @@ package controlplane
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -138,4 +139,49 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Equal(t, branch, productionBuildGit(t, dir, "branch", "--show-current"))
 	assert.Equal(t, preserved, productionBuildGit(t, dir, "rev-parse", "keep-local-work"))
 	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews)
+}
+
+// TestBuilderResolvesConflictsOnAssignedBranch checks that a failed automatic
+// rebase reports the Builder's recovery step and leaves its copy untouched.
+func TestBuilderResolvesConflictsOnAssignedBranch(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{CardsDir: t.TempDir()})
+	workspace := cp.currentWorkspaceDir()
+	const path = "services/shop/conflict.go"
+	writeWorkspaceFiles(t, workspace, map[string]string{path: "package shop\nconst Version = 0\n"})
+	commitAllForLayoutTest(t, workspace)
+	card := buildableChange(t, cp, "refunds")
+	saved := numberedTargetFixture(t, cp, card, 1)
+	branch := testwriter.SliceBranch(saved.Number, "shop")
+	copy, err := testwriter.MakeCopy(t.Context(), workspace, testwriter.BuilderSlotRole(0), branch, saved.Base)
+	require.NoError(t, err)
+	const authored = "package shop\nconst Version = 1\n"
+	writeWorkspaceFiles(t, copy.Project(), map[string]string{path: authored})
+	builderHead := commitAllForLayoutTest(t, copy.Project())
+
+	baseCopy := t.TempDir()
+	baseBranch := testwriter.BaseBranch(saved.Number, 1)
+	productionBuildGit(t, workspace, "worktree", "add", "--quiet", "-b", baseBranch, baseCopy, saved.Base)
+	writeWorkspaceFiles(t, baseCopy, map[string]string{path: "package shop\nconst Version = 2\n"})
+	newBase := commitAllForLayoutTest(t, baseCopy)
+	saved.BaseGeneration = 1
+	saved.BaseCommits[1] = newBase
+	saved.Slices[0].PendingBaseGen = &saved.BaseGeneration
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
+
+	builder := asCaller("alice@example.com", CallerBuilder)
+	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	var refusal *genhighbay.CopyOffBranch
+	require.ErrorAs(t, err, &refusal)
+	assert.Contains(t, refusal.Message, baseBranch+" ("+newBase+")")
+	assert.Contains(t, refusal.Message, testwriter.ShownName(path))
+	assert.Contains(t, refusal.Message, "Highbay kept the copy")
+	assert.Contains(t, refusal.Message, "resolve conflicts within your handwritten files under services/shop/")
+	assert.Contains(t, refusal.Message, "call get_builder_assignment again")
+	assert.Equal(t, builderHead, productionBuildGit(t, copy.Project(), "rev-parse", "HEAD"))
+	assert.Empty(t, productionBuildGit(t, copy.Project(), "status", "--porcelain=v1"))
+	assertFileContent(t, filepath.Join(copy.Project(), path), authored)
+	current := mustOpenBuildFile(t, cp)
+	assert.Empty(t, current.CopyReviews)
+	assert.Equal(t, []string{path}, current.Slices[0].ConflictPaths)
 }
