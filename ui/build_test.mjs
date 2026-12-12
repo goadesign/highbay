@@ -4194,6 +4194,55 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, />Start</);
   assert.doesNotMatch(stopped, /Applying your design update/);
 
+  const firstRequest = "chg-first";
+  const followingRequest = "chg-next";
+  const firstBuildWorkspace = {
+    designing: [{ change_id: followingRequest, state: "brief_saved" }], merged: [], waiting: [],
+    has_current_design: false,
+    open_build: { change_id: firstRequest, target_progress: {
+      target: { id: "first-build", agreements: [{ change_id: firstRequest }] }, phase: "implementing",
+    } },
+    team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" },
+  };
+  for (const address of [{ kind: "build" }, { kind: "change", id: followingRequest, discover: true }]) {
+    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      observed: [{
+        subject: { type: "change", value: followingRequest },
+        work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped_before_open", steps: [] } } }],
+      }],
+      workspace: firstBuildWorkspace,
+      address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
+      serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+    }));
+    assert.match(activity, /aria-expanded="false"/, `Activity stays collapsed as the first build runs on ${address.kind}`);
+  }
+
+  const requestTitles = [
+    { change_id: firstRequest, summary: "Show deliveries due today" },
+    { change_id: followingRequest, summary: "Add a pickup-window reminder" },
+  ];
+  for (const { change_id, summary } of requestTitles) {
+    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      observed: [{
+        subject: { type: "change", value: change_id },
+        work: [{ actor: { type: "agent", value: {
+          handle: baseRole.handle, state: "working", headline: "Checking the pickup workflow", steps: [],
+        } } }],
+      }],
+      workspace: { ...firstBuildWorkspace, team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
+      address: { kind: "change", id: firstRequest },
+      changes: requestTitles, serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+    }));
+    const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
+    assert.ok(headline, "Activity renders a disclosure headline");
+    assertAppearsBefore(headline, "<strong>Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
+    if (change_id === firstRequest) {
+      assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
+    } else {
+      assertAppearsBefore(headline, "Checking the pickup workflow", summary, "Another request follows the step");
+    }
+  }
+
   const roster = [
     { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog" },
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
