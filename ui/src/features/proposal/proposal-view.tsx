@@ -18,7 +18,7 @@ import {
   type DesignNoteDraft,
 } from "../../workspace-route";
 import {
-  DecisionImpactRail, DecisionStepper, EarlierDecisionLink, proposalDecisionQuestions, type ProposalQuestionItem,
+  DecisionImpactRail, DecisionStepper, EarlierDecision, proposalDecisionQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
@@ -422,7 +422,7 @@ export function ProposalView({
         ))}
         {earlier.map((item) => item.earlier === undefined ? null : <LedgerRow key={item.key}>
           <strong>{item.text}</strong>
-          <EarlierDecisionLink decisionKey={item.key} standing={item.earlier} onNavigate={(target) => {
+          <EarlierDecision decisionKey={item.key} standing={item.earlier} implemented={item.decision?.options.find((option) => option.in_draft)} onNavigate={(target) => {
             setAnswersOpen(false);
             onNavigate(target);
           }} />

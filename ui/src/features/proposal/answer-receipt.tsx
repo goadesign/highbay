@@ -44,7 +44,7 @@ export function savedReceiptChoices(
         choices.set(choice.decision_key, {
           key: choice.decision_key, seenRevision: choice.seen_revision, updateID: update.update_id, removal: true,
           question: snapshot?.decision_removals.find((item) => item.decision_key === choice.decision_key)?.prompt,
-          answer: choice.selection === "keep_decision" ? "Keep earlier choice" : "Remove question",
+          answer: choice.selection === "keep_decision" ? "Keep my choice" : "Let this change drop it",
         });
       } else {
         add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);

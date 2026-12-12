@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSubmission, ChangeCard,
+  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSource, DecisionSubmission, ChangeCard,
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
@@ -52,17 +52,23 @@ function earlierStanding({ standing }: DecisionAssessment): EarlierStanding | un
   return undefined;
 }
 
-// EarlierDecisionLink opens the saved answer or the proposal that needs one.
-export function EarlierDecisionLink({ decisionKey, standing, onNavigate }: {
+// EarlierDecision shows the recorded choice or opens the proposal that needs one.
+export function EarlierDecision({ decisionKey, standing, implemented, onNavigate }: {
   decisionKey: string;
   standing: EarlierStanding;
+  implemented?: RevisionOption;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   if (standing.kind === "settled_in_predecessor") return (
-    <WorkspaceLink variant="quiet" address={{
-      kind: "change", id: standing.source.change_id,
-      proposal: { revision: standing.source.request_revision, saved: true, design: { kind: "overview" } },
-    }} onNavigate={onNavigate}><span>Settled in {standing.summary} · {standing.option}</span><Icon name="arrow" /></WorkspaceLink>
+    <>
+      <p className="ui-question-current">You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} /></p>
+      {implemented === undefined ? null : (
+        <div className="workspace-actions">
+          {implemented.label === standing.option ? null : <strong>{implemented.label}</strong>}
+          <Badge variant="accent">In this draft</Badge>
+        </div>
+      )}
+    </>
   );
   return (
     <WorkspaceLink variant="accent" address={{
@@ -70,6 +76,17 @@ export function EarlierDecisionLink({ decisionKey, standing, onNavigate }: {
       proposal: { revision: standing.source.request_revision, decision: decisionKey },
     }} onNavigate={onNavigate}><span>Decide in {standing.summary}</span><Icon name="arrow" /></WorkspaceLink>
   );
+}
+
+// RecordedChoiceLink opens the saved design that supplies the earlier answer.
+function RecordedChoiceLink({ choice, onNavigate }: {
+  choice: DecisionSource;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  return <>“<WorkspaceLink variant="accent" address={{
+    kind: "change", id: choice.source.change_id,
+    proposal: { revision: choice.source.request_revision, saved: true, design: { kind: "overview" } },
+  }} onNavigate={onNavigate}>{choice.summary}</WorkspaceLink>”</>;
 }
 
 // confirmableDraftOption returns the finalized in-draft option matching a
@@ -137,15 +154,7 @@ export function DecisionStepper({
       <section className="decision-stepper" aria-label="Design questions">
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
-          <div className="workspace-actions">
-            <EarlierDecisionLink decisionKey={active.key} standing={earlier} onNavigate={onNavigate} />
-            {earlier.kind === "settled_in_predecessor" && implemented !== undefined ? (
-              <>
-                {implemented.label === earlier.option ? null : <strong>{implemented.label}</strong>}
-                <Badge variant="accent">In this draft</Badge>
-              </>
-            ) : null}
-          </div>
+          <EarlierDecision decisionKey={active.key} standing={earlier} implemented={implemented} onNavigate={onNavigate} />
           {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
         </div>
       </section>
@@ -158,13 +167,15 @@ export function DecisionStepper({
         <div className="ui-question-card">
           <h2 tabIndex={-1}>Keep your earlier choice?</h2>
           <p>{active.text}</p>
+          <p className="ui-question-current">
+            This change no longer includes a choice you made in <RecordedChoiceLink choice={previous} onNavigate={onNavigate} />.
+          </p>
           <p className="ui-question-current"><strong>{previous.option}</strong> · {previous.commitment}</p>
-          <p className="ui-question-sub">From {previous.summary}</p>
           <div className="workspace-actions">
             <Button variant="primary" disabled={disabled}
-              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>Keep earlier choice</Button>
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>Keep my choice</Button>
             <Button variant="secondary" disabled={disabled}
-              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>Remove question</Button>
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>Let this change drop it</Button>
           </div>
           {onBack === undefined && onSkip === undefined && reviewLater === undefined ? null : (
             <div className="workspace-actions">

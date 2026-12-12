@@ -105,7 +105,7 @@ func TestViewsPageKeepsAnAgreedPredecessorChoice(t *testing.T) {
 	view := startPageServer(t, reopened)
 	runPageScript(t, view, map[string]any{
 		"link": pageLink, "key": decision.Key, "change": second.ChangeID, "revision": second.RequestRevision,
-		"settled":       "Settled in " + agreed.Summary + " · " + settled.Option,
+		"settled":       "You chose " + settled.Option + " in “" + agreed.Summary + "”",
 		"currentOption": option.Label,
 	}, `
 const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, decision: input.key });
@@ -173,7 +173,7 @@ const earlier = await openQuestion(input.earlier, input.revision, "earlier");
 await until(() => earlier.text(".ui-question-card").includes("Keep your earlier choice?"),
   "the proposed removal did not display the choice");
 const buttons = earlier.$$(".ui-question-card button").map((item) => item.textContent.trim());
-expect(buttons.includes("Keep earlier choice") && buttons.includes("Remove question"),
+expect(buttons.includes("Keep my choice") && buttons.includes("Let this change drop it"),
   "the removal view did not offer both responses");
 expect(buttons.includes("Back to design") && !buttons.includes("Skip for now"),
   "the last question did not distinguish returning to Design from deferring the proposal");
