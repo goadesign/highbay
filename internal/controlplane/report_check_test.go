@@ -364,13 +364,17 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 	time.Sleep(10 * cp.reports.retry)
 	assert.Equal(t, judgments, tests.checked(), "no judgment after the last retry")
 	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
-	var failed int
-	for _, span := range exporter.GetSpans() {
-		if span.Name == "highbay.controlplane.check_reported_tests" && span.Status.Code == codes.Error {
-			failed++
+	// Each span ends after its failed save, which under load can outlast the
+	// fixed wait above; wait for the count instead of sleeping for it.
+	require.Eventually(t, func() bool {
+		var failed int
+		for _, span := range exporter.GetSpans() {
+			if span.Name == "highbay.controlplane.check_reported_tests" && span.Status.Code == codes.Error {
+				failed++
+			}
 		}
-	}
-	assert.Equal(t, judgments, failed, "each failed save is an error on its judgment's span")
+		return failed == judgments
+	}, 10*time.Second, 10*time.Millisecond, "each failed save is an error on its judgment's span")
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
