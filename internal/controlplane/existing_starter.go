@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -253,11 +255,7 @@ func (c *ControlPlane) publishExistingStarter(
 		return "", genhighbay.MakeConflict(errors.New("the Git branch changed while preparing the starter"))
 	}
 	if pending.Base == "" {
-		empty, err := emptyGitTree(ctx, root)
-		if err != nil {
-			return "", err
-		}
-		if err := checkUnbornStarterCheckout(ctx, root, empty, pending.Commit); err != nil {
+		if err := checkUnbornStarterCheckout(ctx, root, pending.Commit); err != nil {
 			return "", err
 		}
 	}
@@ -274,6 +272,9 @@ func (c *ControlPlane) publishExistingStarter(
 	publish, cancel := context.WithTimeout(context.WithoutCancel(ctx), layoutReadTimeout)
 	defer cancel()
 	if err := c.finishExistingStarter(publish, wal, workspaceFD); err != nil {
+		if isConflictError(err) {
+			return "", err
+		}
 		return "", fmt.Errorf("restart Highbay to recover pending starter publication: %w", err)
 	}
 	return pending.Commit, nil
@@ -369,17 +370,25 @@ func (c *ControlPlane) finishUnbornStarter(
 	if root != repo {
 		return genhighbay.MakeConflict(errors.New("the Git working tree changed during starter publication"))
 	}
-	empty, err := emptyGitTree(ctx, repo)
-	if err != nil {
-		return err
-	}
 	if head == "" {
-		if err := checkUnbornStarterCheckout(ctx, repo, empty, pending.Commit); err != nil {
+		if err := checkUnbornStarterCheckout(ctx, repo, pending.Commit); err != nil {
 			return err
+		}
+		if c.initStepHook != nil {
+			c.initStepHook("before_unborn_ref")
 		}
 		if _, err := runMergeGit(ctx, repo, "/dev/null", "", "update-ref", "--no-deref",
 			pending.Branch, pending.Commit, ""); err != nil {
-			return genhighbay.MakeConflict(fmt.Errorf("the Git branch changed while publishing the starter: %w", err))
+			current, readErr := runGitRead(ctx, repo, "rev-parse", "--verify", pending.Branch+"^{commit}")
+			if readErr != nil {
+				return errors.Join(err, readErr)
+			}
+			if strings.TrimSpace(string(current)) != pending.Commit {
+				return genhighbay.MakeConflict(errors.New(
+					"the Git branch changed while publishing the starter. Your commit is preserved. Inspect the branch before restarting Highbay.",
+				))
+			}
+			return err
 		}
 		if c.initStepHook != nil {
 			c.initStepHook("after_unborn_ref")
@@ -400,6 +409,10 @@ func (c *ControlPlane) finishUnbornStarter(
 		return err
 	}
 	if len(index) == 0 {
+		empty, err := emptyGitTree(ctx, repo)
+		if err != nil {
+			return err
+		}
 		if _, err := runMergeGit(ctx, repo, "/dev/null", "", "read-tree", "-m", "--no-sparse-checkout",
 			empty, pending.Commit); err != nil {
 			return err
@@ -410,7 +423,9 @@ func (c *ControlPlane) finishUnbornStarter(
 		return err
 	}
 	if len(changes) != 0 {
-		return genhighbay.MakeConflict(errors.New("the staged files changed during starter publication; keep them before continuing"))
+		return genhighbay.MakeConflict(errors.New(
+			"the staged files changed during starter publication. Preserve your staged work before restarting Highbay.",
+		))
 	}
 	if c.initStepHook != nil {
 		c.initStepHook("after_unborn_index")
@@ -433,9 +448,9 @@ func (c *ControlPlane) finishUnbornStarter(
 	return checkStarterTip(ctx, repo, pending)
 }
 
-// checkUnbornStarterCheckout names a collision before changing the new
-// branch or index. It leaves unrelated untracked paths alone.
-func checkUnbornStarterCheckout(ctx context.Context, repo, empty, commit string) error {
+// checkUnbornStarterCheckout refuses staged work and names every existing
+// entry the starter would replace before changing the new branch or index.
+func checkUnbornStarterCheckout(ctx context.Context, repo, commit string) (retErr error) {
 	gitDir := filepath.Join(repo, ".git")
 	if err := checkMergeAttributes(ctx, repo, gitDir, filepath.Join(gitDir, "info", "attributes"),
 		[]string{commit}); err != nil {
@@ -444,9 +459,50 @@ func checkUnbornStarterCheckout(ctx context.Context, repo, empty, commit string)
 	if err := checkMergeWorktree(ctx, repo); err != nil {
 		return genhighbay.MakeConflict(err)
 	}
-	if _, err := runMergeGit(ctx, repo, "/dev/null", "", "read-tree", "--dry-run", "-m", "-u",
-		"--no-sparse-checkout", empty, commit); err != nil {
-		return genhighbay.MakeConflict(fmt.Errorf("cannot add the starter files: %w", err))
+	paths, err := runGitRead(ctx, repo, "ls-tree", "-r", "-z", "--name-only", commit)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(repo)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := root.Close(); err != nil {
+			retErr = errors.Join(retErr, err)
+		}
+	}()
+	var collisions []string
+	for name := range strings.SplitSeq(strings.TrimSuffix(string(paths), "\x00"), "\x00") {
+		// Check parents first so a symlink is reported as the existing
+		// entry, without inspecting the directory it points to.
+		parts := strings.Split(name, "/")
+		for i := range parts {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			prefix := strings.Join(parts[:i+1], "/")
+			info, err := root.Lstat(prefix)
+			if errors.Is(err, os.ErrNotExist) {
+				break
+			}
+			if err != nil {
+				return err
+			}
+			if i == len(parts)-1 || !info.IsDir() {
+				quoted := fmt.Sprintf("%q", prefix)
+				if !slices.Contains(collisions, quoted) {
+					collisions = append(collisions, quoted)
+				}
+				break
+			}
+		}
+	}
+	if len(collisions) > 0 {
+		return genhighbay.MakeConflict(fmt.Errorf(
+			"The starter would replace %s. Move or rename the existing paths, then initialize again.",
+			strings.Join(collisions, ", "),
+		))
 	}
 	return nil
 }

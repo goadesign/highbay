@@ -399,9 +399,12 @@ func TestUnbornRepositoryStarterCollision(t *testing.T) {
 	adoptionTestGit(t, root, "init", "--initial-branch=source")
 	collision := filepath.Join(root, ".gitignore")
 	require.NoError(t, os.WriteFile(collision, []byte("My ignore rules\n"), 0o600))
+	second := filepath.Join(root, "docs", "design", "index.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(second), 0o700))
+	require.NoError(t, os.WriteFile(second, []byte("My project instructions\n"), 0o600))
 	cp := newControlPlane(t, opts)
 	_, err := initInPlaceForTest(cp)
-	require.ErrorContains(t, err, ".gitignore")
+	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths, then initialize again.`)
 	assert.True(t, isConflictError(err))
 	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
 	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
@@ -409,6 +412,9 @@ func TestUnbornRepositoryStarterCollision(t *testing.T) {
 	words, err := os.ReadFile(collision)
 	require.NoError(t, err)
 	assert.Equal(t, "My ignore rules\n", string(words))
+	words, err = os.ReadFile(second)
+	require.NoError(t, err)
+	assert.Equal(t, "My project instructions\n", string(words))
 }
 
 // TestUnbornRepositoryStagingBlocksInitialization keeps the person's index
@@ -474,6 +480,61 @@ func TestUnbornRepositoryKeepsTheUsersFirstCommit(t *testing.T) {
 	assert.Empty(t, adoptionTestGit(t, root, "status", "--porcelain"))
 	assert.NoFileExists(t, filepath.Join(root, "go.mod"))
 	assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+}
+
+// TestUnbornRepositoryRefusesConcurrentGitWork puts another Git action
+// between the publisher's validation and each write that could replace it.
+func TestUnbornRepositoryRefusesConcurrentGitWork(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		point  string
+		commit bool
+		want   string
+	}{
+		{
+			name: "another first commit", point: "before_unborn_ref", commit: true,
+			want: "the Git branch changed while publishing the starter",
+		},
+		{
+			name: "newly staged files", point: "after_unborn_ref",
+			want: "the staged files changed during starter publication",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := inPlaceInitOptions(t)
+			opts.ObserveWorkspace = ObserveLocalWorkspace
+			opts.InitRunner = runInitWithRealGit
+			root := opts.WorkspaceDir
+			adoptionTestGit(t, root, "init", "--initial-branch=source")
+			cp := newControlPlane(t, opts)
+			note := filepath.Join(root, "README.md")
+			var wantTip, wantIndex string
+			cp.initStepHook = func(step string) {
+				if step != tc.point {
+					return
+				}
+				require.NoError(t, os.WriteFile(note, []byte("The user's notes\n"), 0o600))
+				adoptionTestGit(t, root, "add", "README.md")
+				if tc.commit {
+					adoptionTestGit(t, root, "commit", "-m", "First user commit")
+				}
+				wantTip = adoptionTestGit(t, root, "rev-parse", "HEAD")
+				wantIndex = adoptionTestGit(t, root, "ls-files", "--stage")
+			}
+			_, err := initInPlaceForTest(cp)
+			assert.ErrorContains(t, err, tc.want)
+			assert.True(t, isConflictError(err))
+			require.NotEmpty(t, wantTip)
+			assert.Equal(t, wantTip, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+			assert.Equal(t, wantIndex, adoptionTestGit(t, root, "ls-files", "--stage"))
+			words, err := os.ReadFile(note)
+			require.NoError(t, err)
+			assert.Equal(t, "The user's notes\n", string(words))
+			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+			assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+		})
+	}
 }
 
 // runInitWithRealGit exercises starter staging and publication with actual
