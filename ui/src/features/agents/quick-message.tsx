@@ -10,8 +10,7 @@ import {
 import { canStartRoleSession, formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import {
-  Button, DockTabActive, Icon, LinkButton, RoleAvatar, Select, Textarea,
-  usePresence, type SelectOption,
+  Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption,
 } from "../../ui";
 
 export interface DeliveryStatusLineProps {
@@ -59,7 +58,6 @@ export function DeliveryStatusLine({
       break;
     case "working":
       summary = `Read by ${name} · Working…`;
-      detail = currentWork;
       break;
     case "blocked":
       if (tracker.blockedReason === "error") {
@@ -123,6 +121,7 @@ export interface QuickMessagePopoverProps {
   open: boolean;
   stage: "project" | "discover" | "design" | "build" | "validate";
   roles: readonly TeamRoleState[];
+  working: ReadonlySet<string>;
   words: string;
   recipient: ChannelRecipientTarget;
   busy: boolean;
@@ -147,6 +146,7 @@ export function QuickMessagePopover({
   open,
   stage,
   roles,
+  working,
   words,
   recipient,
   busy,
@@ -164,16 +164,13 @@ export function QuickMessagePopover({
   onStartRole,
 }: QuickMessagePopoverProps) {
   const titleID = useId();
-  const panel = useRef<HTMLElement>(null);
-  const { mounted, state } = usePresence(open, panel);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const wasBusyRef = useRef(busy);
   const builders = roles.filter((role) => role.role === "builder");
   const tester = roles.find((role) => role.role === "test_writer");
-  const hasWorking = roles.some((role) => role.state === "working");
-  const suggestions = contextualQuickPrompts(stage, hasWorking);
+  const suggestions = contextualQuickPrompts(stage, working.size > 0);
   const canSend = !busy && !disabled && words.trim() !== "";
 
   useEffect(() => {
@@ -199,7 +196,7 @@ export function QuickMessagePopover({
     }
   }, [busy, open]);
 
-  if (!mounted) return null;
+  if (!open) return null;
 
   const recipientOptions: SelectOption[] = [
     { value: "guide", label: "Architect", detail: "Always notify the Architect" },
@@ -226,28 +223,23 @@ export function QuickMessagePopover({
   return (
     <aside
       className="quick-message-popover"
-      ref={panel}
-      data-state={state}
-      inert={!open}
       role="dialog"
       aria-labelledby={titleID}
     >
       <div className="quick-message-head">
         <div className="quick-message-title" id={titleID}>
           <RoleAvatar role={targetRole?.role ?? "guide"} />
-          <DockTabActive.Provider value={open}>
-            <Select
-              size="sm"
-              aria-label="Message recipient"
-              value={activeRecipientValue}
-              options={recipientOptions}
-              disabled={busy || disabled}
-              onValueChange={(next) => {
-                const parsed = decodeRecipient(next);
-                if (parsed !== undefined) onRecipient(parsed);
-              }}
-            />
-          </DockTabActive.Provider>
+          <Select
+            size="sm"
+            aria-label="Message recipient"
+            value={activeRecipientValue}
+            options={recipientOptions}
+            disabled={busy || disabled}
+            onValueChange={(next) => {
+              const parsed = decodeRecipient(next);
+              if (parsed !== undefined) onRecipient(parsed);
+            }}
+          />
         </div>
         <div className="quick-message-head-actions">
           <LinkButton variant="text" onClick={onOpenChannel}>
@@ -258,7 +250,7 @@ export function QuickMessagePopover({
           </Button>
         </div>
       </div>
-      {targetRole?.state === "working" ? (
+      {targetRole !== undefined && working.has(targetRole.handle) ? (
         <p className="quick-message-busy">
           {tracker?.phase === "queued"
             ? "Busy · your message is waiting"
@@ -304,7 +296,7 @@ export function QuickMessagePopover({
           value={words}
           readOnly={busy}
           disabled={disabled}
-          placeholder="Message the team… (Enter to send, Shift+Enter for new line)"
+          placeholder="Message the agents… (Enter to send, Shift+Enter for new line)"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;

@@ -27,13 +27,15 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	builder := "builder-1"
 	_, err := registerTestAgent(server, builder, "builder", t.TempDir())
 	require.NoError(t, err)
+	post := "I checked the existing API.\n\n@" + user + " Can I reuse the existing endpoint?\n" +
+		"It already verifies the account.\n\nI am also writing the check."
 	fakes.chorus.set(func(view *genchorus.SwarmView) {
 		view.Channels = []*genchorus.Channel{{
 			Name: channel, HeadSeq: 6, Messages: []*genchorus.Message{
 				{Seq: 1, Sender: builder, Text: "@You Which amount is allowed?", SentAtMs: 1001},
 				{
 					Seq: 2, Sender: builder, SentAtMs: 1002,
-					Text: "I checked the existing API.\n\n@" + user + " Can I reuse the existing endpoint?",
+					Text: post,
 				},
 				{Seq: 3, Sender: user, Human: new(true), Text: "@all Meeting moved", SentAtMs: 1003},
 				{Seq: 4, Sender: "peer", Text: "Yes", ReplyTo: new(1), SentAtMs: 1004},
@@ -46,10 +48,10 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	before, err := server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	require.Len(t, before.ChannelRequests, 2)
-	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 2, SentAtMs: 1002}, before.ChannelRequests[0].Message)
-	assert.Equal(t, "Can I reuse the existing endpoint?", before.ChannelRequests[0].Summary)
-	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 1, SentAtMs: 1001}, before.ChannelRequests[1].Message)
-	assert.Equal(t, "Which amount is allowed?", before.ChannelRequests[1].Summary)
+	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 1, SentAtMs: 1001}, before.ChannelRequests[0].Message)
+	assert.Equal(t, "Which amount is allowed?", before.ChannelRequests[0].Summary)
+	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 2, SentAtMs: 1002}, before.ChannelRequests[1].Message)
+	assert.Equal(t, "Can I reuse the existing endpoint? It already verifies the account.", before.ChannelRequests[1].Summary)
 	assert.False(t, before.ChannelHistoryIncomplete)
 	require.Len(t, before.Snapshot.RecentMessages, 5)
 	assert.True(t, before.Snapshot.RecentMessages[0].AddressesOwner)
@@ -57,6 +59,7 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, conversation.Messages, 6)
 	assert.True(t, conversation.Messages[1].AddressesOwner)
+	assert.Equal(t, post, conversation.Messages[1].Text)
 
 	reply, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To: "team", Text: "Got it", ReplyTo: new(2),
@@ -70,8 +73,47 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	after, err := server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	assert.NotEqual(t, before.Snapshot.ConversationVersion, after.Snapshot.ConversationVersion)
-	assert.Equal(t, before.ChannelRequests[1:], after.ChannelRequests)
+	assert.Equal(t, before.ChannelRequests[:1], after.ChannelRequests)
 	assert.False(t, after.ChannelHistoryIncomplete)
+}
+
+// TestAgentSettlesItsOwnChannelRequest keeps the person's queue aligned with
+// replies from the author while other participants' replies leave it alone.
+func TestAgentSettlesItsOwnChannelRequest(t *testing.T) {
+	t.Parallel()
+	record := Record{ID: "abcdefghijkl"}
+	const author, peer = "builder-1", "builder-2"
+	roles := []*genhighbay.TeamRoleState{{Handle: author, Role: "builder"}, {Handle: peer, Role: "builder"}}
+	channel := &genchorus.Channel{
+		Name: "#project", HeadSeq: 6, Messages: []*genchorus.Message{
+			{Seq: 1, Sender: author, Text: "@You May I reuse the endpoint?"},
+			{Seq: 2, Sender: author, Text: "@You Which amount is allowed?"},
+			{Seq: 3, Sender: peer, Text: "I think this is answered.", ReplyTo: new(1)},
+			{Seq: 4, Sender: author, Text: "I found the existing policy."},
+			{Seq: 5, Sender: userHandle(record), Text: "Reply without a human sender.", ReplyTo: new(2)},
+			{Seq: 6, Sender: author, Model: new("service"), Text: "Service status message.", ReplyTo: new(2)},
+		},
+	}
+	before, incomplete := channelRequests(channel, record, roles)
+	require.False(t, incomplete)
+	require.Len(t, before, 2)
+
+	channel.HeadSeq = 7
+	channel.Messages = append(channel.Messages, &genchorus.Message{
+		Seq: 7, Sender: author, Text: "The approved design lets me reuse the endpoint.", ReplyTo: new(1),
+	})
+	after, incomplete := channelRequests(channel, record, roles)
+	assert.False(t, incomplete)
+	assert.Equal(t, before[1:], after, "the author settles only the original post named by the reply")
+
+	channel.HeadSeq = 8
+	channel.Messages = append(channel.Messages, &genchorus.Message{
+		Seq: 8, Sender: author, Text: "@You Which amount is allowed for a refund?", ReplyTo: new(2),
+	})
+	after, incomplete = channelRequests(channel, record, roles)
+	assert.False(t, incomplete)
+	require.Len(t, after, 1)
+	assert.Equal(t, 8, after[0].Message.Seq, "a new addressed question remains actionable")
 }
 
 // TestDismissMessageSilentPersistenceAndSafety proves server-owned silent
@@ -251,6 +293,43 @@ func TestDismissMessageConcurrentPreservesBoth(t *testing.T) {
 	}, reloaded.Record.DismissedMessages)
 }
 
+// TestChannelRequestAddressOnlyPreview keeps a request readable when its
+// addressed paragraph supplies only the person's mention.
+func TestChannelRequestAddressOnlyPreview(t *testing.T) {
+	record := Record{ID: "abcdefghijkl"}
+	roles := []*genhighbay.TeamRoleState{{Handle: "skeptic-1", Role: "skeptic"}}
+	for _, test := range []struct {
+		name    string
+		message string
+		preview string
+	}{
+		{
+			name: "use next top-level prose",
+			message: "I reviewed the renewal rules.\n\n@" + userHandle(record) +
+				":\n\n> Example policy.\n\nShould the original loan window apply?\n\nI am writing the checks.",
+			preview: "Should the original loan window apply?",
+		},
+		{
+			name:    "bare address",
+			message: "@You",
+			preview: "Mentioned you in Project channel.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			requests, incomplete := channelRequests(&genchorus.Channel{
+				Name:    "#project",
+				HeadSeq: 1,
+				Messages: []*genchorus.Message{
+					{Seq: 1, Sender: "skeptic-1", Text: test.message, SentAtMs: 1000},
+				},
+			}, record, roles)
+			assert.False(t, incomplete)
+			require.Len(t, requests, 1)
+			assert.Equal(t, test.preview, requests[0].Summary)
+		})
+	}
+}
+
 // TestWordSafeActivityAndChannelSummary verifies that neither terminal activity
 // nor channel request summaries slice words in half.
 func TestWordSafeActivityAndChannelSummary(t *testing.T) {
@@ -261,14 +340,15 @@ func TestWordSafeActivityAndChannelSummary(t *testing.T) {
 	assert.False(t, strings.HasSuffix(strings.TrimSuffix(trimmed, "…"), "module"), "must cut cleanly at a word boundary")
 	assert.True(t, strings.HasSuffix(strings.TrimSuffix(trimmed, "…"), "reporting"))
 
-	longChannel := "@You: Should the nine services share one audit stream or keep separate per-service streams?\n\n" +
+	longChannel := "@You: Should the nine services share one audit stream or keep separate per-service streams?\n" +
 		strings.Repeat("We need to decide before drafting the event schema. ", 12)
-	summary := channelRequestSummary(channelOwnerAddress(longChannel, "you-123"))
+	address, addressed := channelOwnerAddress(longChannel, "you-123")
+	require.True(t, addressed)
+	summary := channelRequestSummary(address)
 	assert.False(t, strings.HasPrefix(summary, "@You"))
 	assert.True(t, strings.HasPrefix(summary, "Should the nine services"))
 	assert.LessOrEqual(t, utf8.RuneCountInString(summary), channelRequestSummaryLimit)
 	assert.True(t, strings.HasSuffix(summary, "…"))
-	assert.Equal(t, "@You", channelRequestSummary(channelOwnerAddress("@You", "you-123")), "bare @You keeps non-empty fallback")
 }
 
 // TestChannelHistoryIncomplete keeps the known request and reports the gap

@@ -9477,6 +9477,10 @@ type GetBuildResultVerificationAttemptTransport struct {
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *GetBuildResultVerificationProgressTransport `json:"progress,omitempty"`
 }
 
 // ValidateGetBuildResultVerificationAttemptTransport checks decoded JSON before it becomes a service value.
@@ -9531,6 +9535,30 @@ func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVer
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
 	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return err
 }
 
@@ -9560,6 +9588,72 @@ func ValidateGetBuildResultVerificationFailureTransport(value *GetBuildResultVer
 		if utf8.RuneCountInString(*value.Reason) > 240 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 240, false))
 		}
+	}
+	return err
+}
+
+// GetBuildResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *GetBuildResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateGetBuildResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationPreparationTransport(value *GetBuildResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return err
+}
+
+// GetBuildResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *GetBuildResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateGetBuildResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationScenariosTransport(value *GetBuildResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// GetBuildResultVerificationStageTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationStageTransport string
+
+// ValidateGetBuildResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationStageTransport(value GetBuildResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -12591,9 +12685,11 @@ type GetStoryRefreshResultTransport struct {
 	Diagnostics []*GetStoryRefreshResultStudioDesignDiagnosticTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, begins by
-	// naming the dropped change and saying that edits made before then are gone.
+	// Summary of the current Story refresh state and next action. A successful
+	// refresh lists confirmed commitments whose wording this draft changed while
+	// keeping the option label. After a dropped build remakes the draft and until
+	// a revision is saved from it, begins by naming the dropped change and saying
+	// that edits made before then are gone.
 	Message *string `json:"message"`
 }
 
@@ -17025,7 +17121,7 @@ type GetVerificationResultVerificationNotCompletedTransport struct {
 	// ended before it finished.
 	Kind *string `json:"kind"`
 	// Where the run stopped.
-	Stage *string `json:"stage"`
+	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
 }
@@ -17050,8 +17146,30 @@ func ValidateGetVerificationResultVerificationNotCompletedTransport(value *GetVe
 		}
 	}
 	if value.Stage != nil {
-		if !(*value.Stage == "checkout" || *value.Stage == "build" || *value.Stage == "describe" || *value.Stage == "suite" || *value.Stage == "report" || *value.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		}
+	}
+	return err
+}
+
+// GetVerificationResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateGetVerificationResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationPreparationTransport(value *GetVerificationResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
 	}
 	return err
@@ -17061,6 +17179,10 @@ func ValidateGetVerificationResultVerificationNotCompletedTransport(value *GetVe
 type GetVerificationResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *GetVerificationResultVerificationProgressTransport `json:"progress"`
 }
 
 // ValidateGetVerificationResultVerificationRunningTransport checks decoded JSON before it becomes a service value.
@@ -17071,8 +17193,35 @@ func ValidateGetVerificationResultVerificationRunningTransport(value *GetVerific
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateGetVerificationResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateGetVerificationResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -17111,6 +17260,50 @@ func ValidateGetVerificationResultVerificationScenarioTransport(value *GetVerifi
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// GetVerificationResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *GetVerificationResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateGetVerificationResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationScenariosTransport(value *GetVerificationResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// GetVerificationResultVerificationStageTransport stores JSON fields until they have been validated.
+type GetVerificationResultVerificationStageTransport string
+
+// ValidateGetVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateGetVerificationResultVerificationStageTransport(value GetVerificationResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -17739,13 +17932,13 @@ func ValidateListChangesResultRepositoryStrategyTransport(value ListChangesResul
 
 // ListChangesResultTransport stores JSON fields until they have been validated.
 type ListChangesResultTransport struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
-	// team's latest observed state change. Compare it only for equality.
+	// agents' latest observed state change. Compare it only for equality.
 	Version *string `json:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -17823,6 +18016,28 @@ func ValidateListChangesResultTransport(value *ListChangesResultTransport) (err 
 	return err
 }
 
+// ListChangesResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type ListChangesResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *ListChangesResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateListChangesResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultVerificationPreparationTransport(value *ListChangesResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return err
+}
+
 // ListChangesResultVerificationRunSummaryTransport stores JSON fields until they have been validated.
 type ListChangesResultVerificationRunSummaryTransport struct {
 	// Verification run identifier; get_verification takes it.
@@ -17839,6 +18054,10 @@ type ListChangesResultVerificationRunSummaryTransport struct {
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *ListChangesResultVerificationProgressTransport `json:"progress,omitempty"`
 }
 
 // ValidateListChangesResultVerificationRunSummaryTransport checks decoded JSON before it becomes a service value.
@@ -17865,6 +18084,74 @@ func ValidateListChangesResultVerificationRunSummaryTransport(value *ListChanges
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateListChangesResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateListChangesResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// ListChangesResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type ListChangesResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *ListChangesResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateListChangesResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultVerificationScenariosTransport(value *ListChangesResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// ListChangesResultVerificationStageTransport stores JSON fields until they have been validated.
+type ListChangesResultVerificationStageTransport string
+
+// ValidateListChangesResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultVerificationStageTransport(value ListChangesResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -18613,7 +18900,7 @@ type ListVerificationsResultVerificationNotCompletedTransport struct {
 	// ended before it finished.
 	Kind *string `json:"kind"`
 	// Where the run stopped.
-	Stage *string `json:"stage"`
+	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
 }
@@ -18638,8 +18925,30 @@ func ValidateListVerificationsResultVerificationNotCompletedTransport(value *Lis
 		}
 	}
 	if value.Stage != nil {
-		if !(*value.Stage == "checkout" || *value.Stage == "build" || *value.Stage == "describe" || *value.Stage == "suite" || *value.Stage == "report" || *value.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		}
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateListVerificationsResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationPreparationTransport(value *ListVerificationsResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
 	}
 	return err
@@ -18797,6 +19106,10 @@ func ValidateListVerificationsResultVerificationRunTransport(value *ListVerifica
 type ListVerificationsResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *ListVerificationsResultVerificationProgressTransport `json:"progress"`
 }
 
 // ValidateListVerificationsResultVerificationRunningTransport checks decoded JSON before it becomes a service value.
@@ -18807,8 +19120,35 @@ func ValidateListVerificationsResultVerificationRunningTransport(value *ListVeri
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateListVerificationsResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateListVerificationsResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -18847,6 +19187,50 @@ func ValidateListVerificationsResultVerificationScenarioTransport(value *ListVer
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *ListVerificationsResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateListVerificationsResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationScenariosTransport(value *ListVerificationsResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// ListVerificationsResultVerificationStageTransport stores JSON fields until they have been validated.
+type ListVerificationsResultVerificationStageTransport string
+
+// ValidateListVerificationsResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateListVerificationsResultVerificationStageTransport(value ListVerificationsResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -22225,9 +22609,11 @@ type RefreshStoryResultTransport struct {
 	Diagnostics []*RefreshStoryResultStudioDesignDiagnosticTransport `json:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `json:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, begins by
-	// naming the dropped change and saying that edits made before then are gone.
+	// Summary of the current Story refresh state and next action. A successful
+	// refresh lists confirmed commitments whose wording this draft changed while
+	// keeping the option label. After a dropped build remakes the draft and until
+	// a revision is saved from it, begins by naming the dropped change and saying
+	// that edits made before then are gone.
 	Message *string `json:"message"`
 }
 
@@ -24296,7 +24682,7 @@ type ReviewVerificationResultVerificationNotCompletedTransport struct {
 	// ended before it finished.
 	Kind *string `json:"kind"`
 	// Where the run stopped.
-	Stage *string `json:"stage"`
+	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
 }
@@ -24321,8 +24707,30 @@ func ValidateReviewVerificationResultVerificationNotCompletedTransport(value *Re
 		}
 	}
 	if value.Stage != nil {
-		if !(*value.Stage == "checkout" || *value.Stage == "build" || *value.Stage == "describe" || *value.Stage == "suite" || *value.Stage == "report" || *value.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		}
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateReviewVerificationResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationPreparationTransport(value *ReviewVerificationResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
 	}
 	return err
@@ -24409,6 +24817,10 @@ func ValidateReviewVerificationResultVerificationReviewTransport(value *ReviewVe
 type ReviewVerificationResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *ReviewVerificationResultVerificationProgressTransport `json:"progress"`
 }
 
 // ValidateReviewVerificationResultVerificationRunningTransport checks decoded JSON before it becomes a service value.
@@ -24419,8 +24831,35 @@ func ValidateReviewVerificationResultVerificationRunningTransport(value *ReviewV
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateReviewVerificationResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateReviewVerificationResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -24459,6 +24898,50 @@ func ValidateReviewVerificationResultVerificationScenarioTransport(value *Review
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *ReviewVerificationResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateReviewVerificationResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationScenariosTransport(value *ReviewVerificationResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// ReviewVerificationResultVerificationStageTransport stores JSON fields until they have been validated.
+type ReviewVerificationResultVerificationStageTransport string
+
+// ValidateReviewVerificationResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateReviewVerificationResultVerificationStageTransport(value ReviewVerificationResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -27841,7 +28324,7 @@ type VerifyChangeResultVerificationNotCompletedTransport struct {
 	// ended before it finished.
 	Kind *string `json:"kind"`
 	// Where the run stopped.
-	Stage *string `json:"stage"`
+	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
 	// Builder-safe description of what stopped the run; never command output.
 	Summary *string `json:"summary"`
 }
@@ -27866,8 +28349,30 @@ func ValidateVerifyChangeResultVerificationNotCompletedTransport(value *VerifyCh
 		}
 	}
 	if value.Stage != nil {
-		if !(*value.Stage == "checkout" || *value.Stage == "build" || *value.Stage == "describe" || *value.Stage == "suite" || *value.Stage == "report" || *value.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe" || string(*value.Stage) == "suite" || string(*value.Stage) == "report" || string(*value.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		}
+	}
+	return err
+}
+
+// VerifyChangeResultVerificationPreparationTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationPreparationTransport struct {
+	// Current work before the scenario total is known.
+	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
+}
+
+// ValidateVerifyChangeResultVerificationPreparationTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationPreparationTransport(value *VerifyChangeResultVerificationPreparationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "checkout" || string(*value.Stage) == "build" || string(*value.Stage) == "compile" || string(*value.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
 	}
 	return err
@@ -27877,6 +28382,10 @@ func ValidateVerifyChangeResultVerificationNotCompletedTransport(value *VerifyCh
 type VerifyChangeResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerifyChangeResultVerificationProgressTransport `json:"progress"`
 }
 
 // ValidateVerifyChangeResultVerificationRunningTransport checks decoded JSON before it becomes a service value.
@@ -27887,8 +28396,35 @@ func ValidateVerifyChangeResultVerificationRunningTransport(value *VerifyChangeR
 	if value.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if value.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *value.StartedAt, goa.FormatDateTime))
+	}
+	if value.Progress != nil {
+
+		if err2 := value.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateVerifyChangeResultVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := value.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateVerifyChangeResultVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -27927,6 +28463,50 @@ func ValidateVerifyChangeResultVerificationScenarioTransport(value *VerifyChange
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return err
+}
+
+// VerifyChangeResultVerificationScenariosTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationScenariosTransport struct {
+	// Current work after reading the scenario declaration.
+	Stage *VerifyChangeResultVerificationStageTransport `json:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `json:"scenario_total"`
+}
+
+// ValidateVerifyChangeResultVerificationScenariosTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationScenariosTransport(value *VerifyChangeResultVerificationScenariosTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if value.Stage != nil {
+		if !(string(*value.Stage) == "suite" || string(*value.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*value.Stage), []any{"suite", "report"}))
+		}
+	}
+	if value.ScenarioTotal != nil {
+		if *value.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *value.ScenarioTotal, 0, true))
+		}
+	}
+	return err
+}
+
+// VerifyChangeResultVerificationStageTransport stores JSON fields until they have been validated.
+type VerifyChangeResultVerificationStageTransport string
+
+// ValidateVerifyChangeResultVerificationStageTransport checks decoded JSON before it becomes a service value.
+func ValidateVerifyChangeResultVerificationStageTransport(value VerifyChangeResultVerificationStageTransport) (err error) {
+	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return err
 }
@@ -31686,6 +32266,104 @@ func (u GetBuildResultMergeableTestSuiteTransport) MarshalJSON() ([]byte, error)
 	return json.Marshal(fields)
 }
 
+// GetBuildResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultVerificationProgressTransport struct {
+	kind             GetBuildResultVerificationProgressTransportKind
+	Preparing        *GetBuildResultVerificationPreparationTransport
+	RunningScenarios *GetBuildResultVerificationScenariosTransport
+}
+
+// GetBuildResultVerificationProgressTransportKind identifies the selected branch of GetBuildResultVerificationProgressTransport.
+type GetBuildResultVerificationProgressTransportKind string
+
+const (
+	GetBuildResultVerificationProgressTransportKindPreparing        GetBuildResultVerificationProgressTransportKind = "preparing"
+	GetBuildResultVerificationProgressTransportKindRunningScenarios GetBuildResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultVerificationProgressTransport) Kind() GetBuildResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultVerificationProgressTransportPreparing creates GetBuildResultVerificationProgressTransport with its preparing branch selected.
+func NewGetBuildResultVerificationProgressTransportPreparing(value *GetBuildResultVerificationPreparationTransport) GetBuildResultVerificationProgressTransport {
+	return GetBuildResultVerificationProgressTransport{kind: GetBuildResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetBuildResultVerificationProgressTransport) AsPreparing() (_ *GetBuildResultVerificationPreparationTransport, ok bool) {
+	if u.kind != GetBuildResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetBuildResultVerificationProgressTransport) SetPreparing(value *GetBuildResultVerificationPreparationTransport) {
+	u.kind = GetBuildResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetBuildResultVerificationProgressTransportRunningScenarios creates GetBuildResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewGetBuildResultVerificationProgressTransportRunningScenarios(value *GetBuildResultVerificationScenariosTransport) GetBuildResultVerificationProgressTransport {
+	return GetBuildResultVerificationProgressTransport{kind: GetBuildResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u GetBuildResultVerificationProgressTransport) AsRunningScenarios() (_ *GetBuildResultVerificationScenariosTransport, ok bool) {
+	if u.kind != GetBuildResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *GetBuildResultVerificationProgressTransport) SetRunningScenarios(value *GetBuildResultVerificationScenariosTransport) {
+	u.kind = GetBuildResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetBuildResultVerificationProgressTransport")
+		}
+		return nil
+	case GetBuildResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "GetBuildResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBuildResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBuildResultVerificationProgressTransportKindPreparing), string(GetBuildResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case GetBuildResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetBuildResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultWrittenTestProgressTransport struct {
 	kind         GetBuildResultWrittenTestProgressTransportKind
@@ -33386,6 +34064,104 @@ func (u GetTestWriterAssignmentResultWrittenTestProgressTransport) MarshalJSON()
 	return json.Marshal(fields)
 }
 
+// GetVerificationResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type GetVerificationResultVerificationProgressTransport struct {
+	kind             GetVerificationResultVerificationProgressTransportKind
+	Preparing        *GetVerificationResultVerificationPreparationTransport
+	RunningScenarios *GetVerificationResultVerificationScenariosTransport
+}
+
+// GetVerificationResultVerificationProgressTransportKind identifies the selected branch of GetVerificationResultVerificationProgressTransport.
+type GetVerificationResultVerificationProgressTransportKind string
+
+const (
+	GetVerificationResultVerificationProgressTransportKindPreparing        GetVerificationResultVerificationProgressTransportKind = "preparing"
+	GetVerificationResultVerificationProgressTransportKindRunningScenarios GetVerificationResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u GetVerificationResultVerificationProgressTransport) Kind() GetVerificationResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewGetVerificationResultVerificationProgressTransportPreparing creates GetVerificationResultVerificationProgressTransport with its preparing branch selected.
+func NewGetVerificationResultVerificationProgressTransportPreparing(value *GetVerificationResultVerificationPreparationTransport) GetVerificationResultVerificationProgressTransport {
+	return GetVerificationResultVerificationProgressTransport{kind: GetVerificationResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u GetVerificationResultVerificationProgressTransport) AsPreparing() (_ *GetVerificationResultVerificationPreparationTransport, ok bool) {
+	if u.kind != GetVerificationResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *GetVerificationResultVerificationProgressTransport) SetPreparing(value *GetVerificationResultVerificationPreparationTransport) {
+	u.kind = GetVerificationResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewGetVerificationResultVerificationProgressTransportRunningScenarios creates GetVerificationResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewGetVerificationResultVerificationProgressTransportRunningScenarios(value *GetVerificationResultVerificationScenariosTransport) GetVerificationResultVerificationProgressTransport {
+	return GetVerificationResultVerificationProgressTransport{kind: GetVerificationResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u GetVerificationResultVerificationProgressTransport) AsRunningScenarios() (_ *GetVerificationResultVerificationScenariosTransport, ok bool) {
+	if u.kind != GetVerificationResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *GetVerificationResultVerificationProgressTransport) SetRunningScenarios(value *GetVerificationResultVerificationScenariosTransport) {
+	u.kind = GetVerificationResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetVerificationResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case GetVerificationResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "GetVerificationResultVerificationProgressTransport")
+		}
+		return nil
+	case GetVerificationResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "GetVerificationResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetVerificationResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetVerificationResultVerificationProgressTransportKindPreparing), string(GetVerificationResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetVerificationResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetVerificationResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case GetVerificationResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected GetVerificationResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // GetVerificationResultVerificationRunStateTransport stores exactly one selected Goa OneOf branch.
 type GetVerificationResultVerificationRunStateTransport struct {
 	kind         GetVerificationResultVerificationRunStateTransportKind
@@ -33866,6 +34642,104 @@ func (u ListChangesResultAdoptionServiceTransport) MarshalJSON() ([]byte, error)
 	}{Type: string(u.kind), Value: value})
 }
 
+// ListChangesResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type ListChangesResultVerificationProgressTransport struct {
+	kind             ListChangesResultVerificationProgressTransportKind
+	Preparing        *ListChangesResultVerificationPreparationTransport
+	RunningScenarios *ListChangesResultVerificationScenariosTransport
+}
+
+// ListChangesResultVerificationProgressTransportKind identifies the selected branch of ListChangesResultVerificationProgressTransport.
+type ListChangesResultVerificationProgressTransportKind string
+
+const (
+	ListChangesResultVerificationProgressTransportKindPreparing        ListChangesResultVerificationProgressTransportKind = "preparing"
+	ListChangesResultVerificationProgressTransportKindRunningScenarios ListChangesResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u ListChangesResultVerificationProgressTransport) Kind() ListChangesResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewListChangesResultVerificationProgressTransportPreparing creates ListChangesResultVerificationProgressTransport with its preparing branch selected.
+func NewListChangesResultVerificationProgressTransportPreparing(value *ListChangesResultVerificationPreparationTransport) ListChangesResultVerificationProgressTransport {
+	return ListChangesResultVerificationProgressTransport{kind: ListChangesResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u ListChangesResultVerificationProgressTransport) AsPreparing() (_ *ListChangesResultVerificationPreparationTransport, ok bool) {
+	if u.kind != ListChangesResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *ListChangesResultVerificationProgressTransport) SetPreparing(value *ListChangesResultVerificationPreparationTransport) {
+	u.kind = ListChangesResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewListChangesResultVerificationProgressTransportRunningScenarios creates ListChangesResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewListChangesResultVerificationProgressTransportRunningScenarios(value *ListChangesResultVerificationScenariosTransport) ListChangesResultVerificationProgressTransport {
+	return ListChangesResultVerificationProgressTransport{kind: ListChangesResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u ListChangesResultVerificationProgressTransport) AsRunningScenarios() (_ *ListChangesResultVerificationScenariosTransport, ok bool) {
+	if u.kind != ListChangesResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *ListChangesResultVerificationProgressTransport) SetRunningScenarios(value *ListChangesResultVerificationScenariosTransport) {
+	u.kind = ListChangesResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ListChangesResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case ListChangesResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "ListChangesResultVerificationProgressTransport")
+		}
+		return nil
+	case ListChangesResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "ListChangesResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ListChangesResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ListChangesResultVerificationProgressTransportKindPreparing), string(ListChangesResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ListChangesResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ListChangesResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case ListChangesResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected ListChangesResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // ListTestWriterAssignmentsResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type ListTestWriterAssignmentsResultWrittenTestProgressTransport struct {
 	kind         ListTestWriterAssignmentsResultWrittenTestProgressTransportKind
@@ -34090,6 +34964,104 @@ func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) MarshalJSON
 	}
 	fields["state"] = tag
 	return json.Marshal(fields)
+}
+
+// ListVerificationsResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type ListVerificationsResultVerificationProgressTransport struct {
+	kind             ListVerificationsResultVerificationProgressTransportKind
+	Preparing        *ListVerificationsResultVerificationPreparationTransport
+	RunningScenarios *ListVerificationsResultVerificationScenariosTransport
+}
+
+// ListVerificationsResultVerificationProgressTransportKind identifies the selected branch of ListVerificationsResultVerificationProgressTransport.
+type ListVerificationsResultVerificationProgressTransportKind string
+
+const (
+	ListVerificationsResultVerificationProgressTransportKindPreparing        ListVerificationsResultVerificationProgressTransportKind = "preparing"
+	ListVerificationsResultVerificationProgressTransportKindRunningScenarios ListVerificationsResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u ListVerificationsResultVerificationProgressTransport) Kind() ListVerificationsResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewListVerificationsResultVerificationProgressTransportPreparing creates ListVerificationsResultVerificationProgressTransport with its preparing branch selected.
+func NewListVerificationsResultVerificationProgressTransportPreparing(value *ListVerificationsResultVerificationPreparationTransport) ListVerificationsResultVerificationProgressTransport {
+	return ListVerificationsResultVerificationProgressTransport{kind: ListVerificationsResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u ListVerificationsResultVerificationProgressTransport) AsPreparing() (_ *ListVerificationsResultVerificationPreparationTransport, ok bool) {
+	if u.kind != ListVerificationsResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *ListVerificationsResultVerificationProgressTransport) SetPreparing(value *ListVerificationsResultVerificationPreparationTransport) {
+	u.kind = ListVerificationsResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewListVerificationsResultVerificationProgressTransportRunningScenarios creates ListVerificationsResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewListVerificationsResultVerificationProgressTransportRunningScenarios(value *ListVerificationsResultVerificationScenariosTransport) ListVerificationsResultVerificationProgressTransport {
+	return ListVerificationsResultVerificationProgressTransport{kind: ListVerificationsResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u ListVerificationsResultVerificationProgressTransport) AsRunningScenarios() (_ *ListVerificationsResultVerificationScenariosTransport, ok bool) {
+	if u.kind != ListVerificationsResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *ListVerificationsResultVerificationProgressTransport) SetRunningScenarios(value *ListVerificationsResultVerificationScenariosTransport) {
+	u.kind = ListVerificationsResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ListVerificationsResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case ListVerificationsResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "ListVerificationsResultVerificationProgressTransport")
+		}
+		return nil
+	case ListVerificationsResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "ListVerificationsResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ListVerificationsResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ListVerificationsResultVerificationProgressTransportKindPreparing), string(ListVerificationsResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ListVerificationsResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ListVerificationsResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case ListVerificationsResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected ListVerificationsResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // ListVerificationsResultVerificationRunStateTransport stores exactly one selected Goa OneOf branch.
@@ -35965,6 +36937,104 @@ func (u ReviewVerificationResultRunTestCoverageEvidenceTransport) MarshalJSON() 
 	return json.Marshal(fields)
 }
 
+// ReviewVerificationResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type ReviewVerificationResultVerificationProgressTransport struct {
+	kind             ReviewVerificationResultVerificationProgressTransportKind
+	Preparing        *ReviewVerificationResultVerificationPreparationTransport
+	RunningScenarios *ReviewVerificationResultVerificationScenariosTransport
+}
+
+// ReviewVerificationResultVerificationProgressTransportKind identifies the selected branch of ReviewVerificationResultVerificationProgressTransport.
+type ReviewVerificationResultVerificationProgressTransportKind string
+
+const (
+	ReviewVerificationResultVerificationProgressTransportKindPreparing        ReviewVerificationResultVerificationProgressTransportKind = "preparing"
+	ReviewVerificationResultVerificationProgressTransportKindRunningScenarios ReviewVerificationResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u ReviewVerificationResultVerificationProgressTransport) Kind() ReviewVerificationResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewReviewVerificationResultVerificationProgressTransportPreparing creates ReviewVerificationResultVerificationProgressTransport with its preparing branch selected.
+func NewReviewVerificationResultVerificationProgressTransportPreparing(value *ReviewVerificationResultVerificationPreparationTransport) ReviewVerificationResultVerificationProgressTransport {
+	return ReviewVerificationResultVerificationProgressTransport{kind: ReviewVerificationResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u ReviewVerificationResultVerificationProgressTransport) AsPreparing() (_ *ReviewVerificationResultVerificationPreparationTransport, ok bool) {
+	if u.kind != ReviewVerificationResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *ReviewVerificationResultVerificationProgressTransport) SetPreparing(value *ReviewVerificationResultVerificationPreparationTransport) {
+	u.kind = ReviewVerificationResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewReviewVerificationResultVerificationProgressTransportRunningScenarios creates ReviewVerificationResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewReviewVerificationResultVerificationProgressTransportRunningScenarios(value *ReviewVerificationResultVerificationScenariosTransport) ReviewVerificationResultVerificationProgressTransport {
+	return ReviewVerificationResultVerificationProgressTransport{kind: ReviewVerificationResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u ReviewVerificationResultVerificationProgressTransport) AsRunningScenarios() (_ *ReviewVerificationResultVerificationScenariosTransport, ok bool) {
+	if u.kind != ReviewVerificationResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *ReviewVerificationResultVerificationProgressTransport) SetRunningScenarios(value *ReviewVerificationResultVerificationScenariosTransport) {
+	u.kind = ReviewVerificationResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReviewVerificationResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case ReviewVerificationResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "ReviewVerificationResultVerificationProgressTransport")
+		}
+		return nil
+	case ReviewVerificationResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "ReviewVerificationResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "ReviewVerificationResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(ReviewVerificationResultVerificationProgressTransportKindPreparing), string(ReviewVerificationResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReviewVerificationResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReviewVerificationResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case ReviewVerificationResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected ReviewVerificationResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // ReviewVerificationResultVerificationRunStateTransport stores exactly one selected Goa OneOf branch.
 type ReviewVerificationResultVerificationRunStateTransport struct {
 	kind         ReviewVerificationResultVerificationRunStateTransportKind
@@ -37111,6 +38181,104 @@ func (u TakeDesignUpdateResultDesignUpdateWorkTransport) MarshalJSON() ([]byte, 
 	}
 	fields["state"] = tag
 	return json.Marshal(fields)
+}
+
+// VerifyChangeResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
+type VerifyChangeResultVerificationProgressTransport struct {
+	kind             VerifyChangeResultVerificationProgressTransportKind
+	Preparing        *VerifyChangeResultVerificationPreparationTransport
+	RunningScenarios *VerifyChangeResultVerificationScenariosTransport
+}
+
+// VerifyChangeResultVerificationProgressTransportKind identifies the selected branch of VerifyChangeResultVerificationProgressTransport.
+type VerifyChangeResultVerificationProgressTransportKind string
+
+const (
+	VerifyChangeResultVerificationProgressTransportKindPreparing        VerifyChangeResultVerificationProgressTransportKind = "preparing"
+	VerifyChangeResultVerificationProgressTransportKindRunningScenarios VerifyChangeResultVerificationProgressTransportKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u VerifyChangeResultVerificationProgressTransport) Kind() VerifyChangeResultVerificationProgressTransportKind {
+	return u.kind
+}
+
+// NewVerifyChangeResultVerificationProgressTransportPreparing creates VerifyChangeResultVerificationProgressTransport with its preparing branch selected.
+func NewVerifyChangeResultVerificationProgressTransportPreparing(value *VerifyChangeResultVerificationPreparationTransport) VerifyChangeResultVerificationProgressTransport {
+	return VerifyChangeResultVerificationProgressTransport{kind: VerifyChangeResultVerificationProgressTransportKindPreparing, Preparing: value}
+}
+
+// AsPreparing returns the preparing branch when it is selected.
+func (u VerifyChangeResultVerificationProgressTransport) AsPreparing() (_ *VerifyChangeResultVerificationPreparationTransport, ok bool) {
+	if u.kind != VerifyChangeResultVerificationProgressTransportKindPreparing {
+		return
+	}
+	return u.Preparing, true
+}
+
+// SetPreparing selects the preparing branch.
+func (u *VerifyChangeResultVerificationProgressTransport) SetPreparing(value *VerifyChangeResultVerificationPreparationTransport) {
+	u.kind = VerifyChangeResultVerificationProgressTransportKindPreparing
+	u.Preparing = value
+}
+
+// NewVerifyChangeResultVerificationProgressTransportRunningScenarios creates VerifyChangeResultVerificationProgressTransport with its running_scenarios branch selected.
+func NewVerifyChangeResultVerificationProgressTransportRunningScenarios(value *VerifyChangeResultVerificationScenariosTransport) VerifyChangeResultVerificationProgressTransport {
+	return VerifyChangeResultVerificationProgressTransport{kind: VerifyChangeResultVerificationProgressTransportKindRunningScenarios, RunningScenarios: value}
+}
+
+// AsRunningScenarios returns the running_scenarios branch when it is selected.
+func (u VerifyChangeResultVerificationProgressTransport) AsRunningScenarios() (_ *VerifyChangeResultVerificationScenariosTransport, ok bool) {
+	if u.kind != VerifyChangeResultVerificationProgressTransportKindRunningScenarios {
+		return
+	}
+	return u.RunningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch.
+func (u *VerifyChangeResultVerificationProgressTransport) SetRunningScenarios(value *VerifyChangeResultVerificationScenariosTransport) {
+	u.kind = VerifyChangeResultVerificationProgressTransportKindRunningScenarios
+	u.RunningScenarios = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u VerifyChangeResultVerificationProgressTransport) Validate() error {
+	switch u.kind {
+	case VerifyChangeResultVerificationProgressTransportKindPreparing:
+		if u.Preparing == nil {
+			return goa.MissingFieldError("value", "VerifyChangeResultVerificationProgressTransport")
+		}
+		return nil
+	case VerifyChangeResultVerificationProgressTransportKindRunningScenarios:
+		if u.RunningScenarios == nil {
+			return goa.MissingFieldError("value", "VerifyChangeResultVerificationProgressTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "VerifyChangeResultVerificationProgressTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(VerifyChangeResultVerificationProgressTransportKindPreparing), string(VerifyChangeResultVerificationProgressTransportKindRunningScenarios)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u VerifyChangeResultVerificationProgressTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case VerifyChangeResultVerificationProgressTransportKindPreparing:
+		value = u.Preparing
+	case VerifyChangeResultVerificationProgressTransportKindRunningScenarios:
+		value = u.RunningScenarios
+	default:
+		return nil, fmt.Errorf("unexpected VerifyChangeResultVerificationProgressTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // VerifyChangeResultVerificationRunStateTransport stores exactly one selected Goa OneOf branch.
@@ -54254,6 +55422,30 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *hi
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport(val)
 	}
+	if v.Progress.Kind() != "" {
+		var progressValue GetBuildResultVerificationProgressTransport
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *GetBuildResultVerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToGetBuildResultVerificationPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*GetBuildResultVerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *GetBuildResultVerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToGetBuildResultVerificationScenariosTransport(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*GetBuildResultVerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
+	}
 
 	return res
 }
@@ -54275,6 +55467,30 @@ func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *h
 			continue
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(val)
+	}
+	if v.Progress.Kind() != "" {
+		var progressValue GetBuildResultVerificationProgressTransport
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *GetBuildResultVerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToGetBuildResultVerificationPreparationTransport2(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*GetBuildResultVerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *GetBuildResultVerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToGetBuildResultVerificationScenariosTransport2(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*GetBuildResultVerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
 	}
 
 	return res
@@ -54431,9 +55647,10 @@ func encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(v *h
 func encodeVerificationNotCompletedToGetVerificationResultVerificationNotCompletedTransport(v *highbay.VerificationNotCompleted) *GetVerificationResultVerificationNotCompletedTransport {
 	res := &GetVerificationResultVerificationNotCompletedTransport{
 		Kind:    &v.Kind,
-		Stage:   &v.Stage,
 		Summary: &v.Summary,
 	}
+	stage := GetVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -54441,9 +55658,10 @@ func encodeVerificationNotCompletedToGetVerificationResultVerificationNotComplet
 func encodeVerificationNotCompletedToListVerificationsResultVerificationNotCompletedTransport(v *highbay.VerificationNotCompleted) *ListVerificationsResultVerificationNotCompletedTransport {
 	res := &ListVerificationsResultVerificationNotCompletedTransport{
 		Kind:    &v.Kind,
-		Stage:   &v.Stage,
 		Summary: &v.Summary,
 	}
+	stage := ListVerificationsResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -54451,9 +55669,10 @@ func encodeVerificationNotCompletedToListVerificationsResultVerificationNotCompl
 func encodeVerificationNotCompletedToReviewVerificationResultVerificationNotCompletedTransport(v *highbay.VerificationNotCompleted) *ReviewVerificationResultVerificationNotCompletedTransport {
 	res := &ReviewVerificationResultVerificationNotCompletedTransport{
 		Kind:    &v.Kind,
-		Stage:   &v.Stage,
 		Summary: &v.Summary,
 	}
+	stage := ReviewVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -54461,9 +55680,66 @@ func encodeVerificationNotCompletedToReviewVerificationResultVerificationNotComp
 func encodeVerificationNotCompletedToVerifyChangeResultVerificationNotCompletedTransport(v *highbay.VerificationNotCompleted) *VerifyChangeResultVerificationNotCompletedTransport {
 	res := &VerifyChangeResultVerificationNotCompletedTransport{
 		Kind:    &v.Kind,
-		Stage:   &v.Stage,
 		Summary: &v.Summary,
 	}
+	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToGetBuildResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *GetBuildResultVerificationPreparationTransport {
+	res := &GetBuildResultVerificationPreparationTransport{}
+	stage := GetBuildResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToGetBuildResultVerificationPreparationTransport2(v *highbay.VerificationPreparation) *GetBuildResultVerificationPreparationTransport {
+	res := &GetBuildResultVerificationPreparationTransport{}
+	stage := GetBuildResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToGetVerificationResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *GetVerificationResultVerificationPreparationTransport {
+	res := &GetVerificationResultVerificationPreparationTransport{}
+	stage := GetVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToListChangesResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *ListChangesResultVerificationPreparationTransport {
+	res := &ListChangesResultVerificationPreparationTransport{}
+	stage := ListChangesResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToListVerificationsResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *ListVerificationsResultVerificationPreparationTransport {
+	res := &ListVerificationsResultVerificationPreparationTransport{}
+	stage := ListVerificationsResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToReviewVerificationResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *ReviewVerificationResultVerificationPreparationTransport {
+	res := &ReviewVerificationResultVerificationPreparationTransport{}
+	stage := ReviewVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationPreparationToVerifyChangeResultVerificationPreparationTransport(v *highbay.VerificationPreparation) *VerifyChangeResultVerificationPreparationTransport {
+	res := &VerifyChangeResultVerificationPreparationTransport{}
+	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -54548,6 +55824,30 @@ func encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransp
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
 		AcceptedAt:    &v.AcceptedAt,
+	}
+	if v.Progress.Kind() != "" {
+		var progressValue ListChangesResultVerificationProgressTransport
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *ListChangesResultVerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToListChangesResultVerificationPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*ListChangesResultVerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *ListChangesResultVerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToListChangesResultVerificationScenariosTransport(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*ListChangesResultVerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
 	}
 
 	return res
@@ -54635,6 +55935,28 @@ func encodeVerificationRunningToGetVerificationResultVerificationRunningTranspor
 	res := &GetVerificationResultVerificationRunningTransport{
 		StartedAt: &v.StartedAt,
 	}
+	var progressValue GetVerificationResultVerificationProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *GetVerificationResultVerificationPreparationTransport
+		if actual != nil {
+			obj = encodeVerificationPreparationToGetVerificationResultVerificationPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*GetVerificationResultVerificationPreparationTransport)(obj))
+		progressValue = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *GetVerificationResultVerificationScenariosTransport
+		if actual != nil {
+			obj = encodeVerificationScenariosToGetVerificationResultVerificationScenariosTransport(actual)
+		}
+		u := progressValue
+		u.SetRunningScenarios((*GetVerificationResultVerificationScenariosTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -54643,6 +55965,28 @@ func encodeVerificationRunningToListVerificationsResultVerificationRunningTransp
 	res := &ListVerificationsResultVerificationRunningTransport{
 		StartedAt: &v.StartedAt,
 	}
+	var progressValue ListVerificationsResultVerificationProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *ListVerificationsResultVerificationPreparationTransport
+		if actual != nil {
+			obj = encodeVerificationPreparationToListVerificationsResultVerificationPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*ListVerificationsResultVerificationPreparationTransport)(obj))
+		progressValue = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *ListVerificationsResultVerificationScenariosTransport
+		if actual != nil {
+			obj = encodeVerificationScenariosToListVerificationsResultVerificationScenariosTransport(actual)
+		}
+		u := progressValue
+		u.SetRunningScenarios((*ListVerificationsResultVerificationScenariosTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -54651,6 +55995,28 @@ func encodeVerificationRunningToReviewVerificationResultVerificationRunningTrans
 	res := &ReviewVerificationResultVerificationRunningTransport{
 		StartedAt: &v.StartedAt,
 	}
+	var progressValue ReviewVerificationResultVerificationProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *ReviewVerificationResultVerificationPreparationTransport
+		if actual != nil {
+			obj = encodeVerificationPreparationToReviewVerificationResultVerificationPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*ReviewVerificationResultVerificationPreparationTransport)(obj))
+		progressValue = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *ReviewVerificationResultVerificationScenariosTransport
+		if actual != nil {
+			obj = encodeVerificationScenariosToReviewVerificationResultVerificationScenariosTransport(actual)
+		}
+		u := progressValue
+		u.SetRunningScenarios((*ReviewVerificationResultVerificationScenariosTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -54659,6 +56025,28 @@ func encodeVerificationRunningToVerifyChangeResultVerificationRunningTransport(v
 	res := &VerifyChangeResultVerificationRunningTransport{
 		StartedAt: &v.StartedAt,
 	}
+	var progressValue VerifyChangeResultVerificationProgressTransport
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *VerifyChangeResultVerificationPreparationTransport
+		if actual != nil {
+			obj = encodeVerificationPreparationToVerifyChangeResultVerificationPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*VerifyChangeResultVerificationPreparationTransport)(obj))
+		progressValue = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *VerifyChangeResultVerificationScenariosTransport
+		if actual != nil {
+			obj = encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTransport(actual)
+		}
+		u := progressValue
+		u.SetRunningScenarios((*VerifyChangeResultVerificationScenariosTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -54739,6 +56127,76 @@ func encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport
 			res.Checks[i] = encodeVerificationCheckToVerifyChangeResultVerificationCheckTransport(val)
 		}
 	}
+
+	return res
+}
+
+func encodeVerificationScenariosToGetBuildResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *GetBuildResultVerificationScenariosTransport {
+	res := &GetBuildResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := GetBuildResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToGetBuildResultVerificationScenariosTransport2(v *highbay.VerificationScenarios) *GetBuildResultVerificationScenariosTransport {
+	res := &GetBuildResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := GetBuildResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToGetVerificationResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *GetVerificationResultVerificationScenariosTransport {
+	res := &GetVerificationResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := GetVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToListChangesResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *ListChangesResultVerificationScenariosTransport {
+	res := &ListChangesResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := ListChangesResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToListVerificationsResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *ListVerificationsResultVerificationScenariosTransport {
+	res := &ListVerificationsResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := ListVerificationsResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToReviewVerificationResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *ReviewVerificationResultVerificationScenariosTransport {
+	res := &ReviewVerificationResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := ReviewVerificationResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+
+func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTransport(v *highbay.VerificationScenarios) *VerifyChangeResultVerificationScenariosTransport {
+	res := &VerifyChangeResultVerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }

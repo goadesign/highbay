@@ -2,24 +2,26 @@
 // Tester progress, server worker blockers, and persistent verification attempts
 // into the List-Detail BuildView.
 import React from "react";
-import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import {
-  activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice,
+  activeAutoVerifyFailure, buildPreparationSteps,
+  buildWorkerName, type buildStageWork,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
 } from "./features/build/build-view";
 import type {
-  BuildAgreement, ChangeBuild, StudioSnapshot, TestFindings, WorkspaceOverview,
+  BuildAgreement, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildOperation } from "./workspace-route";
+import type { Transport } from "./transport";
+import type { BuildOperation, ProposalArrival } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
+  proposalArrival?: ProposalArrival;
   heading?: string;
   buildTitle: string;
   buildAddress: WorkspaceAddress;
@@ -28,7 +30,7 @@ export interface WorkspaceBuildStageProps {
   agreementRow: (agreement: BuildAgreement) => BuildAgreementRow;
   included: readonly BuildAgreementRow[];
   waitingAgreements: readonly BuildAgreementRow[];
-  buildDetails: ChangeBuild["build"] | null;
+  work: ReturnType<typeof buildStageWork>;
   buildDesign?: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings?: TestFindings | null;
   testFindingsError?: string;
@@ -37,6 +39,7 @@ export interface WorkspaceBuildStageProps {
   buildBusy: boolean;
   disconnected: boolean;
   agents: AgentsController;
+  request: Transport;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onPauseBuild?: () => void;
@@ -46,9 +49,9 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
-  included, waitingAgreements, buildDetails, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, disconnected, agents,
+  workspace, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  included, waitingAgreements, work, buildDesign, testFindings, testFindingsError,
+  buildError, subjectError, buildBusy, disconnected, agents, request,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
@@ -56,7 +59,7 @@ export function WorkspaceBuildStage({
   const targetProgress = openBuild?.target_progress;
   const readyAgreements = workspace.ready_agreements;
 
-  if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
+  if (targetProgress === undefined || openBuild === undefined || heading === undefined || work === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
     if (pendingAgreements.length > 0) {
       return (
@@ -83,7 +86,6 @@ export function WorkspaceBuildStage({
   }
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
-  const attachedWorkers = targetProgress.running_attached_workers.map((worker) => buildWorkerName(worker, serviceTitles));
   const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
@@ -92,8 +94,8 @@ export function WorkspaceBuildStage({
   const startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } });
   const verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } });
   const recovery = missingAgreementTitle ? {
-    reason: "Highbay could not read all saved agreement titles.",
-    action: "Retry reading agreements",
+    reason: "Highbay could not read all request titles.",
+    action: "Retry reading request titles",
     recover: onRefresh,
   } : setup.progress.state === "stopped" ? {
     reason: setup.progress.reason,
@@ -153,8 +155,8 @@ export function WorkspaceBuildStage({
     }
   }
   const {
-    currentDetails, testerStatus, testerRole,
-  } = buildStageWorkers(targetProgress, buildDetails, team.roles);
+    currentDetails, testerStatus, testerRole, testerActivity, services: stageServices,
+  } = work;
   const loadingSlices = setup.progress.state === "ready" &&
     currentDetails === null &&
     buildError === undefined &&
@@ -165,11 +167,9 @@ export function WorkspaceBuildStage({
     id: openBuild.change_id,
     proposal: { revision: openBuild.request_revision, saved: true, design },
   });
-  const rawServices = buildServices(targetProgress, buildDetails);
-  const services = rawServices.map((row) => {
+  const services = stageServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
-    const builder = builderRoleForSlice(team.roles, row, rawServices.length);
     const rawBlocker = paused ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
     const blocker = rawBlocker !== undefined && (rawBlocker.blocker.kind === "needs_attention" || !row.checked)
       ? rawBlocker : undefined;
@@ -179,7 +179,6 @@ export function WorkspaceBuildStage({
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-      builder,
       blocker,
     };
   });
@@ -196,12 +195,26 @@ export function WorkspaceBuildStage({
       proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "flow", flowKey: flow.key } },
     } satisfies WorkspaceAddress,
   })) ?? [];
-  const proposals = workspace.ready_proposals.map((proposal) => ({
-    id: agreementKey(proposal),
-    title: proposal.summary,
-    address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
-    replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
-  }));
+  const readyProposals = new Set(workspace.ready_proposals.map(changeRevisionKey));
+  const proposals = workspace.designing.flatMap((proposal) => {
+    const revision = proposal.request_revision;
+    if (revision === undefined) return [];
+    const id = changeRevisionKey({ change_id: proposal.change_id, request_revision: revision });
+    const deferred = proposal.deferral !== undefined;
+    const replacement = activeTarget.agreements.some((item) => item.change_id === proposal.change_id);
+    if (!readyProposals.has(id) && !(deferred && replacement)) return [];
+    return [{
+      id, title: proposal.summary, deferred, replacement,
+      address: { kind: "change", id: proposal.change_id, proposal: { revision } } satisfies WorkspaceAddress,
+    }];
+  });
+  const discarded = proposalArrival?.kind === "discarded" && proposalArrival.buildStartedAt === openBuild.started_at &&
+    !workspace.designing.some((proposal) => proposal.change_id === proposalArrival.changeID) &&
+    !workspace.waiting.some(({ request }) => request.type === "design_update" && request.value.change_id === proposalArrival.changeID) &&
+    !workspace.activity.some(({ subject, work }) => subject.type === "change" &&
+      subject.value === proposalArrival.changeID && work.some(({ actor }) => actor.type === "design_update"))
+    ? { id: changeRevisionKey({ change_id: proposalArrival.changeID, request_revision: proposalArrival.revision }), title: proposalArrival.title }
+    : undefined;
 
   return (
     <BuildView
@@ -214,14 +227,29 @@ export function WorkspaceBuildStage({
       services={services}
       testerStatus={testerStatus}
       testerRole={testerRole}
+      testerActivity={testerActivity}
       testerBlocker={testerBlocker}
       verification={verification}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}
+      discarded={discarded}
       included={included}
       waiting={waitingAgreements}
       onNavigate={onNavigate}
       offline={disconnected}
+      request={request}
+      activityFocusHandle={agents.state.activityFocusHandle ?? undefined}
+      onActivityFocused={agents.consumeActivityFocus}
+      workerActions={{
+        visibleTerminal: agents.state.visibleTerminalHandle,
+        restarting: agents.state.restartRole,
+        message: (role) => {
+          if (role.role === "builder") agents.openQuickMessage({ to: "builder", serviceKey: role.service_key });
+          if (role.role === "test_writer") agents.openQuickMessage({ to: "test_writer" });
+        },
+        terminal: agents.toggleTerminal,
+        restart: (role) => void agents.restartTerminal(role),
+      }}
       serviceTitles={serviceTitles}
       flowLabels={flowLabels}
       flowServices={flowServices}
@@ -231,6 +259,7 @@ export function WorkspaceBuildStage({
       busy={buildBusy}
       verdict={buildVerdict}
       notice={buildError ?? subjectError ?? undefined}
+      onRetryRead={buildError === undefined && subjectError !== null ? onRefresh : undefined}
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign
           flows={agreedFlows}
@@ -254,7 +283,6 @@ export function WorkspaceBuildStage({
       ) : undefined}
       controls={{
         title: buildTitle,
-        attachedWorkers,
         pause: onPauseBuild !== undefined && !missingAgreementTitle ? onPauseBuild : undefined,
         resume: paused && !missingAgreementTitle
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })

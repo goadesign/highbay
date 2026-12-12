@@ -19,6 +19,12 @@ export interface AddToBuildRequestBody {
   base: ({ "choices"?: Record<string, RoleAgentChoice>; "kind": "no_open_build" } | { "kind": "current_target"; "target_id": string });
 }
 
+export interface AgentBuildReportSubject {
+  current_assignment: boolean;
+  service_key?: string;
+  target_id: string;
+}
+
 export interface AgentPolicy {
   agent_id: string;
   cache_after_system: boolean;
@@ -28,6 +34,17 @@ export interface AgentPolicy {
   max_execution_seconds: number;
   max_recovery_turns: number;
   max_tool_calls: number;
+}
+
+export interface AgentReport {
+  headline: string;
+  reported_at: string;
+  steps: ProgressStep[];
+  subject: ({ "type": "project"; "value": ProjectActivitySubject } | { "type": "request"; "value": string } | { "type": "build"; "value": AgentBuildReportSubject });
+}
+
+export interface AgentTerminalLine {
+  line: string;
 }
 
 export interface AgreedChangeSummary {
@@ -225,6 +242,11 @@ export interface BuilderSliceProgress {
   worker_handle?: string;
 }
 
+export interface BuilderTerminalAssignment {
+  service_key: string;
+  target_id: string;
+}
+
 export interface BuilderVerificationReport {
   counts: VerificationCounts;
   passed: boolean;
@@ -316,6 +338,12 @@ export interface ConfirmedAnswer {
   question: string;
 }
 
+export interface CurrentAgentActivity {
+  headline?: string;
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input";
+  steps: ProgressStep[];
+}
+
 export interface DecisionAnswerReceipt {
   decision_key: string;
   destination: ({ "answer": string; "commitment"?: string; "decision_key": string; "kind": "recorded"; "seen_revision": string; "status": "confirmed" | "draft" | "pending_architect" | "options_updated" | "superseded"; "superseded_by"?: string; "verified_at_revision"?: string } | { "kind": "queued"; "update_id": string });
@@ -385,6 +413,8 @@ export interface EditableDesignDocument {
   editable_path: string;
 }
 
+export type EmptyAgentReport = Record<string, never>;
+
 export interface ExchangeBrowserLinkRequestBody {
   link: string;
 }
@@ -402,6 +432,14 @@ export interface ExportAgreedDesignViewRequestBody {
 
 export interface ExportAgreedDesignViewResponseBody {
   svg: string;
+}
+
+export interface GetAgentTerminalOutputRequestBody {
+  assignment: ({ "type": "architect"; "value": string } | { "type": "builder"; "value": BuilderTerminalAssignment } | { "type": "tester"; "value": string });
+}
+
+export interface GetAgentTerminalOutputResponseBody {
+  reading: ({ "type": "output"; "value": AgentTerminalLine } | { "type": "no_output"; "value": "stopped" | "no_terminal" | "several_terminals" | "assignment_changed" | "no_printable_output" });
 }
 
 export interface GoSourceLocation {
@@ -581,6 +619,10 @@ export interface PromotionApproval {
   suite_id: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
+}
+
+export interface ProposalDeferral {
+  question_keys: string[];
 }
 
 export interface ProposedRevision {
@@ -788,6 +830,11 @@ export interface StartTeamRoleRequestBody {
 export interface StopLiveTargetResult {
   message: string;
   stopped: boolean;
+}
+
+export interface StoppedAgentActivity {
+  last_report: ({ "type": "reported"; "value": AgentReport } | { "type": "none"; "value": EmptyAgentReport });
+  reason: "stopped" | "before_open";
 }
 
 export interface StoryActor {
@@ -1488,6 +1535,7 @@ export interface VerificationAttempt {
   failure_reasons: VerificationFailure[];
   inputs_current: boolean;
   number: number;
+  progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
   state: "running" | "passed" | "failed" | "not_completed";
   target_id: string;
@@ -1521,8 +1569,12 @@ export interface VerificationFailure {
 
 export interface VerificationNotCompleted {
   kind: "execution_failed" | "interrupted";
-  stage: "checkout" | "build" | "describe" | "suite" | "report" | "supervise";
+  stage: "checkout" | "build" | "compile" | "describe" | "suite" | "report" | "supervise";
   summary: string;
+}
+
+export interface VerificationPreparation {
+  stage: "checkout" | "build" | "compile" | "describe";
 }
 
 export interface VerificationReview {
@@ -1563,6 +1615,7 @@ export interface VerificationRun {
 }
 
 export interface VerificationRunning {
+  progress: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   started_at: string;
 }
 
@@ -1571,6 +1624,11 @@ export interface VerificationScenario {
   error?: string;
   id: string;
   outcome: "passed" | "failed" | "not_run" | "harness_error";
+}
+
+export interface VerificationScenarios {
+  scenario_total: number;
+  stage: "suite" | "report";
 }
 
 export interface VerifiedBuildTarget {
@@ -1597,9 +1655,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  headline?: string;
-  state: "starting" | "waiting_to_open" | "reading" | "working" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
-  steps: ProgressStep[];
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -1618,6 +1674,7 @@ export interface WorkspaceAttention {
 export interface WorkspaceChange {
   action?: "start" | "retry" | "none";
   change_id: string;
+  deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
   state: "brief_saved" | "reading" | "proposal";
@@ -1899,6 +1956,8 @@ export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role"
 
 export type ListTeamAgentOptionsRequest = Record<string, never>;
 
+export type GetAgentTerminalOutputRequest = GetAgentTerminalOutputRequestBody & { "agent_handle": string };
+
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
   "service_key"?: string;
@@ -1992,6 +2051,7 @@ export interface Operations {
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
+  get_agent_terminal_output: { request: GetAgentTerminalOutputRequest; result: GetAgentTerminalOutputResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -2369,6 +2429,11 @@ function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): Enco
   return { path: "/team/agent-options", body: undefined };
 }
 
+function encodeGetAgentTerminalOutput(request: GetAgentTerminalOutputRequest): EncodedRequest {
+  const { agent_handle: _agent_handle, ...payload } = request;
+  return { path: "/team/agents/" + encodeURIComponent(String(request.agent_handle)) + "/terminal-output", body: JSON.stringify(payload) };
+}
+
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("agent_handle", String(request.agent_handle));
@@ -2697,6 +2762,10 @@ function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeGetAgentTerminalOutputFailure(_status: number, value: unknown): value is Operations["get_agent_terminal_output"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeCreateTerminalTicketFailure(_status: number, value: unknown): value is Operations["create_terminal_ticket"]["failure"] {
   return isServerError(value);
 }
@@ -2780,6 +2849,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
+  get_agent_terminal_output: { method: "POST", success: 200, encode: encodeGetAgentTerminalOutput, decode: isGetAgentTerminalOutputResponseBody, decodeFailure: decodeGetAgentTerminalOutputFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -2897,6 +2967,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "AgentBuildReportSubject": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "current_assignment"
+    ],
+    "properties": {
+      "current_assignment": {
+        "type": "boolean"
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "AgentPolicy": {
     "type": "object",
     "required": [
@@ -2933,6 +3022,105 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "max_tool_calls": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentReport": {
+    "type": "object",
+    "required": [
+      "headline",
+      "reported_at",
+      "steps",
+      "subject"
+    ],
+    "properties": {
+      "headline": {
+        "type": "string"
+      },
+      "reported_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressStep"
+        }
+      },
+      "subject": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ProjectActivitySubject"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "request"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "build"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentBuildReportSubject"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentTerminalLine": {
+    "type": "object",
+    "required": [
+      "line"
+    ],
+    "properties": {
+      "line": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -3855,6 +4043,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BuilderTerminalAssignment": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "service_key"
+    ],
+    "properties": {
+      "service_key": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "BuilderVerificationReport": {
     "type": "object",
     "required": [
@@ -4477,6 +4681,41 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "question": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "CurrentAgentActivity": {
+    "type": "object",
+    "required": [
+      "status",
+      "steps"
+    ],
+    "properties": {
+      "headline": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "starting",
+          "waiting_to_open",
+          "reading",
+          "working",
+          "between_steps",
+          "auth",
+          "permission",
+          "question",
+          "silent",
+          "error",
+          "input"
+        ]
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressStep"
+        }
       }
     },
     "additionalProperties": false
@@ -5161,6 +5400,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "EmptyAgentReport": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "ExchangeBrowserLinkRequestBody": {
     "type": "object",
     "required": [
@@ -5221,6 +5464,136 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "svg": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetAgentTerminalOutputRequestBody": {
+    "type": "object",
+    "required": [
+      "assignment"
+    ],
+    "properties": {
+      "assignment": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "architect"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "builder"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BuilderTerminalAssignment"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "tester"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetAgentTerminalOutputResponseBody": {
+    "type": "object",
+    "required": [
+      "reading"
+    ],
+    "properties": {
+      "reading": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "output"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentTerminalLine"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "no_output"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "stopped",
+                  "no_terminal",
+                  "several_terminals",
+                  "assignment_changed",
+                  "no_printable_output"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -6216,6 +6589,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ProposalDeferral": {
+    "type": "object",
+    "required": [
+      "question_keys"
+    ],
+    "properties": {
+      "question_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -7269,6 +7657,66 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "stopped": {
         "type": "boolean"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StoppedAgentActivity": {
+    "type": "object",
+    "required": [
+      "reason",
+      "last_report"
+    ],
+    "properties": {
+      "last_report": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "reported"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentReport"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "none"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/EmptyAgentReport"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "reason": {
+        "type": "string",
+        "enum": [
+          "stopped",
+          "before_open"
+        ]
       }
     },
     "additionalProperties": false
@@ -10598,6 +11046,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "integer",
         "minimum": 1
       },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "run_id": {
         "type": "string"
       },
@@ -10721,6 +11212,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "checkout",
           "build",
+          "compile",
           "describe",
           "suite",
           "report",
@@ -10729,6 +11221,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationPreparation": {
+    "type": "object",
+    "required": [
+      "stage"
+    ],
+    "properties": {
+      "stage": {
+        "type": "string",
+        "enum": [
+          "checkout",
+          "build",
+          "compile",
+          "describe"
+        ]
       }
     },
     "additionalProperties": false
@@ -11415,9 +11925,53 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "VerificationRunning": {
     "type": "object",
     "required": [
-      "started_at"
+      "started_at",
+      "progress"
     ],
     "properties": {
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "started_at": {
         "type": "string",
         "format": "date-time"
@@ -11451,6 +12005,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "failed",
           "not_run",
           "harness_error"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationScenarios": {
+    "type": "object",
+    "required": [
+      "stage",
+      "scenario_total"
+    ],
+    "properties": {
+      "scenario_total": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "suite",
+          "report"
         ]
       }
     },
@@ -11687,38 +12262,54 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "handle",
-      "state",
-      "steps"
+      "state"
     ],
     "properties": {
       "handle": {
         "type": "string"
       },
-      "headline": {
-        "type": "string"
-      },
       "state": {
-        "type": "string",
-        "enum": [
-          "starting",
-          "waiting_to_open",
-          "reading",
-          "working",
-          "stopped",
-          "stopped_before_open",
-          "auth",
-          "permission",
-          "question",
-          "silent",
-          "error",
-          "input"
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "current"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/CurrentAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "stopped"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StoppedAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          }
         ]
-      },
-      "steps": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/ProgressStep"
-        }
       }
     },
     "additionalProperties": false
@@ -11897,6 +12488,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "change_id": {
         "type": "string"
+      },
+      "deferral": {
+        "$ref": "#/$defs/ProposalDeferral"
       },
       "delivery": {
         "$ref": "#/$defs/BriefDelivery"
@@ -12413,6 +13007,11 @@ export function isEditableDesignDocument(value: unknown): value is EditableDesig
 // isExportAgreedDesignViewResponseBody validates a parsed answer against the generated ExportAgreedDesignViewResponseBody schema.
 export function isExportAgreedDesignViewResponseBody(value: unknown): value is ExportAgreedDesignViewResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
+}
+
+// isGetAgentTerminalOutputResponseBody validates a parsed answer against the generated GetAgentTerminalOutputResponseBody schema.
+export function isGetAgentTerminalOutputResponseBody(value: unknown): value is GetAgentTerminalOutputResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/GetAgentTerminalOutputResponseBody" });
 }
 
 // isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.

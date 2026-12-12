@@ -59,7 +59,7 @@ func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
 	options := []*genhighbay.InstalledAgentOption{{
 		Client: "codex", Program: "/fixture/codex", Title: "Codex",
 		Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
-		CatalogStatus: "unavailable", SignInStatus: "unknown",
+		CatalogStatus: "unavailable", SignInStatus: "unknown", ModelSupported: true,
 	}}
 	return project.TeamDependencies{
 		Lifetime: lifetime,

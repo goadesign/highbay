@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -102,7 +103,15 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 			})
 		}
 		if latest.Status == StatusNeedsConfirmation {
-			if err := c.appendProposalRequests(ctx, state, overview, record); err != nil {
+			row := &genhighbay.WorkspaceChange{
+				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
+				RequestRevision: new(latest.RequestRevision),
+			}
+			if record.deferredProposalRevision == latest.RequestRevision {
+				row.Deferral = &genhighbay.ProposalDeferral{QuestionKeys: []string{}}
+			}
+			overview.Designing = append(overview.Designing, row)
+			if err := c.appendProposalRequests(ctx, state, overview, record, row.Deferral); err != nil {
 				span := trace.SpanFromContext(ctx)
 				span.RecordError(err)
 				span.SetStatus(codes.Error, "read proposal agreement")
@@ -112,13 +121,10 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 			summary, _ := record.agreementSummary(list.OpenBuild.RequestRevision)
 			addWorkspaceBuild(overview, summary, list.OpenBuild, state)
 		}
-		if latest.Status == StatusNeedsConfirmation {
-			overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
-				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
-				RequestRevision: new(latest.RequestRevision),
-			})
-		}
 	}
+	slices.SortFunc(overview.Designing, func(a, b *genhighbay.WorkspaceChange) int {
+		return state.briefSubmissions.compare(a.ChangeID, b.ChangeID)
+	})
 	for _, requests := range [][]*genhighbay.WorkspaceAgentRequest{state.terminalRequests, state.workspaceTeam.ChannelRequests} {
 		for _, request := range requests {
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
@@ -230,14 +236,15 @@ func (state *projectChanges) workspacePassingBuild() *genhighbay.BuildPassed {
 	return passed
 }
 
-// appendProposalRequests invites the user to review the saved proposal once
-// every open question, review check, and Design update on it is ready for
-// Agreement. Unanswered questions remain actionable while the team repairs defects.
+// appendProposalRequests records the proposal's answerable questions in Needs
+// you or, when deferred, on the Work row. It invites review when agreement
+// checks allow it.
 func (c *ControlPlane) appendProposalRequests(
 	ctx context.Context,
 	state *projectChanges,
 	overview *genhighbay.WorkspaceOverview,
 	record storedChangeCard,
+	deferral *genhighbay.ProposalDeferral,
 ) error {
 	revision := record.latest()
 	card := revision.card
@@ -265,6 +272,10 @@ func (c *ControlPlane) appendProposalRequests(
 			return
 		}
 		listedQuestion = true
+		if deferral != nil {
+			deferral.QuestionKeys = append(deferral.QuestionKeys, key)
+			return
+		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
@@ -334,7 +345,7 @@ func (c *ControlPlane) appendProposalRequests(
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
 	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
 	// Keep the proposal reachable for review while Needs you shows its question.
-	if !listedQuestion && record.deferredProposalRevision != card.RequestRevision {
+	if !listedQuestion && deferral == nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})

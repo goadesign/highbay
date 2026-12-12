@@ -49,10 +49,12 @@ type (
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
 		// work headline and checklist. Builder and Tester reports belong to the
-		// saved assignment that was current when they were accepted.
+		// saved assignment that was current when they were accepted. The owner
+		// sets the report's time upon acceptance. A failure leaves the prior
+		// accepted report in place.
 		RecordRoleProgress(
 			role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
-		)
+		) error
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
@@ -103,6 +105,8 @@ type (
 		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
 		// CreateTerminalTicket links one browser session to the selected agent's terminal.
 		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
+		// ReadAgentTerminalOutput reads a registered agent's screen without opening a viewer.
+		ReadAgentTerminalOutput(context.Context, string) (genhighbay.AgentTerminalOutput, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 
@@ -142,6 +146,19 @@ type (
 	ObservedWorkspaceWork struct {
 		AssignedTarget genhighbay.BuildTargetID
 		LaunchTask     ArchitectTask
+		// LastReport is the saved report for a stopped role, when it has one.
+		LastReport *AcceptedRoleProgress
+		// ReportMatchesAssignment compares the report's exact worker assignment to
+		// the observed current assignment, including repair and test report cycles.
+		ReportMatchesAssignment bool
+	}
+	// AcceptedRoleProgress binds the last accepted report to its actual work.
+	// The project owner keeps the value immutable once it accepts the report.
+	AcceptedRoleProgress struct {
+		// Report is the headline, checklist and time accepted by Highbay.
+		Report *genhighbay.TeamRoleProgress `json:"report"`
+		// Work names the exact assignment for an assigned Builder or Tester.
+		Work *BuildWork `json:"work,omitempty"`
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
 	// Its cases carry only working folders and initial service-slice bindings:
@@ -807,12 +824,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						result.WorkerTasks[ws.Handle] = *task
 					}
 				}
-				idx := activeSliceIndexForSlot(saved, ws.Slot)
-				if idx < 0 {
-					idx = lastCheckedSliceIndexForSlot(saved, ws.Slot)
-				}
-				if idx >= 0 {
-					result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
+				if slice := builderDisplaySlice(saved, ws.Slot); slice != nil {
+					result.WorkerSlices[ws.Handle] = slice.ServiceKey
 				}
 			}
 			for _, rw := range repairUnread {

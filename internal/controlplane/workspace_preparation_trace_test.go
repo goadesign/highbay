@@ -45,9 +45,11 @@ func TestModuleDownloadKeepsDiagnosticsOutOfSpans(t *testing.T) {
 				}
 				module, label, summary := "candidate", "candidate", "The candidate did not build."
 				tests := verify.TestsEvaluator
+				wantStage := verify.StageBuild
 				if target == "written" {
 					module, label, summary = "eval", "suite", "The evaluator suite did not build."
 					tests = verify.TestsWritten
+					wantStage = verify.StageCompile
 				}
 				script := "#!/bin/sh\nset -eu\ncase \"$1\" in\nenv) [ \"$*\" = 'env GOROOT GOMODCACHE' ]; printf '%s\\n%s\\n' " + shquote.Quote(goroot) + " " + shquote.Quote(cache) + ";;\n" +
 					"build) [ \"$GOPROXY\" = off ]; [ \"$GOFLAGS\" = -mod=readonly ]; out=''; while [ \"$#\" -gt 0 ]; do if [ \"$1\" = -o ]; then shift; out=$1; fi; shift; done; printf 'placeholder, never executed' > \"$out\" ;;\n" +
@@ -62,7 +64,7 @@ func TestModuleDownloadKeepsDiagnosticsOutOfSpans(t *testing.T) {
 					SuiteRepo: repo, SuiteCommit: commit, SuiteModule: "eval", SuiteCommand: ".", Tests: tests, WorkDir: work}, t.TempDir())
 				var stage *verify.StageError
 				require.ErrorAs(t, err, &stage)
-				assert.Equal(t, verify.StageBuild, stage.Stage)
+				assert.Equal(t, wantStage, stage.Stage)
 				assert.Equal(t, summary, stage.Summary)
 				private := filepath.Join(work, "evidence", "go-mod-download-"+label+".stderr")
 				assert.ErrorContains(t, err, "diagnostic output is private in "+private)

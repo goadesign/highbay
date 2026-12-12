@@ -19,7 +19,13 @@
 }
 
 #highbay-workspace-view > main {
-  scroll-padding-block-end: 72px;
+  /* Keep the last stage content and scroll targets clear of the panel. */
+  margin-block-end: var(--workspace-activity-h);
+  scroll-padding-block-end: calc(var(--workspace-activity-h) + var(--s6));
+}
+
+#highbay-workspace-view [data-proposal-arrival] {
+  scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
 }
 
 #highbay-workspace-view:has(> .ui-dock[data-expanded="true"]:not([data-state="closing"])) > .workspace-activity-panel {
@@ -37,10 +43,11 @@
   border-block-end: 1px solid var(--border);
 }
 
-.activity-panel-header > .ui-button[aria-expanded] {
+.activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
   display: flex;
   flex: 1 1 auto;
   min-inline-size: 0;
+  align-items: center;
   justify-content: flex-start;
   gap: 10px;
   min-block-size: 48px;
@@ -52,6 +59,8 @@
   text-align: start;
   font: 500 14px/1.35 var(--font);
 }
+
+.activity-panel-summary { margin: 0; }
 
 .activity-panel-header > .ui-button:not([aria-expanded]),
 .activity-panel-actions > .ui-button {
@@ -72,9 +81,11 @@
   transition: transform var(--dur-short) var(--ease-standard);
 }
 
-.workspace-activity-panel[data-expanded="true"] .activity-panel-header .icon {
+.workspace-activity-panel[data-expanded="true"] .activity-panel-header > [aria-expanded] .icon {
   transform: none;
 }
+
+.activity-panel-header [data-activity-above] .icon { transform: rotate(-90deg); }
 
 .activity-panel-dot {
   flex: none;
@@ -127,12 +138,28 @@
 }
 
 .activity-panel-details {
+  position: relative;
   flex: 1;
   overflow: auto;
   padding-block: 4px 6px;
   overscroll-behavior: contain;
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }
+
+.activity-panel-overflow {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: var(--s1) var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+
+.activity-panel-overflow .icon {
+  inline-size: 13px;
+  block-size: 13px;
+  transform: rotate(90deg);
+}
+
 
 .activity-panel-group + .activity-panel-group,
 .activity-panel-role + .activity-panel-role {
@@ -268,7 +295,7 @@
     border-radius: var(--r-lg) var(--r-lg) 0 0;
   }
 
-  .activity-panel-header > .ui-button[aria-expanded] {
+  .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
     min-block-size: 52px;
     padding-inline-start: var(--s4);
   }
@@ -285,7 +312,7 @@
   }
 
   #highbay-workspace-view > main {
-    scroll-padding-block-end: 52px;
+    scroll-padding-block-end: var(--workspace-activity-h);
   }
 }
 

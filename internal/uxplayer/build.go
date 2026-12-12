@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,24 +35,11 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: libraryChange})
+	proposal, err := ws.proposeLibraryChange(ctx, draft, libraryChange)
 	if err != nil {
-		return fmt.Errorf("begin library change: %w", err)
+		return err
 	}
-	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
-		&genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
-			Analysis: &genhighbay.CP1Analysis{
-				Summary: libraryChange, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-				Examples:           []*genhighbay.CP1AnalysisExample{},
-				PreservedBehaviors: []string{"Members can still search the catalog."},
-			},
-		})
-	if err != nil {
-		return fmt.Errorf("propose library change: %w", err)
-	}
-	if err := ws.reviewProposal(ctx, proposal); err != nil {
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
 		return fmt.Errorf("review library design: %w", err)
 	}
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
@@ -77,8 +65,32 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
+// proposeLibraryChange publishes the evaluated draft as a new change.
+func (ws *workspace) proposeLibraryChange(
+	ctx context.Context, draft *genhighbay.StoryRefresh, summary string,
+) (*genhighbay.ChangeCard, error) {
+	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
+	if err != nil {
+		return nil, fmt.Errorf("begin library change: %w", err)
+	}
+	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
+		&genhighbay.ProposeChangePayload{
+			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
+			Analysis: &genhighbay.CP1Analysis{
+				Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Examples:           []*genhighbay.CP1AnalysisExample{},
+				PreservedBehaviors: []string{"Members can still search the catalog."},
+			},
+		})
+	if err != nil {
+		return nil, fmt.Errorf("propose library change: %w", err)
+	}
+	return proposal, nil
+}
+
 // reviewProposal reads and reports on the exact proposal as its Skeptic.
-func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.ChangeCard) error {
+func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision string) error {
 	var handle string
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		for _, role := range view.Team.Roles {
@@ -100,12 +112,12 @@ func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.Ch
 	}
 	if _, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
 		&genhighbay.GetStudioSnapshotPayload{
-			ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+			ChangeID: &changeID, RequestRevision: &revision,
 		}); err != nil {
 		return err
 	}
 	if _, err := api.SubmitDesignReview()(ctx, &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		ChangeID: changeID, ReviewedRevision: revision,
 		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}); err != nil {
 		return err
@@ -115,6 +127,184 @@ func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.Ch
 	}
 	_, _, err = ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
 	return err
+}
+
+// reportTesterBeforeBuilder gives the open Activity panel one real checklist
+// before the Builder starts a turn.
+func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
+	return reportActivityWorkerFirst(ctx, ws, "test_writer", "The Tester reported a checklist before the Builder starts.")
+}
+
+// reportTesterWithOtherActivity gives the reader a later Activity subject while
+// the Tester is the only agent working on the active build.
+func reportTesterWithOtherActivity(ctx context.Context, ws *workspace) error {
+	if err := reportTesterBeforeBuilder(ctx, ws); err != nil {
+		return fmt.Errorf("observe the Tester's first report: %w", err)
+	}
+	return reportOtherDesignActivity(ctx, ws)
+}
+
+// reportOtherDesignActivity adds the Architect on the saved change while the
+// panel remains open on the Tester's existing Build work.
+func reportOtherDesignActivity(ctx context.Context, ws *workspace) error {
+	if err := startArchitect(ctx, ws); err != nil {
+		return fmt.Errorf("start the Architect for the design group: %w", err)
+	}
+	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
+		return err
+	}
+	if _, err := ws.guide.ReportProgress()(ctx, &genhighbay.ReportProgressPayload{
+		ChangeID: &ws.run.changeID, Stage: "designing",
+		Headline: "Reviewing pickup questions for the next design revision.",
+		Steps:    []*genhighbay.ProgressStep{},
+	}); err != nil {
+		return fmt.Errorf("report work on the design: %w", err)
+	}
+	ws.run.summary = "The Tester is working on the build while the Architect looks at the design."
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Activity, func(group *genhighbay.WorkspaceActivity) bool {
+			change, ok := group.Subject.AsChange()
+			if !ok || string(change) != ws.run.changeID {
+				return false
+			}
+			return slices.ContainsFunc(group.Work, func(work *genhighbay.WorkspaceActivityWork) bool {
+				agent, ok := work.Actor.AsAgent()
+				if !ok || agent.Handle != ws.guideHandle {
+					return false
+				}
+				current, ok := agent.State.AsCurrent()
+				return ok && current.Status == "working"
+			})
+		})
+	}); err != nil {
+		return fmt.Errorf("observe the separate design group: %w", err)
+	}
+	return nil
+}
+
+// reportBuilderBeforeTester gives Activity one Builder checklist before the
+// Tester starts below it.
+func reportBuilderBeforeTester(ctx context.Context, ws *workspace) error {
+	return reportActivityWorkerFirst(ctx, ws, "builder", "The Builder reported a checklist before the Tester starts.")
+}
+
+// reportActivityWorkerFirst leaves the other worker idle until the browser
+// opens Activity over the first checklist.
+func reportActivityWorkerFirst(ctx context.Context, ws *workspace, first, summary string) error {
+	if err := ws.readAssignments(ctx); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role == first {
+			if err := ws.progress(ctx, worker, 1); err != nil {
+				return err
+			}
+		} else if err := ws.setTerminalStatus(worker.handle, "idle"); err != nil {
+			return err
+		}
+	}
+	ws.run.summary = summary
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		reported, othersIdle := false, true
+		for _, role := range view.Team.Roles {
+			switch {
+			case role.Role == first:
+				reported = role.Progress != nil
+			case role.Role == "builder" || role.Role == "test_writer":
+				othersIdle = othersIdle && role.State == "waiting" && role.Progress == nil
+			}
+		}
+		return reported && othersIdle
+	})
+}
+
+// reportTesterJoiningActivity reports the new checklist beneath the Builder.
+func reportTesterJoiningActivity(ctx context.Context, ws *workspace) error {
+	if err := ws.setWorkerStatus("working"); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role == "test_writer" {
+			if err := ws.progress(ctx, worker, 1); err != nil {
+				return err
+			}
+		}
+	}
+	ws.run.summary = "The Tester starts below the Builder's checklist."
+	return ws.awaitWorkspace(ctx, ws.progressVisible)
+}
+
+// reportTesterNextActivityStep advances only the Tester while both roles work.
+func reportTesterNextActivityStep(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "test_writer" {
+			continue
+		}
+		if err := ws.progress(ctx, worker, 2); err != nil {
+			return err
+		}
+		ws.run.summary = "The Tester reported another step while the Builder kept working."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+				return role.Handle == worker.handle && role.State == "working" && role.Progress != nil &&
+					len(role.Progress.Steps) == 6 && role.Progress.Steps[2].Status == "in_progress"
+			})
+		})
+	}
+	return errors.New("no Tester is available for the Activity update fixture")
+}
+
+// reportBuilderFailure publishes a real recovery request for the new Builder row.
+func reportBuilderFailure(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.setTerminalStatus(worker.handle, "error"); err != nil {
+			return err
+		}
+		ws.run.summary = "Needs you offers to open the stopped Builder's activity."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+				request, ok := item.Request.AsAgent()
+				return ok && request.Handle == worker.handle && request.Kind == "error"
+			})
+		})
+	}
+	return errors.New("no Builder is available for the Activity recovery fixture")
+}
+
+// reportBuilderJoiningActivity publishes the Builder checklist in the
+// expanded panel while the Tester's checklist remains visible.
+func reportBuilderJoiningActivity(ctx context.Context, ws *workspace) error {
+	if err := reportWorkerProgress(ctx, ws); err != nil {
+		return err
+	}
+	return ws.setWorkerStatus("working")
+}
+
+// reportBuilderNeedsInput changes a working Builder's attention state while
+// the reader stays on the Tester's action in the expanded panel.
+func reportBuilderNeedsInput(ctx context.Context, ws *workspace) error {
+	if err := ws.setTerminalStatus(ws.guideHandle, "idle"); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.setTerminalStatus(worker.handle, "blocked"); err != nil {
+			return err
+		}
+		ws.run.summary = "The Builder now needs input from the person."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+				request, ok := item.Request.AsAgent()
+				return ok && request.Handle == worker.handle && request.Kind == "unknown"
+			})
+		})
+	}
+	return errors.New("no Builder is available to request input")
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.
@@ -173,6 +363,135 @@ func finishWorkerTurns(ctx context.Context, ws *workspace) error {
 	}
 	ws.run.summary = "Both service slices passed their fixture checks."
 	return ws.awaitWorkspace(ctx, workersBetweenTurns)
+}
+
+// proposePickupUpdate gives the person an update to keep and then discard.
+func proposePickupUpdate(ctx context.Context, ws *workspace) error {
+	return proposeBuildUpdate(ctx, ws, "Explain where members collect a reservation")
+}
+
+// proposeAdditionalBuildChange adds an independent, ready proposal while the
+// first update is kept, so both cards can be read on the same Build.
+func proposeAdditionalBuildChange(ctx context.Context, ws *workspace) error {
+	const summary = "Show which titles are available at the current branch"
+	draft, err := ws.refreshLibraryFlowTitle(ctx, "catalog", summary)
+	if err != nil {
+		return err
+	}
+	proposal, err := ws.proposeLibraryChange(ctx, draft, summary)
+	if err != nil {
+		return err
+	}
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
+		return err
+	}
+	ws.run.summary = summary
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.ReadyProposals, func(ready *genhighbay.WorkspaceProposal) bool {
+			return ready.ChangeID == proposal.ChangeID && ready.RequestRevision == proposal.RequestRevision
+		})
+	})
+}
+
+// proposeExpiryUpdate gives the person another update to agree for the next build.
+func proposeExpiryUpdate(ctx context.Context, ws *workspace) error {
+	return proposeBuildUpdate(ctx, ws, "Explain when unclaimed reservations expire")
+}
+
+// proposeBuildQuestion publishes questions for the same change as the active build.
+func proposeBuildQuestion(ctx context.Context, ws *workspace) error {
+	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
+	if err != nil {
+		return err
+	}
+	draft, err := ws.prepareReservationQuestions(ctx)
+	if err != nil {
+		return err
+	}
+	if err := reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil, draft.OpID,
+		"Ask how long to hold unclaimed reservations."); err != nil {
+		return err
+	}
+	ws.run.summary = "The current build continues while the owner has an open design question."
+	return nil
+}
+
+// proposeBuildUpdate evaluates and reviews a replacement beside the active agreement.
+func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) error {
+	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
+	if err != nil {
+		return err
+	}
+	draft, err := ws.refreshLibraryFlowTitle(ctx, "loans", summary)
+	if err != nil {
+		return err
+	}
+	updated, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ReviseChange(), &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: summary, StoryRefreshOpID: draft.OpID,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples: []*genhighbay.CP1RevisionAnalysisExample{}, RemovedExampleIds: []string{},
+			PreservedBehaviors: []string{"Members can still search the catalog."},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if updated.ProposedRevision == nil {
+		return errors.New("the build update did not produce a replacement proposal")
+	}
+	revision := updated.ProposedRevision.RequestRevision
+	if err := ws.reviewProposal(ctx, card.ChangeID, revision); err != nil {
+		return err
+	}
+	overview, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(overview.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
+		return proposal.ChangeID == card.ChangeID && proposal.RequestRevision == revision
+	}) {
+		snapshot, err := invoke[genhighbay.StudioSnapshot](ctx, ws.user.GetStudioSnapshot(),
+			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID, RequestRevision: &revision})
+		if err != nil {
+			return err
+		}
+		var reasons []string
+		for _, blocker := range snapshot.Agreement.Blockers {
+			reasons = append(reasons, blocker.Kind+": "+blocker.Message)
+		}
+		return fmt.Errorf("the build update is not ready for review: %s", strings.Join(reasons, ", "))
+	}
+	ws.run.summary = summary
+	return nil
+}
+
+// refreshLibraryFlowTitle evaluates a library draft with one revised flow.
+func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title string) (*genhighbay.StoryRefresh, error) {
+	draft, err := ws.refresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := ws.editLibraryDraft(draft); err != nil {
+		return nil, err
+	}
+	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return nil, err
+	}
+	currentFlow := flowSource(service, 1, "See whether a book is available to reserve", false, true)
+	if !strings.Contains(string(words), currentFlow) {
+		return nil, fmt.Errorf("the fixture has no %s availability flow to revise", service)
+	}
+	revisedFlow := flowSource(service, 1, title, false, true)
+	if err := os.WriteFile(story, []byte(strings.Replace(string(words), currentFlow, revisedFlow, 1)), 0o600); err != nil {
+		return nil, err
+	}
+	return ws.refresh(ctx)
 }
 
 // passBaseline accepts a baseline check for the commit the user can see.
@@ -416,8 +735,9 @@ func textOrEmpty(text *string) string {
 // builderCount is the expected fixture role count across the product's unified
 // two-service and parallel three-service paths.
 func (ws *workspace) builderCount() int {
-	if ws.run.name == "build-turn-pause" {
+	services := len(libraryServices(ws.run.name))
+	if services == 2 {
 		return 1
 	}
-	return len(libraryServices(ws.run.name))
+	return services
 }

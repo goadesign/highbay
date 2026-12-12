@@ -878,9 +878,11 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// GetStudioSnapshotPayloadTransport is the internal JSON transport type for GetStudioSnapshotPayload.
@@ -1177,13 +1179,13 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ListChangesResultTransport struct {
-		// Saved Change Cards, most recently saved first.
+		// Saved Change Cards ordered by original brief submission, newest first.
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
-		// team's latest observed state change. Compare it only for equality.
+		// agents' latest observed state change. Compare it only for equality.
 		Version *string `json:"version"`
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1586,9 +1588,11 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// ReportDesignUpdateAttentionPayloadTransport is the internal JSON transport type for ReportDesignUpdateAttentionPayload.
@@ -4877,6 +4881,10 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationCheckTransport is the internal JSON transport type for VerificationCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4940,9 +4948,17 @@ type (
 		// ended before it finished.
 		Kind *string `json:"kind"`
 		// Where the run stopped.
-		Stage *string `json:"stage"`
+		Stage *VerificationStageTransport `json:"stage"`
 		// Builder-safe description of what stopped the run; never command output.
 		Summary *string `json:"summary"`
+	}
+	// VerificationPreparationTransport is the internal JSON transport type for VerificationPreparationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationPreparationTransport struct {
+		// Current work before the scenario total is known.
+		Stage *VerificationStageTransport `json:"stage"`
 	}
 	// VerificationReviewTransport is the internal JSON transport type for VerificationReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4977,6 +4993,10 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationRunTransport is the internal JSON transport type for VerificationRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5025,6 +5045,10 @@ type (
 	VerificationRunningTransport struct {
 		// When the run was accepted.
 		StartedAt *string `json:"started_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress"`
 	}
 	// VerificationScenarioTransport is the internal JSON transport type for VerificationScenarioTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5040,6 +5064,22 @@ type (
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string `json:"error,omitempty"`
 	}
+	// VerificationScenariosTransport is the internal JSON transport type for VerificationScenariosTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationScenariosTransport struct {
+		// Current work after reading the scenario declaration.
+		Stage *VerificationStageTransport `json:"stage"`
+		// Number of declared scenarios, including hidden scenarios. This count does
+		// not identify any scenario.
+		ScenarioTotal *int `json:"scenario_total"`
+	}
+	// VerificationStageTransport is the internal JSON transport type for VerificationStageTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationStageTransport string
 	// WorkspaceAdoptionTransport is the internal JSON transport type for WorkspaceAdoptionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

@@ -1,18 +1,20 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
 import type { MessageDeliveryTracker } from "./domain/conversation";
-import type { WorkspaceAddress } from "./domain/journey";
+import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
+  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityPanel, useOpenListOrder, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import type { AgentsController } from "./workspace-agents-controller";
-import { saveStoredValue, showsOpenBuild, storedValue } from "./workspace-route";
+import { showsOpenBuild } from "./workspace-route";
 
 const expandedKey = "highbay.activity-panel";
 const openedResultKey = "highbay.activity-panel.opened-result";
@@ -20,6 +22,7 @@ const phoneQuery = "(max-width: 600px)";
 
 interface WorkspaceActivityProps {
   workspace: WorkspaceOverview;
+  observed: readonly ObservedActivity[];
   address: WorkspaceAddress;
   delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
@@ -42,7 +45,6 @@ interface ActivityPresentation {
   row: ActivityPanelRow;
   role: ActivityPanelRole;
   runID?: string;
-  agent?: true;
 }
 
 // WorkspaceActivity keeps the user's disclosure preference across routes and reloads.
@@ -51,6 +53,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches);
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
   const handoffDot = useRef<HTMLSpanElement>(null);
+  const questionVisit = useRef<{ address: string; question?: string }>({ address: "" });
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const query = window.matchMedia(phoneQuery);
@@ -67,17 +70,22 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     };
   }, []);
 
-  const { address, workspace, delivery, onNavigate } = props;
-  const targetID = workspace.open_build?.target_progress?.target.id;
+  const { address, workspace, observed, delivery, onNavigate } = props;
+  const url = workspaceURL(address);
+  const target = workspace.open_build?.target_progress?.target;
+  const onBuild = target !== undefined && showsOpenBuild(address, workspace.open_build);
+  const visibleRequest = address.kind === "change" ? address.id
+    : onBuild && target.agreements.length === 1 ? target.agreements[0].change_id : undefined;
   const openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : undefined;
   const visible = openRunID !== undefined ? "verification:" + openRunID
-    : showsOpenBuild(address, workspace.open_build) && targetID !== undefined ? "build:" + targetID
+    : onBuild ? "build:" + target.id
       : address.kind === "change" ? "change:" + address.id : "project";
-  const observed = props.disconnected ? [] : workspace.activity;
   useEffect(() => {
     const handoff = props.answerHandoff;
     if (handoff === undefined) return;
-    if (handoff.updateID !== undefined && !window.matchMedia(phoneQuery).matches) setPreference("open");
+    const inPanel = observed.some(({ work }) => work.some(({ actor }) =>
+      actor.type === "design_update" && actor.value.update_id === handoff.updateID));
+    if (inPanel && !window.matchMedia(phoneQuery).matches) setPreference("open");
     let motion: Animation | undefined;
     const frame = window.requestAnimationFrame(() => {
       const source = document.querySelector<HTMLElement>(".answer-receipt");
@@ -112,25 +120,24 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     }
   }, [observed, openedResult, openRunID]);
 
-  const roles = new Map(workspace.team.roles.map((role) => [role.handle, role]));
-  const groups = observed.flatMap(({ subject, work }) => {
+  const groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
     const { id, title } = describeSubject(subject, props.changes);
+    const onPage = id === visible || (subject.type === "change" && subject.value === visibleRequest);
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
-    const presented = work.flatMap(({ actor }) => {
+    const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
-        const role = roles.get(actor.value.handle);
-        return role === undefined ? [] : [describeAgent(props, role, actor.value)];
+        return [describeAgent(props, subject, actor.role, actor.value)];
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
+        const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
         const title = {
-          answer: "Saved answers",
+          answer: receipt?.kind === "update" && receipt.updateID !== update_id ? "More saved answers" : "Saved answers",
           document_edit: "Document edit",
           undo: "Undo",
           restore: "Restore",
         }[kind];
         const summary = phase === "pending" ? "Waiting for the Architect" : "Applying";
-        const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
         const review = has_answers && !(receipt?.kind === "update" && receipt.updateID === update_id) ? {
           label: "Review answers",
           onClick: () => {
@@ -161,43 +168,72 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       } : undefined;
       return [describeOperation(actor.value, open, run?.run_id)];
     });
-    return presented.length === 0 ? [] : [{ id, title, presented }];
+    return presented.length === 0 ? [] : [{ id, title: onPage ? undefined : title, presented }];
   });
-  const visibleGroup = groups.find((group) => group.id === visible);
-  const selectedGroup = visibleGroup ?? groups[0];
+  const visibleIndex = groups.findIndex((group) => group.id === visible);
+  if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
-    ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "working", steps: [] })
+    ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
+      handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
+    })
     : undefined;
-  const first = selectedGroup?.presented[0] ?? deliveryOnly;
-  const workingAgents = groups.reduce((count, group) =>
-    count + group.presented.filter((entry) => entry.agent && entry.row.tone === "working").length, 0);
+  if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, presented: [deliveryOnly] });
+
+  const requestedFocus = props.agents.state.activityFocusHandle;
+  const focusHandle = observed.some(({ work }) => work.some(({ actor }) =>
+    actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
+  const expanded = focusHandle != null || preference === "open";
+  useEffect(() => {
+    if (!phone || !expanded || focusHandle !== null) return;
+    function followBuildDetail(event: FocusEvent) {
+      if (event.target instanceof HTMLElement && event.target.closest(".build-detail") !== null) {
+        // Moving into the phone detail does not change another reader's panel.
+        setPreference("closed");
+      }
+    }
+    document.addEventListener("focusin", followBuildDetail);
+    return () => document.removeEventListener("focusin", followBuildDetail);
+  }, [expanded, phone, focusHandle]);
+
+  // Keep both the subject's place and its existing rows while reading this view.
+  // Navigation gives the new view its own starting order.
+  const orderedRows = useOpenListOrder(
+    expanded,
+    expanded ? groups.flatMap(({ id, title, presented }) => presented.map(item => ({ id, title, item }))) : [],
+    ({ id, item }) => JSON.stringify([url, id, item.role.handle]),
+  );
+  const bySubject = new Map<string, (typeof groups)[number]>();
+  for (const { id, title, item } of orderedRows) {
+    const subject = bySubject.get(id);
+    if (subject === undefined) bySubject.set(id, { id, title, presented: [item] });
+    else subject.presented.push(item);
+  }
+  const shownGroups = expanded ? [...bySubject.values()] : groups;
+  const selectedGroup = shownGroups[0];
+  const first = selectedGroup?.presented[0];
+  const workingAgents = shownGroups.reduce((count, group) =>
+    count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
-    title: selectedGroup !== undefined && selectedGroup.id !== visible && address.kind !== "project" && selectedGroup.title !== undefined
-      ? selectedGroup.title + " · " + first.row.title : first.row.title,
-    detail: address.kind === "project" && workingAgents > 1 && first.agent && first.row.tone === "working"
-      ? `${workingAgents} agents working` : first.row.detail,
+    detail: [
+      address.kind === "project" && workingAgents > 1 && first.role.working
+        ? `${workingAgents} agents working` : first.row.detail,
+      address.kind === "project" ? undefined : selectedGroup?.title,
+    ].filter(Boolean).join(" · "),
   };
-  // Recent work supplies the summary. Saved operations and the team's order
-  // keep the expanded checklists from changing places as progress arrives.
-  const rosterOrder = new Map(workspace.team.roles.map((role, index) => [role.handle, index]));
-  const details: ActivityPanelGroup[] = groups.map((group) => ({
-    id: group.id, title: group.id === visible ? undefined : group.title,
-    roles: group.presented.map(({ role }) => role).sort((a, b) =>
-      (rosterOrder.get(a.handle) ?? -1) - (rosterOrder.get(b.handle) ?? -1)),
+  const details: ActivityPanelGroup[] = shownGroups.map((group) => ({
+    id: group.id, title: group.title,
+    roles: group.presented.map(({ role }) => role),
   }));
-  if (visibleGroup !== undefined) {
-    const index = details.findIndex((group) => group.id === visibleGroup.id);
-    details.unshift(...details.splice(index, 1));
-  }
-  if (deliveryOnly !== undefined) details.push({ id: "delivery", roles: [deliveryOnly.role] });
-
-  const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
-    workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
-    visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
-  const focusHandle = props.agents.state.activityFocusHandle;
-  const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
+  useLayoutEffect(() => {
+    if (questionVisit.current.address !== url) questionVisit.current = { address: url };
+    // A refresh can temporarily remove the question without leaving the same address.
+    const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;
+    if (question === undefined || question === questionVisit.current.question) return;
+    questionVisit.current.question = question;
+    if (phone && expanded && focusHandle === null) rememberExpansion(false);
+  });
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
@@ -233,7 +269,9 @@ function describeSubject(subject: ObservedActivity["subject"], changes: Workspac
 }
 
 // describeAgent renders the selected role activity and attaches controls for that role.
-function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work: WorkspaceAgentActivity): ActivityPresentation {
+function describeAgent(
+  props: WorkspaceActivityProps, subject: ObservedActivity["subject"], role: TeamRoleState, work: WorkspaceAgentActivity,
+): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const canOpen = role.has_terminal && role.availability !== "stopped";
@@ -251,37 +289,29 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : "Restart",
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  const detail = {
+  const { state } = work;
+  const stopped = state.type === "stopped";
+  const detail = state.type === "stopped"
+    ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
+    : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
     reading: "Reading your request",
-    working: work.headline ?? "",
-    stopped: "Isn’t running",
-    stopped_before_open: "Stopped before opening your request",
+    working: state.value.headline ?? "Working",
+    between_steps: "Between steps",
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
     silent: "Not responding",
     error: "Stopped with an error",
-    input: "Needs your attention",
-  }[work.state];
-  let tone: ActivityPanelRow["tone"] = "working";
-  let action: ActivityPanelAction | undefined;
-  let recovery: (ActivityPanelAction & { id: string }) | undefined;
-  switch (work.state) {
-    case "starting": case "waiting_to_open": case "reading": case "working": break;
-    case "stopped": case "stopped_before_open":
-      tone = "stopped";
-      recovery = restart ?? start;
-      break;
-    default:
-      tone = "you";
-      recovery = work.state === "error" ? restart : undefined;
-      action = terminal;
-  }
+    input: needsYouLabel,
+  }[state.value.status];
+  const tone = agentActivityTone(state);
+  const action = tone === "you" ? terminal : undefined;
+  const recovery = state.type === "stopped" ? restart ?? start : state.value.status === "error" ? restart : undefined;
 
   // A browser send can report immediate delivery before the next workspace read.
-  const sent = tone === "working" && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
+  const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
     waking: "Sent · Starting…",
     queued: "Sent · Waiting for its turn",
     offline: "Sent · Project channel is offline",
@@ -290,9 +320,9 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     working: "Sent · Waiting to be read",
     read: undefined,
   }[delivery.phase] : undefined;
-  const doing = work.steps.findIndex((step) => step.status === "in_progress");
-  const stepNumber = doing >= 0 ? doing + 1 : work.steps.filter((step) => step.status === "done").length;
-  const count = stepNumber === 0 ? undefined : `${stepNumber} of ${work.steps.length}`;
+  const step = state.type === "current" ? agentReportStep(state.value) : undefined;
+  const lastReport = state.type === "stopped"
+    ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const recent = workspace.team.recent_messages.filter((message) =>
     message.target === workspace.team.channel && message.sender === role.handle && !message.addresses_owner);
   const messages = recent.length === 0 ? undefined : {
@@ -308,15 +338,16 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     },
   };
   return {
-    agent: true,
     row: {
       title: name,
-      detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
-      tone, count, action: recovery ?? action,
+      detail: sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      tone, count: step?.count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
     },
     role: {
-      handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
+      steps: stopped ? undefined : state.value.steps, messages,
+      working: tone === "working",
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),
     },

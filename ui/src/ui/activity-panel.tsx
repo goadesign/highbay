@@ -1,11 +1,11 @@
 // The workspace shell uses one fixed panel for observed work and recovery.
-import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { ProgressStep } from "../types";
 import { Icon } from "./icon";
+import { animateLiveLayout, finishLiveLayout } from "./motion";
 import { Button, LinkButton } from "./primitives";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-const rowMotion = "activity-row-position";
 
 export interface ActivityPanelAction {
   label: string;
@@ -28,6 +28,7 @@ export interface ActivityPanelRole {
   updateID?: string;
   title: string;
   summary?: string;
+  working?: boolean;
   error?: string | null;
   steps?: readonly ProgressStep[];
   messages?: ActivityPanelAction;
@@ -49,15 +50,101 @@ interface ActivityPanelProps {
   onToggle: () => void;
 }
 
+// workingRowsBelow returns the working roles whose names are below the
+// scroll viewport. The footer disappears if its own height would reveal them.
+function workingRowsBelow(viewport: HTMLDivElement, footerHeight: number): HTMLElement[] {
+  const bottom = viewport.scrollTop + viewport.clientHeight;
+  const hidden: HTMLElement[] = [];
+  let overflows = false;
+  for (const role of viewport.querySelectorAll<HTMLElement>("[data-activity-working]")) {
+    const title = role.querySelector<HTMLElement>(".activity-panel-role-title");
+    if (title === null) continue;
+    // A translating role becomes its title's offset parent. Keep the title
+    // in scroll-area coordinates before comparing it with the visible edge.
+    const top = activityTitleTop(role, title);
+    if (top < bottom - 1) continue;
+    hidden.push(role);
+    if (top >= bottom + footerHeight - 1) overflows = true;
+  }
+  return overflows ? hidden : [];
+}
+
+// activityTitleTop locates a title in the scrolling viewport during a row move.
+function activityTitleTop(role: HTMLElement, title: HTMLElement): number {
+  return title.offsetTop + (title.offsetParent === role ? role.offsetTop : 0);
+}
+
+// keepFocusedActionVisible preserves the reader's position when a new row
+// joins an earlier subject and returns that new row for the scroll cue.
+function keepFocusedActionVisible(
+  viewport: HTMLDivElement,
+  before: ReadonlyMap<HTMLElement, number>,
+  after: ReadonlyMap<HTMLElement, number>,
+  previousScroll: number,
+): HTMLElement | undefined {
+  const action = document.activeElement;
+  const role = action?.closest<HTMLElement>("[data-activity-role]");
+  if (action === null || role === null || role === undefined) return;
+  const previous = before.get(role);
+  const current = after.get(role);
+  if (previous === undefined || current === undefined || current <= previous) return;
+  const addedAbove = Array.from(after).find(([item, top]) =>
+    top < current && item.parentElement !== role.parentElement && !before.has(item));
+  if (addedAbove === undefined) return;
+  const movement = current - previous;
+  const bounds = action.getBoundingClientRect();
+  const previousTop = bounds.top - viewport.getBoundingClientRect().top + viewport.scrollTop - movement - previousScroll;
+  if (previousTop < 0 || previousTop + bounds.height > viewport.clientHeight) return;
+  viewport.scrollTop = previousScroll + movement;
+  return addedAbove[0];
+}
+
 // ActivityPanel keeps the same disclosure and adjacent action on desktop and
 // phone. Only the expanded list moves, so opening it never reflows the stage.
-export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandled, onToggle }: ActivityPanelProps) {
+export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusHandle, onFocusHandled, onToggle }: ActivityPanelProps) {
+  const [subject] = groups;
+  const first = subject?.roles[0];
+  const summaryOnly = focusHandle == null && row !== undefined && first !== undefined &&
+    groups.length === 1 && subject.title === undefined && subject.roles.length === 1 &&
+    first.title === row.title && (first.summary ?? "") === row.detail &&
+    !first.error && !first.steps?.length && !first.messages && !first.actions?.length;
+  const expanded = requestedExpanded && !summaryOnly;
   const details = useId();
   const disclosure = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overflowFooter = useRef<HTMLDivElement>(null);
+  const moreWorkingButton = useRef<HTMLButtonElement>(null);
+  const arrivalAboveButton = useRef<HTMLButtonElement>(null);
+  const arrivalAbove = useRef<HTMLElement | undefined>(undefined);
+  const [aboveLabel, setAboveLabel] = useState<string>();
+  const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
+  const scrollPosition = useRef(0);
   const shown = row !== undefined;
+  const measureMoreWorking = useCallback((viewport: HTMLDivElement) => {
+    const rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0);
+    const name = rows[0]?.querySelector(".activity-panel-role-title > strong")?.textContent;
+    const label = rows.length === 0 ? null
+      : rows.length === 1 && name ? `${name} below` : `${rows.length} agents below`;
+    if (label === null && document.activeElement === moreWorkingButton.current) {
+      disclosure.current?.focus({ preventScroll: true });
+    }
+    setMoreWorking(label);
+    const arrival = arrivalAbove.current;
+    const title = arrival?.querySelector<HTMLElement>(".activity-panel-role-title");
+    const nameAbove = title?.querySelector("strong")?.textContent;
+    if (arrival !== undefined && viewport.contains(arrival) && title != null &&
+        activityTitleTop(arrival, title) < viewport.scrollTop - 1) {
+      setAboveLabel(nameAbove ? `${nameAbove} above` : "New activity above");
+    } else {
+      arrivalAbove.current = undefined;
+      setAboveLabel(undefined);
+      if (document.activeElement === arrivalAboveButton.current) {
+        disclosure.current?.focus({ preventScroll: true });
+      }
+    }
+  }, []);
   useIsomorphicLayoutEffect(() => {
     const section = panel.current;
     const host = section?.parentElement;
@@ -86,38 +173,56 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
     const after = new Map<HTMLElement, number>();
     rowPositions.current = after;
     if (!expanded || viewport === null || viewport.getClientRects().length === 0) return;
-    const style = getComputedStyle(viewport);
-    const duration = Number.parseFloat(style.getPropertyValue("--dur-short"));
-    const easing = style.getPropertyValue("--ease-standard").trim();
     for (const item of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      const top = item.offsetTop;
-      after.set(item, top);
-      const previous = before.get(item);
-      if (previous === undefined || previous === top || !(duration > 0) ||
-        typeof item.getAnimations !== "function") continue;
-      const running = item.getAnimations().find((animation) => animation.id === rowMotion);
-      const transform = running === undefined ? "none" : getComputedStyle(item).transform;
-      const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-      running?.cancel();
-      // Keep a surviving row at its previous visual position in the first
-      // frame, then move it into the space left by completed work.
-      item.animate([
-        { transform: `translateY(${previous - top + offset}px)` },
-        { transform: "translateY(0)" },
-      ], { id: rowMotion, duration, easing, fill: "backwards" });
+      after.set(item, item.offsetTop);
     }
-  }, [expanded, groups]);
+    const arrival = focusHandle ? undefined : keepFocusedActionVisible(viewport, before, after, scrollPosition.current);
+    if (arrival !== undefined) arrivalAbove.current = arrival;
+    if (focusHandle || arrival !== undefined) {
+      finishLiveLayout(viewport);
+    } else {
+      animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard");
+    }
+    scrollPosition.current = viewport.scrollTop;
+  }, [expanded, groups, focusHandle]);
+  useIsomorphicLayoutEffect(() => {
+    const viewport = list.current;
+    if (!expanded || viewport === null) {
+      arrivalAbove.current = undefined;
+      setAboveLabel(undefined);
+      setMoreWorking(null);
+      return;
+    }
+    const measure = () => measureMoreWorking(viewport);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(viewport);
+    for (const group of viewport.children) observer?.observe(group);
+    measure();
+    return () => observer?.disconnect();
+  }, [expanded, groups, measureMoreWorking]);
   useEffect(() => {
     if (!expanded || !focusHandle) return;
     const frame = window.requestAnimationFrame(() => {
       const roles = panel.current?.querySelectorAll<HTMLElement>("[data-activity-role]");
       const role = Array.from(roles ?? []).find((element) => element.dataset.activityRole === focusHandle);
       const action = role?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
-      (action ?? role ?? disclosure.current)?.focus();
+      const destination = action ?? role ?? disclosure.current;
+      if (destination !== null) {
+        destination.scrollIntoView?.({ block: "center" });
+        destination.focus({ preventScroll: true });
+      }
       onFocusHandled?.();
     });
     return () => window.cancelAnimationFrame(frame);
   }, [expanded, focusHandle, onFocusHandled]);
+  const headline = row === undefined ? null : <>
+    <span className="activity-panel-dot" aria-hidden="true" />
+    <span className="activity-panel-line">
+      <strong>{row.title}</strong>
+      {row.detail === "" ? null : <> <span className="activity-panel-separator">·</span> {row.detail}</>}
+    </span>
+    {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
+  </>;
   return (
     <>
       <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
@@ -125,7 +230,7 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
         <section
           className="workspace-activity-panel"
           ref={panel}
-          aria-label="Team activity"
+          aria-label="Activity"
           data-expanded={expanded}
           data-tone={row.tone}
           onKeyDown={(event) => {
@@ -137,34 +242,42 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
           }}
         >
           <div className="activity-panel-header" data-activity-update={row.updateID}>
-            <Button
-              variant="ghost"
-              ref={disclosure}
-              aria-expanded={expanded}
-              aria-controls={details}
-              onClick={onToggle}
-            >
-              <span className="activity-panel-dot" aria-hidden="true" />
-              <span className="activity-panel-line">
-                <strong>{row.title}</strong>
-                {row.detail === "" ? null : <> <span className="activity-panel-separator">·</span> {row.detail}</>}
-              </span>
-              {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
-              <Icon name="caret" />
-            </Button>
+            {summaryOnly ? <p className="activity-panel-summary">{headline}</p> : (
+              <Button variant="ghost" ref={disclosure} aria-expanded={expanded} aria-controls={details} onClick={onToggle}>
+                {headline}<Icon name="caret" />
+              </Button>
+            )}
             {row.action === undefined || expanded ? null : (
               <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}>
                 {row.action.label}
               </Button>
             )}
+            {!expanded || aboveLabel === undefined ? null : (
+              <Button ref={arrivalAboveButton} variant="secondary" aria-controls={details} data-activity-above=""
+                onClick={() => {
+                  const viewport = list.current;
+                  const arrived = arrivalAbove.current;
+                  if (viewport === null || arrived === undefined) return;
+                  finishLiveLayout(viewport);
+                  viewport.scrollTop = arrived.offsetTop;
+                  arrived.focus({ preventScroll: true });
+                  measureMoreWorking(viewport);
+                }}>
+                {aboveLabel} <Icon name="arrow" />
+              </Button>
+            )}
           </div>
-          <div className="activity-panel-details" id={details} hidden={!expanded} ref={list}>
+          {summaryOnly ? null : <div className="activity-panel-details" id={details} hidden={!expanded} ref={list}
+            onScroll={(event) => {
+              scrollPosition.current = event.currentTarget.scrollTop;
+              measureMoreWorking(event.currentTarget);
+            }}>
             {groups.map((group) => (
               <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
                 {group.roles.map((role) => (
                   <div className="activity-panel-role" key={role.handle} data-activity-role={role.handle}
-                    data-activity-update={role.updateID} tabIndex={-1}>
+                    data-activity-update={role.updateID} data-activity-working={role.working || undefined} tabIndex={-1}>
                     <p className="activity-panel-role-title"><strong>{role.title}</strong>
                       {role.summary === undefined ? null : <span>{role.summary}</span>}
                     </p>
@@ -207,7 +320,24 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
                 ))}
               </div>
             ))}
-          </div>
+          </div>}
+          {!expanded || moreWorking === null ? null : (
+            <div ref={overflowFooter} className="activity-panel-overflow ui-scroll-jump">
+                <Button ref={moreWorkingButton} variant="secondary" aria-controls={details}
+                  onClick={() => {
+                    const viewport = list.current;
+                    if (viewport === null) return;
+                    const first = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0)[0];
+                    if (first === undefined) return;
+                    finishLiveLayout(viewport);
+                    viewport.scrollTop = first.offsetTop;
+                    first.focus({ preventScroll: true });
+                    measureMoreWorking(viewport);
+                  }}>
+                  {moreWorking} <Icon name="arrow" />
+                </Button>
+            </div>
+          )}
         </section>
       )}
     </>

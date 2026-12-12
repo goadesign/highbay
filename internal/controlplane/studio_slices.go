@@ -105,6 +105,20 @@ func lastCheckedSliceIndexForSlot(saved buildFile, slot int) int {
 	return -1
 }
 
+// builderDisplaySlice finds the active service or the last checked one shown
+// for a worker between slices. The display fallback may select the last
+// service overall, so callers that require ownership also check WorkerSlot.
+func builderDisplaySlice(build buildFile, slot int) *sliceAssignment {
+	index := activeSliceIndexForSlot(build, slot)
+	if index < 0 {
+		index = lastCheckedSliceIndexForSlot(build, slot)
+	}
+	if index < 0 {
+		return nil
+	}
+	return &build.Slices[index]
+}
+
 // builderSlotCopyFolder resolves repo, module folder, and copy root for a
 // numbered Studio Builder copy slot (0 -> .highbay-build, 1..4 -> .highbay-build-1..4).
 func builderSlotCopyFolder(

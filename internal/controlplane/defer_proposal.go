@@ -8,8 +8,8 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// DeferProposal removes the exact current proposal from Needs you while
-// retaining its design, review, and ability to be agreed to.
+// DeferProposal removes the exact proposal and its open questions from Needs
+// you while retaining the ability to read, answer, and agree to it.
 func (c *ControlPlane) DeferProposal(ctx context.Context, p *genhighbay.ChangeRevision) (*genhighbay.WorkspaceOverview, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err

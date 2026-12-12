@@ -313,6 +313,8 @@ goa.design/goa-ai v0.90.1-0.20261202184922-2b11d3e1f7dd h1:yxpFd0T9bG4oGQTqfji0y
 goa.design/goa-ai v0.90.1-0.20261202184922-2b11d3e1f7dd/go.mod h1:Xz9f9pb84pLUWE9BFeZrBTo24kRzjKde54S+x9lN6A4=
 goa.design/goa-ai v0.91.0 h1:zF9juOiTT0wqXK/fdcu/+XF3S2J0mXInTwUv8NwcACo=
 goa.design/goa-ai v0.91.0/go.mod h1:Xz9f9pb84pLUWE9BFeZrBTo24kRzjKde54S+x9lN6A4=
+goa.design/goa-ai v0.91.1 h1:xHPqHhqgSDrBTfntRyzfH3weF61u+FcPU5jctcGLMf4=
+goa.design/goa-ai v0.91.1/go.mod h1:Xz9f9pb84pLUWE9BFeZrBTo24kRzjKde54S+x9lN6A4=
 goa.design/goa/v3 v3.35.1-0.20261103205041-35e789e8f9b1 h1:820iSfa07jFeArECAiTqBv3y0ABotnxCafgLgHbz0B4=
 goa.design/goa/v3 v3.35.1-0.20261103205041-35e789e8f9b1/go.mod h1:PKFE4NGYknvCYA2hKzbTqJ9Xvd5FUY15pz9jjqHCwy4=
 goa.design/goa/v3 v3.35.1-0.20261114184515-dee88e893eb3 h1:ZD4QMuEdvDPtWU+r35H2SdJgWEP7ZIawKuZAfw0bFiM=

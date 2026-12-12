@@ -309,7 +309,8 @@ evidence.
 
   Examples under `examples/` are separate Go modules; run each affected module's
   pinned generator from its own directory using its Go import path.
-- **Browser UI (`ui/`):** Consume generated `types.ts` routes,
+- **Browser UI (`ui/`):** Use the [product names](ui/AGENTS.md#product-names)
+  in interface copy, documentation, and mockups. Consume generated `types.ts` routes,
   request types, and closed validators directly—never use `any`, type casts,
   module augmentation, duplicate enums, or parallel handwritten `fetch`
   transports; narrow external `unknown` immediately. Port approved design-board

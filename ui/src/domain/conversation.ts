@@ -325,7 +325,7 @@ export function contextualQuickPrompts(
     default:
       return [
         { label: "Ask Architect", text: "Quick question about the project: " },
-        { label: "Plan next change", text: "Before I submit a request, how would this fit the current design? " },
+        { label: "Plan a request", text: "Before I submit a request, how would this fit the current design? " },
       ];
   }
 }

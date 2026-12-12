@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -207,6 +207,10 @@ func ParseEndpoint(
 		highbayRestartTeamRoleBodyFlag       = new(cliStringFlag)
 		highbayRestartTeamRoleRoleFlag       = new(cliStringFlag)
 		highbayRestartTeamRoleServiceKeyFlag = new(cliStringFlag)
+
+		highbayGetAgentTerminalOutputFlags           = flag.NewFlagSet("get-agent-terminal-output", flag.ExitOnError)
+		highbayGetAgentTerminalOutputBodyFlag        = new(cliStringFlag)
+		highbayGetAgentTerminalOutputAgentHandleFlag = new(cliStringFlag)
 
 		highbayCreateTerminalTicketFlags           = flag.NewFlagSet("create-terminal-ticket", flag.ExitOnError)
 		highbayCreateTerminalTicketRoleFlag        = new(cliStringFlag)
@@ -494,6 +498,8 @@ func ParseEndpoint(
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleBodyFlag, "body", "")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleRoleFlag, "role", "Registered role whose managed herdr-core terminal is being restarted.")
 	highbayRestartTeamRoleFlags.Var(highbayRestartTeamRoleServiceKeyFlag, "service-key", "")
+	highbayGetAgentTerminalOutputFlags.Var(highbayGetAgentTerminalOutputBodyFlag, "body", "")
+	highbayGetAgentTerminalOutputFlags.Var(highbayGetAgentTerminalOutputAgentHandleFlag, "agent-handle", "Exact registered handle from the selected workspace activity.")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketRoleFlag, "role", "Registered role whose terminal is opening.")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketAgentHandleFlag, "agent-handle", "")
 	highbayCreateTerminalTicketFlags.Var(highbayCreateTerminalTicketServiceKeyFlag, "service-key", "")
@@ -643,6 +649,7 @@ func ParseEndpoint(
 	highbaySetParallelBuilderLimitFlags.Usage = highbaySetParallelBuilderLimitUsage
 	highbaySetTeamAgentChoiceFlags.Usage = highbaySetTeamAgentChoiceUsage
 	highbayRestartTeamRoleFlags.Usage = highbayRestartTeamRoleUsage
+	highbayGetAgentTerminalOutputFlags.Usage = highbayGetAgentTerminalOutputUsage
 	highbayCreateTerminalTicketFlags.Usage = highbayCreateTerminalTicketUsage
 	highbayAttachRoleTerminalFlags.Usage = highbayAttachRoleTerminalUsage
 	highbayListTeamAgentOptionsFlags.Usage = highbayListTeamAgentOptionsUsage
@@ -905,6 +912,9 @@ func ParseEndpoint(
 
 			case "restart-team-role":
 				epf = highbayRestartTeamRoleFlags
+
+			case "get-agent-terminal-output":
+				epf = highbayGetAgentTerminalOutputFlags
 
 			case "create-terminal-ticket":
 				epf = highbayCreateTerminalTicketFlags
@@ -1289,6 +1299,9 @@ func ParseEndpoint(
 			case "restart-team-role":
 				endpoint = c.RestartTeamRole()
 				data, err = highbayc.BuildRestartTeamRolePayload(highbayRestartTeamRoleBodyFlag.value, highbayRestartTeamRoleRoleFlag.value, highbayRestartTeamRoleServiceKeyFlag.value)
+			case "get-agent-terminal-output":
+				endpoint = c.GetAgentTerminalOutput()
+				data, err = highbayc.BuildGetAgentTerminalOutputPayload(highbayGetAgentTerminalOutputBodyFlag.value, highbayGetAgentTerminalOutputAgentHandleFlag.value)
 			case "create-terminal-ticket":
 				endpoint = c.CreateTerminalTicket()
 				data, err = highbayc.BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRoleFlag.value, highbayCreateTerminalTicketAgentHandleFlag.value, highbayCreateTerminalTicketServiceKeyFlag.value)
@@ -1751,7 +1764,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    refresh-story: Read the guide's draft, .highbay-draft in the project folder: its go.mod, go.sum, Go design files under design/, services/*/design/, and diagram/ in gofmt form, diagram/layout.json, and Markdown specifications under docs/design/, never the rest of the project. When the draft is missing, Highbay makes it first, from the newest design a Change Card holds whose versions are all on the draft's made-from list, with the project's go.mod and go.sum, or else from the project folder; after the user dropped a build, it makes the draft again from the project folder and says so in message until a revision is saved. Compute the canonical snapshot_digest and start or reuse the project owner's in-memory Story refresh operation, which every caller acting for the owner reads; it is reused only while the draft and its made-from list are unchanged. Return promptly with op_id, state, snapshot_digest and draft_folder while evaluation continues on a server-owned context that survives client disconnects. A succeeded operation keeps the evaluated system design, Stories, architecture, diagnostics, the draft's go.mod and the made-from list it read; propose_change and revise_change save them with the revision. A Go design file that Go cannot parse, or that imports a package of the project outside design/, services/*/design/, and diagram/, is refused with its file and line.`)
 	fmt.Fprintln(os.Stderr, `    get-story-refresh: Return the project owner's current in-memory Story refresh operation for the guide's draft, the same one for every caller acting for the owner: op_id, state (none, running, succeeded, or failed), eval_outcome, snapshot_digest, draft_folder, evaluated stories, structured diagnostics, or a failure diagnostic. When no refresh has been run yet in this server process for the guide's draft, state is none with the intended draft_folder and a message instructing the caller to run refresh_story; this read succeeds before a go.mod or draft folder exists.`)
 	fmt.Fprintln(os.Stderr, `    update-draft: The guide brings design changes made outside Highbay into its draft, before drafting a new change and when told a design file changed in the project folder. Under the draft's lock Highbay compares each design file's draft and live versions over a recorded base. The history base is the latest recorded version present in the project's committed history since the draft's start, or the starting folder version when that history supplies none. The comparison base is whichever of that history base and the outside version the draft last took was recorded later; with no previous take, it is the history base. A live version equal to the comparison base brings nothing. If the project's committed history gained a recorded version since the last take, Highbay takes and reports the live version without merging it. Otherwise an outside change is taken when the draft did not change that file, merged with git merge-file when both changed it, and listed to correct when both changed the same lines or one side removed what the other changed. A draft file Go cannot parse, and a module the project's go.mod requires at another version or with another replace directive than the draft's, are listed to correct; Highbay does not merge go.mod. Each listed file names the folder that holds it: the guide corrects a file of its draft, while a design file or go.mod of the project folder that cannot be parsed is the user's to correct there and the guide never edits it. When the project's commit, the draft, the project's files or the draft's made-from list change while Highbay prepares the update, Highbay brings nothing and answers conflict, and the guide calls update_draft again. Highbay records an interrupted update so a later call can finish it without merging its result again; if the guide changed the file in between, the file is listed to correct. An uncommitted revert to an older version may bring nothing; when a build reports design_changed_outside for an uncommitted design change, the user commits the change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change. Otherwise call refresh_story after this update. Takes no input.`)
-	fmt.Fprintln(os.Stderr, `    get-team: Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
+	fmt.Fprintln(os.Stderr, `    get-team: Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
 	fmt.Fprintln(os.Stderr, `    get-team-conversation: Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.`)
 	fmt.Fprintln(os.Stderr, `    send-team-message: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-message: Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.`)
@@ -1760,17 +1773,18 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
 	fmt.Fprintln(os.Stderr, `    set-team-agent-choice: Save the coding client, model, and effort for a role's next launch. A currently running role keeps its terminal and settings.`)
 	fmt.Fprintln(os.Stderr, `    restart-team-role: Atomically stop and remove a role's existing managed herdr-core terminal (when present) and launch a fresh managed herdr-core terminal for that role using the supplied choice, saved choice, or installed default. External non-managed sessions are never replaced.`)
+	fmt.Fprintln(os.Stderr, `    get-agent-terminal-output: Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.`)
 	fmt.Fprintln(os.Stderr, `    create-terminal-ticket: Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.`)
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
 	fmt.Fprintln(os.Stderr, `    list-team-agent-options: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
-	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.`)
+	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.`)
 	fmt.Fprintln(os.Stderr, `    open-views: Open Highbay's browser workspace at the user's request and return the project's Chorus team, #channel, and guide handle. The project owner mints and opens the private browser link locally; no browser credential is returned to the caller.`)
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
 	fmt.Fprintln(os.Stderr, `    run-baseline-check: Start or rejoin a baseline check for the selected module and observed commit. The server keeps running the check if the browser disconnects. Read the workspace for progress and the outcome.`)
 	fmt.Fprintln(os.Stderr, `    get-workspace: Read the project owner's saved changes, requests for the user, repository setup, open build, and team. Report unreadable Change Cards and pending briefs alongside the readable records.`)
-	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.`)
+	fmt.Fprintln(os.Stderr, `    list-changes: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card or its original brief fails the list. Agents use it to find a change_id.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-changes: Return the current workspace version when it differs from since, or after a bounded wait when it is unchanged. The version covers saved briefs and cards, repository setup and baseline results, whether a card can be read, each card's get_build view, the owner's Story evaluation, the team and its conversation, and the live target. The browser reads get_workspace again after a version change. These waits are traced without displacing other operations in the diagnostics history.`)
 	fmt.Fprintln(os.Stderr, `    submit-brief: Accept a new change from the browser. Highbay saves any supplied role preferences, then the brief and files. It attempts to wake the Architect when repository setup allows design work. Replaying the same submission key with the same words and files returns the original brief without writing role preferences again.`)
 	fmt.Fprintln(os.Stderr, `    start-repository-brief: Save the owner's brief and attachments with the observed Go commit and any required service selection. The project server starts or joins that module's baseline and notifies the Architect after it passes. Repeating the submission key with the same words, files, commit, and service returns the saved brief.`)
@@ -1805,7 +1819,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    wait-for-test-writer-assignment: Return the test writer's assignment list, as list_test_writer_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay's check of a report reached a verdict, the user built the change again or dropped the build, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. The list holds the assignment only while the role has work: a check that accepts the tests removes it, as a drop does, so an empty list alone does not say which happened; get_test_writer_assignment does. Without since_version it returns at once. It records nothing and moves no working copy. A test writer uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting test writer does not push real operations out of view.`)
 	fmt.Fprintln(os.Stderr, `    get-test-writer-assignment: Return the test writer's assignment for a change in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the tests it requires, and the state with the text of any findings) and record that the test writer read it at its revision. Later revisions do not change what the build saved. A new build of the change replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first read of a new build joins your working copy to the build's branch, highbay/tests-<n> at the build's base. A read that marks the assignment read also writes the required tests' generated folder into your copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then.`)
 	fmt.Fprintln(os.Stderr, `    report-tests-finished: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the state reported, from any state, clearing an earlier verdict, and returns at once. Highbay then checks the tests in the working folder against the build's Story; its verdict, needs_changes, accepted or could_not_run, replaces reported in the test writer's assignment, which then counts as unread. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.`)
-	fmt.Fprintln(os.Stderr, `    defer-proposal: Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.`)
+	fmt.Fprintln(os.Stderr, `    defer-proposal: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.`)
 	fmt.Fprintln(os.Stderr, `    add-to-build: Add an ordered prefix of the waiting agreements to the build. Highbay checks the exact agreements and the newest accepted target, then saves the new target before carrying work to it. Starting without an open build takes the same action. A repeat of an accepted addition returns that target. A stale request returns the target to review.`)
 	fmt.Fprintln(os.Stderr, `    pause-build: Pause the named build target before stopping its managed Builders and Tester. Existing working copies, commits, checks and agreements stay available. Highbay reports user-owned workers still observed running so the person can stop them in their own terminals.`)
 	fmt.Fprintln(os.Stderr, `    resume-build: Resume build work from its saved folders. When the project commit moved while paused, Highbay checks the current agreement against it and prepares a target for that commit before reassigning work.`)
@@ -2356,7 +2370,7 @@ func highbayGetTeamUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
+	fmt.Fprintln(os.Stderr, `Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
 
 	// Flags list
 
@@ -2517,6 +2531,26 @@ func highbayRestartTeamRoleUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay restart-team-role --body '{\n      \"choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      }\n   }' --role \"skeptic\" --service-key \"vml\"")
 }
 
+func highbayGetAgentTerminalOutputUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-agent-terminal-output", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -agent-handle STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -agent-handle STRING: Exact registered handle from the selected workspace activity.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-agent-terminal-output --body '{\n      \"assignment\": {\n         \"type\": \"architect\",\n         \"value\": \"r\"\n      }\n   }' --agent-handle \"H\"")
+}
+
 func highbayCreateTerminalTicketUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay create-terminal-ticket", os.Args[0])
@@ -2609,7 +2643,7 @@ func highbayReportProgressUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.`)
+	fmt.Fprintln(os.Stderr, `Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2716,7 +2750,7 @@ func highbayListChangesUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.`)
+	fmt.Fprintln(os.Stderr, `List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card or its original brief fails the list. Agents use it to find a change_id.`)
 
 	// Flags list
 
@@ -3350,7 +3384,7 @@ func highbayDeferProposalUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.`)
+	fmt.Fprintln(os.Stderr, `Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

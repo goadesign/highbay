@@ -89,8 +89,20 @@ type (
 	// TestsSource says who wrote a plan's test program.
 	TestsSource string
 
-	// Stage names the step of Run that stopped a verification.
+	// Stage names the work a verification is doing or where it stopped.
 	Stage string
+
+	// Progress reports the current work to the owner of an accepted run.
+	Progress struct {
+		// Stage is the current step.
+		Stage Stage `json:"stage"`
+		// ScenarioTotal counts all declared scenarios once the suite declares them.
+		ScenarioTotal *int `json:"scenario_total,omitempty"`
+	}
+
+	// ProgressRecorder saves a stage before the verifier begins its work.
+	// An error stops the run at the stage the verifier could not record.
+	ProgressRecorder func(Progress) error
 
 	// StageError is every error Run returns: the step that failed, a summary
 	// that is safe to show builders, and the full error. Err may quote command
@@ -145,11 +157,12 @@ type (
 )
 
 const (
-	// StageCheckout covers the plan, the work directory and the candidate and
-	// suite checkouts.
+	// StageCheckout covers the plan, work directory, and candidate checkout.
 	StageCheckout Stage = "checkout"
-	// StageBuild covers preparing and building the candidate and the suite.
+	// StageBuild covers preparing and building the candidate services.
 	StageBuild Stage = "build"
+	// StageCompile covers preparing and compiling the accepted tests.
+	StageCompile Stage = "compile"
 	// StageDescribe is the suite's --describe.
 	StageDescribe Stage = "describe"
 	// StageSuite is running the suite against the candidate.
@@ -221,12 +234,17 @@ func IsCommitID(commit string) bool {
 // Otherwise the report keeps the suite's evidence and exit status: a suite
 // that ran and failed, or that exited abnormally after writing partial
 // results, yields a report that does not pass.
-func Run(ctx context.Context, p Plan, environ []string, buildCacheDir string) (Report, error) {
-	prep, err := Prepare(ctx, p, buildCacheDir)
+//
+// The accepted run starts at checkout. record receives each subsequent stage.
+// Callers without an accepted run pass nil.
+func Run(
+	ctx context.Context, p Plan, environ []string, buildCacheDir string, record ProgressRecorder,
+) (Report, error) {
+	prep, err := prepare(ctx, p, buildCacheDir, record)
 	if err != nil {
 		return Report{}, err
 	}
-	return runPrepared(ctx, p, prep, environ)
+	return runPrepared(ctx, p, prep, environ, record)
 }
 
 // CandidateBinariesDir names the output folder Prepare owns inside the run's
@@ -248,6 +266,13 @@ func CandidateBinariesDir(workDir string) string {
 // and affect a later binary or test program without changing the selected source.
 // Every error is a *StageError.
 func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error) {
+	return prepare(ctx, p, buildCacheDir, nil)
+}
+
+// prepare builds the candidate and suite for both live targets and accepted runs.
+func prepare(
+	ctx context.Context, p Plan, buildCacheDir string, record ProgressRecorder,
+) (Prepared, error) {
 	if buildCacheDir == "" {
 		return Prepared{}, stageError(StageCheckout, summaryPlan, errors.New("build cache directory is required"))
 	}
@@ -323,6 +348,9 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 			return Prepared{}, stageError(StageCheckout, "The candidate commit contains a Go workspace file (go.work), which is not allowed.", err)
 		}
 	}
+	if err := record.advance(Progress{Stage: StageBuild}); err != nil {
+		return Prepared{}, err
+	}
 	toolchain, err := r.prepareBuild(ctx, "candidate", moduleDir, p.WorkDir)
 	if err != nil {
 		return Prepared{}, stageError(StageBuild, summaryCandidateBuild, err)
@@ -349,6 +377,9 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 		artifactFlags = append(artifactFlags, "--artifact", name+"="+out)
 	}
 
+	if err := record.advance(Progress{Stage: StageCompile}); err != nil {
+		return Prepared{}, err
+	}
 	var suiteBin string
 	if p.BaseCommit != "" && p.Tests == TestsWritten {
 		suiteBin, err = r.prepareWrittenStudioSuite(ctx, p, buildCacheDir, suiteBinDir)
@@ -358,20 +389,20 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 	} else {
 		suiteDir := filepath.Join(p.WorkDir, "suite")
 		if err := r.checkout(ctx, "suite", p.SuiteRepo, p.SuiteCommit, suiteDir); err != nil {
-			return Prepared{}, stageError(StageCheckout, "Checking out the evaluator suite failed.", err)
+			return Prepared{}, stageError(StageCompile, "Checking out the evaluator suite failed.", err)
 		}
 		suiteModuleDir, err := resolveInside(suiteDir, p.SuiteModule)
 		if err != nil {
-			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
+			return Prepared{}, stageError(StageCompile, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
 		}
 		if _, err := resolveInside(suiteModuleDir, p.SuiteCommand); err != nil {
-			return Prepared{}, stageError(StageCheckout, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
+			return Prepared{}, stageError(StageCompile, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
 		}
 		// Both sources build with the suite module's dependencies. Keep its
 		// full checkout so a declaration can replace a module with a sibling.
 		suiteToolchain, err := r.prepareBuild(ctx, "suite", suiteModuleDir, p.WorkDir)
 		if err != nil {
-			return Prepared{}, stageError(StageBuild, summarySuiteBuild, err)
+			return Prepared{}, stageError(StageCompile, summarySuiteBuild, err)
 		}
 		suiteBin = filepath.Join(suiteBinDir, "suite")
 		suiteLog := filepath.Join(r.evidenceDir, "build-suite.log")
@@ -381,7 +412,7 @@ func Prepare(ctx context.Context, p Plan, buildCacheDir string) (Prepared, error
 			BuildCacheDir: buildCacheDir, LogFile: suiteLog,
 		}, (*exec.Cmd).Run); err != nil {
 			// As for the candidate: compiler output goes only into the private error.
-			return Prepared{}, stageError(StageBuild, summarySuiteBuild,
+			return Prepared{}, stageError(StageCompile, summarySuiteBuild,
 				fmt.Errorf("build suite: %w%s", err, excerptFile(suiteLog, "build output")))
 		}
 	}
@@ -408,17 +439,29 @@ func (e *StageError) Unwrap() error {
 // runPrepared is Run after Prepare: it describes and runs the suite prep
 // built for p, both with the environment ProgramEnv gives p's test program
 // from environ, then assembles the report and saves it in p.ReportDir.
-func runPrepared(ctx context.Context, p Plan, prep Prepared, environ []string) (Report, error) {
+func runPrepared(
+	ctx context.Context, p Plan, prep Prepared, environ []string, record ProgressRecorder,
+) (Report, error) {
 	r, binding, suiteBin, artifactFlags := prep.runner, prep.Binding, prep.SuiteBin, prep.ArtifactFlags
 	env := ProgramEnv(p, environ, prep.TmpDir)
+	if err := record.advance(Progress{Stage: StageDescribe}); err != nil {
+		return Report{}, err
+	}
 	declared, err := r.describe(ctx, env, suiteBin)
 	if err != nil {
 		return Report{}, stageError(StageDescribe, "The evaluator suite did not describe its scenarios.", err)
 	}
 	binding.SuiteID, binding.Environment = declared.ID, declared.Environment
+	total := len(declared.Scenarios)
+	if err := record.advance(Progress{Stage: StageSuite, ScenarioTotal: &total}); err != nil {
+		return Report{}, err
+	}
 	evidence, exit, err := r.runSuite(ctx, env, suiteBin, artifactFlags)
 	if err != nil {
 		return Report{}, stageError(StageSuite, "The evaluator suite ended without a report.", err)
+	}
+	if err := record.advance(Progress{Stage: StageReport, ScenarioTotal: &total}); err != nil {
+		return Report{}, err
 	}
 	report, err := Assemble(binding, declared, evidence, exit)
 	if err != nil {
@@ -703,4 +746,15 @@ func sha256File(path string) (string, error) {
 // stageError wraps err as the *StageError Run returns.
 func stageError(stage Stage, summary string, err error) error {
 	return &StageError{Stage: stage, Summary: summary, Err: err}
+}
+
+// advance makes a progress write failure a safe failure of the stage about to start.
+func (record ProgressRecorder) advance(progress Progress) error {
+	if record == nil {
+		return nil
+	}
+	if err := record(progress); err != nil {
+		return stageError(progress.Stage, "Saving verification progress failed.", err)
+	}
+	return nil
 }

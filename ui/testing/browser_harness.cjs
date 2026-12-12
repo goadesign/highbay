@@ -1237,7 +1237,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
   const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => button.closest(".workspace-activity-panel"))`);
   if (buttonCount !== 1 || !panelOwnsRecovery) {
-    throw new Error(`Expected exactly one enabled Architect recovery action in Team activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
+    throw new Error(`Expected exactly one enabled Architect recovery action in Activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
   }
   await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
   if ((await until(tab, `(${recoveryButtons}).length === 1 &&
@@ -1384,31 +1384,18 @@ async function runFirstBriefScenario(dt, input, facts) {
       { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
     opened = response.ok;
   }
-  const read = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Reading your request')`);
+  const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Reading your request')`);
   const readHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (opened) {
     await reportBriefActivity(input.origin, input.brief_guide, id);
-    const checklist = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Check the requested behavior')`);
-    if (checklist.timed_out) throw new Error("The saved request's checklist did not reach the activity panel");
+    const step = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
+    if (step.timed_out) throw new Error("The Architect's current step did not appear with the saved request");
     const progressHeading = await briefHeadingPositions(tab);
     if (JSON.stringify(savedHeading) !== JSON.stringify(readHeading) ||
         JSON.stringify(savedHeading) !== JSON.stringify(progressHeading)) {
       throw new Error("Starting, reading, or reporting progress moved the Discover heading: " +
         JSON.stringify({ savedHeading, readHeading, progressHeading }));
-    }
-    const terminalAction = `Array.from(document.querySelectorAll(
-      ".workspace-activity-panel .activity-panel-actions button"
-    )).find((button) => /^(Open|Close) terminal$/.test(button.textContent.trim()))`;
-    await evaluate(tab, `(${terminalAction})?.click(), true`);
-    if ((await until(tab, `document.querySelector('#highbay-agents[data-tab="terminals"]') !== null &&
-      (${terminalAction})?.textContent.trim() === "Close terminal"`)).timed_out) {
-      throw new Error("The activity panel did not open its Architect terminal");
-    }
-    await evaluate(tab, `(${terminalAction})?.click(), true`);
-    if ((await until(tab, `document.querySelector('#highbay-agents[data-tab="terminals"]') === null &&
-      document.activeElement === (${terminalAction}) && document.activeElement.textContent.trim() === "Open terminal"`)).timed_out) {
-      throw new Error("The activity panel did not close its terminal and restore focus to the same action");
     }
   }
   if (!read.timed_out) {
@@ -1786,7 +1773,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
     `document.querySelector('main h1')?.textContent === 'Designing your request' &&
-      document.querySelector('.workspace-activity-panel')?.innerText.includes('Architect')`);
+      (document.querySelector('main .architect-work')?.innerText.includes('Your request is waiting to be opened') ||
+        document.querySelector('main .stage-subtitle')?.innerText.includes('Sent to the Architect'))`);
   if (autoSent.timed_out) {
     throw new Error("Passing baseline did not notify Architect automatically: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
@@ -1806,7 +1794,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     opened = openResp.ok;
   }
   if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id);
-  const read = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Check the requested behavior')`);
+  const read = await until(tab, `document.querySelector('main .architect-work')?.innerText.includes('Check the requested behavior')`);
 
   // Check responsive widths on the adoption view.
   const responsive = [];
@@ -2041,11 +2029,11 @@ async function runMigrationScenario(dt, input, facts) {
     const card = document.querySelector('.repair-card');
     if (!card) return false;
     const text = card.textContent || "";
-    const link = Array.from(card.querySelectorAll('a')).find((a) => a.textContent.trim() === 'Open migration change');
+    const link = Array.from(card.querySelectorAll('a')).find((a) => a.textContent.trim() === 'Open migration');
     return text.includes('Migrating first') && Boolean(link && link.getAttribute('href')?.includes(${JSON.stringify(migrationChangeID)}));
   })()`);
   if (designingLinkShown.timed_out) {
-    throw new Error("Discover did not show Migrating first and Open migration change link: " +
+    throw new Error("Discover did not show Migrating first and Open migration link: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 

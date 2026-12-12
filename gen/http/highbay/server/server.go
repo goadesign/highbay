@@ -57,6 +57,7 @@ type Server struct {
 	SetParallelBuilderLimit     http.Handler
 	SetTeamAgentChoice          http.Handler
 	RestartTeamRole             http.Handler
+	GetAgentTerminalOutput      http.Handler
 	CreateTerminalTicket        http.Handler
 	AttachRoleTerminal          http.Handler
 	ListTeamAgentOptions        http.Handler
@@ -204,6 +205,7 @@ func New(
 			{"SetParallelBuilderLimit", "PUT", "/team/parallel-builders"},
 			{"SetTeamAgentChoice", "PUT", "/team/roles/{role}/choice"},
 			{"RestartTeamRole", "POST", "/team/roles/{role}/restart"},
+			{"GetAgentTerminalOutput", "POST", "/team/agents/{agent_handle}/terminal-output"},
 			{"CreateTerminalTicket", "POST", "/team/roles/{role}/terminal-ticket"},
 			{"AttachRoleTerminal", "GET", "/team/roles/{role}/terminal"},
 			{"ListTeamAgentOptions", "GET", "/team/agent-options"},
@@ -318,6 +320,7 @@ func New(
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
 		SetTeamAgentChoice:          NewSetTeamAgentChoiceHandler(e.SetTeamAgentChoice, mux, decoder, encoder, errhandler, formatter),
 		RestartTeamRole:             NewRestartTeamRoleHandler(e.RestartTeamRole, mux, decoder, encoder, errhandler, formatter),
+		GetAgentTerminalOutput:      NewGetAgentTerminalOutputHandler(e.GetAgentTerminalOutput, mux, decoder, encoder, errhandler, formatter),
 		CreateTerminalTicket:        NewCreateTerminalTicketHandler(e.CreateTerminalTicket, mux, decoder, encoder, errhandler, formatter),
 		AttachRoleTerminal:          NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
 		ListTeamAgentOptions:        NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
@@ -439,6 +442,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SetParallelBuilderLimit = m(s.SetParallelBuilderLimit)
 	s.SetTeamAgentChoice = m(s.SetTeamAgentChoice)
 	s.RestartTeamRole = m(s.RestartTeamRole)
+	s.GetAgentTerminalOutput = m(s.GetAgentTerminalOutput)
 	s.CreateTerminalTicket = m(s.CreateTerminalTicket)
 	s.AttachRoleTerminal = m(s.AttachRoleTerminal)
 	s.ListTeamAgentOptions = m(s.ListTeamAgentOptions)
@@ -559,6 +563,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSetParallelBuilderLimitHandler(mux, h.SetParallelBuilderLimit)
 	MountSetTeamAgentChoiceHandler(mux, h.SetTeamAgentChoice)
 	MountRestartTeamRoleHandler(mux, h.RestartTeamRole)
+	MountGetAgentTerminalOutputHandler(mux, h.GetAgentTerminalOutput)
 	MountCreateTerminalTicketHandler(mux, h.CreateTerminalTicket)
 	MountAttachRoleTerminalHandler(mux, h.AttachRoleTerminal)
 	MountListTeamAgentOptionsHandler(mux, h.ListTeamAgentOptions)
@@ -2556,6 +2561,59 @@ func NewRestartTeamRoleHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "restart_team_role")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetAgentTerminalOutputHandler configures the mux to serve the "highbay"
+// service "get_agent_terminal_output" endpoint.
+func MountGetAgentTerminalOutputHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/team/agents/{agent_handle}/terminal-output", f)
+}
+
+// NewGetAgentTerminalOutputHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_agent_terminal_output" endpoint.
+func NewGetAgentTerminalOutputHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetAgentTerminalOutputRequest(mux, decoder)
+		encodeResponse = EncodeGetAgentTerminalOutputResponse(encoder)
+		encodeError    = EncodeGetAgentTerminalOutputError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_agent_terminal_output")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

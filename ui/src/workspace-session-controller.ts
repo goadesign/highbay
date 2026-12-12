@@ -3,7 +3,8 @@ import type { SignedOutReason } from "./features/project/session-view";
 import type { UpdateProgress } from "./features/project/update-view";
 import { send } from "./transport";
 import type { BrowserSession, OperationName, Operations, UpdateStatusResult } from "./types";
-import { browserPause, saveStoredValue, sessionKey, storedValue, type SessionStatus } from "./workspace-route";
+import { saveStoredValue, storedValue } from "./browser-storage";
+import { browserPause, sessionKey, type SessionStatus } from "./workspace-route";
 
 const updateDeadlineMS = 30000;
 

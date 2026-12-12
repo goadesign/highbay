@@ -5400,6 +5400,150 @@ func DecodeRestartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
+// BuildGetAgentTerminalOutputRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_agent_terminal_output" endpoint
+func (c *Client) BuildGetAgentTerminalOutputRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		agentHandle string
+	)
+	{
+		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
+		}
+		agentHandle = p.AgentHandle
+	}
+
+	rawPath := fmt.Sprintf("/team/agents/%v/terminal-output", url.PathEscape(fmt.Sprint(agentHandle)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetAgentTerminalOutputHighbayPath(agentHandle), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_agent_terminal_output", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetAgentTerminalOutputRequest returns an encoder for requests sent to
+// the highbay get_agent_terminal_output server.
+func EncodeGetAgentTerminalOutputRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
+		}
+		body := NewGetAgentTerminalOutputRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "get_agent_terminal_output", err)
+		}
+		return nil
+	}
+}
+
+// DecodeGetAgentTerminalOutputResponse returns a decoder for responses
+// returned by the highbay get_agent_terminal_output endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetAgentTerminalOutputResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetAgentTerminalOutputResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetAgentTerminalOutputResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			res := NewGetAgentTerminalOutputResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetAgentTerminalOutputNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetAgentTerminalOutputTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetAgentTerminalOutputForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_agent_terminal_output", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildCreateTerminalTicketRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "create_terminal_ticket"
 // endpoint
@@ -17790,6 +17934,49 @@ func unmarshalVerificationRunningResponseBodyToHighbayVerificationRunning(v *Ver
 	res := &highbay.VerificationRunning{
 		StartedAt: *v.StartedAt,
 	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *highbay.VerificationPreparation
+		if actual != nil {
+			obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*highbay.VerificationPreparation)(obj))
+		res.Progress = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *highbay.VerificationScenarios
+		if actual != nil {
+			obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+		}
+		u := res.Progress
+		u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
+// unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation
+// builds a value of type *highbay.VerificationPreparation from a value of type
+// *VerificationPreparationResponseBody.
+func unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(v *VerificationPreparationResponseBody) *highbay.VerificationPreparation {
+	res := &highbay.VerificationPreparation{
+		Stage: highbay.VerificationStage(*v.Stage),
+	}
+
+	return res
+}
+
+// unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios
+// builds a value of type *highbay.VerificationScenarios from a value of type
+// *VerificationScenariosResponseBody.
+func unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(v *VerificationScenariosResponseBody) *highbay.VerificationScenarios {
+	res := &highbay.VerificationScenarios{
+		Stage:         highbay.VerificationStage(*v.Stage),
+		ScenarioTotal: *v.ScenarioTotal,
+	}
 
 	return res
 }
@@ -17886,7 +18073,7 @@ func unmarshalVerificationCheckResponseBodyToHighbayVerificationCheck(v *Verific
 func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotCompleted(v *VerificationNotCompletedResponseBody) *highbay.VerificationNotCompleted {
 	res := &highbay.VerificationNotCompleted{
 		Kind:    *v.Kind,
-		Stage:   *v.Stage,
+		Stage:   highbay.VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
 
@@ -18436,6 +18623,41 @@ func unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole(v *ProjectTeam
 	return res
 }
 
+// marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody
+// builds a value of type *BuilderTerminalAssignmentRequestBody from a value of
+// type *highbay.BuilderTerminalAssignment.
+func marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody(v *highbay.BuilderTerminalAssignment) *BuilderTerminalAssignmentRequestBody {
+	res := &BuilderTerminalAssignmentRequestBody{
+		TargetID:   string(v.TargetID),
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment
+// builds a value of type *highbay.BuilderTerminalAssignment from a value of
+// type *BuilderTerminalAssignmentRequestBody.
+func marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(v *BuilderTerminalAssignmentRequestBody) *highbay.BuilderTerminalAssignment {
+	res := &highbay.BuilderTerminalAssignment{
+		TargetID:   highbay.BuildTargetID(v.TargetID),
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine builds a
+// value of type *highbay.AgentTerminalLine from a value of type
+// *AgentTerminalLineResponseBody.
+func unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine(v *AgentTerminalLineResponseBody) *highbay.AgentTerminalLine {
+	res := &highbay.AgentTerminalLine{
+		Line: *v.Line,
+	}
+
+	return res
+}
+
 // unmarshalTerminalOutputFrameResponseBodyToHighbayTerminalOutputFrame builds
 // a value of type *highbay.TerminalOutputFrame from a value of type
 // *TerminalOutputFrameResponseBody.
@@ -18747,8 +18969,38 @@ func unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(v 
 // *WorkspaceAgentActivityResponseBody.
 func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(v *WorkspaceAgentActivityResponseBody) *highbay.WorkspaceAgentActivity {
 	res := &highbay.WorkspaceAgentActivity{
-		Handle:   *v.Handle,
-		State:    *v.State,
+		Handle: *v.Handle,
+	}
+	switch string(v.State.Kind()) {
+	case "current":
+		actual, _ := v.State.AsCurrent()
+		var obj *highbay.CurrentAgentActivity
+		if actual != nil {
+			obj = unmarshalCurrentAgentActivityResponseBodyToHighbayCurrentAgentActivity(actual)
+		}
+		u := res.State
+		u.SetCurrent((*highbay.CurrentAgentActivity)(obj))
+		res.State = u
+	case "stopped":
+		actual, _ := v.State.AsStopped()
+		var obj *highbay.StoppedAgentActivity
+		if actual != nil {
+			obj = unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity(actual)
+		}
+		u := res.State
+		u.SetStopped((*highbay.StoppedAgentActivity)(obj))
+		res.State = u
+	}
+
+	return res
+}
+
+// unmarshalCurrentAgentActivityResponseBodyToHighbayCurrentAgentActivity
+// builds a value of type *highbay.CurrentAgentActivity from a value of type
+// *CurrentAgentActivityResponseBody.
+func unmarshalCurrentAgentActivityResponseBodyToHighbayCurrentAgentActivity(v *CurrentAgentActivityResponseBody) *highbay.CurrentAgentActivity {
+	res := &highbay.CurrentAgentActivity{
+		Status:   *v.Status,
 		Headline: v.Headline,
 	}
 	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
@@ -18759,6 +19011,105 @@ func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(
 		}
 		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
 	}
+
+	return res
+}
+
+// unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity
+// builds a value of type *highbay.StoppedAgentActivity from a value of type
+// *StoppedAgentActivityResponseBody.
+func unmarshalStoppedAgentActivityResponseBodyToHighbayStoppedAgentActivity(v *StoppedAgentActivityResponseBody) *highbay.StoppedAgentActivity {
+	res := &highbay.StoppedAgentActivity{
+		Reason: *v.Reason,
+	}
+	switch string(v.LastReport.Kind()) {
+	case "reported":
+		actual, _ := v.LastReport.AsReported()
+		var obj *highbay.AgentReport
+		if actual != nil {
+			obj = unmarshalAgentReportResponseBodyToHighbayAgentReport(actual)
+		}
+		u := res.LastReport
+		u.SetReported((*highbay.AgentReport)(obj))
+		res.LastReport = u
+	case "none":
+		actual, _ := v.LastReport.AsNone()
+		var obj *highbay.EmptyAgentReport
+		if actual != nil {
+			obj = unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport(actual)
+		}
+		u := res.LastReport
+		u.SetNone((*highbay.EmptyAgentReport)(obj))
+		res.LastReport = u
+	}
+
+	return res
+}
+
+// unmarshalAgentReportResponseBodyToHighbayAgentReport builds a value of type
+// *highbay.AgentReport from a value of type *AgentReportResponseBody.
+func unmarshalAgentReportResponseBodyToHighbayAgentReport(v *AgentReportResponseBody) *highbay.AgentReport {
+	res := &highbay.AgentReport{
+		Headline:   *v.Headline,
+		ReportedAt: *v.ReportedAt,
+	}
+	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
+	}
+	switch string(v.Subject.Kind()) {
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *highbay.ProjectActivitySubject
+		if actual != nil {
+			obj = unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*highbay.ProjectActivitySubject)(obj))
+		res.Subject = u
+	case "request":
+		actual, _ := v.Subject.AsRequest()
+		obj := highbay.AgentReportSubjectBranchRequest(actual)
+
+		u := res.Subject
+		u.SetRequest((highbay.AgentReportSubjectBranchRequest)(obj))
+		res.Subject = u
+	case "build":
+		actual, _ := v.Subject.AsBuild()
+		var obj *highbay.AgentBuildReportSubject
+		if actual != nil {
+			obj = unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(actual)
+		}
+		u := res.Subject
+		u.SetBuild((*highbay.AgentBuildReportSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+
+// unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject
+// builds a value of type *highbay.AgentBuildReportSubject from a value of type
+// *AgentBuildReportSubjectResponseBody.
+func unmarshalAgentBuildReportSubjectResponseBodyToHighbayAgentBuildReportSubject(v *AgentBuildReportSubjectResponseBody) *highbay.AgentBuildReportSubject {
+	res := &highbay.AgentBuildReportSubject{
+		TargetID:          highbay.BuildTargetID(*v.TargetID),
+		ServiceKey:        v.ServiceKey,
+		CurrentAssignment: *v.CurrentAssignment,
+	}
+
+	return res
+}
+
+// unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport builds a
+// value of type *highbay.EmptyAgentReport from a value of type
+// *EmptyAgentReportResponseBody.
+func unmarshalEmptyAgentReportResponseBodyToHighbayEmptyAgentReport(v *EmptyAgentReportResponseBody) *highbay.EmptyAgentReport {
+	res := &highbay.EmptyAgentReport{}
 
 	return res
 }
@@ -18792,8 +19143,24 @@ func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceCh
 		action := highbay.BriefAction(*v.Action)
 		res.Action = &action
 	}
+	if v.Deferral != nil {
+		res.Deferral = unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v.Deferral)
+	}
 	if v.Delivery != nil {
 		res.Delivery = unmarshalBriefDeliveryResponseBodyToHighbayBriefDelivery(v.Delivery)
+	}
+
+	return res
+}
+
+// unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral builds a
+// value of type *highbay.ProposalDeferral from a value of type
+// *ProposalDeferralResponseBody.
+func unmarshalProposalDeferralResponseBodyToHighbayProposalDeferral(v *ProposalDeferralResponseBody) *highbay.ProposalDeferral {
+	res := &highbay.ProposalDeferral{}
+	res.QuestionKeys = make([]string, len(v.QuestionKeys))
+	for i, val := range v.QuestionKeys {
+		res.QuestionKeys[i] = val
 	}
 
 	return res
@@ -19306,6 +19673,28 @@ func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *Ver
 		}
 		res.FailureReasons[i] = unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(val)
 	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *highbay.VerificationPreparation
+			if actual != nil {
+				obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*highbay.VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *highbay.VerificationScenarios
+			if actual != nil {
+				obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+			res.Progress = u
+		}
+	}
 
 	return res
 }
@@ -19640,6 +20029,28 @@ func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
 		AcceptedAt:    *v.AcceptedAt,
+	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *highbay.VerificationPreparation
+			if actual != nil {
+				obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*highbay.VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *highbay.VerificationScenarios
+			if actual != nil {
+				obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+			res.Progress = u
+		}
 	}
 
 	return res

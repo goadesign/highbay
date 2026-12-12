@@ -1241,7 +1241,7 @@ paths:
             tags:
                 - highbay
             summary: list_changes highbay
-            description: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.
+            description: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card or its original brief fails the list. Agents use it to find a change_id.
             operationId: highbay#list_changes
             responses:
                 "200":
@@ -1704,7 +1704,7 @@ paths:
             tags:
                 - highbay
             summary: defer_proposal highbay
-            description: Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.
+            description: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.
             operationId: highbay#defer_proposal
             parameters:
                 - name: change_id
@@ -5364,7 +5364,7 @@ paths:
             tags:
                 - highbay
             summary: get_team highbay
-            description: Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.
+            description: Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.
             operationId: highbay#get_team
             responses:
                 "200":
@@ -5486,6 +5486,72 @@ paths:
                     description: 'team_unavailable: The project team could not be prepared in herdr-core or Chorus.'
                     schema:
                         $ref: '#/definitions/HighbayStartTeamAgentsTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /team/agents/{agent_handle}/terminal-output:
+        post:
+            tags:
+                - highbay
+            summary: get_agent_terminal_output highbay
+            description: Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.
+            operationId: highbay#get_agent_terminal_output
+            parameters:
+                - name: agent_handle
+                  in: path
+                  description: Exact registered handle from the selected workspace activity.
+                  required: true
+                  type: string
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+                - name: get_agent_terminal_output_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayGetAgentTerminalOutputRequestBody'
+                    required:
+                        - assignment
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputResponseBody'
+                        required:
+                            - reading
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The project has no registered agent with that handle.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Herdr could not complete the requested terminal read.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputTeamUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -5784,7 +5850,7 @@ paths:
             tags:
                 - highbay
             summary: report_progress highbay
-            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.
+            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.
             operationId: highbay#report_progress
             parameters:
                 - name: report_progress_request_body
@@ -8304,6 +8370,32 @@ definitions:
             - input_summary
             - expected_outcome
             - verification_kind
+    AgentBuildReportSubject:
+        title: AgentBuildReportSubject
+        type: object
+        properties:
+            current_assignment:
+                type: boolean
+                description: Whether the report still belongs to this agent's exact current assignment.
+                example: false
+            service_key:
+                type: string
+                description: Service this Builder was assigned when it reported.
+                example: j
+                minLength: 1
+            target_id:
+                type: string
+                description: Exact build target the report describes.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: The build target and, for a Builder, the service it worked on when it reported.
+        example:
+            current_assignment: false
+            service_key: j
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - current_assignment
     AgentPolicy:
         title: AgentPolicy
         type: object
@@ -8364,6 +8456,120 @@ definitions:
             - keep_recent_turns
             - cache_after_system
             - cache_after_tools
+    AgentReport:
+        title: AgentReport
+        type: object
+        properties:
+            headline:
+                type: string
+                description: Headline the agent reported.
+                example: 3f
+                minLength: 1
+            reported_at:
+                type: string
+                description: UTC time when Highbay accepted this report.
+                example: "2001-11-20T00:00:21Z"
+                format: date-time
+            steps:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressStep'
+                description: Checklist the agent reported, in its original order.
+                example:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+            subject:
+                type: object
+                description: The project, saved request, or build assignment to which the report belongs.
+                example:
+                    type: request
+                    value: 2j2
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - project
+                        value:
+                            $ref: '#/definitions/ProjectActivitySubject'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - request
+                        value:
+                            type: string
+                            minLength: 1
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - build
+                        value:
+                            $ref: '#/definitions/AgentBuildReportSubject'
+                      required:
+                        - type
+                        - value
+        description: The last accepted report from a stopped role. It describes what the role reported at that time.
+        example:
+            headline: 3f
+            reported_at: "2001-11-20T00:00:21Z"
+            steps:
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+            subject:
+                type: request
+                value: 2j2
+        required:
+            - headline
+            - reported_at
+            - steps
+            - subject
+    AgentTerminalLine:
+        title: AgentTerminalLine
+        type: object
+        properties:
+            line:
+                type: string
+                description: Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.
+                example: "8"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                minLength: 1
+                maxLength: 120
+        description: One plain-text line from the live terminal's current screen, for display in the selected agent's detail.
+        example:
+            line: "8"
+        required:
+            - line
     AgreedChangeSummary:
         title: AgreedChangeSummary
         type: object
@@ -9719,6 +9925,10 @@ definitions:
                           service_key: Delectus quod sint unde.
                     inputs_current: false
                     number: 2546302960570297433
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9736,6 +9946,10 @@ definitions:
                           service_key: Delectus quod sint unde.
                     inputs_current: false
                     number: 2546302960570297433
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9867,7 +10081,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9888,7 +10102,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9909,7 +10123,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9930,7 +10144,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9983,7 +10197,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10004,7 +10218,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10025,7 +10239,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10046,7 +10260,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10078,6 +10292,10 @@ definitions:
                       service_key: Delectus quod sint unde.
                 inputs_current: false
                 number: 2546302960570297433
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10095,6 +10313,10 @@ definitions:
                       service_key: Delectus quod sint unde.
                 inputs_current: false
                 number: 2546302960570297433
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10712,6 +10934,27 @@ definitions:
             - base_generation
             - finding_count
             - conflict_paths
+    BuilderTerminalAssignment:
+        title: BuilderTerminalAssignment
+        type: object
+        properties:
+            service_key:
+                type: string
+                description: The selected service slice in that target.
+                example: iis
+                minLength: 1
+            target_id:
+                type: string
+                description: The build target that owns the service assignment.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: The exact build target and service whose Builder terminal the workspace owner selected.
+        example:
+            service_key: iis
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - service_key
     BuilderVerificationReport:
         title: BuilderVerificationReport
         type: object
@@ -11565,6 +11808,10 @@ definitions:
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
                                 number: 2546302960570297433
+                                progress:
+                                    type: preparing
+                                    value:
+                                        stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -11582,6 +11829,10 @@ definitions:
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
                                 number: 2546302960570297433
+                                progress:
+                                    type: preparing
+                                    value:
+                                        stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12300,6 +12551,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12317,6 +12572,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -17344,7 +17603,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/ChangeSummary'
-                description: Saved Change Cards, most recently saved first.
+                description: Saved Change Cards ordered by original brief submission, newest first.
                 example:
                     - change_id: Molestiae quam repudiandae error rerum.
                       last_merge:
@@ -17359,6 +17618,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17379,6 +17642,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17399,6 +17666,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17419,6 +17690,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17478,9 +17753,9 @@ definitions:
                 example: Nihil minus omnis.
             version:
                 type: string
-                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.
+                description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.
                 example: Labore optio totam quia velit ea molestiae.
-        description: The project's saved Change Cards, most recently saved first (tie-broken by change_id).
+        description: The project's saved Change Cards, newest original brief submission first, with ties by change_id.
         example:
             approval_available: false
             changes:
@@ -17497,6 +17772,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17517,6 +17796,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17537,6 +17820,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17557,6 +17844,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17722,6 +18013,10 @@ definitions:
             latest_verification:
                 accepted_at: "1988-10-07T19:35:02Z"
                 inputs_current: true
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Odit quia.
                 state: failed
             proposed_revision: Quos aut.
@@ -18015,6 +18310,68 @@ definitions:
             - operation
             - uncommitted
             - uncommitted_count
+    CurrentAgentActivity:
+        title: CurrentAgentActivity
+        type: object
+        properties:
+            headline:
+                type: string
+                description: The latest reported or observed work description when one exists.
+                example: Deleniti repellendus.
+            status:
+                type: string
+                description: Observed status. Between steps keeps the checklist while the role waits between turns.
+                example: permission
+                enum:
+                    - starting
+                    - waiting_to_open
+                    - reading
+                    - working
+                    - between_steps
+                    - auth
+                    - permission
+                    - question
+                    - silent
+                    - error
+                    - input
+            steps:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressStep'
+                description: Ordered steps the role reported for this work. Empty until the role reports a checklist.
+                example:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+        description: A registered agent's current work, waiting state, or need for input.
+        example:
+            headline: Deleniti repellendus.
+            status: permission
+            steps:
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+        required:
+            - status
+            - steps
     DecisionAnswerReceipt:
         title: DecisionAnswerReceipt
         type: object
@@ -19319,6 +19676,11 @@ definitions:
         required:
             - editable_path
             - base
+    EmptyAgentReport:
+        title: EmptyAgentReport
+        type: object
+        description: Highbay has accepted no progress report for the stopped role.
+        example: {}
     ExistingService:
         title: ExistingService
         type: object
@@ -25748,6 +26110,235 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputRequestBody:
+        title: HighbayGetAgentTerminalOutputRequestBody
+        type: object
+        properties:
+            assignment:
+                type: object
+                description: The exact assignment the selected detail represents.
+                example:
+                    type: architect
+                    value: r
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - architect
+                        value:
+                            type: string
+                            minLength: 1
+                            maxLength: 128
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - builder
+                        value:
+                            $ref: '#/definitions/BuilderTerminalAssignment'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - tester
+                        value:
+                            type: string
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - type
+                        - value
+        example:
+            assignment:
+                type: architect
+                value: r
+        required:
+            - assignment
+    HighbayGetAgentTerminalOutputResponseBody:
+        title: HighbayGetAgentTerminalOutputResponseBody
+        type: object
+        properties:
+            reading:
+                type: object
+                description: The screen line or the reason no line is available.
+                example:
+                    type: output
+                    value:
+                        line: "8"
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - output
+                        value:
+                            $ref: '#/definitions/AgentTerminalLine'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - no_output
+                        value:
+                            type: string
+                            enum:
+                                - stopped
+                                - no_terminal
+                                - several_terminals
+                                - assignment_changed
+                                - no_printable_output
+                      required:
+                        - type
+                        - value
+        example:
+            reading:
+                type: output
+                value:
+                    line: "8"
+        required:
+            - reading
+    HighbayGetAgentTerminalOutputTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id
@@ -40572,6 +41163,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -40589,6 +41184,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -42720,6 +43319,30 @@ definitions:
             - target_id
             - run_id
             - agreements
+    ProposalDeferral:
+        title: ProposalDeferral
+        type: object
+        properties:
+            question_keys:
+                type: array
+                items:
+                    type: string
+                    example: Fugit voluptatum.
+                description: Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.
+                example:
+                    - Fugit voluptatum.
+                    - Nihil est non praesentium cupiditate repudiandae doloremque.
+                    - Ducimus rem ullam incidunt similique.
+                    - Maxime velit est adipisci et.
+        description: A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.
+        example:
+            question_keys:
+                - Fugit voluptatum.
+                - Nihil est non praesentium cupiditate repudiandae doloremque.
+                - Ducimus rem ullam incidunt similique.
+                - Maxime velit est adipisci et.
+        required:
+            - question_keys
     ProposeChangePayload:
         title: ProposeChangePayload
         type: object
@@ -48008,6 +48631,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -48025,6 +48652,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -48086,6 +48717,55 @@ definitions:
         required:
             - stopped
             - message
+    StoppedAgentActivity:
+        title: StoppedAgentActivity
+        type: object
+        properties:
+            last_report:
+                type: object
+                description: The last accepted report, or an explicit result before the first report.
+                example:
+                    type: none
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - reported
+                        value:
+                            $ref: '#/definitions/AgentReport'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - none
+                        value:
+                            $ref: '#/definitions/EmptyAgentReport'
+                      required:
+                        - type
+                        - value
+            reason:
+                type: string
+                description: Whether the agent stopped before opening the current request.
+                example: stopped
+                enum:
+                    - stopped
+                    - before_open
+        description: A stopped role and the last report Highbay accepted from it, if one exists.
+        example:
+            last_report:
+                type: none
+                value: {}
+            reason: stopped
+        required:
+            - reason
+            - last_report
     StoryActor:
         title: StoryActor
         type: object
@@ -48597,7 +49277,7 @@ definitions:
                     - failed
             message:
                 type: string
-                description: Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
+                description: Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
                 example: Et suscipit soluta repellat.
             op_id:
                 type: string
@@ -71810,6 +72490,36 @@ definitions:
                 example: 2546302960570297433
                 format: int64
                 minimum: 1
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: preparing
+                    value:
+                        stage: checkout
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             run_id:
                 type: string
                 description: Verification run identifier; get_verification takes it.
@@ -71843,6 +72553,10 @@ definitions:
                   service_key: Delectus quod sint unde.
             inputs_current: false
             number: 2546302960570297433
+            progress:
+                type: preparing
+                value:
+                    stage: checkout
             run_id: Accusamus labore nesciunt placeat vero ut iure.
             state: passed
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72039,7 +72753,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72060,7 +72774,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72081,7 +72795,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72106,7 +72820,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72127,7 +72841,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72148,7 +72862,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72171,10 +72885,11 @@ definitions:
             stage:
                 type: string
                 description: Where the run stopped.
-                example: checkout
+                example: suite
                 enum:
                     - checkout
                     - build
+                    - compile
                     - describe
                     - suite
                     - report
@@ -72186,12 +72901,30 @@ definitions:
         description: 'The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.'
         example:
             kind: interrupted
-            stage: checkout
+            stage: suite
             summary: Aspernatur et quis voluptates qui.
         required:
             - kind
             - stage
             - summary
+    VerificationPreparation:
+        title: VerificationPreparation
+        type: object
+        properties:
+            stage:
+                type: string
+                description: Current work before the scenario total is known.
+                example: checkout
+                enum:
+                    - checkout
+                    - build
+                    - compile
+                    - describe
+        description: The verifier is preparing the candidate or tests, or reading the scenario declaration.
+        example:
+            stage: checkout
+        required:
+            - stage
     VerificationReview:
         title: VerificationReview
         type: object
@@ -74893,7 +75626,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                 anyOf:
                     - type: object
@@ -75024,7 +75757,7 @@ definitions:
                 type: not_completed
                 value:
                     kind: interrupted
-                    stage: checkout
+                    stage: suite
                     summary: Aspernatur et quis voluptates qui.
             suite_commit: Et et eos perferendis.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -75093,6 +75826,11 @@ definitions:
                 example:
                     type: running
                     value:
+                        progress:
+                            type: running_scenarios
+                            value:
+                                scenario_total: 8504854934353518879
+                                stage: suite
                         started_at: "2003-08-23T19:58:55Z"
                 anyOf:
                     - type: object
@@ -75185,6 +75923,11 @@ definitions:
             state:
                 type: running
                 value:
+                    progress:
+                        type: running_scenarios
+                        value:
+                            scenario_total: 8504854934353518879
+                            stage: suite
                     started_at: "2003-08-23T19:58:55Z"
             suite_commit: Quidem unde soluta quasi dolore quo iste.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -75215,6 +75958,36 @@ definitions:
                 type: boolean
                 description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.'
                 example: true
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: preparing
+                    value:
+                        stage: checkout
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             run_id:
                 type: string
                 description: Verification run identifier; get_verification takes it.
@@ -75232,6 +76005,10 @@ definitions:
         example:
             accepted_at: "1988-10-07T19:35:02Z"
             inputs_current: true
+            progress:
+                type: preparing
+                value:
+                    stage: checkout
             run_id: Odit quia.
             state: failed
         required:
@@ -75243,16 +76020,53 @@ definitions:
         title: VerificationRunning
         type: object
         properties:
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: running_scenarios
+                    value:
+                        scenario_total: 8504854934353518879
+                        stage: suite
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             started_at:
                 type: string
                 description: When the run was accepted.
                 example: "2003-08-23T19:58:55Z"
                 format: date-time
-        description: The run is still building or evaluating the candidate.
+        description: The current work of an accepted verification run.
         example:
+            progress:
+                type: running_scenarios
+                value:
+                    scenario_total: 8504854934353518879
+                    stage: suite
             started_at: "2003-08-23T19:58:55Z"
         required:
             - started_at
+            - progress
     VerificationScenario:
         title: VerificationScenario
         type: object
@@ -75313,6 +76127,30 @@ definitions:
         required:
             - id
             - outcome
+    VerificationScenarios:
+        title: VerificationScenarios
+        type: object
+        properties:
+            scenario_total:
+                type: integer
+                description: Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.
+                example: 8504854934353518879
+                format: int64
+                minimum: 0
+            stage:
+                type: string
+                description: Current work after reading the scenario declaration.
+                example: suite
+                enum:
+                    - suite
+                    - report
+        description: The verifier is running the declared scenarios or saving their report.
+        example:
+            scenario_total: 8504854934353518879
+            stage: suite
+        required:
+            - stage
+            - scenario_total
     VerifiedBuildTarget:
         title: VerifiedBuildTarget
         type: object
@@ -75437,48 +76275,54 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceActivityWork'
-                description: The selected work first, followed by the other active roles or operations for this subject.
+                description: Current agents in team order, followed by saved Design updates in queue order and Highbay operations.
                 example:
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                 minItems: 1
-        description: Current observed activity for one subject, with the selected work first and any other work on that subject following.
+        description: Current observed activity for one subject, in an order that is independent of progress updates.
         example:
             subject:
                 type: verification
@@ -75490,40 +76334,46 @@ definitions:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: auth
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
                 - actor:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: auth
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
         required:
             - subject
             - work
@@ -75538,21 +76388,24 @@ definitions:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: auth
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
                 anyOf:
                     - type: object
                       properties:
@@ -75600,21 +76453,24 @@ definitions:
                 type: agent
                 value:
                     handle: v1
-                    headline: Accusantium explicabo adipisci.
-                    state: auth
-                    steps:
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
+                    state:
+                        type: current
+                        value:
+                            headline: Deleniti repellendus.
+                            status: permission
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
         required:
             - actor
     WorkspaceAdoption:
@@ -75679,67 +76535,74 @@ definitions:
                 description: The role's handle in the same workspace's team snapshot.
                 example: v1
                 minLength: 1
-            headline:
-                type: string
-                description: The latest reported or observed work description when one exists.
-                example: Accusantium explicabo adipisci.
             state:
-                type: string
-                description: Observed work, startup, or input state for this role.
-                example: auth
-                enum:
-                    - starting
-                    - waiting_to_open
-                    - reading
-                    - working
-                    - stopped
-                    - stopped_before_open
-                    - auth
-                    - permission
-                    - question
-                    - silent
-                    - error
-                    - input
-            steps:
-                type: array
-                items:
-                    $ref: '#/definitions/ProgressStep'
-                description: Ordered steps the role reported for this work. Empty until the role reports a checklist.
+                type: object
+                description: What the project server observed for this agent.
                 example:
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-        description: A registered agent's observed work for the selected subject and reported checklist.
+                    type: current
+                    value:
+                        headline: Deleniti repellendus.
+                        status: permission
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - current
+                        value:
+                            $ref: '#/definitions/CurrentAgentActivity'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - stopped
+                        value:
+                            $ref: '#/definitions/StoppedAgentActivity'
+                      required:
+                        - type
+                        - value
+        description: A registered agent's current activity or stopped state for the selected subject.
         example:
             handle: v1
-            headline: Accusantium explicabo adipisci.
-            state: auth
-            steps:
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
+            state:
+                type: current
+                value:
+                    headline: Deleniti repellendus.
+                    status: permission
+                    steps:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
         required:
             - handle
             - state
-            - steps
     WorkspaceAgentRequest:
         title: WorkspaceAgentRequest
         type: object
@@ -76030,6 +76893,8 @@ definitions:
                 type: string
                 description: Server-issued identifier used to open the brief or evaluated Change Card.
                 example: Amet vitae.
+            deferral:
+                $ref: '#/definitions/ProposalDeferral'
             delivery:
                 $ref: '#/definitions/BriefDelivery'
             request_revision:
@@ -76052,6 +76917,12 @@ definitions:
         example:
             action: none
             change_id: Amet vitae.
+            deferral:
+                question_keys:
+                    - Fugit voluptatum.
+                    - Nihil est non praesentium cupiditate repudiandae doloremque.
+                    - Ducimus rem ullam incidunt similique.
+                    - Maxime velit est adipisci et.
             delivery:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                 service:
@@ -76243,6 +77114,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -76260,6 +77135,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -76295,7 +77174,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceActivity'
-                description: Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.
+                description: Current observed work and queued Design updates in project, change, build target, and verification order. Subjects of the same kind are ordered by ID. Empty when there is no current work.
                 example:
                     - subject:
                         type: verification
@@ -76307,40 +77186,46 @@ definitions:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: auth
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                         - actor:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: auth
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                     - subject:
                         type: verification
                         value:
@@ -76351,40 +77236,46 @@ definitions:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: auth
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                         - actor:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: auth
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
             adoption:
                 $ref: '#/definitions/WorkspaceAdoption'
             agreement_summaries:
@@ -76436,10 +77327,16 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceChange'
-                description: Accepted briefs and changes whose first agreement is still being designed or reviewed.
+                description: Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.
                 example:
                     - action: none
                       change_id: Amet vitae.
+                      deferral:
+                        question_keys:
+                            - Fugit voluptatum.
+                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                            - Ducimus rem ullam incidunt similique.
+                            - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         service:
@@ -76453,6 +77350,12 @@ definitions:
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
                       change_id: Amet vitae.
+                      deferral:
+                        question_keys:
+                            - Fugit voluptatum.
+                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                            - Ducimus rem ullam incidunt similique.
+                            - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         service:
@@ -76476,7 +77379,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/MergedChange'
-                description: Agreed changes whose passing result is present in the project branch.
+                description: Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.
                 example:
                     - change_id: "71"
                       landing:
@@ -76534,7 +77437,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceProposal'
-                description: Proposals available for agreement, including proposals the owner chose to review later.
+                description: Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.
                 example:
                     - change_id: Impedit iure ipsum non.
                       request_revision: Aut iure adipisci.
@@ -76587,7 +77490,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceAttention'
-                description: Actual requests requiring the project owner's attention, drawn from readable project state.
+                description: Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.
                 example:
                     - request:
                         type: verdict
@@ -76841,40 +77744,46 @@ definitions:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                 - subject:
                     type: verification
                     value:
@@ -76885,40 +77794,46 @@ definitions:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: auth
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -76984,6 +77899,12 @@ definitions:
             designing:
                 - action: none
                   change_id: Amet vitae.
+                  deferral:
+                    question_keys:
+                        - Fugit voluptatum.
+                        - Nihil est non praesentium cupiditate repudiandae doloremque.
+                        - Ducimus rem ullam incidunt similique.
+                        - Maxime velit est adipisci et.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     service:
@@ -76997,6 +77918,12 @@ definitions:
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
                   change_id: Amet vitae.
+                  deferral:
+                    question_keys:
+                        - Fugit voluptatum.
+                        - Nihil est non praesentium cupiditate repudiandae doloremque.
+                        - Ducimus rem ullam incidunt similique.
+                        - Maxime velit est adipisci et.
                   delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     service:
@@ -77142,6 +78069,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -77159,6 +78090,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a

@@ -557,6 +557,7 @@ func saveCard(t *testing.T, cp *ControlPlane, approval *genhighbay.PromotionAppr
 	require.NoError(t, err)
 	card.RequestRevision = rev
 	card.Approval = approval
+	saveBriefFixture(t, cp, confirmedBy, card.ChangeID, card.Prompt)
 	require.NoError(t, cp.cards.save(storedChangeCard{card: card, owner: "alice@example.com"}))
 	return card
 }

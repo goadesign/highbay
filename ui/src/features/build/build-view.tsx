@@ -2,24 +2,25 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
+import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
-  TeamRoleState,
+  TeamRoleState, WorkspaceAgentActivity,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow,
+  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow, type BuildWorkerActions,
 } from "./build-detail";
 import {
-  buildVerifySummary, defaultSelectedBuildRow,
+  buildVerifySummary, buildWorkerStep, defaultSelectedBuildRow,
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
+  Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown,
+  animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -61,7 +62,6 @@ interface BuildRunControls {
   title: string;
   pause?: () => void;
   resume?: () => void;
-  attachedWorkers: readonly string[];
   rebuild?: BuildRebuild;
 }
 
@@ -81,14 +81,20 @@ interface BuildViewProps {
   services: readonly BuildServiceRow[];
   testerStatus?: BuildTesterStatus;
   testerRole?: TeamRoleState;
+  testerActivity?: WorkspaceAgentActivity;
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
-  proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
+  proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean; deferred: boolean }[];
+  discarded?: { id: string; title: string };
   onNavigate: (address: WorkspaceAddress) => void;
   offline?: boolean;
+  request?: Transport;
+  workerActions?: BuildWorkerActions;
+  activityFocusHandle?: string;
+  onActivityFocused?: () => void;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -100,6 +106,7 @@ interface BuildViewProps {
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
   notice?: string;
+  onRetryRead?: () => void;
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
   busy: boolean;
@@ -238,7 +245,7 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
       </div>
       <div className="project-build-card">
         {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
-        <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
+        <ProjectAgreementList label="Requests in this build" agreements={current.agreements} onNavigate={onNavigate}
           onSetAside={busy ? undefined : setChangeToSetAside} />
       </div>
     </section>}
@@ -250,6 +257,36 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
       </section>
     ))}
     <SetAsideDialog selection={changeToSetAside} busy={busy} onClose={() => setChangeToSetAside(undefined)} />
+  </>;
+}
+
+// BuildRequestsView opens the full current build membership with the saved
+// actions for each request.
+export function BuildRequestsView({ build, included, setAside, busy, onNavigate }: {
+  build: WorkspaceAddress | undefined;
+  included: readonly BuildAgreementRow[];
+  setAside: readonly BuildAgreementRow[];
+  busy: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  const [selection, select] = useState<SetAsideSelection>();
+  return <>
+    <WorkspaceStage>
+      <StageLead>
+        <div className="workspace-actions">
+          <WorkspaceLink address={build ?? { kind: "project" }} onNavigate={onNavigate}>
+            {build === undefined ? "Back to Work" : "Back to Build"}
+          </WorkspaceLink>
+        </div>
+        <h1>Requests in this build</h1>
+        {included.length === 0 ? <p>There are no requests in an active build.</p> : (
+          <ProjectAgreementList label="Requests in this build" agreements={included}
+            onNavigate={onNavigate} onSetAside={busy ? undefined : select} />
+        )}
+        <ProjectSetAside agreements={setAside} onNavigate={onNavigate} busy={busy} />
+      </StageLead>
+    </WorkspaceStage>
+    <SetAsideDialog selection={selection} busy={busy} onClose={() => select(undefined)} />
   </>;
 }
 
@@ -299,11 +336,12 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // BuildView renders the fixed-geometry List-Detail Build workspace.
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
-  services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
-  included, waiting, proposals, onNavigate,
-  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
+  services, testerStatus, testerRole, testerActivity, testerBlocker, verification, autoVerifyFailure,
+  included, waiting, proposals, discarded, onNavigate,
+  offline = false, request, workerActions, activityFocusHandle, onActivityFocused,
+  serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
-  notice, recovery, controls, busy,
+  notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
@@ -311,6 +349,23 @@ export function BuildView({
   const [focusPinned, setFocusPinned] = useState<{ targetID?: string; key: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLElement | null>(null);
+  const detailRequested = useRef(false);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (rail === null) return;
+    const previous = railLayout.current;
+    const items = rail.querySelectorAll<HTMLElement>(".build-waiting > h2, .build-proposal-card, .build-agreement-card");
+    const positions = new Map<HTMLElement, number>();
+    for (const item of items) positions.set(item, item.offsetTop);
+    const width = rail.offsetWidth;
+    railLayout.current = { width, positions };
+    if (previous === undefined || previous.width !== width) return;
+    // Keep each part of the rail readable when a proposal arrives or leaves.
+    animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
+  });
 
   useEffect(() => {
     if (focusPinned === null || detailRef.current === null || typeof document === "undefined") return;
@@ -320,7 +375,9 @@ export function BuildView({
   });
 
   const rebuild = controls?.rebuild === undefined ? undefined : { title: controls.title, ...controls.rebuild };
-  const membershipTitle = included.length > 1 ? "In the build" : "What you agreed to";
+  const addWaiting = onAddWaiting === undefined ? null : (
+    <Button variant="secondary" disabled={busy} onClick={onAddWaiting}>Add to this build now</Button>
+  );
   const nowMs = useCalmNow(!offline);
   const preparing = preparationSteps.length > 0;
   const setupStopped = phase === "setup_blocked";
@@ -345,13 +402,15 @@ export function BuildView({
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
+    const currentStep = isActive ? buildWorkerStep(service.activity) : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
       summary: isChecked ? "Checked" : service.detail,
+      currentStep,
       status,
-      pulse: false,
+      pulse: currentStep !== undefined && !offline,
       settled: isChecked,
     });
   }
@@ -359,26 +418,30 @@ export function BuildView({
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
+    const currentStep = isActive ? buildWorkerStep(testerActivity) : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
       summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
+      currentStep,
       status,
-      pulse: status === "active" && !offline && testerStatus.state === "reported",
+      pulse: status === "active" && !offline && (currentStep !== undefined || testerStatus.state === "reported"),
       settled: testerStatus.ready,
     });
   }
-  const allReady = services.length > 0 && services.every((service) => service.checked) &&
-    (testerStatus === undefined || testerStatus.ready);
+  const servicesChecked = services.length > 0 && services.every((service) => service.checked);
+  const allReady = servicesChecked && (testerStatus === undefined || testerStatus.ready);
   const deferVerifyForLoad = loadingSlices && verification === undefined && phase === "implementing";
   if (!preparing && !setupStopped && !deferVerifyForLoad) {
     const verifyMeta = buildVerifySummary(phase, verification, autoVerifyFailure, allReady, paused);
+    const summary = verifyMeta.status !== "pending" ? verifyMeta.summary : paused ? "Paused"
+      : servicesChecked ? "Waiting for the acceptance tests" : "Waiting for service checks";
     rows.push({
       key: "verify",
       kind: "verify",
       title: "Verify",
-      summary: verifyMeta.summary,
+      summary,
       status: verifyMeta.status,
       pulse: verifyMeta.pulse && !offline && !paused,
       settled: verifyMeta.settled,
@@ -387,11 +450,30 @@ export function BuildView({
 
   const stickyKey = manualSelection !== null && manualSelection.targetID === targetID ? manualSelection.key : undefined;
   const focusKey = focusPinned !== null && focusPinned.targetID === targetID ? focusPinned.key : undefined;
-  const pinnedKey = stickyKey ?? focusKey;
+  const recoveryService = activityFocusHandle === undefined
+    ? undefined : services.find(service => service.activity?.handle === activityFocusHandle);
+  const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
+    : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
+  const pinnedKey = recoveryKey ?? stickyKey ?? focusKey;
   const activeKey = (pinnedKey !== undefined && rows.some((row) => row.key === pinnedKey))
     ? pinnedKey
     : defaultSelectedBuildRow(rows, phase);
   const selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
+
+  useLayoutEffect(() => {
+    if (recoveryKey === undefined && !detailRequested.current) return;
+    const detail = detailRef.current;
+    const action = recoveryKey === undefined ? null
+      : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
+    const destination = action ?? detail?.querySelector<HTMLElement>("h2");
+    detailRequested.current = false;
+    destination?.scrollIntoView?.({ block: recoveryKey === undefined ? "start" : "center" });
+    destination?.focus({ preventScroll: true });
+    if (recoveryKey !== undefined) {
+      if (stickyKey !== recoveryKey) setManualSelection({ targetID, key: recoveryKey });
+      onActivityFocused?.();
+    }
+  });
 
   const onSelectRow = (key: string) => {
     setFocusPinned(null);
@@ -424,7 +506,11 @@ export function BuildView({
               Review result <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
-          {controls?.pause === undefined ? null : (
+          {controls?.resume !== undefined ? (
+            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
+              Resume build
+            </Button>
+          ) : controls?.pause === undefined ? null : (
             <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
               <Icon name="pause" /> Pause
             </Button>
@@ -435,27 +521,22 @@ export function BuildView({
           )}
         </div>
       </header>
-      {notice !== undefined || controls?.resume !== undefined ? (
+      {notice === undefined ? null : (
         <div className="build-alerts">
-          {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
-          {controls?.resume === undefined ? null : (
-            <div className="build-resume">
-              <p>Paused until you resume the build.</p>
-              {controls.attachedWorkers.length === 0 ? null : (
-                <p>Still open in your terminals: {new Intl.ListFormat("en").format(controls.attachedWorkers)}</p>
-              )}
-              <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
-                Resume build
-              </Button>
-            </div>
-          )}
+          <Alert variant="warning" role="alert">
+            <p>{notice}</p>
+            {onRetryRead === undefined ? null : (
+              <Button variant="secondary" disabled={busy} onClick={onRetryRead}>Retry reading build</Button>
+            )}
+          </Alert>
         </div>
-      ) : null}
+      )}
       <div className="build-workspace">
-        <div className="build-sidebar">
+        <div ref={railRef} className="build-sidebar">
           <ul className="build-list" role="tablist" aria-orientation="vertical" aria-label="Build stages">
             {rows.map((row, index) => {
               const selected = row.key === selectedRow?.key;
+              const descriptionID = `build-tab-description-${row.key}`;
               return (
                 <li key={row.key} role="presentation">
                   <Button
@@ -463,74 +544,90 @@ export function BuildView({
                     variant="step"
                     role="tab"
                     id={`build-tab-${row.key}`}
+                    aria-label={row.title}
+                    aria-describedby={descriptionID}
                     aria-selected={selected}
                     aria-controls="build-stage-detail"
                     tabIndex={selected ? 0 : -1}
                     data-status={row.status}
                     data-build-stage={row.kind}
                     data-checked={row.settled || undefined}
-                    onClick={() => onSelectRow(row.key)}
+                    onClick={() => {
+                      detailRequested.current = window.matchMedia("(max-width: 860px)").matches;
+                      onSelectRow(row.key);
+                    }}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
                   >
                     <BuildStatusMark key={targetID} status={row.status} animated={row.pulse} settle={!paused && !offline} />
                     <span className="build-list-copy">
                       <strong>{row.title}</strong>
-                      <span>{row.summary}</span>
+                      <span id={descriptionID} className="build-list-description">
+                        <span>{row.currentStep?.title ?? row.summary}</span>
+                        {row.currentStep?.count === undefined ? null : (
+                          <span className="build-list-count">{` · ${row.currentStep.count}`}</span>
+                        )}
+                      </span>
                     </span>
                   </Button>
                 </li>
               );
             })}
           </ul>
-          {proposals.length === 0 ? null : (
-            <section className="build-waiting">
-              <h2>Ready to review</h2>
-              <ul>
-                {proposals.map(({ id, title, address, replacement }) => <li className="workspace-actions" key={id}>
-                  <span>{title}</span>
-                  <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
-                    label={replacement ? `Read the update: ${title}` : `Review design: ${title}`}>
-                    {replacement ? "Read the update" : "Review design"}
-                  </WorkspaceLink>
-                </li>)}
-              </ul>
-            </section>
-          )}
-          {waiting.length === 0 ? null : (
-            <section className="build-waiting">
-              <h2>Agreed for the next build</h2>
-              <ul aria-label="Waiting agreements">
-                {waiting.map((item) => <li key={item.id}>
-                  <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-                  {item.detail === undefined ? null : <small>{item.detail}</small>}
-                </li>)}
-              </ul>
-              {onAddWaiting === undefined ? null : (
-                <Button variant="secondary" disabled={busy} onClick={onAddWaiting}>Add to this build now</Button>
+          {proposals.length === 0 && waiting.length === 0 && discarded === undefined ? null : (
+            <section className="build-waiting" aria-label="Proposed during this build">
+              <h2>Proposed during this build</h2>
+              {discarded === undefined ? null : (
+                <div className="build-proposal-card" tabIndex={-1} data-proposal-arrival={`discarded:${discarded.id}`}>
+                  <h3>Discarded</h3>
+                  <p>{discarded.title}</p>
+                  <small>This build doesn’t change.</small>
+                </div>
               )}
+              {proposals.length === 0 ? null : <ul>
+                {proposals.map(({ id, title, address, replacement, deferred }) => {
+                  const action = replacement ? "Read the update" : deferred ? "Open" : "Review design";
+                  return <li className="build-proposal-card" key={id} tabIndex={deferred ? -1 : undefined}
+                    data-proposal-arrival={deferred ? `deferred:${id}` : undefined}>
+                    <h3>{deferred ? "Kept for later" : "Ready to review"}</h3>
+                    <p>{title}</p>
+                    <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
+                      label={`${action}: ${title}`}>{action}</WorkspaceLink>
+                  </li>;
+                })}
+              </ul>}
+              {waiting.length === 0 ? null : <>
+                <ul aria-label="Requests for the next build">
+                  {waiting.map((item) => <li className="build-proposal-card" key={item.id} tabIndex={-1}
+                    data-proposal-arrival={`agreed:${item.id}`}>
+                    <h3>Agreed for the next build</h3>
+                    <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                    {item.detail === undefined ? null : <small>{item.detail}</small>}
+                    {waiting.length === 1 ? addWaiting : null}
+                  </li>)}
+                </ul>
+                {waiting.length > 1 ? addWaiting : null}
+              </>}
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
-            <section className="build-agreement-card" aria-label={membershipTitle}>
-              <div className="build-agreement-head">
-                <h2>{membershipTitle}</h2>
-                {included.length === 1 && !busy ? (
-                  <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
-                ) : null}
-              </div>
-              <div className="build-membership">
-                {included.length === 0 ? null : <ul>
-                  {included.map((item, index) => <li key={item.id}>
-                    <div>
-                      <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-                      {item.detail === undefined ? null : <small>{item.detail}</small>}
-                    </div>
-                    {busy || included.length === 1 ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
-                  </li>)}
-                </ul>}
-                {included.length < 2 ? agreedDesign : null}
-              </div>
-            </section>
+            <BuildScopeCard
+              requests={included.slice(0, 3).map((item, index) => ({
+                ...item,
+                action: busy || included.length === 1 ? null :
+                  <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />,
+              }))}
+              onNavigate={onNavigate}
+              headerAction={included.length === 1 && !busy ? (
+                <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
+              ) : null}
+            >
+              {included.length <= 3 ? null : (
+                <WorkspaceLink variant="quiet" address={{ kind: "build-requests" }} onNavigate={onNavigate}>
+                  All {included.length} requests <Icon name="arrow" />
+                </WorkspaceLink>
+              )}
+              {included.length < 2 ? agreedDesign : null}
+            </BuildScopeCard>
           )}
         </div>
         <section
@@ -555,6 +652,9 @@ export function BuildView({
         >
           <BuildDetailPane
             key={selectedRow?.key}
+            targetID={targetID}
+            request={request}
+            workerActions={workerActions}
             selectedRow={selectedRow}
             phase={phase}
             paused={paused}
@@ -567,6 +667,7 @@ export function BuildView({
             services={services}
             testerStatus={testerStatus}
             testerRole={testerRole}
+            testerActivity={testerActivity}
             testerBlocker={testerBlocker}
             verification={verification}
             autoVerifyFailure={autoVerifyFailure}
@@ -661,7 +762,7 @@ export function SetAsideDialog({ selection, busy, onClose }: {
   onClose: () => void;
 }) {
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title={selection === undefined ? "Set this change aside?" : `Set aside “${selection.title}”?`}
+    title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
     onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{selection?.endsBuild ? "Cancel" : "Keep in build"}</Button>
@@ -674,9 +775,9 @@ export function SetAsideDialog({ selection, busy, onClose }: {
       <strong>{selection.title}</strong>
       {selection.endsBuild ? <p>
         This build will end. Its working copies and commits will be kept.
-        {selection.hasDependentChanges ? " You’ll review the changes that depend on it before building them again." : null}
+        {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
       </p>
-        : <p>The Builders will remove this from the code already written, and any dependent changes will return for agreement. Highbay will check every service, then verify the build again.</p>}
+        : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);

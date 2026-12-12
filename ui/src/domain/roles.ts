@@ -5,7 +5,7 @@
 
 import type {
   TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
-  WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
+  WorkspaceActivity, WorkspaceAgentActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
 // AgentRole identifies a role on the Highbay project team.
@@ -14,6 +14,9 @@ export type AgentRole = TeamRoleState["role"];
 // ConfigurableAgentRole identifies a standard role whose client/model choice
 // and start/restart controls can be configured directly by the owner.
 export type ConfigurableAgentRole = Exclude<AgentRole, "test_repair" | "legacy_cleanup">;
+
+// needsYouLabel names work that requires the person to act.
+export const needsYouLabel = "Needs you";
 
 // isConfigurableAgentRole reports whether role supports Models choices and restart.
 export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAgentRole {
@@ -121,18 +124,22 @@ export function roleMatchesChangeScope(
   return true;
 }
 
-// roleHasLiveWork reports whether role has starting state or active work
-// evidence (reported progress, observed terminal activity, active operation
-// step, or an active non-idle assignment). Keeps top-bar live beacons, active
-// role faces, and channel footers quiet once the server retires stale
-// pre-agreement design work on a settled change.
-export function roleHasLiveWork(role: TeamRoleState): boolean {
-  if (role.state === "starting") return true;
-  if (role.state !== "working") return false;
-  if (role.progress !== undefined) return true;
-  if (role.observed_activity !== undefined && role.observed_activity.trim() !== "") return true;
-  if (role.activity !== undefined && role.activity.trim() !== "") return true;
-  return role.assignment !== "no_work";
+// agentActivityIsWorking identifies the server-selected states that count as live work.
+export function agentActivityIsWorking(state: WorkspaceAgentActivity["state"]): boolean {
+  if (state.type === "stopped") return false;
+  const { status } = state.value;
+  return status === "starting" || status === "reading" || status === "working";
+}
+
+// workingAgentHandles selects agents with current work for the workspace's indicators.
+export function workingAgentHandles(activity: readonly WorkspaceActivity[]): ReadonlySet<string> {
+  const handles = new Set<string>();
+  for (const group of activity) {
+    for (const { actor } of group.work) {
+      if (actor.type === "agent" && agentActivityIsWorking(actor.value.state)) handles.add(actor.value.handle);
+    }
+  }
+  return handles;
 }
 
 // hasAgentAttentionWaiting reports whether server GetWorkspace.Waiting holds
@@ -163,8 +170,8 @@ export function hasAgentAttentionWaiting(
 
 // hasLiveManagedWork reports whether any Highbay-managed agent has active live
 // work, driving the top-bar Agents pulsating beacon.
-export function hasLiveManagedWork(roles: readonly TeamRoleState[]): boolean {
-  return roles.some((role) => role.availability === "running" && roleHasLiveWork(role));
+export function hasLiveManagedWork(roles: readonly TeamRoleState[], working: ReadonlySet<string>): boolean {
+  return roles.some((role) => role.availability === "running" && working.has(role.handle));
 }
 
 // ChangeTitle names a saved change for the role's activity text.
@@ -231,9 +238,10 @@ export interface RoleChipPresentation {
 // for the workspace bar's Agents toggle pill (for example A, S, B×2, T).
 export function activeCrewFaces(
   roles: readonly TeamRoleState[],
+  working: ReadonlySet<string>,
   roleAttention: RoleAttentionMap = new Map(),
 ): CrewFace[] {
-  const active = roles.filter((role) => roleNeedsUserInput(role, roleAttention) || roleHasLiveWork(role));
+  const active = roles.filter((role) => roleNeedsUserInput(role, roleAttention) || working.has(role.handle));
   const faces: CrewFace[] = [];
   for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"] as const) {
     const matching = active.filter((role) => role.role === kind);
@@ -387,7 +395,7 @@ export function verificationScenarioBadgeVariant(
 export function humanizeSlug(raw: string): string {
   const cleaned = raw.replace(/[-_]+/g, " ").trim();
   if (cleaned === "") {
-    return "Untitled change";
+    return "Untitled request";
   }
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
@@ -451,7 +459,7 @@ export function describeRoleAttention(
     case "error":
       return "Stopped with error";
     default:
-      return "Needs your input";
+      return needsYouLabel;
   }
 }
 

@@ -12,10 +12,77 @@ import (
 )
 
 // TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild verifies that two
-// reporters working on different changes both appear under the same target.
+// reporters on different changes keep their team order under the same target.
 func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	t.Parallel()
 	state, targetID := activityBuildFixture()
+
+	for _, report := range []struct{ updatedAt, step string }{
+		{"2026-12-10T08:01:00Z", "Check the saved agreement"},
+		{"2026-12-10T08:03:00Z", "Check the service contract"},
+	} {
+		second := state.workspaceTeam.Snapshot.Roles[1].Progress
+		second.UpdatedAt, second.Steps[0].Title = report.updatedAt, report.step
+		activity := selectWorkspaceActivity(state, "alice", false)
+		require.Len(t, activity, 1)
+		target, ok := activity[0].Subject.AsBuild()
+		require.True(t, ok)
+		assert.Equal(t, targetID, target)
+		require.Len(t, activity[0].Work, 2)
+		for index, want := range []struct{ handle, step string }{
+			{"builder-refunds", "Check the saved agreement"},
+			{"builder-credits", report.step},
+		} {
+			agent, ok := activity[0].Work[index].Actor.AsAgent()
+			require.True(t, ok)
+			assert.Equal(t, want.handle, agent.Handle)
+			current, ok := agent.State.AsCurrent()
+			require.True(t, ok)
+			require.Len(t, current.Steps, 1)
+			assert.Equal(t, want.step, current.Steps[0].Title)
+		}
+	}
+}
+
+// TestWorkspaceActivityKeepsSubjectOrder checks two open subjects before and
+// after the second subject receives the newest report.
+func TestWorkspaceActivityKeepsSubjectOrder(t *testing.T) {
+	t.Parallel()
+	first, second := "add-credits", "limit-refunds"
+	architect := &genhighbay.TeamRoleState{
+		Handle: "architect", Role: "guide", Availability: "running", State: "working",
+		Progress: &genhighbay.TeamRoleProgress{ChangeID: &second},
+	}
+	skeptic := &genhighbay.TeamRoleState{
+		Handle: "skeptic", Role: "skeptic", Availability: "running", State: "working",
+		Progress: &genhighbay.TeamRoleProgress{ChangeID: &first, UpdatedAt: "2026-12-10T08:02:00Z"},
+	}
+	state := &projectChanges{
+		list: &genhighbay.ChangeList{},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{
+			Roles: []*genhighbay.TeamRoleState{architect, skeptic},
+		}},
+	}
+	for _, updatedAt := range []string{"2026-12-10T08:01:00Z", "2026-12-10T08:03:00Z"} {
+		architect.Progress.UpdatedAt = updatedAt
+		activity := selectWorkspaceActivity(state, "alice", false)
+		require.Len(t, activity, 2)
+		for index, id := range []string{first, second} {
+			subject, ok := activity[index].Subject.AsChange()
+			require.True(t, ok)
+			assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange(id), subject)
+		}
+	}
+}
+
+// TestWorkspaceActivityKeepsChecklistsBetweenSteps keeps the build's saved
+// progress visible while the terminal reports that its turn has ended.
+func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
+	t.Parallel()
+	state, targetID := activityBuildFixture()
+	for _, builder := range state.workspaceTeam.Snapshot.Roles {
+		builder.State = "waiting"
+	}
 
 	activity := selectWorkspaceActivity(state, "alice", false)
 	require.Len(t, activity, 1)
@@ -23,13 +90,108 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, targetID, target)
 	require.Len(t, activity[0].Work, 2)
-	for i, handle := range []string{"builder-credits", "builder-refunds"} {
-		agent, ok := activity[0].Work[i].Actor.AsAgent()
+	for _, work := range activity[0].Work {
+		agent, ok := work.Actor.AsAgent()
 		require.True(t, ok)
-		assert.Equal(t, handle, agent.Handle)
-		require.Len(t, agent.Steps, 1)
-		assert.Equal(t, "Check the saved agreement", agent.Steps[0].Title)
+		current, ok := agent.State.AsCurrent()
+		require.True(t, ok)
+		assert.Equal(t, "between_steps", current.Status)
+		require.Len(t, current.Steps, 1)
+		assert.Equal(t, "Check the saved agreement", current.Steps[0].Title)
 	}
+
+	// A newly executing assignment may not have reported a checklist yet.
+	builder := state.workspaceTeam.Snapshot.Roles[0]
+	builder.State, builder.Progress = "working", nil
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	require.Len(t, activity[0].Work, 2)
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, builder.Handle, agent.Handle)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "working", current.Status)
+	assert.Empty(t, current.Steps)
+}
+
+// TestWorkspaceActivityShowsWorkingBeforeAssignmentRead keeps observed
+// terminal work visible while the worker's build ownership is still unknown.
+func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
+	t.Parallel()
+	state, _ := activityBuildFixture()
+	worker := state.workspaceTeam.Snapshot.Roles[0]
+	worker.Assignment, worker.Progress = "unknown", nil
+	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{worker}
+	delete(state.workspaceTeam.ObservedWork, worker.Handle)
+
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	_, ok := activity[0].Subject.AsProject()
+	require.True(t, ok)
+	require.Len(t, activity[0].Work, 1)
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, worker.Handle, agent.Handle)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "working", current.Status)
+	assert.Empty(t, current.Steps)
+}
+
+// TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment checks
+// that a replacement assignment preserves the past report's scope and that
+// working agents never expose the stopped record.
+func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testing.T) {
+	t.Parallel()
+	state, target := activityBuildFixture()
+	role := state.workspaceTeam.Snapshot.Roles[0]
+	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{role}
+	facts := state.workspaceTeam.ObservedWork[role.Handle]
+	role.State, role.Availability = "ended", "stopped"
+
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	stopped, ok := agent.State.AsStopped()
+	require.True(t, ok)
+	_, neverReported := stopped.LastReport.AsNone()
+	assert.True(t, neverReported)
+
+	previous := genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	facts.LastReport = &AcceptedRoleProgress{
+		Report: role.Progress, Work: &BuildWork{TargetID: string(previous), ServiceKey: "refunds"},
+	}
+	state.workspaceTeam.ObservedWork[role.Handle] = facts
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	build, ok := activity[0].Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, target, build, "the stopped role still belongs to its current assignment")
+	agent, ok = activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	stopped, ok = agent.State.AsStopped()
+	require.True(t, ok)
+	past, ok := stopped.LastReport.AsReported()
+	require.True(t, ok)
+	subject, ok := past.Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, previous, subject.TargetID, "the saved report still points to its original build")
+	require.NotNil(t, subject.ServiceKey)
+	assert.Equal(t, "refunds", *subject.ServiceKey)
+	assert.False(t, subject.CurrentAssignment)
+
+	role.State, role.Availability = "working", "running"
+	role.Progress = nil
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	agent, ok = activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Nil(t, current.Headline)
+	assert.Empty(t, current.Steps)
 }
 
 // TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker
@@ -94,7 +256,9 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("credits"), changeID)
 	agent, ok := after.Activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
-	assert.Equal(t, "waiting_to_open", agent.State)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "waiting_to_open", current.Status)
 }
 
 // TestWorkspaceActivityEvaluatesOnlyTheOpenProposal proves that the running
@@ -241,7 +405,7 @@ func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 		}},
 		workspaceTeam: WorkspaceTeam{
 			Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
-				worker("refunds", "2026-12-10T08:01:00Z"), worker("credits", "2026-12-10T08:02:00Z"),
+				worker("refunds", "2026-12-10T08:02:00Z"), worker("credits", "2026-12-10T08:01:00Z"),
 			}},
 			ObservedWork: map[string]ObservedWorkspaceWork{
 				"builder-refunds": {AssignedTarget: id},

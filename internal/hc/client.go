@@ -216,6 +216,21 @@ func (c *Client) Get(ctx context.Context, terminal string) (Terminal, error) {
 	return result, err
 }
 
+// ReadScreen returns plain text from the current terminal screen. It requests
+// zero lines of history and supplies no parent, so the core neither scrolls
+// the application nor marks its output seen. ErrNotFound means the terminal was removed.
+func (c *Client) ReadScreen(ctx context.Context, terminal string) (string, error) {
+	params := struct {
+		Terminal string `json:"terminal"`
+		Lines    int    `json:"lines"`
+	}{Terminal: terminal}
+	var result struct {
+		Text string `json:"text"`
+	}
+	err := c.call(ctx, "terminal.read", params, &result)
+	return result.Text, err
+}
+
 // Label sets labels on a terminal and returns its updated record. A label
 // with an empty value is removed.
 func (c *Client) Label(ctx context.Context, terminal string, labels map[string]string) (Terminal, error) {

@@ -307,6 +307,13 @@ type RestartTeamRoleRequestBody struct {
 	Choice *RoleAgentChoiceRequestBody `form:"choice,omitempty" json:"choice,omitempty" xml:"choice,omitempty"`
 }
 
+// GetAgentTerminalOutputRequestBody is the type of the "highbay" service
+// "get_agent_terminal_output" endpoint HTTP request body.
+type GetAgentTerminalOutputRequestBody struct {
+	// The exact assignment the selected detail represents.
+	Assignment *AgentTerminalAssignmentRequestBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
+}
+
 // AttachRoleTerminalStreamingBody is the type of the "highbay" service
 // "attach_role_terminal" endpoint HTTP request body.
 type AttachRoleTerminalStreamingBody TerminalClientFrameStreamingBody
@@ -1590,9 +1597,11 @@ type RefreshStoryResponseBody struct {
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, begins by
-	// naming the dropped change and saying that edits made before then are gone.
+	// Summary of the current Story refresh state and next action. A successful
+	// refresh lists confirmed commitments whose wording this draft changed while
+	// keeping the option label. After a dropped build remakes the draft and until
+	// a revision is saved from it, begins by naming the dropped change and saying
+	// that edits made before then are gone.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1629,9 +1638,11 @@ type GetStoryRefreshResponseBody struct {
 	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
 	// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 	Diagnostic *string `form:"diagnostic,omitempty" json:"diagnostic,omitempty" xml:"diagnostic,omitempty"`
-	// Summary of the current Story refresh state and next action. After a dropped
-	// build remakes the draft and until a revision is saved from it, begins by
-	// naming the dropped change and saying that edits made before then are gone.
+	// Summary of the current Story refresh state and next action. A successful
+	// refresh lists confirmed commitments whose wording this draft changed while
+	// keeping the option label. After a dropped build remakes the draft and until
+	// a revision is saved from it, begins by naming the dropped change and saying
+	// that edits made before then are gone.
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -1736,6 +1747,13 @@ type StartTeamAgentsResponseBody struct {
 	Roles []*ProjectTeamRoleResponseBody `form:"roles" json:"roles" xml:"roles"`
 	// What the user does next for the prepared team.
 	Step string `form:"step" json:"step" xml:"step"`
+}
+
+// GetAgentTerminalOutputResponseBody is the type of the "highbay" service
+// "get_agent_terminal_output" endpoint HTTP response body.
+type GetAgentTerminalOutputResponseBody struct {
+	// The screen line or the reason no line is available.
+	Reading AgentTerminalOutputResponseBody `form:"reading" json:"reading" xml:"reading"`
 }
 
 // CreateTerminalTicketResponseBody is the type of the "highbay" service
@@ -1861,16 +1879,17 @@ type RunBaselineCheckResponseBody struct {
 type GetWorkspaceResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -1888,13 +1907,15 @@ type GetWorkspaceResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -1924,13 +1945,13 @@ type GetWorkspaceResponseBody struct {
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
 // endpoint HTTP response body.
 type ListChangesResponseBody struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
-	// team's latest observed state change. Compare it only for equality.
+	// agents' latest observed state change. Compare it only for equality.
 	Version string `form:"version" json:"version" xml:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -2571,16 +2592,17 @@ type ReportTestsFinishedResponseBody struct {
 type DeferProposalResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2598,13 +2620,15 @@ type DeferProposalResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -2786,16 +2810,17 @@ type StartBuildWorkersResponseBody struct {
 type SetAsideChangeResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2813,13 +2838,15 @@ type SetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -2851,16 +2878,17 @@ type SetAsideChangeResponseBody struct {
 type RestoreSetAsideChangeResponseBody struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string `form:"version" json:"version" xml:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2878,13 +2906,15 @@ type RestoreSetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -6139,6 +6169,63 @@ type RestartTeamRoleTeamUnavailableResponseBody struct {
 // RestartTeamRoleForbiddenResponseBody is the type of the "highbay" service
 // "restart_team_role" endpoint HTTP response body for the "forbidden" error.
 type RestartTeamRoleForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetAgentTerminalOutputNotFoundResponseBody is the type of the "highbay"
+// service "get_agent_terminal_output" endpoint HTTP response body for the
+// "not_found" error.
+type GetAgentTerminalOutputNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetAgentTerminalOutputTeamUnavailableResponseBody is the type of the
+// "highbay" service "get_agent_terminal_output" endpoint HTTP response body
+// for the "team_unavailable" error.
+type GetAgentTerminalOutputTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetAgentTerminalOutputForbiddenResponseBody is the type of the "highbay"
+// service "get_agent_terminal_output" endpoint HTTP response body for the
+// "forbidden" error.
+type GetAgentTerminalOutputForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12188,6 +12275,27 @@ type LiveTargetEndedResponseBody struct {
 type VerificationRunningResponseBody struct {
 	// When the run was accepted.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress VerificationProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
+// VerificationPreparationResponseBody is used to define fields on response
+// body types.
+type VerificationPreparationResponseBody struct {
+	// Current work before the scenario total is known.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+}
+
+// VerificationScenariosResponseBody is used to define fields on response body
+// types.
+type VerificationScenariosResponseBody struct {
+	// Current work after reading the scenario declaration.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
 // VerificationCompletedResponseBody is used to define fields on response body
@@ -12567,6 +12675,14 @@ type ProjectTeamRoleResponseBody struct {
 	Running bool `form:"running" json:"running" xml:"running"`
 }
 
+// AgentTerminalLineResponseBody is used to define fields on response body
+// types.
+type AgentTerminalLineResponseBody struct {
+	// Last printable screen line after dropping terminal controls and spinner-only
+	// lines and replacing registered handles.
+	Line string `form:"line" json:"line" xml:"line"`
+}
+
 // TerminalOutputFrameResponseBody is used to define fields on response body
 // types.
 type TerminalOutputFrameResponseBody struct {
@@ -12671,8 +12787,8 @@ type TeamSnapshotResponseBody struct {
 type WorkspaceActivityResponseBody struct {
 	// The work's project, change, build target, or verification run.
 	Subject WorkspaceActivitySubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
-	// The selected work first, followed by the other active roles or operations
-	// for this subject.
+	// Current agents in team order, followed by saved Design updates in queue
+	// order and Highbay operations.
 	Work []*WorkspaceActivityWorkResponseBody `form:"work" json:"work" xml:"work"`
 }
 
@@ -12702,13 +12818,57 @@ type WorkspaceActivityWorkResponseBody struct {
 type WorkspaceAgentActivityResponseBody struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle string `form:"handle" json:"handle" xml:"handle"`
-	// Observed work, startup, or input state for this role.
-	State string `form:"state" json:"state" xml:"state"`
+	// What the project server observed for this agent.
+	State AgentActivityStateResponseBody `form:"state" json:"state" xml:"state"`
+}
+
+// CurrentAgentActivityResponseBody is used to define fields on response body
+// types.
+type CurrentAgentActivityResponseBody struct {
+	// Observed status. Between steps keeps the checklist while the role waits
+	// between turns.
+	Status string `form:"status" json:"status" xml:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
+}
+
+// StoppedAgentActivityResponseBody is used to define fields on response body
+// types.
+type StoppedAgentActivityResponseBody struct {
+	// Whether the agent stopped before opening the current request.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// The last accepted report, or an explicit result before the first report.
+	LastReport LastAgentReportResponseBody `form:"last_report" json:"last_report" xml:"last_report"`
+}
+
+// AgentReportResponseBody is used to define fields on response body types.
+type AgentReportResponseBody struct {
+	// Headline the agent reported.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// UTC time when Highbay accepted this report.
+	ReportedAt string `form:"reported_at" json:"reported_at" xml:"reported_at"`
+	// Checklist the agent reported, in its original order.
+	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
+	// The project, saved request, or build assignment to which the report belongs.
+	Subject AgentReportSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+}
+
+// AgentBuildReportSubjectResponseBody is used to define fields on response
+// body types.
+type AgentBuildReportSubjectResponseBody struct {
+	// Exact build target the report describes.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Service this Builder was assigned when it reported.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Whether the report still belongs to this agent's exact current assignment.
+	CurrentAssignment bool `form:"current_assignment" json:"current_assignment" xml:"current_assignment"`
+}
+
+// EmptyAgentReportResponseBody is used to define fields on response body types.
+type EmptyAgentReportResponseBody struct {
 }
 
 // WorkspaceDesignUpdateActivityResponseBody is used to define fields on
@@ -12738,10 +12898,19 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// The owner's choice to review this exact proposed revision later, when saved.
+	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// ProposalDeferralResponseBody is used to define fields on response body types.
+type ProposalDeferralResponseBody struct {
+	// Decision keys and ambiguity IDs still available to answer on this proposal.
+	// An empty list means there are no open questions.
+	QuestionKeys []string `form:"question_keys" json:"question_keys" xml:"question_keys"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
@@ -13053,6 +13222,10 @@ type VerificationAttemptResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // VerificationFailureResponseBody is used to define fields on response body
@@ -13304,6 +13477,10 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -14888,6 +15065,15 @@ type LiveTargetTrialRefRequestBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
+// BuilderTerminalAssignmentRequestBody is used to define fields on request
+// body types.
+type BuilderTerminalAssignmentRequestBody struct {
+	// The build target that owns the service assignment.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// The selected service slice in that target.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
 // TerminalClientFrameStreamingBody is used to define fields on request body
 // types.
 type TerminalClientFrameStreamingBody struct {
@@ -15815,6 +16001,708 @@ func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AdoptionServiceResponseBodyKindExisting),
 			string(AdoptionServiceResponseBodyKindNewService),
+		})
+	}
+	return nil
+}
+
+// AgentActivityStateResponseBody holds exactly one of its branch values.
+type AgentActivityStateResponseBody struct {
+	kind    AgentActivityStateResponseBodyKind
+	current *CurrentAgentActivityResponseBody
+	stopped *StoppedAgentActivityResponseBody
+}
+
+// AgentActivityStateResponseBodyKind records which AgentActivityStateResponseBody branch is selected.
+type AgentActivityStateResponseBodyKind string
+
+const (
+	// AgentActivityStateResponseBodyKindCurrent identifies the current branch.
+	AgentActivityStateResponseBodyKindCurrent AgentActivityStateResponseBodyKind = "current"
+	// AgentActivityStateResponseBodyKindStopped identifies the stopped branch.
+	AgentActivityStateResponseBodyKindStopped AgentActivityStateResponseBodyKind = "stopped"
+)
+
+// Kind returns the selected branch.
+func (u AgentActivityStateResponseBody) Kind() AgentActivityStateResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentActivityStateResponseBodyCurrent constructs AgentActivityStateResponseBody with the current branch set.
+func NewAgentActivityStateResponseBodyCurrent(v *CurrentAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindCurrent,
+		current: v,
+	}
+}
+
+// AsCurrent returns the value when the current branch is selected.
+func (u AgentActivityStateResponseBody) AsCurrent() (_ *CurrentAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindCurrent {
+		return
+	}
+	return u.current, true
+}
+
+// SetCurrent selects the current branch and stores v.
+func (u *AgentActivityStateResponseBody) SetCurrent(v *CurrentAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindCurrent,
+		current: v,
+	}
+}
+
+// NewAgentActivityStateResponseBodyStopped constructs AgentActivityStateResponseBody with the stopped branch set.
+func NewAgentActivityStateResponseBodyStopped(v *StoppedAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindStopped,
+		stopped: v,
+	}
+}
+
+// AsStopped returns the value when the stopped branch is selected.
+func (u AgentActivityStateResponseBody) AsStopped() (_ *StoppedAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindStopped {
+		return
+	}
+	return u.stopped, true
+}
+
+// SetStopped selects the stopped branch and stores v.
+func (u *AgentActivityStateResponseBody) SetStopped(v *StoppedAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindStopped,
+		stopped: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentActivityStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentActivityStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	case AgentActivityStateResponseBodyKindCurrent:
+		if u.current == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.current, nil
+	case AgentActivityStateResponseBodyKindStopped:
+		if u.stopped == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.stopped, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentActivityStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentActivityStateResponseBodyKindCurrent):
+		var v *CurrentAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCurrent(v)
+	case string(AgentActivityStateResponseBodyKindStopped):
+		var v *StoppedAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStopped(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentActivityStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	}
+	return nil
+}
+
+// AgentReportSubjectResponseBody holds exactly one of its branch values.
+type AgentReportSubjectResponseBody struct {
+	kind    AgentReportSubjectResponseBodyKind
+	project *ProjectActivitySubjectResponseBody
+	request string
+	build   *AgentBuildReportSubjectResponseBody
+}
+
+// AgentReportSubjectResponseBodyKind records which AgentReportSubjectResponseBody branch is selected.
+type AgentReportSubjectResponseBodyKind string
+
+const (
+	// AgentReportSubjectResponseBodyKindProject identifies the project branch.
+	AgentReportSubjectResponseBodyKindProject AgentReportSubjectResponseBodyKind = "project"
+	// AgentReportSubjectResponseBodyKindRequest identifies the request branch.
+	AgentReportSubjectResponseBodyKindRequest AgentReportSubjectResponseBodyKind = "request"
+	// AgentReportSubjectResponseBodyKindBuild identifies the build branch.
+	AgentReportSubjectResponseBodyKindBuild AgentReportSubjectResponseBodyKind = "build"
+)
+
+// Kind returns the selected branch.
+func (u AgentReportSubjectResponseBody) Kind() AgentReportSubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentReportSubjectResponseBodyProject constructs AgentReportSubjectResponseBody with the project branch set.
+func NewAgentReportSubjectResponseBodyProject(v *ProjectActivitySubjectResponseBody) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u AgentReportSubjectResponseBody) AsProject() (_ *ProjectActivitySubjectResponseBody, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetProject(v *ProjectActivitySubjectResponseBody) {
+	*u = AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// NewAgentReportSubjectResponseBodyRequest constructs AgentReportSubjectResponseBody with the request branch set.
+func NewAgentReportSubjectResponseBodyRequest(v string) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindRequest,
+		request: v,
+	}
+}
+
+// AsRequest returns the value when the request branch is selected.
+func (u AgentReportSubjectResponseBody) AsRequest() (_ string, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindRequest {
+		return
+	}
+	return u.request, true
+}
+
+// SetRequest selects the request branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetRequest(v string) {
+	*u = AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindRequest,
+		request: v,
+	}
+}
+
+// NewAgentReportSubjectResponseBodyBuild constructs AgentReportSubjectResponseBody with the build branch set.
+func NewAgentReportSubjectResponseBodyBuild(v *AgentBuildReportSubjectResponseBody) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:  AgentReportSubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// AsBuild returns the value when the build branch is selected.
+func (u AgentReportSubjectResponseBody) AsBuild() (_ *AgentBuildReportSubjectResponseBody, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindBuild {
+		return
+	}
+	return u.build, true
+}
+
+// SetBuild selects the build branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetBuild(v *AgentBuildReportSubjectResponseBody) {
+	*u = AgentReportSubjectResponseBody{
+		kind:  AgentReportSubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentReportSubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentReportSubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	case AgentReportSubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+		}
+		return u.project, nil
+	case AgentReportSubjectResponseBodyKindRequest:
+		return u.request, nil
+	case AgentReportSubjectResponseBodyKindBuild:
+		if u.build == nil {
+			return nil, goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+		}
+		return u.build, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentReportSubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentReportSubjectResponseBodyKindProject):
+		var v *ProjectActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	case string(AgentReportSubjectResponseBodyKindRequest):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRequest(v)
+	case string(AgentReportSubjectResponseBodyKindBuild):
+		var v *AgentBuildReportSubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuild(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentReportSubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	}
+	return nil
+}
+
+// AgentTerminalAssignmentRequestBody holds exactly one of its branch values.
+type AgentTerminalAssignmentRequestBody struct {
+	kind      AgentTerminalAssignmentRequestBodyKind
+	architect string
+	builder   *BuilderTerminalAssignmentRequestBody
+	tester    string
+}
+
+// AgentTerminalAssignmentRequestBodyKind records which AgentTerminalAssignmentRequestBody branch is selected.
+type AgentTerminalAssignmentRequestBodyKind string
+
+const (
+	// AgentTerminalAssignmentRequestBodyKindArchitect identifies the architect branch.
+	AgentTerminalAssignmentRequestBodyKindArchitect AgentTerminalAssignmentRequestBodyKind = "architect"
+	// AgentTerminalAssignmentRequestBodyKindBuilder identifies the builder branch.
+	AgentTerminalAssignmentRequestBodyKindBuilder AgentTerminalAssignmentRequestBodyKind = "builder"
+	// AgentTerminalAssignmentRequestBodyKindTester identifies the tester branch.
+	AgentTerminalAssignmentRequestBodyKindTester AgentTerminalAssignmentRequestBodyKind = "tester"
+)
+
+// Kind returns the selected branch.
+func (u AgentTerminalAssignmentRequestBody) Kind() AgentTerminalAssignmentRequestBodyKind {
+	return u.kind
+}
+
+// NewAgentTerminalAssignmentRequestBodyArchitect constructs AgentTerminalAssignmentRequestBody with the architect branch set.
+func NewAgentTerminalAssignmentRequestBodyArchitect(v string) AgentTerminalAssignmentRequestBody {
+	return AgentTerminalAssignmentRequestBody{
+		kind:      AgentTerminalAssignmentRequestBodyKindArchitect,
+		architect: v,
+	}
+}
+
+// AsArchitect returns the value when the architect branch is selected.
+func (u AgentTerminalAssignmentRequestBody) AsArchitect() (_ string, ok bool) {
+	if u.kind != AgentTerminalAssignmentRequestBodyKindArchitect {
+		return
+	}
+	return u.architect, true
+}
+
+// SetArchitect selects the architect branch and stores v.
+func (u *AgentTerminalAssignmentRequestBody) SetArchitect(v string) {
+	*u = AgentTerminalAssignmentRequestBody{
+		kind:      AgentTerminalAssignmentRequestBodyKindArchitect,
+		architect: v,
+	}
+}
+
+// NewAgentTerminalAssignmentRequestBodyBuilder constructs AgentTerminalAssignmentRequestBody with the builder branch set.
+func NewAgentTerminalAssignmentRequestBodyBuilder(v *BuilderTerminalAssignmentRequestBody) AgentTerminalAssignmentRequestBody {
+	return AgentTerminalAssignmentRequestBody{
+		kind:    AgentTerminalAssignmentRequestBodyKindBuilder,
+		builder: v,
+	}
+}
+
+// AsBuilder returns the value when the builder branch is selected.
+func (u AgentTerminalAssignmentRequestBody) AsBuilder() (_ *BuilderTerminalAssignmentRequestBody, ok bool) {
+	if u.kind != AgentTerminalAssignmentRequestBodyKindBuilder {
+		return
+	}
+	return u.builder, true
+}
+
+// SetBuilder selects the builder branch and stores v.
+func (u *AgentTerminalAssignmentRequestBody) SetBuilder(v *BuilderTerminalAssignmentRequestBody) {
+	*u = AgentTerminalAssignmentRequestBody{
+		kind:    AgentTerminalAssignmentRequestBodyKindBuilder,
+		builder: v,
+	}
+}
+
+// NewAgentTerminalAssignmentRequestBodyTester constructs AgentTerminalAssignmentRequestBody with the tester branch set.
+func NewAgentTerminalAssignmentRequestBodyTester(v string) AgentTerminalAssignmentRequestBody {
+	return AgentTerminalAssignmentRequestBody{
+		kind:   AgentTerminalAssignmentRequestBodyKindTester,
+		tester: v,
+	}
+}
+
+// AsTester returns the value when the tester branch is selected.
+func (u AgentTerminalAssignmentRequestBody) AsTester() (_ string, ok bool) {
+	if u.kind != AgentTerminalAssignmentRequestBodyKindTester {
+		return
+	}
+	return u.tester, true
+}
+
+// SetTester selects the tester branch and stores v.
+func (u *AgentTerminalAssignmentRequestBody) SetTester(v string) {
+	*u = AgentTerminalAssignmentRequestBody{
+		kind:   AgentTerminalAssignmentRequestBodyKindTester,
+		tester: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentTerminalAssignmentRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentTerminalAssignmentRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentTerminalAssignmentRequestBodyKindArchitect),
+			string(AgentTerminalAssignmentRequestBodyKindBuilder),
+			string(AgentTerminalAssignmentRequestBodyKindTester),
+		})
+	case AgentTerminalAssignmentRequestBodyKindArchitect:
+		return u.architect, nil
+	case AgentTerminalAssignmentRequestBodyKindBuilder:
+		if u.builder == nil {
+			return nil, goa.MissingFieldError("value", "AgentTerminalAssignmentRequestBody")
+		}
+		return u.builder, nil
+	case AgentTerminalAssignmentRequestBodyKindTester:
+		return u.tester, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentTerminalAssignmentRequestBodyKindArchitect),
+			string(AgentTerminalAssignmentRequestBodyKindBuilder),
+			string(AgentTerminalAssignmentRequestBodyKindTester),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentTerminalAssignmentRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentTerminalAssignmentRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentTerminalAssignmentRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentTerminalAssignmentRequestBodyKindArchitect):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetArchitect(v)
+	case string(AgentTerminalAssignmentRequestBodyKindBuilder):
+		var v *BuilderTerminalAssignmentRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuilder(v)
+	case string(AgentTerminalAssignmentRequestBodyKindTester):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTester(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentTerminalAssignmentRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentTerminalAssignmentRequestBodyKindArchitect),
+			string(AgentTerminalAssignmentRequestBodyKindBuilder),
+			string(AgentTerminalAssignmentRequestBodyKindTester),
+		})
+	}
+	return nil
+}
+
+// AgentTerminalOutputResponseBody holds exactly one of its branch values.
+type AgentTerminalOutputResponseBody struct {
+	kind     AgentTerminalOutputResponseBodyKind
+	output   *AgentTerminalLineResponseBody
+	noOutput string
+}
+
+// AgentTerminalOutputResponseBodyKind records which AgentTerminalOutputResponseBody branch is selected.
+type AgentTerminalOutputResponseBodyKind string
+
+const (
+	// AgentTerminalOutputResponseBodyKindOutput identifies the output branch.
+	AgentTerminalOutputResponseBodyKindOutput AgentTerminalOutputResponseBodyKind = "output"
+	// AgentTerminalOutputResponseBodyKindNoOutput identifies the no_output branch.
+	AgentTerminalOutputResponseBodyKindNoOutput AgentTerminalOutputResponseBodyKind = "no_output"
+)
+
+// Kind returns the selected branch.
+func (u AgentTerminalOutputResponseBody) Kind() AgentTerminalOutputResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentTerminalOutputResponseBodyOutput constructs AgentTerminalOutputResponseBody with the output branch set.
+func NewAgentTerminalOutputResponseBodyOutput(v *AgentTerminalLineResponseBody) AgentTerminalOutputResponseBody {
+	return AgentTerminalOutputResponseBody{
+		kind:   AgentTerminalOutputResponseBodyKindOutput,
+		output: v,
+	}
+}
+
+// AsOutput returns the value when the output branch is selected.
+func (u AgentTerminalOutputResponseBody) AsOutput() (_ *AgentTerminalLineResponseBody, ok bool) {
+	if u.kind != AgentTerminalOutputResponseBodyKindOutput {
+		return
+	}
+	return u.output, true
+}
+
+// SetOutput selects the output branch and stores v.
+func (u *AgentTerminalOutputResponseBody) SetOutput(v *AgentTerminalLineResponseBody) {
+	*u = AgentTerminalOutputResponseBody{
+		kind:   AgentTerminalOutputResponseBodyKindOutput,
+		output: v,
+	}
+}
+
+// NewAgentTerminalOutputResponseBodyNoOutput constructs AgentTerminalOutputResponseBody with the no_output branch set.
+func NewAgentTerminalOutputResponseBodyNoOutput(v string) AgentTerminalOutputResponseBody {
+	return AgentTerminalOutputResponseBody{
+		kind:     AgentTerminalOutputResponseBodyKindNoOutput,
+		noOutput: v,
+	}
+}
+
+// AsNoOutput returns the value when the no_output branch is selected.
+func (u AgentTerminalOutputResponseBody) AsNoOutput() (_ string, ok bool) {
+	if u.kind != AgentTerminalOutputResponseBodyKindNoOutput {
+		return
+	}
+	return u.noOutput, true
+}
+
+// SetNoOutput selects the no_output branch and stores v.
+func (u *AgentTerminalOutputResponseBody) SetNoOutput(v string) {
+	*u = AgentTerminalOutputResponseBody{
+		kind:     AgentTerminalOutputResponseBodyKindNoOutput,
+		noOutput: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentTerminalOutputResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentTerminalOutputResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentTerminalOutputResponseBodyKindOutput),
+			string(AgentTerminalOutputResponseBodyKindNoOutput),
+		})
+	case AgentTerminalOutputResponseBodyKindOutput:
+		if u.output == nil {
+			return nil, goa.MissingFieldError("value", "AgentTerminalOutputResponseBody")
+		}
+		return u.output, nil
+	case AgentTerminalOutputResponseBodyKindNoOutput:
+		return u.noOutput, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentTerminalOutputResponseBodyKindOutput),
+			string(AgentTerminalOutputResponseBodyKindNoOutput),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentTerminalOutputResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentTerminalOutputResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentTerminalOutputResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentTerminalOutputResponseBodyKindOutput):
+		var v *AgentTerminalLineResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutput(v)
+	case string(AgentTerminalOutputResponseBodyKindNoOutput):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoOutput(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentTerminalOutputResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentTerminalOutputResponseBodyKindOutput),
+			string(AgentTerminalOutputResponseBodyKindNoOutput),
 		})
 	}
 	return nil
@@ -18842,6 +19730,164 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateWorkResponseBodyKindIdle),
 			string(DesignUpdateWorkResponseBodyKindWaiting),
 			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+	return nil
+}
+
+// LastAgentReportResponseBody holds exactly one of its branch values.
+type LastAgentReportResponseBody struct {
+	kind     LastAgentReportResponseBodyKind
+	reported *AgentReportResponseBody
+	none     *EmptyAgentReportResponseBody
+}
+
+// LastAgentReportResponseBodyKind records which LastAgentReportResponseBody branch is selected.
+type LastAgentReportResponseBodyKind string
+
+const (
+	// LastAgentReportResponseBodyKindReported identifies the reported branch.
+	LastAgentReportResponseBodyKindReported LastAgentReportResponseBodyKind = "reported"
+	// LastAgentReportResponseBodyKindNone identifies the none branch.
+	LastAgentReportResponseBodyKindNone LastAgentReportResponseBodyKind = "none"
+)
+
+// Kind returns the selected branch.
+func (u LastAgentReportResponseBody) Kind() LastAgentReportResponseBodyKind {
+	return u.kind
+}
+
+// NewLastAgentReportResponseBodyReported constructs LastAgentReportResponseBody with the reported branch set.
+func NewLastAgentReportResponseBodyReported(v *AgentReportResponseBody) LastAgentReportResponseBody {
+	return LastAgentReportResponseBody{
+		kind:     LastAgentReportResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u LastAgentReportResponseBody) AsReported() (_ *AgentReportResponseBody, ok bool) {
+	if u.kind != LastAgentReportResponseBodyKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *LastAgentReportResponseBody) SetReported(v *AgentReportResponseBody) {
+	*u = LastAgentReportResponseBody{
+		kind:     LastAgentReportResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// NewLastAgentReportResponseBodyNone constructs LastAgentReportResponseBody with the none branch set.
+func NewLastAgentReportResponseBodyNone(v *EmptyAgentReportResponseBody) LastAgentReportResponseBody {
+	return LastAgentReportResponseBody{
+		kind: LastAgentReportResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u LastAgentReportResponseBody) AsNone() (_ *EmptyAgentReportResponseBody, ok bool) {
+	if u.kind != LastAgentReportResponseBodyKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *LastAgentReportResponseBody) SetNone(v *EmptyAgentReportResponseBody) {
+	*u = LastAgentReportResponseBody{
+		kind: LastAgentReportResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u LastAgentReportResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u LastAgentReportResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
+		})
+	case LastAgentReportResponseBodyKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "LastAgentReportResponseBody")
+		}
+		return u.reported, nil
+	case LastAgentReportResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "LastAgentReportResponseBody")
+		}
+		return u.none, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u LastAgentReportResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *LastAgentReportResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "LastAgentReportResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(LastAgentReportResponseBodyKindReported):
+		var v *AgentReportResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
+	case string(LastAgentReportResponseBodyKindNone):
+		var v *EmptyAgentReportResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "LastAgentReportResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
 		})
 	}
 	return nil
@@ -22125,6 +23171,164 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// VerificationProgressResponseBody holds exactly one of its branch values.
+type VerificationProgressResponseBody struct {
+	kind             VerificationProgressResponseBodyKind
+	preparing        *VerificationPreparationResponseBody
+	runningScenarios *VerificationScenariosResponseBody
+}
+
+// VerificationProgressResponseBodyKind records which VerificationProgressResponseBody branch is selected.
+type VerificationProgressResponseBodyKind string
+
+const (
+	// VerificationProgressResponseBodyKindPreparing identifies the preparing branch.
+	VerificationProgressResponseBodyKindPreparing VerificationProgressResponseBodyKind = "preparing"
+	// VerificationProgressResponseBodyKindRunningScenarios identifies the running_scenarios branch.
+	VerificationProgressResponseBodyKindRunningScenarios VerificationProgressResponseBodyKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u VerificationProgressResponseBody) Kind() VerificationProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewVerificationProgressResponseBodyPreparing constructs VerificationProgressResponseBody with the preparing branch set.
+func NewVerificationProgressResponseBodyPreparing(v *VerificationPreparationResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u VerificationProgressResponseBody) AsPreparing() (_ *VerificationPreparationResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *VerificationProgressResponseBody) SetPreparing(v *VerificationPreparationResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewVerificationProgressResponseBodyRunningScenarios constructs VerificationProgressResponseBody with the running_scenarios branch set.
+func NewVerificationProgressResponseBodyRunningScenarios(v *VerificationScenariosResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// AsRunningScenarios returns the value when the running_scenarios branch is selected.
+func (u VerificationProgressResponseBody) AsRunningScenarios() (_ *VerificationScenariosResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindRunningScenarios {
+		return
+	}
+	return u.runningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch and stores v.
+func (u *VerificationProgressResponseBody) SetRunningScenarios(v *VerificationScenariosResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	case VerificationProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.preparing, nil
+	case VerificationProgressResponseBodyKindRunningScenarios:
+		if u.runningScenarios == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.runningScenarios, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationProgressResponseBodyKindPreparing):
+		var v *VerificationPreparationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(VerificationProgressResponseBodyKindRunningScenarios):
+		var v *VerificationScenariosResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunningScenarios(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	}
+	return nil
+}
+
 // VerificationRunStateResponseBody holds exactly one of its branch values.
 type VerificationRunStateResponseBody struct {
 	kind         VerificationRunStateResponseBodyKind
@@ -25142,6 +26346,33 @@ func NewStartTeamAgentsResponseBody(res *highbay.ProjectTeam) *StartTeamAgentsRe
 		}
 	} else {
 		body.Roles = []*ProjectTeamRoleResponseBody{}
+	}
+	return body
+}
+
+// NewGetAgentTerminalOutputResponseBody builds the HTTP response body from the
+// result of the "get_agent_terminal_output" endpoint of the "highbay" service.
+func NewGetAgentTerminalOutputResponseBody(res *highbay.GetAgentTerminalOutputResult) *GetAgentTerminalOutputResponseBody {
+	body := &GetAgentTerminalOutputResponseBody{}
+	if res.Reading.Kind() != "" {
+		switch string(res.Reading.Kind()) {
+		case "output":
+			actual, _ := res.Reading.AsOutput()
+			var obj *AgentTerminalLineResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentTerminalLineToAgentTerminalLineResponseBody(actual)
+			}
+			u := body.Reading
+			u.SetOutput((*AgentTerminalLineResponseBody)(obj))
+			body.Reading = u
+		case "no_output":
+			actual, _ := res.Reading.AsNoOutput()
+			obj := string(actual)
+
+			u := body.Reading
+			u.SetNoOutput((string)(obj))
+			body.Reading = u
+		}
 	}
 	return body
 }
@@ -30835,6 +32066,51 @@ func NewRestartTeamRoleForbiddenResponseBody(res *goa.ServiceError) *RestartTeam
 	return body
 }
 
+// NewGetAgentTerminalOutputNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_agent_terminal_output" endpoint of the "highbay"
+// service.
+func NewGetAgentTerminalOutputNotFoundResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputNotFoundResponseBody {
+	body := &GetAgentTerminalOutputNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetAgentTerminalOutputTeamUnavailableResponseBody builds the HTTP
+// response body from the result of the "get_agent_terminal_output" endpoint of
+// the "highbay" service.
+func NewGetAgentTerminalOutputTeamUnavailableResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputTeamUnavailableResponseBody {
+	body := &GetAgentTerminalOutputTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetAgentTerminalOutputForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_agent_terminal_output" endpoint of the "highbay"
+// service.
+func NewGetAgentTerminalOutputForbiddenResponseBody(res *goa.ServiceError) *GetAgentTerminalOutputForbiddenResponseBody {
+	body := &GetAgentTerminalOutputForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewCreateTerminalTicketTerminalUnavailableResponseBody builds the HTTP
 // response body from the result of the "create_terminal_ticket" endpoint of
 // the "highbay" service.
@@ -35450,6 +36726,40 @@ func NewRestartTeamRolePayload(body *RestartTeamRoleRequestBody, role string, se
 	return v
 }
 
+// NewGetAgentTerminalOutputPayload builds a highbay service
+// get_agent_terminal_output endpoint payload.
+func NewGetAgentTerminalOutputPayload(body *GetAgentTerminalOutputRequestBody, agentHandle string) *highbay.GetAgentTerminalOutputPayload {
+	v := &highbay.GetAgentTerminalOutputPayload{}
+	switch string(body.Assignment.Kind()) {
+	case "architect":
+		actual, _ := body.Assignment.AsArchitect()
+		obj := highbay.AgentTerminalAssignmentBranchArchitect(actual)
+
+		u := v.Assignment
+		u.SetArchitect((highbay.AgentTerminalAssignmentBranchArchitect)(obj))
+		v.Assignment = u
+	case "builder":
+		actual, _ := body.Assignment.AsBuilder()
+		var obj *highbay.BuilderTerminalAssignment
+		if actual != nil {
+			obj = unmarshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(actual)
+		}
+		u := v.Assignment
+		u.SetBuilder((*highbay.BuilderTerminalAssignment)(obj))
+		v.Assignment = u
+	case "tester":
+		actual, _ := body.Assignment.AsTester()
+		obj := highbay.BuildTargetID(actual)
+
+		u := v.Assignment
+		u.SetTester((highbay.BuildTargetID)(obj))
+		v.Assignment = u
+	}
+	v.AgentHandle = agentHandle
+
+	return v
+}
+
 // NewCreateTerminalTicketPayload builds a highbay service
 // create_terminal_ticket endpoint payload.
 func NewCreateTerminalTicketPayload(role string, agentHandle string, serviceKey *string) *highbay.CreateTerminalTicketPayload {
@@ -36832,6 +38142,43 @@ func ValidateRestartTeamRoleRequestBody(body *RestartTeamRoleRequestBody) (err e
 		if err2 := validateRoleAgentChoiceRequestBody(body.Choice, "body.choice"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
+	}
+	return
+}
+
+// ValidateGetAgentTerminalOutputRequestBody runs the validations defined on
+// GetAgentTerminalOutputRequestBody
+func ValidateGetAgentTerminalOutputRequestBody(body *GetAgentTerminalOutputRequestBody) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+
+		if err2 := body.Assignment.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Assignment.Kind()) {
+			case "architect":
+				actual, _ := body.Assignment.AsArchitect()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+				if utf8.RuneCountInString(actual) > 128 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 128, false))
+				}
+			case "builder":
+				actual, _ := body.Assignment.AsBuilder()
+				if actual != nil {
+					if err2 := validateBuilderTerminalAssignmentRequestBody(actual, "body.assignment.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "tester":
+				actual, _ := body.Assignment.AsTester()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.assignment.value", actual, "^[0-9a-f]{32}$"))
+			}
+		}
+
 	}
 	return
 }
@@ -38653,6 +40000,47 @@ func validateLiveTargetTrialRefRequestBody(body *LiveTargetTrialRefRequestBody, 
 	}
 	if body.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".candidate_commit", *body.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateBuilderTerminalAssignmentRequestBody runs the validations defined on
+// BuilderTerminalAssignment
+func ValidateBuilderTerminalAssignmentRequestBody(body *BuilderTerminalAssignmentRequestBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateBuilderTerminalAssignmentRequestBody checks
+// BuilderTerminalAssignment and reports errors using the path supplied by its
+// caller
+func validateBuilderTerminalAssignmentRequestBody(body *BuilderTerminalAssignmentRequestBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.ServiceKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_key", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {

@@ -30,9 +30,9 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
-// TestListChangesOrdersOwnersCardsBySavedTime lists only the owner's cards,
-// most recently saved first, with each card's state and latest run.
-func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
+// TestListChangesKeepsBriefOrder lists only the owner's cards in original
+// submission order, including after the older card is saved again.
+func TestListChangesKeepsBriefOrder(t *testing.T) {
 	t.Parallel()
 	runsDir := t.TempDir()
 	cp := newControlPlane(t, Options{RunsDir: runsDir})
@@ -53,7 +53,7 @@ func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
 	list, err := cp.ListChanges(alice)
 	require.NoError(t, err)
 	require.Len(t, list.Changes, 2, "another owner's cards are not listed")
-	assert.Equal(t, "chg-b", list.Changes[0].ChangeID, "most recently saved first")
+	assert.Equal(t, "chg-b", list.Changes[0].ChangeID, "newest original brief first")
 	assert.Equal(t, "chg-a", list.Changes[1].ChangeID)
 	assert.Equal(t, second.Summary, list.Changes[0].Summary)
 	assert.Equal(t, StatusNeedsConfirmation, list.Changes[0].Status)
@@ -65,6 +65,25 @@ func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
 	assert.NotEqual(t, empty.Version, list.Version)
 
 	user := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "user-1", Kind: CallerUser})
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.Designing, 2)
+	assert.Equal(t, "chg-b", workspace.Designing[0].ChangeID)
+	// Saving the older proposal again changes its save time without changing its identity.
+	func() {
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		record, found, err := cp.cards.load(first.ChangeID)
+		require.NoError(t, err)
+		require.True(t, found)
+		require.NoError(t, cp.cards.save(record))
+	}()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.Designing, 2)
+	assert.Equal(t, "chg-b", workspace.Designing[0].ChangeID)
+	assert.Equal(t, "chg-a", workspace.Designing[1].ChangeID)
+
 	_, err = cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
 		Answers: map[string]string{}, Examples: first.Examples,
@@ -72,8 +91,10 @@ func TestListChangesOrdersOwnersCardsBySavedTime(t *testing.T) {
 	require.NoError(t, err)
 	relisted, err := cp.ListChanges(alice)
 	require.NoError(t, err)
-	assert.Equal(t, "chg-a", relisted.Changes[0].ChangeID, "saving a card moves it first")
-	assert.Equal(t, StatusConfirmed, relisted.Changes[0].Status)
+	require.Len(t, relisted.Changes, 2)
+	assert.Equal(t, "chg-b", relisted.Changes[0].ChangeID, "saving another card leaves the newest brief first")
+	assert.Equal(t, "chg-a", relisted.Changes[1].ChangeID)
+	assert.Equal(t, StatusConfirmed, relisted.Changes[1].Status)
 	assert.NotEqual(t, list.Version, relisted.Version, "a save changes the version")
 	again, err := cp.ListChanges(alice)
 	require.NoError(t, err)

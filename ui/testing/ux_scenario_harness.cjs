@@ -168,8 +168,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function openTab(dt) {
-  const { targetId } = await dt.send("Target.createTarget", { url: "about:blank" });
+async function openTab(dt, browserContextId) {
+  const { targetId } = await dt.send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId } = await dt.send("Target.attachToTarget", { targetId, flatten: true });
   const tab = {
     dt,
@@ -249,6 +249,8 @@ async function navigate(tab, url) {
   await loaded;
 }
 
+// evaluate returns a serializable browser value. Keep DOM elements in the page
+// and return a boolean or the fields the test needs.
 async function evaluate(tab, expression) {
   const { result, exceptionDetails } = await tab.dt.send(
     "Runtime.evaluate",
@@ -324,17 +326,15 @@ async function waitForRenderedVersion(tab, origin, contextLabel, timeoutMs = 150
   }
 }
 
-async function setViewportAndTheme(tab, viewport, theme) {
+async function setViewportAndTheme(tab, viewport, theme, motion) {
   await tab.dt.send(
     "Emulation.setDeviceMetricsOverride",
     { width: viewport.width, height: viewport.height, deviceScaleFactor: 1, mobile: Boolean(viewport.mobile) },
     tab.sessionId
   );
-  await tab.dt.send(
-    "Emulation.setEmulatedMedia",
-    { features: [{ name: "prefers-color-scheme", value: theme }] },
-    tab.sessionId
-  );
+  const features = [{ name: "prefers-color-scheme", value: theme }];
+  if (motion !== undefined) features.push({ name: "prefers-reduced-motion", value: motion });
+  await tab.dt.send("Emulation.setEmulatedMedia", { features }, tab.sessionId);
   await waitForPaint(tab);
   await waitForPaint(tab);
 }
@@ -416,7 +416,7 @@ async function collectMetrics(tab) {
         { key: "project_name", selector: ".workspace-where > a" },
         { key: "needs_you", selector: "#highbay-needs-you-toggle" },
         { key: "agents_toggle", selector: "#highbay-agents-toggle" },
-        { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
+        { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Request stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
         { key: "design_tabs", selector: "main nav.overview-tabs" },
         { key: "build_pipeline", selector: ".build-pipeline, .build-stages, .build-list" },
@@ -445,7 +445,7 @@ async function collectMetrics(tab) {
       // roles leaving the build do not create false positives for active workers.
       const checklistsByWorker = {};
       const workerContainers = Array.from(
-        document.querySelectorAll(".build-services > li, section[aria-label='Acceptance tests'], .activity-panel-role, [data-build-row]")
+        document.querySelectorAll(".build-services > li, .activity-panel-role")
       ).filter(visible);
       for (let i = 0; i < workerContainers.length; i++) {
         const card = workerContainers[i];
@@ -475,6 +475,7 @@ async function collectMetrics(tab) {
           selected: el.getAttribute("aria-selected") === "true",
           title: clean(el.querySelector(".build-list-copy strong")?.textContent || ""),
           summary: clean(el.querySelector(".build-list-copy span:last-child")?.textContent || ""),
+          step: document.getElementById(el.getAttribute("aria-describedby"))?.textContent.trim() ?? "",
         }));
       for (const row of buildStageRows) {
         if ((row.stage !== "service" && row.stage !== "tests") || !row.title) continue;
@@ -482,11 +483,15 @@ async function collectMetrics(tab) {
           if (row.settled) checklistsByWorker[row.title].settled = true;
           continue;
         }
-        const m = row.summary.match(/(\d+)\s+of\s+(\d+)\s+steps/i);
+        const panel = row.selected ? document.getElementById(document.getElementById(row.id)?.getAttribute("aria-controls")) : null;
+        const steps = Array.from(panel?.querySelectorAll("[data-work-step]") ?? []).filter(visible)
+          .map(el => ({ status: el.getAttribute("data-status") || "", text: clean(el.textContent) }));
+        const tally = row.step.match(/\b(\d+)\s+of\s+(\d+)$/);
         checklistsByWorker[row.title] = {
-          count: m ? Number(m[2]) : 0,
+          count: tally === null ? 0 : Number(tally[2]),
           settled: row.settled,
-          steps: [],
+          steps,
+          selected: row.selected,
         };
       }
 
@@ -497,7 +502,7 @@ async function collectMetrics(tab) {
       )
         .filter(visible)
         .map((el) => clean(el.textContent))
-        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|unavailable|not running/i.test(t) && t.length <= 240);
+        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(t) && t.length <= 240);
       const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.
@@ -643,7 +648,6 @@ async function collectMetrics(tab) {
         layout_shift_count: shifts.length,
         anchors,
         checklist_count: checklistSteps.length,
-        activity_checklist_lengths: Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-checklist"), (list) => list.querySelectorAll("li").length),
         shift_sources: shifts.slice(-4).map((shift) =>
           (shift.value || 0).toFixed(4) + " " + (shift.sources || []).join(", ")),
         stage_scroll_top: Math.round(document.querySelector("main")?.scrollTop || 0),
@@ -725,9 +729,12 @@ function detectVanishedWorkers(prevByWorker, currByWorker, stepName) {
   }
   const vanished = [];
   for (const [workerKey, prev] of Object.entries(prevByWorker || {})) {
-    if (!prev || prev.count <= 0 || prev.settled) continue;
+    if (!prev || (prev.count <= 0 && prev.steps.length === 0) || prev.settled) continue;
     const curr = (currByWorker || {})[workerKey];
-    if (!curr || (!curr.settled && curr.count < prev.count)) {
+    const sameChecklist = prev.selected === true && curr?.selected === true;
+    const rowStillReports = curr !== undefined && (prev.selected === undefined || curr.count > 0);
+    if (!curr || (!curr.settled && ((rowStillReports && curr.count < prev.count) ||
+        (sameChecklist && curr.steps.length < prev.steps.length)))) {
       vanished.push({
         worker: workerKey,
         before_count: prev.count,
@@ -747,7 +754,8 @@ async function openScenarioStart(tab, origin, scenarioName, state) {
   }
   await waitForRenderedVersion(tab, origin, `${scenarioName}/initial-load`);
 
-  if (state.change_id) {
+  const backgroundBuild = ["build-activity-overflow", "build-activity-recovery"].includes(scenarioName);
+  if (state.change_id && !backgroundBuild) {
     const clicked = await evaluate(
       tab,
       `(() => {
@@ -764,7 +772,7 @@ async function openScenarioStart(tab, origin, scenarioName, state) {
     }
   }
 
-  if (scenarioName === "build-turn-pause" || scenarioName === "verify-repair-recovery") {
+  if (["build-turn-pause", "verify-repair-recovery"].includes(scenarioName)) {
     const onBuild = await evaluate(
       tab,
       `(() => {
@@ -1003,6 +1011,7 @@ function withCompactPhoneViewport(viewports) {
 // calm "All caught up" without redundant subtitle), and full reload persistence.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
+  const addressedParagraph = "Before we finalize the reservation hold policy, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.";
   const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
   if (toastReady.timed_out) {
     throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
@@ -1024,12 +1033,16 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         visible: el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
         formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
         has_raw_asterisks: text.includes("**"),
+        preview: body?.textContent?.trim(),
       };
     })()`
   );
   const hoverPausedPast7s = Boolean(toastInspect?.visible);
   if (!hoverPausedPast7s) {
     throw new Error("identity-wake-spoof: ArrivalToast did not stay visible while hovered past 7s");
+  }
+  if (toastInspect.preview !== addressedParagraph) {
+    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed paragraph: ${toastInspect.preview}`);
   }
 
   // 2. Capture ArrivalToast across all 5 viewports and assert phone (<= 680px)
@@ -1161,6 +1174,10 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   const trayReopened = await until(tab, "document.querySelector('#highbay-needs-you-tray') !== null", 5000);
   if (trayReopened.timed_out) {
     throw new Error("identity-wake-spoof: NeedsYouTray did not reopen for silent Dismiss");
+  }
+  const loadedPreview = await evaluate(tab, 'document.querySelector(".needs-you-tray-summary")?.textContent.trim()');
+  if (loadedPreview !== addressedParagraph) {
+    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you preview: ${loadedPreview}`);
   }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;
@@ -1452,8 +1469,18 @@ async function exerciseExplicitToastHide(tab) {
 // exerciseQueueScaleTray opens NeedsYouTray with 15+ pending waiting items across
 // desktop, laptop, phone, and compact phone (390x667), proving viewport fit,
 // independent body scrolling, pinned header/footer, and zero overflow/leaks.
-async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes) {
+async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, viewports, themes) {
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  // Read an existing brief while another change arrives. The tray is global
+  // and the open brief stays the same through the mixed-request steps.
+  const savedBriefLink = `Array.from(document.querySelectorAll('section[aria-label="Designing"] a'))
+    .find(link => link.textContent.includes("Make weekend book returns easier."))`;
+  const saved = await until(tab, `Boolean(${savedBriefLink})`);
+  if (saved.timed_out) throw new Error("Needs you: the existing brief did not appear in Designing");
+  await evaluate(tab, `(${savedBriefLink}).click()`);
+  const brief = await until(tab, `document.querySelector('main[data-view="brief"]') !== null`);
+  if (brief.timed_out) throw new Error("Needs you: the saved brief did not open");
+
   const toggleReady = await until(
     tab,
     `(() => {
@@ -1475,6 +1502,18 @@ async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, 
     throw new Error("identity-wake-spoof: NeedsYouTray did not render 15+ pending items with ArrivalToast cleared");
   }
   await waitForPaint(tab);
+
+  const previews = await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item"))
+    .filter(item => Array.from(item.querySelectorAll("button")).some(button => button.textContent.trim() === "Read message"))
+    .map(item => item.querySelector(".needs-you-tray-summary")?.textContent.trim())`);
+  const expected = [
+    "Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
+    "Mentioned you in Project channel.",
+  ];
+  const missing = expected.filter(preview => !previews.includes(preview));
+  if (missing.length > 0) {
+    throw new Error(`identity-wake-spoof: missing preview with Read message for address-only post: ${JSON.stringify(missing)}`);
+  }
 
   const scaleViewportNames = new Set(["desktop", "laptop", "phone", "phone-se"]);
   const scaleViewports = withCompactPhoneViewport(viewports).filter((vp) => scaleViewportNames.has(vp.name));
@@ -1530,12 +1569,364 @@ async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, 
   }
 
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await waitForPaint(tab);
+  const beforeSnapshot = await collectMetrics(tab);
+  const beforeCapture = captureDir ? path.join(scenarioName, "needs-you-before-mixed-arrivals.png") : "";
+  if (captureDir) await capturePNG(tab, path.join(captureDir, beforeCapture));
+  const nextState = await checkTrayReplyPosition(tab, origin, scenarioName, captureDir);
   await evaluate(
     tab,
     `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
   );
   await waitForPaint(tab);
-  return { viewports: checksByViewport, captures };
+  return { nextState, beforeSnapshot, beforeCapture, check: { viewports: checksByViewport, captures } };
+}
+
+// checkTrayReplyPosition keeps Reply focused through three arrivals and then
+// reopens the tray to check the server's initial order.
+async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
+  await evaluate(tab, `(() => {
+    const row = document.querySelector('#highbay-needs-you-tray [data-kind="message"]');
+    const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Reply");
+    window.__queueFocusedReply = reply;
+    reply.focus({ preventScroll: true });
+  })()`);
+  const position = `(() => {
+    const body = document.querySelector("#highbay-needs-you-tray .needs-you-tray-body");
+    const rows = Array.from(body.querySelector(".needs-you-tray-list").children);
+    const reply = window.__queueFocusedReply;
+    return {
+      focused: document.activeElement === reply,
+      row: rows.indexOf(reply.closest("li")),
+      top: reply.getBoundingClientRect().top,
+      scroll: body.scrollTop,
+      requests: rows.map(row => row.querySelector(".needs-you-tray-summary, .needs-you-tray-detail").textContent.trim()),
+    };
+  })()`;
+  const before = await evaluate(tab, position);
+  if (!before.focused || before.row !== 0) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
+  const arrivals = [
+    ["queue-follow-up-posted", "Should library cards renew automatically after a move?"],
+    ["queue-terminal-request", "Waiting for input in terminal"],
+    ["queue-proposal-question", "Should members be able to reserve more than one seat?"],
+  ];
+  const expected = [...before.requests];
+  const failures = [];
+  let next;
+  for (const [step, request] of arrivals) {
+    const name = `${scenarioName}/${step}`;
+    await advanceStep(origin, name);
+    next = await waitForRenderedVersion(tab, origin, name);
+    expected.push(request);
+    const after = await evaluate(tab, position);
+    if (!after.focused || after.row !== before.row || Math.abs(after.top - before.top) > 1 ||
+        after.scroll !== before.scroll || JSON.stringify(after.requests) !== JSON.stringify(expected)) {
+      failures.push(`${step} moved Reply or inserted above it: ${JSON.stringify(after)}`);
+    }
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "needs-you-reply-stays-focused.png"));
+  await evaluate(tab, `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']").click()`);
+  const closed = await until(tab, 'document.querySelector("#highbay-needs-you-tray") === null');
+  if (closed.timed_out) throw new Error("Needs you did not close before checking its starting order");
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const opened = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.getAnimations().length === 0');
+  if (opened.timed_out) throw new Error("Needs you did not reopen after the new requests arrived");
+  const reopened = await evaluate(tab, position);
+  const initialOrder = [arrivals[2][1], arrivals[1][1], ...before.requests, arrivals[0][1]];
+  if (JSON.stringify(reopened.requests) !== JSON.stringify(initialOrder)) {
+    failures.push(`Needs you did not reopen in server order: ${JSON.stringify(reopened.requests)}`);
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "needs-you-server-order-on-reopen.png"));
+  await evaluate(tab, "delete window.__queueFocusedReply");
+  if (failures.length > 0) {
+    throw new Error(`Needs you changed the open queue:\n${failures.join("\n")}\nBefore: ${JSON.stringify(before)}`);
+  }
+  return next;
+}
+
+// checkLaunchModelsHandoff opens the Models dock from the launch settings
+// without leaving the settings popover over its tabs or controls.
+async function checkLaunchModelsHandoff(tab) {
+  const launch = 'document.querySelector(".model-launch > button")';
+  const launchReady = await until(tab, `Boolean(${launch})`);
+  if (launchReady.timed_out) throw new Error("launch settings did not appear");
+  await evaluate(tab, `${launch}.click()`);
+  const models = 'Array.from(document.querySelectorAll(".ui-popover button"))' +
+    '.find(button => button.textContent.trim() === "Models")';
+  const modelsReady = await until(tab, `Boolean(${models})`);
+  if (modelsReady.timed_out) throw new Error("launch settings did not offer Models");
+  await openWithoutOverlay(tab, `${models}.click()`, ".ui-popover",
+    "launch settings stayed over the Models dock after Models was opened");
+  const dock = await until(tab, 'document.querySelector("#highbay-agents[data-tab=models]") !== null');
+  if (dock.timed_out) throw new Error("launch settings did not open the Models dock");
+  await closeAgentsDock(tab);
+}
+
+// checkChannelRecipientCloses returns to the composer on the first frame
+// after a reader changes whom the channel will notify.
+async function checkChannelRecipientCloses(tab) {
+  const trigger = 'document.querySelector(".workspace-channel-compose button[aria-label=\'Notify agent\']")';
+  await evaluate(tab, `${trigger}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const skeptic = 'Array.from(document.querySelectorAll(".ui-select-content [role=option]"))' +
+    '.find(option => option.textContent.trim().startsWith("To: Skeptic"))';
+  const ready = await until(tab, `Boolean(${skeptic})`);
+  if (ready.timed_out) throw new Error("the Project channel recipient picker did not open");
+  await openWithoutOverlay(tab, `${skeptic}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`,
+    ".ui-select-content", "the recipient picker stayed over the Project channel composer after selection");
+  const selected = await evaluate(tab, `${trigger}.innerText.includes("To: Skeptic")`);
+  if (!selected) throw new Error("Project channel did not select the Skeptic as the recipient");
+}
+
+// openWorkspacePicker opens the real combobox and waits for its entry animation.
+async function openWorkspacePicker(tab, label) {
+  const trigger = `document.querySelector('button[aria-label="${label}"]')`;
+  const active = await until(tab, `${trigger}?.disabled === false`);
+  if (active.timed_out) throw new Error(`the ${label} picker did not enable`);
+  await evaluate(tab, `(() => {
+    const button = ${trigger};
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  })()`);
+  const opened = await until(tab, `document.querySelector(".ui-select-content") !== null`);
+  if (opened.timed_out) {
+    const details = await evaluate(tab, `(() => ({
+      trigger: ${trigger}?.getAttribute("aria-expanded"),
+      activeTab: document.querySelector("#highbay-agents")?.dataset.tab,
+      focus: document.activeElement?.getAttribute("aria-label"),
+    }))()`);
+    throw new Error(`the ${label} picker did not open: ${JSON.stringify(details)}`);
+  }
+  await evaluate(tab, `Promise.allSettled(document.querySelector(".ui-select-content")
+    .getAnimations().map(effect => effect.finished))`);
+}
+
+// closeWorkspacePicker closes the active combobox with Escape.
+async function closeWorkspacePicker(tab) {
+  const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...escape }, tab.sessionId);
+  const closed = await until(tab, 'document.querySelector(".ui-select-content") === null');
+  if (closed.timed_out) throw new Error("the workspace picker did not close");
+}
+
+// checkPickerEnd verifies keyboard access to a new choice below the opening height.
+async function checkPickerEnd(tab) {
+  const cue = 'document.querySelector(".ui-select-scroll-cue")';
+  const announced = await until(tab, `getComputedStyle(${cue}).visibility === "visible"`);
+  if (announced.timed_out) {
+    const geometry = await evaluate(tab, `(() => {
+      const menu = document.querySelector(".ui-select-content");
+      const rows = menu.querySelector(".ui-select-viewport");
+      return { side: menu.dataset.side, openingHeight: menu.style.getPropertyValue("--select-opening-height"),
+        height: rows.clientHeight, scrollHeight: rows.scrollHeight, scrollTop: rows.scrollTop };
+    })()`);
+    throw new Error(`the menu did not show a cue for choices below the visible rows: ${JSON.stringify(geometry)}`);
+  }
+  const key = { key: "End", code: "End", windowsVirtualKeyCode: 35 };
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...key }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", { type: "keyUp", ...key }, tab.sessionId);
+  const reached = await until(tab, `(() => {
+    const menu = document.querySelector(".ui-select-content");
+    const last = Array.from(menu.querySelectorAll("[role=option]")).at(-1);
+    if (last !== document.activeElement) return false;
+    const bounds = menu.getBoundingClientRect();
+    const row = last.getBoundingClientRect();
+    return row.top >= bounds.top && row.bottom <= bounds.bottom &&
+      getComputedStyle(${cue}).visibility === "hidden";
+  })()`);
+  if (reached.timed_out) throw new Error("End did not bring the appended choice into view");
+}
+
+// selectDockTab opens a tab by its accessible name.
+async function selectDockTab(tab, name) {
+  await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-agents [role=tab]"))
+    .find(item => item.textContent.trim() === ${JSON.stringify(name)})
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  await waitForPaint(tab);
+}
+
+// rosterPosition reads live row identities and the focused button's location.
+function rosterPosition(tab, selector) {
+  return evaluate(tab, `(() => {
+    const rows = Array.from(document.querySelectorAll(${JSON.stringify(selector)}));
+    const node = window.__rosterFocus;
+    const { x, y } = node.getBoundingClientRect();
+    return { focused: document.activeElement === node, x, y, rows: rows.map(row => row.textContent.trim()) };
+  })()`);
+}
+
+// checkLiveRosterMembership keeps each recipient menu or terminal list open
+// in turn while a worker joins. Switching tabs would dismiss the menus.
+async function checkLiveRosterMembership(tab, origin, viewports, theme, captureDir) {
+  const option = ".ui-select-content [role=option]";
+  const cases = [
+    { mode: "notify", picker: "Notify agent", focus: "To: Everyone", selector: option, vp: viewports[0] },
+    { mode: "quick-message", picker: "Message recipient", focus: "Everyone", selector: option, vp: viewports[0] },
+    { mode: "terminals", focus: "Tester", selector: ".terminal-roster button", vp: viewports[0] },
+    { mode: "switcher", focus: "Tester", selector: ".terminal-switcher button", vp: viewports[1] },
+  ];
+  const failures = [];
+  let next;
+  let transition;
+  for (const spec of cases) {
+    await setViewportAndTheme(tab, spec.vp, theme);
+    const name = `identity-wake-spoof/roster-${spec.mode}`;
+    if (next !== undefined) {
+      await advanceStep(origin, `${name}-tester-present`);
+      await waitForRenderedVersion(tab, origin, `${name}-tester-present`);
+    }
+    if (spec.mode === "quick-message") {
+      await evaluate(tab, 'document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))');
+    } else {
+      await openProjectChannel(tab);
+      if (spec.picker === undefined) await selectDockTab(tab, "Terminals");
+      if (spec.mode === "switcher") {
+        await evaluate(tab, `Array.from(document.querySelectorAll(".terminal-roster button"))
+          .find(item => item.textContent.trim() === "Tester").click()`);
+      }
+    }
+    if (spec.picker !== undefined) await openWorkspacePicker(tab, spec.picker);
+    else {
+      await evaluate(tab, `Promise.allSettled(document.querySelector("#highbay-agents")
+        .getAnimations().map(effect => effect.finished))`);
+    }
+    const focused = await until(tab, `(() => {
+      const node = Array.from(document.querySelectorAll(${JSON.stringify(spec.selector)}))
+        .find(item => item.textContent.trim().startsWith(${JSON.stringify(spec.focus)}));
+      node?.focus();
+      window.__rosterFocus = node;
+      return node !== undefined && document.activeElement === node;
+    })()`);
+    if (focused.timed_out) throw new Error(`could not focus ${spec.focus} in ${spec.mode}`);
+    const before = await rosterPosition(tab, spec.selector);
+    const beforeSnapshot = spec.mode === "switcher" ? await collectMetrics(tab) : undefined;
+    const beforeCapture = beforeSnapshot && captureDir ? "identity-wake-spoof/switcher-before-builder-joins.png" : "";
+    if (beforeCapture) await capturePNG(tab, path.join(captureDir, beforeCapture));
+
+    await advanceStep(origin, `${name}-builder-joins`);
+    next = await waitForRenderedVersion(tab, origin, `${name}-builder-joins`);
+    const after = await rosterPosition(tab, spec.selector);
+    const afterCapture = captureDir ? `identity-wake-spoof/${spec.mode}-after-builder-joins.png` : "";
+    if (beforeSnapshot) {
+      // Measure the server update with the same dock and viewport on both
+      // sides. Reopening the dock deliberately moves the workspace.
+      transition = { beforeSnapshot, beforeCapture, afterCapture, liveMetrics: await collectMetrics(tab) };
+    }
+    const moved = spec.picker === undefined ? after.x !== before.x || after.y !== before.y
+      : Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1;
+    if (!after.focused || moved ||
+        after.rows.length !== before.rows.length + 1 || !after.rows.at(-1).includes("Builder") ||
+        JSON.stringify(after.rows.slice(0, -1)) !== JSON.stringify(before.rows)) {
+      failures.push(`${spec.mode}: ${JSON.stringify({ before, after })}`);
+    }
+    if (afterCapture) await capturePNG(tab, path.join(captureDir, afterCapture));
+    if (spec.picker !== undefined) {
+      await checkPickerEnd(tab);
+      await closeWorkspacePicker(tab);
+      await openWorkspacePicker(tab, spec.picker);
+    } else {
+      await selectDockTab(tab, "Project channel");
+      await selectDockTab(tab, "Terminals");
+    }
+    const reopened = await rosterPosition(tab, spec.selector);
+    const firstBuilder = reopened.rows.findIndex(row => row.includes("Builder"));
+    const tester = reopened.rows.findIndex(row => row.includes("Tester"));
+    if (firstBuilder < 0 || tester <= firstBuilder) {
+      failures.push(`${spec.mode} did not reopen in roster order: ${JSON.stringify(reopened.rows)}`);
+    }
+    if (spec.picker !== undefined) await closeWorkspacePicker(tab);
+    if (spec.mode === "quick-message") {
+      await evaluate(tab, "document.querySelector('button[aria-label=\"Close quick message\"]').click()");
+    } else {
+      await closeAgentsDock(tab);
+    }
+  }
+  if (failures.length > 0) throw new Error(`Roster arrival changed an open list:\n${failures.join("\n")}`);
+  await setViewportAndTheme(tab, viewports[0], theme);
+  return { nextState: next, ...transition };
+}
+
+// checkLiveVerificationPicker keeps the earlier result selected while another
+// person starts a check of the same build.
+async function checkLiveVerificationPicker(tab, origin, captureDir, scenarioName) {
+  const pickerRows = ".ui-select-content [role=option]";
+  const address = await evaluate(tab, "location.href");
+  await openWorkspacePicker(tab, "Verification run");
+  const selected = await until(tab, `(() => {
+    const choice = document.querySelector('${pickerRows}[aria-selected=true]');
+    choice?.focus({ preventScroll: true });
+    window.__rosterFocus = choice;
+    return choice !== null && document.activeElement === choice;
+  })()`);
+  if (selected.timed_out) throw new Error("could not focus the earlier run in the picker");
+  const before = await rosterPosition(tab, pickerRows);
+  const name = `${scenarioName}/another-verification-accepted`;
+  await advanceStep(origin, name);
+  const next = await waitForRenderedVersion(tab, origin, name);
+  const after = await rosterPosition(tab, pickerRows);
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "run-picker-with-live-arrival.png"));
+  await checkPickerEnd(tab);
+  await closeWorkspacePicker(tab);
+  await openWorkspacePicker(tab, "Verification run");
+  const reopened = await rosterPosition(tab, pickerRows);
+  await closeWorkspacePicker(tab);
+  const runLabels = (rows) => JSON.stringify(rows.map(row => row.replace(/ · Current build$/, "")));
+  if (!after.focused || Math.abs(after.x - before.x) > 1 || Math.abs(after.y - before.y) > 1 ||
+      after.rows.length !== before.rows.length + 1 ||
+      runLabels(after.rows.slice(0, -1)) !== runLabels(before.rows) ||
+      runLabels(reopened.rows.slice(1)) !== runLabels(before.rows) ||
+      await evaluate(tab, "location.href") !== address) {
+    throw new Error(`a new verification moved the focused run or changed the selected evidence: ${JSON.stringify({ before, after, reopened })}`);
+  }
+  return next;
+}
+
+// checkQuickMessageHandoff switches an already visible dock from Models to
+// Project channel, where the composer is immediately in the quick panel's place.
+async function checkQuickMessageHandoff(tab) {
+  await evaluate(tab, `document.querySelector("#highbay-agents [role=tab][aria-controls*=models]")
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const models = await until(tab, 'document.querySelector("#highbay-agents[data-tab=models]") !== null');
+  if (models.timed_out) throw new Error("the Models tab did not open");
+  await evaluate(tab, `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`);
+  const openChannel = 'Array.from(document.querySelectorAll(".quick-message-popover button"))' +
+    '.find(button => button.textContent.trim() === "Open channel")';
+  const ready = await until(tab, `Boolean(${openChannel})`);
+  if (ready.timed_out) throw new Error("quick message did not offer Open channel");
+  await openWithoutOverlay(tab, `${openChannel}.click()`, ".quick-message-popover",
+    "quick message stayed over the Project channel composer after Open channel");
+  const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel]") !== null');
+  if (channel.timed_out) throw new Error("quick message did not open Project channel");
+}
+
+// checkChannelMentionClosing keeps the composer focused while a reader
+// dismisses a suggestion or inserts the selected mention.
+async function checkChannelMentionClosing(tab) {
+  const composer = 'document.querySelector(".workspace-channel-compose textarea")';
+  const menu = ".channel-mention-menu";
+  const original = await evaluate(tab, `${composer}.value`);
+  const writeDraft = (words) => evaluate(tab, `(() => {
+    const field = ${composer};
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    field.focus();
+    setter.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  for (const [key, query, expected] of [
+    ["Escape", "@Arch", "@Arch"],
+    ["Enter", "@Architect", "@Architect "],
+  ]) {
+    await writeDraft(query);
+    const offers = await until(tab, 'document.querySelector(".channel-mention-menu [aria-selected=true]") !== null');
+    if (offers.timed_out) throw new Error("the Project channel mention picker did not appear");
+    await openWithoutOverlay(tab, `${composer}.dispatchEvent(new KeyboardEvent("keydown", {
+      key: ${JSON.stringify(key)}, bubbles: true, cancelable: true,
+    }))`, menu, `mention suggestions stayed over Project channel after ${key}`);
+    const continued = await evaluate(tab, `document.activeElement === ${composer} &&
+      ${composer}.value === ${JSON.stringify(expected)} && !${composer}.hasAttribute("aria-activedescendant")`);
+    if (!continued) throw new Error(`Project channel did not keep the draft and composer focus after ${key}`);
+  }
+  await writeDraft(original);
 }
 
 // exerciseIdentityReply responds to an Architect @You question via either the
@@ -1549,18 +1940,13 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     if (toastReady.timed_out) {
       throw new Error("identity-wake-spoof: ArrivalToast did not appear for question reply");
     }
-    const clicked = await evaluate(
-      tab,
-      `(() => {
-        const btn = document.querySelector("#highbay-arrival-toast button[data-variant='primary']");
-        if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
-        btn.click();
-        return true;
-      })()`
-    );
-    if (!clicked) {
+    const reply = 'document.querySelector("#highbay-arrival-toast button[data-variant=primary]")';
+    const canReply = await evaluate(tab, `/^reply$/i.test((${reply}?.textContent ?? "").trim())`);
+    if (!canReply) {
       throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
     }
+    await openWithoutOverlay(tab, `${reply}.click()`, "#highbay-arrival-toast",
+      "identity-wake-spoof: the arrival notice stayed over Project channel after Reply");
     opened = "arrival_toast";
   } else {
     const toggleClicked = await evaluate(
@@ -1844,7 +2230,7 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
 // inspects all three Validate tabs (Overview, Try it live, Evidence & runs)
 // across viewports/themes, and clicks "Approve and merge" so the real server
 // lands the verified candidate onto main and returns home to Project Home.
-async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes) {
+async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, viewports, themes) {
   const opened = await evaluate(
     tab,
     `(() => {
@@ -1990,7 +2376,17 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     throw new Error(`verify-repair-recovery: Inspect earlier run rewrote Validate header/tabs: ${JSON.stringify(earlierHeaderState)}`);
   }
 
-  await returnToOverview();
+  const nextState = await checkLiveVerificationPicker(tab, origin, captureDir, scenarioName);
+  // Approval now belongs to the new run. Open it through the evidence banner
+  // after its result arrives, while keeping the old evidence available.
+  const currentResult = 'document.querySelector(".verdict-current-banner a")';
+  const newResult = await until(tab, `${currentResult} !== null &&
+    new URL(${currentResult}.href).searchParams.get("verdict") !== new URLSearchParams(location.search).get("verdict")`, 120000);
+  if (newResult.timed_out) throw new Error("the new check did not appear as the current result");
+  await evaluate(tab, `${currentResult}.click()`);
+  const approvalReady = await until(tab, `Array.from(document.querySelectorAll("button"))
+    .some(button => !button.disabled && button.textContent.trim() === "Approve and merge")`, 8000);
+  if (approvalReady.timed_out) throw new Error("the new result did not offer Approve and merge");
 
   const merged = await evaluate(
     tab,
@@ -2022,7 +2418,7 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     throw new Error("verify-repair-recovery: Approve and merge did not return directly to Project Home with merge confirmation");
   }
   await waitForPaint(tab);
-  return {
+  const action = {
     opened_via: opened,
     merge_button: merged,
     merged_clicked: true,
@@ -2031,6 +2427,7 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     captures,
     tab_views: tabViews,
   };
+  return { action, nextState };
 }
 
 // visitProjectHomeAfterMerge verifies Project Home after auto-returning from merge
@@ -2195,6 +2592,27 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
           await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery", `dock-terminal-${vp.name}-dark.png`));
           await setViewportAndTheme(tab, vp, theme);
         }
+      }
+      const switched = await evaluate(tab, `(async () => {
+        const dock = document.querySelector("#highbay-agents");
+        const panel = dock.querySelector(".workspace-terminal").closest("[role='tabpanel']");
+        const channel = Array.from(dock.querySelectorAll("[role='tab']"))
+          .find(entry => entry.textContent.trim() === "Project channel");
+        return new Promise(resolve => {
+          const observer = new MutationObserver(() => {
+            if (!panel.hidden) return;
+            observer.disconnect();
+            clearTimeout(timeout);
+            requestAnimationFrame(() => resolve({ connected: panel.isConnected, display: getComputedStyle(panel).display }));
+          });
+          const timeout = setTimeout(() => { observer.disconnect(); resolve(null); }, 2000);
+          observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+          channel.focus();
+          channel.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        });
+      })()`);
+      if (!switched?.connected || switched.display !== "none") {
+        throw new Error(`${vp.name}: switching to Project channel must hide the mounted terminal before the first frame (${JSON.stringify(switched)})`);
       }
     }
     await closeAgentsDock(tab);
@@ -2439,6 +2857,93 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
       captures: models.captures,
     },
   ];
+}
+
+// verifyCustomModelLayout edits a saved choice while its Architect is running
+// and checks the field, every role name, and the restart action on phones.
+async function verifyCustomModelLayout(tab, viewports, themes, captureDir) {
+  const selectedViewports = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 1440 && height === 900 || width === 390 && (height === 844 || height === 667));
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await openProjectChannel(tab);
+  await evaluate(tab, `(() => {
+    const models = Array.from(document.querySelectorAll("#highbay-agents [role=tab]"))
+      .find(button => button.textContent.trim() === "Models");
+    models.focus();
+    models.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  })()`);
+  const panel = '#highbay-agents[data-tab=models] .ui-dock-content:not([hidden])';
+  const row = panel + ' .model-control-row[aria-label="Architect"]';
+  const picker = row + " .model-picker button";
+  const edit = row + " .model-edit-id:not(:disabled)";
+  const input = row + " .model-id-field input";
+  const ready = await until(tab, `Boolean(document.querySelector(${JSON.stringify(picker)}))`);
+  if (ready.timed_out) throw new Error("Models did not display the Architect's model picker");
+  await evaluate(tab, `document.querySelector(${JSON.stringify(picker)}).click()`);
+  const custom = `Array.from(document.querySelectorAll(".model-choice-menu[data-state=open] [role=option]"))
+    .find(option => option.textContent.trim().startsWith("Custom model ID"))`;
+  const offered = await until(tab, `Boolean(${custom})`);
+  if (offered.timed_out) throw new Error("Models did not offer Custom model ID");
+  await evaluate(tab, `(${custom}).click()`);
+  const focused = await until(tab, `document.activeElement?.matches(${JSON.stringify(input)})`);
+  if (focused.timed_out) throw new Error("Models did not focus the custom ID field");
+  await tab.dt.send("Input.insertText", { text: "fixture-custom-model" }, tab.sessionId);
+  await evaluate(tab, `document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const saved = await until(tab, `(() => {
+    const architect = document.querySelector(${JSON.stringify(row)});
+    return document.querySelector(${JSON.stringify(edit)}) !== null &&
+      Array.from(architect.querySelectorAll(".model-pending button"))
+        .some(button => button.textContent.trim() === "Restart Architect" && !button.disabled);
+  })()`);
+  if (saved.timed_out) throw new Error("The custom model choice did not offer Restart Architect");
+
+  const failures = [];
+  for (const viewport of selectedViewports) {
+    await setViewportAndTheme(tab, viewport, themes[0]);
+    const canEdit = await until(tab, `Boolean(document.querySelector(${JSON.stringify(edit)}))`);
+    if (canEdit.timed_out) throw new Error(`Models did not make Edit ID available at ${viewport.name}`);
+    await evaluate(tab, `(() => {
+      document.querySelector(${JSON.stringify(panel)}).scrollLeft = 0;
+      document.querySelector(${JSON.stringify(edit)}).click();
+    })()`);
+    const editing = await until(tab, `Boolean(document.querySelector(${JSON.stringify(input)}))`);
+    if (editing.timed_out) throw new Error(`Models did not reopen the Model ID field at ${viewport.name}`);
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      const metrics = await evaluate(tab, `(() => {
+        const models = document.querySelector(${JSON.stringify(panel)});
+        const bounds = models.getBoundingClientRect();
+        const select = document.querySelector(${JSON.stringify(picker)}).getBoundingClientRect();
+        const field = document.querySelector(${JSON.stringify(input)}).getBoundingClientRect();
+        const clipped = Array.from(models.querySelectorAll(".model-identity h3, .model-control-row button, .model-control-row input"))
+          .filter(control => {
+            const box = control.getBoundingClientRect();
+            return box.width > 0 && (box.left < bounds.left - 1 || box.right > bounds.left + models.clientWidth + 1);
+          }).map(control => control.getAttribute("aria-label") || control.placeholder || control.textContent.trim());
+        return {
+          scrollWidth: models.scrollWidth, clientWidth: models.clientWidth, scrollLeft: models.scrollLeft,
+          pickerBottom: select.bottom, fieldTop: field.top,
+          pickerLeft: select.left, fieldLeft: field.left, pickerRight: select.right, fieldRight: field.right, clipped,
+        };
+      })()`);
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery",
+          `custom-model-${viewport.name}-${theme}.png`));
+      }
+      if (metrics.scrollWidth > metrics.clientWidth || metrics.scrollLeft !== 0 || metrics.clipped.length > 0 ||
+          (viewport.mobile && (metrics.fieldTop < metrics.pickerBottom - 1 ||
+            Math.abs(metrics.fieldLeft - metrics.pickerLeft) > 1 ||
+            Math.abs(metrics.fieldRight - metrics.pickerRight) > 1))) {
+        failures.push({ viewport: viewport.name, theme, ...metrics });
+      }
+    }
+    await evaluate(tab, `document.querySelector(${JSON.stringify(input)})
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    const closed = await until(tab, `document.querySelector(${JSON.stringify(input)}) === null`);
+    if (closed.timed_out) throw new Error(`Models did not close the Model ID editor at ${viewport.name}`);
+  }
+  if (failures.length > 0) throw new Error("The custom Model ID editor must keep the Models controls in view: " + JSON.stringify(failures));
+  await closeAgentsDock(tab);
 }
 
 // requireArchitectModelStatus waits for Models to reflect the server decision
@@ -2888,14 +3393,23 @@ async function elementAnchors(tab, selector, viewports, themes) {
             return [selector, bounds === undefined ? null : { top: bounds.top, height: bounds.height }];
           })
         );
-        return rect ? { left: rect.left, top: rect.top + document.scrollingElement.scrollTop,
-          overflow: document.documentElement.scrollWidth - window.innerWidth,
-          buildLayout } : null;
+        const root = document.documentElement;
+        return {
+          rect: rect?.toJSON() ?? null, clientWidth: root.clientWidth, scrollWidth: root.scrollWidth,
+          heading: document.querySelector("main h1")?.textContent ?? "",
+          scrollTop: document.scrollingElement.scrollTop,
+          buildLayout,
+        };
       })()`);
-      if (point === null || point.overflow !== 0) {
-        throw new Error(`Missing or overflowing ${selector} at ${viewport.name}/${theme}`);
+      if (point.rect === null) {
+        throw new Error(`${selector} is missing at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
       }
-      anchors.push({ viewport: viewport.name, theme, ...point });
+      const overflow = Math.max(0, point.scrollWidth - point.clientWidth);
+      if (overflow > 0) {
+        throw new Error(`The page overflows by ${overflow}px while measuring ${selector} at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
+      }
+      anchors.push({ viewport: viewport.name, theme, left: point.rect.left, top: point.rect.top + point.scrollTop,
+        overflow, buildLayout: point.buildLayout });
     }
   }
   return anchors;
@@ -3016,11 +3530,1056 @@ async function holdProposalOverviews(tab, changeID) {
   })()`);
 }
 
+// observeWorkspaceMotion measures real Web Animations before their first frame.
+async function observeWorkspaceMotion(tab) {
+  await evaluate(tab, `(() => {
+    const animate = Element.prototype.animate;
+    const effects = {};
+    const sampleReveal = (arrival, slides, duration, kept) => {
+      const group = arrival.closest(".build-waiting");
+      const reveal = arrival.getAnimations().find(effect => effect.id === "reveal-after-move") ??
+        group?.getAnimations().find(effect => effect.id === "reveal-after-move");
+      const revealTiming = reveal?.effect.getTiming();
+      const fade = revealTiming?.duration ?? 0;
+      const slideTimes = slides.map(slide => slide.currentTime);
+      const revealTime = reveal?.currentTime;
+      slides.forEach(slide => slide.pause());
+      reveal?.pause();
+      const overlaps = (a, b) => a.top < b.bottom && a.bottom > b.top;
+      const sample = (time) => {
+        slides.forEach(slide => { slide.currentTime = time; });
+        if (reveal !== undefined) reveal.currentTime = time;
+        const style = getComputedStyle(arrival);
+        const opacity = Number(style.opacity) * (group === null ? 1 : Number(getComputedStyle(group).opacity));
+        const entering = arrival.getBoundingClientRect();
+        const membership = slides.find(slide => slide.effect.target.matches(".build-agreement-card"));
+        const heading = kept?.closest(".build-waiting").querySelector("h2");
+        return {
+          opacity,
+          visibility: style.visibility,
+          coversVisibleArrival: opacity > 0 && style.visibility === "visible" &&
+            slides.some(slide => overlaps(slide.effect.target.getBoundingClientRect(), entering)),
+            keptVisible: kept === undefined ||
+              (getComputedStyle(kept).visibility === "visible" && getComputedStyle(kept).opacity === "1" &&
+              getComputedStyle(heading).visibility === "visible" && getComputedStyle(heading).opacity === "1" &&
+              getComputedStyle(kept.closest(".build-waiting")).opacity === "1" &&
+              !overlaps(membership.effect.target.getBoundingClientRect(), kept.getBoundingClientRect())),
+        };
+      };
+      try {
+        const samples = [0, duration / 2, duration - 1, duration + fade / 2, duration + fade].map(sample);
+        return {
+          delay: revealTiming?.delay,
+          fade,
+          initial: samples[0],
+          midpoint: samples[1],
+          entering: samples[3],
+          settled: samples[4],
+          overlap: samples.some(point => point.coversVisibleArrival),
+        };
+      } finally {
+        slides.forEach((slide, index) => {
+          slide.currentTime = slideTimes[index];
+          slide.play();
+        });
+        if (reveal !== undefined) {
+          reveal.currentTime = revealTime;
+          reveal.play();
+        }
+      }
+    };
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      const id = options?.id;
+      const name = id === "live-item-position"
+        ? this.matches("[data-activity-role]") ? "activity-row-position"
+          : this.matches(".build-agreement-card") ? "build-membership-position" : ""
+        : id ?? (this.matches("main[data-view=build]") ? "stage" : "");
+      if (name === "reveal-after-move") {
+        effects[name] = { duration: animation.effect.getTiming().duration };
+        return animation;
+      }
+      if (!["stage", "activity-row-position", "build-membership-position"].includes(name)) return animation;
+      const duration = animation.effect.getTiming().duration;
+      const value = () => {
+        const style = getComputedStyle(this);
+        if (name === "stage") return Number(style.opacity);
+        return style.transform === "none" ? 0 : new DOMMatrixReadOnly(style.transform).m42;
+      };
+      animation.pause();
+      animation.currentTime = 0;
+      const from = value();
+      animation.currentTime = duration / 2;
+      const middle = value();
+      animation.currentTime = duration;
+      const to = value();
+      animation.currentTime = 0;
+      animation.play();
+      effects[name] = { duration, from, middle, to };
+      if (name === "build-membership-position") {
+        queueMicrotask(() => {
+          const group = this.parentElement.querySelector(".build-waiting");
+          if (group === null) return;
+          if (window.__buildProposalReveal === undefined) {
+            const card = group.querySelector(".build-proposal-card");
+            const heading = group.querySelector("h2");
+            if (card !== null && heading !== null) {
+              window.__buildProposalReveal = {
+                card: sampleReveal(card, [animation], duration),
+                heading: sampleReveal(heading, [animation], duration),
+              };
+            }
+          }
+          const kept = window.__keptProposalBeforeArrival;
+          if (kept === undefined || !group.contains(kept) || window.__additionalProposalReveal !== undefined) return;
+          const arrival = Array.from(group.querySelectorAll(".build-proposal-card"))
+            .find(card => card.querySelector("p")?.textContent === "Show which titles are available at the current branch");
+          if (arrival !== undefined) {
+            const keptSlide = kept.getAnimations().find(effect => effect.id === "live-item-position");
+            const slides = keptSlide === undefined ? [animation] : [animation, keptSlide];
+            window.__additionalProposalReveal = sampleReveal(arrival, slides, duration, kept);
+          }
+        });
+      }
+      return animation;
+    };
+    window.__workspaceMotion = effects;
+  })()`);
+}
+
+// assertRevealAfterSlide checks the real opacity, focus visibility, and
+// overlap during a held arrival, while entering, and after it settles.
+function assertRevealAfterSlide(reveal, duration, surface) {
+  if (reveal?.midpoint.opacity !== 0 || reveal.midpoint.visibility !== "hidden" || reveal.overlap ||
+    !reveal.initial.keptVisible || !reveal.midpoint.keptVisible ||
+    reveal.delay !== duration || reveal.fade !== 150 ||
+    !(reveal.entering.opacity > 0 && reveal.entering.opacity < 1) || reveal.settled.opacity !== 1) {
+    throw new Error(`build-turn-pause: ${surface} must appear after its previous occupant moves: ${JSON.stringify(reveal)}`);
+  }
+}
+
+// selectBuildStage opens a different row while keeping the live build in view.
+async function selectBuildStage(tab) {
+  const changed = await evaluate(tab, `(() => {
+    const row = document.querySelector('.build-list [role=tab][aria-selected=false]');
+    row?.click();
+    return row?.id;
+  })()`);
+  if (changed === undefined) throw new Error("build-turn-pause: a different stage was unavailable");
+  const selected = await until(tab, `document.getElementById(${JSON.stringify(changed)})?.getAttribute("aria-selected") === "true"`);
+  if (selected.timed_out) throw new Error("build-turn-pause: the stage tab did not open");
+}
+
+// openActivityReader watches background Build work from the Work page.
+async function openActivityReader(tab, dt, origin, viewport, theme, motion) {
+  const reader = await openTab(dt);
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    await setViewportAndTheme(reader, viewport, theme, motion);
+    await navigate(reader, origin + "/views");
+    await waitForRenderedVersion(reader, origin, "background work on the Work page");
+    await observeWorkspaceMotion(reader);
+    await setQuestionActivity(reader, true);
+    await waitForPaint(reader);
+    return reader;
+  } catch (error) {
+    await closeTab(reader);
+    throw error;
+  } finally {
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// testerActivityOffset measures the surviving Activity row before and after a Builder finishes.
+const testerActivityOffset = `Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]"))
+  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.offsetTop`;
+
+// focusedActivityPosition measures the exact action the reader was on.
+const focusedActivityPosition = `(() => {
+  const list = document.querySelector(".activity-panel-details:not([hidden])");
+  const rows = Array.from(list.querySelectorAll("[data-activity-role]"));
+  const action = window.__focusedActivityAction;
+  const { x, y, bottom } = action.getBoundingClientRect();
+  const bounds = list.getBoundingClientRect();
+  return {
+    focused: document.activeElement === action,
+    index: rows.indexOf(action.closest("[data-activity-role]")),
+    subject: Array.from(list.children).indexOf(action.closest("[data-activity-subject]")),
+    visible: y >= bounds.top && bottom <= bounds.bottom,
+    scroll: list.scrollTop,
+    x,
+    y,
+  };
+})()`;
+
+// focusActivityAction puts a reader at the named action in the open panel.
+async function focusActivityAction(tab, title, label, reveal = false) {
+  const settled = await until(tab, `(() => {
+    const list = document.querySelector(".activity-panel-details:not([hidden])");
+    return list !== null && [list, list.closest(".workspace-activity-panel")]
+      .every(element => element.getAnimations().length === 0);
+  })()`);
+  if (settled.timed_out) throw new Error(`Activity did not settle before focusing the ${title}`);
+  const focused = await evaluate(tab, `(() => {
+    const rows = document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]");
+    const row = Array.from(rows).find(item => item.querySelector("strong").innerText === ${JSON.stringify(title)});
+    const action = Array.from(row?.querySelectorAll("button") ?? [])
+      .find(item => item.textContent.trim() === ${JSON.stringify(label)});
+    if (${reveal}) action?.scrollIntoView({ block: "nearest" });
+    action?.focus({ preventScroll: true });
+    window.__focusedActivityAction = action;
+    return action !== undefined && document.activeElement === action;
+  })()`);
+  if (!focused) throw new Error(`could not focus ${label} for ${title}`);
+  if (reveal) await waitForPaint(tab);
+  return evaluate(tab, focusedActivityPosition);
+}
+
+// checkLiveBuildUpdate keeps a reader in each viewport while the same proposal arrives.
+async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, captureDir) {
+  const phone = viewports.find(viewport => viewport.mobile) ?? viewports[0];
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const snapshot = reader => evaluate(reader, `(() => {
+    const main = document.querySelector("main");
+    const detail = document.querySelector(".build-detail").getBoundingClientRect();
+    return { page: scrollY, stage: main.scrollTop, focus: document.activeElement?.id,
+      detail: [detail.x, detail.y, detail.width, detail.height] };
+  })()`);
+  try {
+    const readers = [tab, reducedTab];
+    const before = [];
+    for (const reader of readers) {
+      await activate(reader);
+      await selectBuildStage(reader);
+      await evaluate(reader, `(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 120);
+        document.querySelector(".build-list [aria-selected=true]").focus({preventScroll: true});
+      })()`);
+      await waitForPaint(reader);
+      before.push(await snapshot(reader));
+    }
+    const milestone = "build-turn-pause/first-update-ready";
+    await activate(tab);
+    await advanceStep(origin, milestone);
+    let state;
+    for (let i = 0; i < readers.length; i++) {
+      await activate(readers[i]);
+      state = await waitForRenderedVersion(readers[i], origin, milestone);
+      const after = await snapshot(readers[i]);
+      if (JSON.stringify(after) !== JSON.stringify(before[i])) {
+        throw new Error(`proposal arrival moved Build focus, scroll, or detail at ${[viewports[0], phone][i].name}: ${JSON.stringify({before: before[i], after})}`);
+      }
+    }
+    const effects = await evaluate(tab, "window.__workspaceMotion");
+    const expected = { stage: 150, "build-membership-position": 200 };
+    const incorrect = Object.entries(expected).filter(([name, duration]) => {
+      const effect = effects[name];
+      return effect?.duration !== duration || !(effect.middle > Math.min(effect.from, effect.to) &&
+        effect.middle < Math.max(effect.from, effect.to));
+    });
+    if (incorrect.length > 0) {
+      throw new Error(`build-turn-pause: expected animation durations and intermediate positions ${JSON.stringify(expected)}, got ${JSON.stringify(effects)}`);
+    }
+    const reveal = await evaluate(tab, "window.__buildProposalReveal");
+    assertRevealAfterSlide(reveal?.card, expected["build-membership-position"], "the first proposal card");
+    assertRevealAfterSlide(reveal?.heading, expected["build-membership-position"], "the first proposal heading");
+    const reduced = await evaluate(reducedTab, `(() => {
+      const style = getComputedStyle(document.querySelector("main"));
+      const items = document.querySelectorAll(".build-waiting h2, .build-waiting .build-proposal-card");
+      return {
+        effects: window.__workspaceMotion,
+        tokens: ["--dur-short", "--dur-medium"].map(token => style.getPropertyValue(token)),
+        visible: items.length === 2 && Array.from(items).every(item => {
+          const appearance = getComputedStyle(item);
+          return appearance.opacity === "1" && appearance.visibility === "visible";
+        }),
+      };
+    })()`);
+    if (Object.keys(reduced.effects).length !== 0 || reduced.tokens.some((token) => !/^0(?:ms|s)$/.test(token.trim())) ||
+        !reduced.visible) {
+      throw new Error(`build-turn-pause: reduced motion must show the proposal immediately without effects: ${JSON.stringify(reduced)}`);
+    }
+    if (captureDir !== "") {
+      fs.writeFileSync(path.join(captureDir, "build-turn-pause", "motion-timings.json"),
+        JSON.stringify({ effects, reveal, reduced }, null, 2));
+    }
+    return state;
+  } finally {
+    await closeTab(reducedTab);
+    await activate(tab);
+  }
+}
+
+// exerciseBuildUpdate opens an exact replacement and verifies the outcome
+// card without changing the build's accepted design.
+async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, origin) {
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const activityWasExpanded = await evaluate(tab, `(() => {
+    const toggle = document.querySelector(".activity-panel-header > button[aria-expanded=true]");
+    toggle?.click();
+    return toggle !== null;
+  })()`);
+  const membership = 'section[aria-label="In this build"]';
+  const accepted = await evaluate(tab, `document.querySelector(${JSON.stringify(membership)})?.innerText`);
+  const click = async (selector, label) => {
+    const clicked = await until(tab, `(() => {
+      const action = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+        .find(element => element.innerText.trim() === ${JSON.stringify(label)} && !element.disabled);
+      action?.click();
+      return action !== undefined;
+    })()`);
+    if (clicked.timed_out) throw new Error(`build update: could not activate ${label}`);
+  };
+  const checkArrival = async (kind, heading) => {
+    const arrived = await until(tab, `(() => {
+      const card = document.activeElement;
+      return card?.dataset.proposalArrival?.startsWith(${JSON.stringify(kind + ":")}) &&
+        card.querySelector("h3")?.innerText === ${JSON.stringify(heading)} &&
+        document.querySelector(${JSON.stringify(membership)})?.innerText === ${JSON.stringify(accepted)};
+    })()`);
+    if (arrived.timed_out) throw new Error(`build update: ${heading} did not focus its card alongside the accepted build`);
+    const visible = await until(tab, `(() => {
+      const card = document.activeElement;
+      const bounds = card.getBoundingClientRect();
+      const shelf = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect().top ?? innerHeight;
+      return bounds.top >= 0 && bounds.bottom <= shelf + 1 &&
+        card.getAnimations().every(animation => animation.playState !== "running");
+    })()`);
+    if (visible.timed_out) {
+      const geometry = await evaluate(tab, `(() => {
+        const card = document.activeElement.getBoundingClientRect();
+        const shelf = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
+        return { card: [card.top, card.bottom], shelf: shelf?.top, height: innerHeight, scroll: scrollY };
+      })()`);
+      if (captureDir !== "") {
+        await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-covered.png`));
+      }
+      throw new Error(`build update: the focused ${heading} card is covered by the phone shelf: ${JSON.stringify(geometry)}`);
+    }
+    if (captureDir !== "") {
+      await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-arrival.png`));
+      await measureAndCaptureViewports(tab, captureDir, "build-turn-pause", `proposal-${kind}`, viewports, themes);
+    }
+  };
+  await click(".build-proposal-card a", "Read the update");
+  if (!agree) {
+    const ready = await until(tab, 'Boolean(document.querySelector(".walk-ready-main") && document.querySelector(".proposal-agreement"))');
+    if (ready.timed_out) throw new Error("build update: the proposal preview or its agreement actions did not open");
+    const compact = viewports.filter(({ name }) => name === "laptop" || name === "phone");
+    const preview = await elementAnchors(tab, ".walk-ready-main", compact, themes);
+    const actions = await elementAnchors(tab, ".proposal-agreement", compact, themes);
+    actions.forEach((row, index) => {
+      if (Math.abs(row.left - preview[index].left) > 1) {
+        throw new Error(`build update: agreement actions start at ${row.left} and preview content at ${preview[index].left} on ${row.viewport}/${row.theme}`);
+      }
+    });
+    await setViewportAndTheme(tab, phone, themes[0]);
+  }
+  let observed;
+  if (agree) {
+    await click("main button", "Agree for after this build");
+    await checkArrival("agreed", "Agreed for the next build");
+  } else {
+    await click("main button", "Not now");
+    await checkArrival("deferred", "Kept for later");
+    await evaluate(tab, 'window.__keptProposalBeforeArrival = document.activeElement, true');
+    const milestone = "another-proposal-ready";
+    await advanceStep(origin, milestone);
+    observed = await waitForRenderedVersion(tab, origin, milestone);
+    const arrival = await evaluate(tab, "window.__additionalProposalReveal");
+    assertRevealAfterSlide(arrival, 200, "another proposal beside the kept one");
+    if (captureDir !== "") {
+      fs.writeFileSync(path.join(captureDir, "build-turn-pause", "additional-proposal-motion.json"),
+        JSON.stringify(arrival, null, 2));
+    }
+    await evaluate(tab, "delete window.__keptProposalBeforeArrival");
+    await click('[data-proposal-arrival^="deferred:"] a', "Read the update");
+    await click("main button", "Discard update");
+    await click("dialog[open] button", "Discard update");
+    await checkArrival("discarded", "Discarded");
+  }
+  if (activityWasExpanded) {
+    await setViewportAndTheme(tab, phone, themes[0]);
+    await evaluate(tab, 'document.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click()');
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  return observed;
+}
+
+// setQuestionActivity sets the same Activity preference a reader would choose.
+async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
+  const ready = await until(tab, `(() => {
+    const button = document.querySelector(".activity-panel-header > button[aria-expanded]");
+    if (!button) return ${inlineAllowed} && document.querySelector(".architect-work, main[data-view=build]") !== null;
+    if (button.getAttribute("aria-expanded") === "${expanded}") return true;
+    button.click();
+    return false;
+  })()`);
+  if (ready.timed_out) throw new Error("answer-receipt: the Activity disclosure did not change");
+}
+
+// checkActivityOverflow keeps Activity open in two real readers while the
+// Tester joins below the visible Builder, then exercises the scroll cue.
+async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports, themes, captureDir) {
+  const phone = viewports.find(viewport => viewport.mobile);
+  if (phone === undefined) throw new Error("Activity overflow requires a phone viewport");
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const measure = `(() => {
+    const panel = document.querySelector(".workspace-activity-panel");
+    const list = panel.querySelector(".activity-panel-details");
+    const bounds = list.getBoundingClientRect();
+    const builder = list.querySelector(".activity-panel-role-title").getBoundingClientRect();
+    const title = Array.from(list.querySelectorAll(".activity-panel-role-title strong"))
+      .find(node => node.textContent === "Tester");
+    const tester = title?.getBoundingClientRect();
+    const cue = Array.from(panel.querySelectorAll("button"))
+      .find(button => button.textContent.trim() === "Tester below");
+    const cueBounds = cue?.getBoundingClientRect();
+    const unreachable = Array.from(list.querySelectorAll(".activity-panel-actions button")).flatMap(button => {
+      const rect = button.getBoundingClientRect();
+      const x = (rect.left + rect.right) / 2;
+      const y = (rect.top + rect.bottom) / 2;
+      return y >= bounds.top && y < bounds.bottom && document.elementFromPoint(x, y)?.closest("button") !== button
+        ? [button.textContent.trim()] : [];
+    });
+    return {
+      top: panel.getBoundingClientRect().top,
+      panelHeight: panel.offsetHeight,
+      height: list.clientHeight,
+      footerHeight: panel.querySelector(".activity-panel-overflow")?.offsetHeight ?? 0,
+      builderTop: builder.top,
+      builderOffset: builder.top - bounds.top + list.scrollTop,
+      contentHeight: list.scrollHeight,
+      scroll: list.scrollTop,
+      testerBelow: tester !== undefined && tester.top >= bounds.bottom - 1,
+      testerVisible: tester !== undefined && tester.top >= bounds.top && tester.bottom <= bounds.bottom,
+      testerFocused: title?.closest("[data-activity-role]") === document.activeElement,
+      cue: cueBounds !== undefined && cueBounds.height > 0 && cueBounds.bottom <= innerHeight &&
+        getComputedStyle(cue).visibility === "visible",
+      unreachable,
+    };
+  })()`;
+  // Keep each reader's disclosure preference independent while toggling it.
+  const { browserContextId } = await dt.send("Target.createBrowserContext");
+  const reader = await openTab(dt, browserContextId);
+  const capture = async (target, name) => {
+    if (captureDir === "") return;
+    await capturePNG(target, path.join(captureDir, scenario, name + ".png"));
+  };
+  try {
+    const { url } = await uxRequest(origin, "POST", "/__ux/link");
+    await setViewportAndTheme(reader, phone, themes[0]);
+    await navigate(reader, url);
+    await openScenarioStart(reader, origin, scenario, state);
+    const readers = [[tab, viewports[0]], [reader, phone]];
+    const before = [];
+    for (const [target] of readers) {
+      await activate(target);
+      await setQuestionActivity(target, true);
+      const ready = await until(target, `document.querySelectorAll(".activity-panel-checklist").length === 1`);
+      if (ready.timed_out) throw new Error("Activity overflow requires one visible Builder checklist");
+      const settled = await until(target, `document.querySelector(".activity-panel-details").getAnimations()
+        .every(animation => animation.playState !== "running")`);
+      if (settled.timed_out) throw new Error("Activity overflow did not finish opening the panel");
+      before.push(await evaluate(target, measure));
+    }
+    await advanceStep(origin, scenario + "/tester-joins");
+    for (const [index, [target, viewport]] of readers.entries()) {
+      await activate(target);
+      await waitForRenderedVersion(target, origin, scenario + "/tester-joins");
+      const size = viewport.name;
+      for (const theme of themes) {
+        await setViewportAndTheme(target, viewport, theme);
+        const after = await evaluate(target, measure);
+        await capture(target, `${size}-tester-arrived-${theme}`);
+        const opened = before[index];
+        if (!after.testerBelow || !after.cue || after.footerHeight === 0 ||
+            Math.abs(opened.top - after.top) > 1 || opened.panelHeight !== after.panelHeight ||
+            Math.abs(opened.height - after.height - after.footerHeight) > 1 ||
+            Math.abs(opened.builderTop - after.builderTop) > 1 || opened.scroll !== after.scroll ||
+            after.unreachable.length !== 0) {
+          throw new Error(`Activity overflow (${size}, ${theme}) must announce the hidden Tester without moving the panel:
+            before ${JSON.stringify(before[index])}; after ${JSON.stringify(after)}`);
+        }
+      }
+      await setViewportAndTheme(target, viewport, themes[0]);
+      // A moving row becomes the title's offset parent. Scrolling during that
+      // move must still count a Tester whose title lies below the viewport.
+      await evaluate(target, `(() => {
+        const list = document.querySelector(".activity-panel-details");
+        const title = Array.from(list.querySelectorAll(".activity-panel-role-title strong"))
+          .find(node => node.textContent === "Tester");
+        const move = title.closest("[data-activity-role]").animate([
+          { transform: "translateY(4px)" }, { transform: "none" },
+        ], { duration: 200 });
+        move.pause();
+        move.currentTime = 0;
+        window.__overflowMove = move;
+        list.scrollTop = 1;
+      })()`);
+      await waitForPaint(target);
+      const moving = await evaluate(target, measure);
+      if (!moving.testerBelow || !moving.cue) {
+        throw new Error(`Activity overflow (${size}) lost the cue while scrolling during a row move: ${JSON.stringify(moving)}`);
+      }
+      await evaluate(target, `(() => {
+        window.__overflowMove.cancel();
+        delete window.__overflowMove;
+      })()`);
+      const message = `Array.from(document.querySelectorAll(".activity-panel-role .activity-panel-actions button"))
+        .find(button => button.textContent.trim() === "Message")`;
+      await evaluate(target, `(() => {
+        const button = ${message};
+        const list = button.closest(".activity-panel-details");
+        list.scrollTop += button.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 2;
+      })()`);
+      const reachable = await until(target, `(() => {
+        const button = ${message};
+        const rect = button.getBoundingClientRect();
+        return document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)
+          ?.closest("button") === button;
+      })()`);
+      if (reachable.timed_out) throw new Error(`Activity overflow (${size}) blocked the Builder's Message action`);
+      await evaluate(target, 'document.querySelector(".activity-panel-details").scrollTop = 0');
+      const returnedCue = await until(target, `(${measure}).cue`);
+      if (returnedCue.timed_out) throw new Error(`Activity overflow (${size}) did not restore the cue on scrolling back`);
+      await evaluate(target, `Array.from(document.querySelectorAll(".workspace-activity-panel button"))
+        .find(button => button.textContent.trim() === "Tester below").click()`);
+      const revealed = await until(target, `(() => {
+        const state = ${measure};
+        return state.testerVisible && state.testerFocused && !state.cue &&
+          state.panelHeight === ${before[index].panelHeight} && state.height === ${before[index].height} &&
+          Math.abs(state.builderOffset - ${before[index].builderOffset}) <= 1 && state.unreachable.length === 0;
+      })()`);
+      if (revealed.timed_out) throw new Error(`Activity overflow (${size}) did not scroll to and focus the Tester`);
+      await capture(target, size + "-tester-revealed");
+      await setQuestionActivity(target, false);
+      await setQuestionActivity(target, true);
+      const reopened = await until(target,
+        `(() => { const state = ${measure}; return state.height > ${before[index].height} && state.testerVisible && !state.cue; })()`);
+      if (reopened.timed_out) throw new Error(`Activity overflow (${size}) did not remeasure on reopening`);
+      await capture(target, size + "-reopened");
+    }
+    // A later Tester report must not move the checklist the reader focused.
+    await activate(tab);
+    await evaluate(tab, `(() => {
+      const list = document.querySelector(".activity-panel-details");
+      list.scrollTop = 0;
+      list.querySelector("[data-activity-role]").focus({preventScroll: true});
+    })()`);
+    const readingPosition = `(() => {
+      const panel = document.querySelector(".workspace-activity-panel");
+      const list = panel.querySelector(".activity-panel-details");
+      const rows = Array.from(list.querySelectorAll("[data-activity-role]"));
+      const title = row => row.querySelector(".activity-panel-role-title strong").textContent;
+      const focused = document.activeElement?.closest("[data-activity-role]");
+      const tester = rows.find(row => title(row) === "Tester");
+      return {
+        headline: panel.querySelector(".activity-panel-line strong").textContent,
+        roles: rows.map(title),
+        builderTop: rows.find(row => title(row).startsWith("Builder")).offsetTop,
+        focused: focused === null ? null : title(focused),
+        scroll: list.scrollTop,
+        testerStep: tester.querySelector('[data-state="in_progress"]').textContent,
+      };
+    })()`;
+    const reading = await evaluate(tab, readingPosition);
+    await advanceStep(origin, scenario + "/tester-reports-next-step");
+    const published = await waitForRenderedVersion(tab, origin, scenario + "/tester-reports-next-step");
+    const updated = await evaluate(tab, readingPosition);
+    if (!reading.focused?.startsWith("Builder") || updated.headline !== reading.headline ||
+        updated.headline !== updated.roles[0] || JSON.stringify(updated.roles) !== JSON.stringify(reading.roles) ||
+        updated.builderTop !== reading.builderTop || updated.focused !== reading.focused ||
+        updated.scroll !== reading.scroll || updated.testerStep === reading.testerStep) {
+      throw new Error(`A Tester update moved the focused Builder or the panel headline:
+        before ${JSON.stringify(reading)}; after ${JSON.stringify(updated)}`);
+    }
+    await capture(tab, "desktop-tester-reported-next-step");
+    return published;
+  } finally {
+    await closeTab(reader);
+    await dt.send("Target.disposeBrowserContext", { browserContextId });
+    await activate(tab);
+  }
+}
+
+const builderRecoveryPosition = `(() => {
+    const panel = document.querySelector(".workspace-activity-panel");
+    const viewport = panel.querySelector(".activity-panel-details");
+    const role = Array.from(viewport.querySelectorAll("[data-activity-role]"))
+      .find(row => row.querySelector("strong").textContent.startsWith("Builder"));
+    const action = role?.querySelector("[data-activity-recovery]:not(:disabled)");
+    const button = action?.getBoundingClientRect();
+    const bounds = viewport.getBoundingClientRect();
+    return {
+      expanded: panel.dataset.expanded === "true",
+      below: button !== undefined && button.top >= bounds.bottom,
+      visible: button !== undefined && button.top >= bounds.top && button.bottom <= bounds.bottom &&
+        getComputedStyle(role).visibility === "visible" && getComputedStyle(role).opacity === "1",
+      focused: action !== undefined && action === document.activeElement,
+      held: role?.getAnimations().some(animation => animation.id === "reveal-after-move") ?? false,
+      geometry: button ? { top: button.top, bottom: button.bottom, clipTop: bounds.top, clipBottom: bounds.bottom,
+        scroll: viewport.scrollTop, overflow: viewport.scrollHeight - viewport.clientHeight,
+        appearance: [getComputedStyle(role).visibility, getComputedStyle(role).opacity] } : undefined,
+    };
+  })()`;
+
+// checkActivityRecovery follows Needs you to the Builder whose recovery action
+// arrived below the visible portion of the open panel.
+async function checkActivityRecovery(tab, origin, captureDir) {
+  await setQuestionActivity(tab, true);
+  const tester = await until(tab, `(() => {
+    const roles = document.querySelectorAll(".activity-panel-role-title strong");
+    return roles.length === 1 && roles[0].innerText === "Tester";
+  })()`);
+  if (tester.timed_out) throw new Error("Activity recovery requires the Tester alone in the open panel");
+  const scenario = "build-activity-recovery";
+  await advanceStep(origin, scenario + "/builder-recovery-needed");
+  const state = await waitForRenderedVersion(tab, origin, scenario + "/builder-recovery-needed");
+  const before = await evaluate(tab, builderRecoveryPosition);
+  if (!before.expanded || !before.below) {
+    throw new Error(`the Builder’s recovery action must arrive below the visible rows: ${JSON.stringify(before)}`);
+  }
+  await focusBuilderRecovery(tab);
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenario, "builder-recovery-focused.png"));
+  const buildReader = await openTab(tab.dt);
+  try {
+    await tab.dt.send("Target.activateTarget", { targetId: buildReader.targetId });
+    await setViewportAndTheme(buildReader, { name: "compact-landscape", width: 756, height: 469, mobile: false }, "dark");
+    await navigate(buildReader, origin + "/views");
+    await waitForRenderedVersion(buildReader, origin, "Work before opening the blocked Build");
+    await evaluate(buildReader, 'document.querySelector(".project-build-heading a").click()');
+    const build = await until(buildReader, 'document.querySelector(".build-list [data-build-stage=service]") !== null');
+    if (build.timed_out) throw new Error("the blocked current Build did not open");
+    await waitForRenderedVersion(buildReader, origin, "the blocked Build and its service details");
+    await evaluate(buildReader, 'document.getElementById("build-tab-tests")?.click()');
+    await openBuilderActivityFromNeedsYou(buildReader);
+    const focused = await until(buildReader, `(() => {
+      const detail = document.querySelector('[data-build-row="service:catalog"]');
+      const restart = detail?.querySelector('[data-activity-recovery]');
+      if (restart == null || restart !== document.activeElement || restart.textContent.trim() !== "Restart") return false;
+      const bounds = restart.getBoundingClientRect();
+      const reachable = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+      return restart.contains(reachable) && document.querySelector('.activity-panel-group[data-activity-subject^="build:"]') === null;
+    })()`);
+    if (focused.timed_out) {
+      const observed = await evaluate(buildReader, `(() => ({
+        focus: document.activeElement?.textContent.trim().slice(0, 80),
+        row: document.getElementById("build-stage-detail")?.dataset.buildRow,
+        actions: Array.from(document.querySelectorAll(".build-detail button"), button => button.textContent.trim()),
+        activity: Array.from(document.querySelectorAll(".activity-panel-role-title"), item => item.textContent.trim())
+      }))()`);
+      if (captureDir) await capturePNG(buildReader, path.join(captureDir, scenario, "builder-recovery-build-probe.png"));
+      throw new Error(`Needs you must open the exact Build row and focus Restart: ${JSON.stringify(observed)}`);
+    }
+    if (captureDir) await capturePNG(buildReader, path.join(captureDir, scenario, "builder-recovery-in-build.png"));
+  } finally {
+    await closeTab(buildReader);
+    await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+  return state;
+}
+
+// checkHeldActivityRecovery pauses a real entrance while a later subject moves
+// down. The recovery link must interrupt the animation and focus the Builder.
+async function checkHeldActivityRecovery(tab, origin, captureDir) {
+  const scenario = "build-activity-recovery";
+  const step = scenario + "/builder-recovery-during-slide";
+  await setQuestionActivity(tab, true);
+  const twoSubjects = await until(tab, `(() => {
+    const list = document.querySelector(".activity-panel-details:not([hidden])");
+    const groups = list?.querySelectorAll("[data-activity-subject]");
+    return groups?.length === 2 && groups[0].querySelector("strong")?.textContent === "Tester" &&
+      groups[1].querySelector("strong")?.textContent === "Architect";
+  })()`);
+  if (twoSubjects.timed_out) throw new Error("Activity recovery did not show two separate subjects");
+  await evaluate(tab, `(() => {
+    document.querySelector("#highbay-agents-toggle").focus();
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      if (options?.id === "reveal-after-move" && this.matches("[data-activity-role]") &&
+          this.querySelector("strong")?.textContent.startsWith("Builder")) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      return animation;
+    };
+    window.__restoreActivityAnimation = () => { Element.prototype.animate = animate; };
+  })()`);
+  try {
+    await advanceStep(origin, step);
+    const state = await waitForRenderedVersion(tab, origin, step);
+    const before = await evaluate(tab, builderRecoveryPosition);
+    if (!before.expanded || !before.held || before.visible || before.focused) {
+      throw new Error(`the earlier Builder’s real entrance must hold its recovery button: ${JSON.stringify(before)}`);
+    }
+    await focusBuilderRecovery(tab);
+    if (captureDir) await capturePNG(tab, path.join(captureDir, scenario, "builder-recovery-from-held-row.png"));
+    return state;
+  } finally {
+    await evaluate(tab, "window.__restoreActivityAnimation()");
+  }
+}
+
+// focusBuilderRecovery uses the actual Needs you handoff and checks the action.
+async function focusBuilderRecovery(tab) {
+  await openBuilderActivityFromNeedsYou(tab);
+  const focused = await until(tab, `(() => {
+    const activity = ${builderRecoveryPosition};
+    return activity.expanded && activity.focused && activity.visible && !activity.held;
+  })()`);
+  if (focused.timed_out) {
+    throw new Error(`Open activity must reveal and focus the Builder’s recovery action: ${JSON.stringify(await evaluate(tab, builderRecoveryPosition))}`);
+  }
+}
+
+// openBuilderActivityFromNeedsYou activates the same recovery link in Work and Build.
+async function openBuilderActivityFromNeedsYou(tab) {
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const clicked = await until(tab, `(() => {
+    const action = Array.from(document.querySelectorAll('.needs-you-tray-item[data-kind="error"] button'))
+      .find(button => !button.disabled && button.textContent.trim() === "Open activity");
+    action?.click();
+    return action !== undefined;
+  })()`);
+  if (clicked.timed_out) throw new Error("Needs you did not offer Open activity for the Builder");
+}
+
+// armQuestionArrival samples Activity on the first frame with answer controls.
+async function armQuestionArrival(tab) {
+  await evaluate(tab, `(() => {
+    window.__questionArrival = null;
+    const frame = new MutationObserver(() => {
+      if (!document.querySelector(".ui-question-pick:not(:disabled)")) return;
+      frame.disconnect();
+      requestAnimationFrame(() => {
+        window.__questionArrival = document.querySelector(".workspace-activity-panel")?.dataset.expanded ?? "missing";
+      });
+    });
+    frame.observe(document.querySelector("#highbay-workspace-view"), { childList: true, subtree: true });
+  })()`);
+}
+
+// stageActivityGeometry checks the cards and the shared stage's end clearance.
+function stageActivityGeometry(cards) {
+  return `(() => {
+    const activity = document.querySelector(".workspace-activity-panel");
+    const stage = document.querySelector("#highbay-workspace-view > main");
+    const bounds = activity?.getBoundingClientRect();
+    const shown = Array.from(document.querySelectorAll(${JSON.stringify(cards)}), card => card.getBoundingClientRect());
+    const style = stage && getComputedStyle(stage);
+    const margin = style ? parseFloat(style.marginBlockEnd) : 0;
+    const padding = style ? parseFloat(style.scrollPaddingBlockEnd) : 0;
+    const height = activity?.offsetHeight ?? 0;
+    const roles = Array.from(document.querySelectorAll(".activity-panel-role-title strong"), title => title.textContent);
+    const clear = height > 0 && margin >= height && shown.length > 0 &&
+      shown.every(card => card.bottom <= bounds.top || card.right <= bounds.left || card.left >= bounds.right);
+    return { clear, margin, padding, height, roles, viewport: [innerWidth, innerHeight], panel: bounds?.toJSON(), cards: shown.map(card => card.toJSON()) };
+  })()`;
+}
+
+// checkBuildActivityControls opens Build without a saved disclosure preference,
+// then checks desktop dismissal and phone selection in the separate reader.
+async function checkBuildActivityControls(tab, origin, viewports, theme, captureDir) {
+  const { dt } = tab;
+  const { browserContextId } = await dt.send("Target.createBrowserContext", { disposeOnDetach: true });
+  const reader = await openTab(dt, browserContextId);
+  const geometry = stageActivityGeometry("main .build-detail, main .build-agreement-card");
+  const disclosure = 'document.querySelector(".activity-panel-header button[aria-expanded]")';
+  const resting = `(() => {
+    const result = ${geometry};
+    return result.roles.includes("Architect") && result.clear &&
+      (${disclosure})?.getAttribute("aria-expanded") === "false";
+  })()`;
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    await setViewportAndTheme(reader, viewports[0], theme);
+    const { url } = await uxRequest(origin, "POST", "/__ux/link");
+    const link = new URL(url);
+    link.search = await evaluate(tab, "location.search");
+    await navigate(reader, link.href);
+    await waitForRenderedVersion(reader, origin, "Build with background Architect activity");
+    await evaluate(reader, 'document.getElementById("build-tab-service:catalog")?.click()');
+    const clear = await until(reader, `document.querySelector('[data-build-row="service:catalog"] .terminal-output-line') !== null && ${resting}`);
+    if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "build-with-background-work.png"));
+    if (clear.timed_out) {
+      throw new Error(`Resting Activity covered the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
+    }
+    await evaluate(reader, `(${disclosure}).focus(), (${disclosure}).click()`);
+    const opened = await until(reader, 'document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button") !== null');
+    if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
+    const room = await until(reader, `(() => {
+      const result = ${geometry};
+      return result.height > 0 && result.padding >= result.height;
+    })()`);
+    if (room.timed_out) {
+      throw new Error(`Build scroll padding did not follow the expanded panel: ${JSON.stringify(await evaluate(reader, geometry))}`);
+    }
+    await evaluate(reader, `(() => {
+      const action = document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button");
+      action.focus();
+      action.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    })()`);
+    const closed = await until(reader, `${resting} && document.activeElement === (${disclosure})`);
+    if (closed.timed_out) throw new Error("Escape did not collapse Activity and return focus to its disclosure");
+    const phone = viewports.find(viewport => viewport.mobile);
+    await setViewportAndTheme(reader, phone, theme);
+    const headline = await until(reader, `(() => {
+      const line = document.querySelector(".activity-panel-line");
+      const phrase = "Reviewing pickup questions";
+      if (line?.querySelector("strong")?.textContent !== "Architect") return false;
+      const words = Array.from(line.childNodes).find(node => node.nodeType === Node.TEXT_NODE && node.textContent.includes(phrase));
+      if (words === undefined) return false;
+      const start = words.textContent.indexOf(phrase);
+      const range = document.createRange();
+      range.setStart(words, start);
+      range.setEnd(words, start + phrase.length);
+      return range.getBoundingClientRect().right <= line.getBoundingClientRect().right;
+    })()`);
+    if (headline.timed_out) throw new Error("the Architect and the start of the current step must fit in phone Activity");
+    if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "phone-activity-headline.png"));
+    await setQuestionActivity(reader, true);
+    const selected = await until(reader, `(() => {
+      const row = document.getElementById("build-tab-tests");
+      if (!row) return false;
+      if (row.getAttribute("aria-selected") !== "true") row.click();
+      const heading = document.activeElement;
+      if (!heading?.matches('[data-build-row="tests"] h2')) return false;
+      const bounds = heading.getBoundingClientRect();
+      return heading.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)) &&
+        document.querySelector('.workspace-activity-panel[data-expanded="true"]') === null;
+    })()`);
+    if (selected.timed_out) throw new Error("a phone tap must focus the visible Build detail heading and clear the expanded shelf");
+    if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "phone-selected-tests.png"));
+  } finally {
+    await closeTab(reader);
+    await dt.send("Target.disposeBrowserContext", { browserContextId });
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// checkQuestionArrival checks both the first frame and the reachable answer controls.
+async function checkQuestionArrival(tab, label, expanded) {
+  const firstFrame = await until(tab, "window.__questionArrival !== null");
+  if (firstFrame.timed_out) throw new Error(`answer-receipt: ${label} did not show a new question`);
+  const actual = await evaluate(tab, "window.__questionArrival");
+  const saved = await evaluate(tab, 'localStorage.getItem("highbay.activity-panel")');
+  const inline = actual === "missing" && (!expanded || saved === "open");
+  if (actual !== String(expanded) && !inline) {
+    throw new Error(`answer-receipt: ${label} first frame expected Activity expanded=${expanded}, got ${actual}`);
+  }
+  if (expanded) return;
+  const obstruction = await evaluate(tab, `(() => {
+    const option = document.querySelector(".ui-question-pick:not(:disabled)");
+    option.scrollIntoView({ block: "center", behavior: "instant" });
+    const bounds = option.getBoundingClientRect();
+    const shelf = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
+    if (bounds.top < 0 || bounds.bottom > (shelf?.top ?? innerHeight) + 1) {
+      return "the first answer is outside the visible space above Activity";
+    }
+    const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    if (option.contains(hit)) return null;
+    const blocker = hit?.closest("[id]") ?? hit;
+    return "the first answer's center hit " +
+      (blocker === null ? "no element" : (blocker.id ? "#" + blocker.id : blocker.tagName));
+  })()`);
+  if (obstruction !== null) throw new Error(`answer-receipt: ${label}: ${obstruction}`);
+}
+
+// openWithoutOverlay checks the old surface has left on the first frame of a handoff.
+async function openWithoutOverlay(tab, action, overlay, failure) {
+  const remained = await evaluate(tab, `new Promise(resolve => {
+    const outgoing = document.querySelector(${JSON.stringify(overlay)});
+    ${action};
+    requestAnimationFrame(() => resolve(outgoing.isConnected));
+  })`);
+  if (remained) throw new Error(failure);
+}
+
+// openNeedsYouQuestion follows the first Decision link in Needs you and checks
+// that the tray leaves before the browser can draw over the destination.
+async function openNeedsYouQuestion(tab) {
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const link = 'document.querySelector("#highbay-needs-you-tray a[href*=decision]")';
+  const ready = await until(tab, `Boolean(${link})`);
+  if (ready.timed_out) throw new Error("the Needs you question link did not render");
+  await openWithoutOverlay(tab, `${link}.click()`, "#highbay-needs-you-tray",
+    "Needs you stayed over the destination after opening a question");
+}
+
+// checkBuildQuestionReentry returns to the exact question from its own Build.
+// The Build has a change address, but shows the accepted design's work.
+async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captureDir) {
+  const phones = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 390 && (height === 844 || height === 667));
+  for (const phone of phones) {
+    await setViewportAndTheme(tab, phone, phone.height === 667 ? themes.at(-1) : themes[0]);
+    await setQuestionActivity(tab, true, true);
+    await armQuestionArrival(tab);
+    await openNeedsYouQuestion(tab);
+    await checkQuestionArrival(tab, `first Build question at ${phone.height}px`, false);
+    const identity = await evaluate(tab, 'document.querySelector("[data-activity-question]").dataset.activityQuestion');
+    await evaluate(tab, 'Array.from(document.querySelectorAll(".workspace-journey a")).find(a => a.textContent.trim() === "Build").click()');
+    const build = await until(tab, `document.querySelector("main[data-view=build]") !== null &&
+      location.search === "?change=" + encodeURIComponent(${JSON.stringify(changeID)})`);
+    if (build.timed_out) throw new Error("the question's single-change Build did not open");
+    await setQuestionActivity(tab, true, true);
+    await armQuestionArrival(tab);
+    await openNeedsYouQuestion(tab);
+    await checkQuestionArrival(tab, `return from the same Build at ${phone.height}px`, false);
+    const returned = await evaluate(tab, 'document.querySelector("[data-activity-question]").dataset.activityQuestion');
+    if (returned !== identity) throw new Error("Needs you returned to a different question");
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "build-turn-pause", `question-return-${phone.height}.png`));
+    await evaluate(tab, 'Array.from(document.querySelectorAll(".workspace-journey a")).find(a => a.textContent.trim() === "Build").click()');
+    const reopened = await until(tab, 'document.querySelector("main[data-view=build]") !== null');
+    if (reopened.timed_out) throw new Error("the Build did not reopen after reading its question");
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+}
+
+// checkPhoneQuestionEntries publishes once to independent readers, then follows
+// the two visible links while each phone reader starts with Activity expanded.
+async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, themes, captureDir) {
+  const phoneSizes = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 390 && (height === 844 || height === 667));
+  const phones = [];
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const brief = address => {
+    const url = new URL(address);
+    url.searchParams.set("change", state.change_id);
+    return url.href;
+  };
+  const prepare = async (reader, url) => {
+    await activate(reader);
+    const selected = new URL(url);
+    const project = new URL(selected);
+    project.searchParams.delete("change");
+    await navigate(reader, project.href);
+    await waitForRenderedVersion(reader, origin, "the project while the Architect works");
+    await setQuestionActivity(reader, true);
+    selected.hash = "";
+    await navigate(reader, selected.href);
+    await waitForRenderedVersion(reader, origin, "the saved brief before the proposal");
+    const ready = await until(reader, 'document.querySelector("main[data-view=brief]") !== null');
+    if (ready.timed_out) throw new Error("answer-receipt: the saved brief did not open");
+    const inline = await until(reader, `document.querySelector(".architect-work")?.textContent.includes("Trace how reservations expire") &&
+      document.querySelector(".workspace-activity-panel") === null`);
+    if (inline.timed_out) throw new Error("answer-receipt: the saved request must contain only its own Architect's progress");
+    await armQuestionArrival(reader);
+  };
+  try {
+    for (const viewport of phoneSizes) {
+      const { browserContextId } = await dt.send("Target.createBrowserContext", { disposeOnDetach: true });
+      const entry = { browserContextId, viewport };
+      phones.push(entry);
+      entry.reader = await openTab(dt, browserContextId);
+      await activate(entry.reader);
+      await setViewportAndTheme(entry.reader, viewport, viewport.height === 667 ? themes.at(-1) : themes[0]);
+      const { url } = await uxRequest(origin, "POST", "/__ux/link");
+      await prepare(entry.reader, brief(url));
+    }
+    await prepare(tab, brief(origin + "/views"));
+    const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
+    await checkQuestionArrival(tab, "live publication on desktop", true);
+    for (const { reader, viewport } of phones) {
+      await activate(reader);
+      await waitForRenderedVersion(reader, origin, "the live proposal on the open brief");
+      await checkQuestionArrival(reader, `live publication at ${viewport.height}px`, false);
+      const takePicture = async (name) => {
+        if (captureDir) await capturePNG(reader, path.join(captureDir, "answer-receipt", `question-${name}-${viewport.height}.png`));
+      };
+      await takePicture("arrives");
+      for (const entry of ["work", "needs-you"]) {
+        await evaluate(reader, 'document.querySelector(".workspace-where > a").click()');
+        const work = await until(reader, 'document.querySelector("main[data-view=project]") !== null');
+        if (work.timed_out) throw new Error("answer-receipt: the project link did not return to Work");
+        await waitForRenderedVersion(reader, origin, "Work before opening a question");
+        await setQuestionActivity(reader, true);
+        await armQuestionArrival(reader);
+        if (entry === "needs-you") {
+          await openNeedsYouQuestion(reader);
+        } else {
+          const link = 'Array.from(document.querySelectorAll(".project-band a")).find(link => link.textContent.includes("Question open"))';
+          const ready = await until(reader, `Boolean(${link})`);
+          if (ready.timed_out) throw new Error("answer-receipt: the Work question link did not render");
+          await evaluate(reader, `${link}.click()`);
+        }
+        await checkQuestionArrival(reader, `${entry} at ${viewport.height}px`, false);
+        await takePicture(entry);
+      }
+      await setQuestionActivity(reader, true);
+      await typeAnswerDraft(reader, "Keep the hold through closing time.");
+      await waitForPaint(reader);
+      const remainedOpen = await evaluate(reader, `document.querySelector(".activity-panel-header button[aria-expanded=true]") !== null &&
+        document.querySelector(".ui-question-card textarea")?.value === "Keep the hold through closing time."`);
+      if (!remainedOpen) throw new Error("answer-receipt: editing the same question folded Activity a second time");
+      const exactQuestion = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
+      if (!exactQuestion) throw new Error("answer-receipt: the open question had no revision identity");
+      await holdProposalOverviews(reader, state.change_id);
+      try {
+        await evaluate(reader, `window.__proposalOverviewHold.arm();
+          window.dispatchEvent(new PopStateEvent("popstate"));`);
+        const loading = await until(reader, `window.__proposalOverviewHold.revisions.length > 0 &&
+          document.querySelector(".ui-question-card") === null`);
+        if (loading.timed_out) throw new Error("answer-receipt: the refresh did not remove the question while loading");
+        await armQuestionArrival(reader);
+      } finally {
+        await evaluate(reader, "window.__proposalOverviewHold.finish()");
+      }
+      await checkQuestionArrival(reader, `same-question refresh at ${viewport.height}px`, true);
+      const refreshed = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
+      if (refreshed !== exactQuestion) throw new Error("answer-receipt: the refresh changed the question identity");
+    }
+    return proposal;
+  } finally {
+    for (const { browserContextId, reader } of phones) {
+      if (reader) await closeTab(reader);
+      await dt.send("Target.disposeBrowserContext", { browserContextId });
+    }
+    await activate(tab);
+  }
+}
+
+// keepAndReopenProposal uses the focused proposal's Not now control and
+// checks that the browser can reopen the exact saved questions from Work.
+async function keepAndReopenProposal(tab, viewports, themes, captureDir = "") {
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const expectedCount = await evaluate(tab, 'Number(document.querySelector(".workspace-count")?.textContent ?? "0") - 2');
+  const sent = tab.decisionAnswerRequests;
+  await evaluate(tab, `Array.from(document.querySelectorAll(".ui-question-header button"))
+    .find(button => button.textContent.trim() === "Not now")?.click()`);
+  const row = '.workspace-rows [data-proposal-arrival^="deferred:"]';
+  const ready = await until(tab, `(() => {
+    const kept = document.querySelector(${JSON.stringify(row)});
+    return kept?.innerText.includes("Kept for later · 2 questions") &&
+      document.activeElement === kept &&
+      Number(document.querySelector(".workspace-count")?.textContent ?? "0") === ${expectedCount};
+  })()`);
+  if (ready.timed_out || tab.decisionAnswerRequests !== sent) {
+    throw new Error("answer-receipt: Not now did not focus the Work row and remove just its questions from Needs you");
+  }
+  if (captureDir !== "") {
+    await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "kept-proposal-work", viewports, themes);
+  }
+  await navigate(tab, await evaluate(tab, "location.href"));
+  const reopenedRow = await until(tab, `document.querySelector(${JSON.stringify(row)})?.innerText.includes("Kept for later · 2 questions")`);
+  if (reopenedRow.timed_out) throw new Error("answer-receipt: the Work row did not keep its saved questions on reopen");
+  await evaluate(tab, `document.querySelector(${JSON.stringify(row + " a")})?.click()`);
+  const available = await until(tab, `document.querySelector(".proposal-deferred")?.innerText === "Kept for later" &&
+    document.querySelector(".ui-question-pick:not(:disabled)") !== null`);
+  if (available.timed_out) throw new Error("answer-receipt: the first kept question did not reopen for answering");
+}
+
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
   const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
+  await setQuestionActivity(tab, true, true);
   const sent = tab.decisionAnswerRequests;
   const focusMoved = await evaluate(tab, `(() => {
     const [first, second] = document.querySelectorAll(".ui-question-pick");
@@ -3031,9 +4590,16 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   if (!focusMoved || tab.decisionAnswerRequests !== sent) throw new Error("answer-receipt: arrows must move focus without sending");
   await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
   const next = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("One full day") &&
-    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice")`);
+    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice") &&
+    document.querySelector(".proposal-deferred") === null &&
+    document.querySelector(".activity-panel-header button[aria-expanded=true]") === null`);
   if (next.timed_out || tab.decisionAnswerRequests !== sent + 1) {
-    throw new Error("answer-receipt: one pick must send once and open the next question beside its receipt");
+    const visible = await evaluate(tab, `({
+      receipt: document.querySelector(".answer-receipt")?.innerText,
+      question: document.querySelector(".ui-question-card h2")?.innerText,
+      workspaceExpanded: document.querySelector(".activity-panel-header button")?.getAttribute("aria-expanded"),
+    })`);
+    throw new Error(`answer-receipt: one pick must send once and open the next question beside its receipt: ${JSON.stringify(visible)}`);
   }
   const update = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
   if (!update) throw new Error("answer-receipt: no exact saved update");
@@ -3045,13 +4611,18 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   }
   sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
   const url = await evaluate(tab, "location.href");
+  await setViewportAndTheme(tab, phone, themes[0]);
   await navigate(tab, url);
   const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(update)} &&
     document.querySelector(".answer-receipt").innerText.includes("The library member") &&
-    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+    document.querySelector(".answer-receipt").innerText.includes("One full day") &&
+    document.querySelector(".activity-panel-header button[aria-expanded=true]") === null`);
   if (reopened.timed_out || tab.decisionAnswerRequests !== sent + 2) {
     throw new Error("answer-receipt: reopening lost or repeated the saved choices");
   }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  // The remaining desktop journey inspects the Architect's expanded checklist.
+  await setQuestionActivity(tab, true, true);
   return before;
 }
 
@@ -3132,17 +4703,21 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   // Reuse the active server if freshly initialized at step 0 for this scenario;
   // otherwise switch to a fresh project server on a new loopback origin.
+  const setupStarted = performance.now();
   let state = await uxRequest(activeOrigin, "GET", "/__ux/state");
   if (state.scenario !== scenarioName || state.step_index !== 0) {
     state = await uxRequest(activeOrigin, "POST", "/__ux/scenario", { name: scenarioName });
   }
   const origin = state.origin || activeOrigin;
+  const journeyStarted = performance.now();
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
 
   const tab = await openTab(dt);
   await setViewportAndTheme(tab, primaryVP, primaryTheme);
   await navigate(tab, url);
+  if (scenarioName === "identity-wake-spoof") await checkLaunchModelsHandoff(tab);
   await openScenarioStart(tab, origin, scenarioName, state);
+  if (scenarioName === "build-turn-pause") await observeWorkspaceMotion(tab);
 
   const stepsReport = [];
   const extraViews = [];
@@ -3157,6 +4732,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let failedDesignChecks = null;
   let lookalikeSender = "";
   let draftPreservation = null;
+  let activityReader = null;
+  let reducedBuildReader = null;
   let validateAction = null;
 
   const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics) => {
@@ -3232,6 +4809,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (savedBrief.timed_out) {
       throw new Error("The reopened project lost the saved brief");
     }
+    const disclosure = ".workspace-activity-panel .activity-panel-header button[aria-expanded]";
+    const reportControl = await until(tab, `document.querySelector(${JSON.stringify(disclosure)}) !== null`);
+    if (reportControl.timed_out) throw new Error("The reopened project lost the stopped Architect's Activity");
+    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
+    const report = await until(tab, `Array.from(document.querySelectorAll(".activity-panel-role")).some(role =>
+      role.getClientRects().length > 0 && /Stopped · Last report.+Compare expiry options \\(2 of 2\\)/s.test(role.innerText) &&
+      !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
+      !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal"))`);
+    if (report.timed_out) throw new Error("The stopped Architect must show the saved step and count as past work, without a terminal");
+    await measureAndCaptureViewports(tab, captureDir, scenarioName, "stopped-report", viewports, themes);
+    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 
@@ -3241,6 +4829,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
   const repairViewports = [...viewports, { name: "narrow-phone", width: 340, height: 800, mobile: true }];
   if (scenarioName === "answer-receipt") {
+    await recordStep(state, "initial", null, "", "");
+    state = await checkPhoneQuestionEntries(tab, dt, origin, state, viewports, themes, captureDir);
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
     // Open the exact proposal before the refresh so a focused choice can
@@ -3250,7 +4840,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     const exact = await until(tab, `new URL(location.href).searchParams.has("revision") &&
       document.querySelector(".ui-question-pick") !== null`);
     if (exact.timed_out) throw new Error("answer-receipt: could not open the exact proposal");
-    await recordStep(state, "initial", null, "", "");
+    await keepAndReopenProposal(tab, viewports, themes, captureDir);
+    await recordStep(state, "live", null, "", "");
   }
 
   // Step 0 (initial rendered state).
@@ -3269,7 +4860,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const blocked = await until(tab, `(() => {
         const pane = document.querySelector("#build-stage-detail");
         const activity = document.querySelector(".workspace-activity-panel");
-        return pane?.querySelector(".build-attempt-card[data-tone=failed]")?.innerText.includes("Attempt #1") &&
+        return pane?.querySelector(".build-attempt-card[data-tone=failed]")?.innerText.includes("Run #1") &&
           /Builder.*loans/.test(activity?.textContent ?? "") &&
           Array.from(activity.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
       })()`);
@@ -3315,6 +4906,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
+      await checkChannelRecipientCloses(tab);
+      await checkQuickMessageHandoff(tab);
+      await checkChannelMentionClosing(tab);
       // Close the Agents dock before replacement Architect posts so the replacement
       // arrival measures an unobstructed stage and tests explicit Hide + NeedsYouTray.
       await closeAgentsDock(tab);
@@ -3338,16 +4932,45 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
-      const res = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
-      if (Array.isArray(res.tab_views)) {
-        extraViews.push(...res.tab_views);
+      const { action, nextState } = await approveAndMergeInValidate(tab, origin, captureDir, scenarioName, viewports, themes);
+      if (Array.isArray(action.tab_views)) {
+        extraViews.push(...action.tab_views);
       }
-      validateAction = res;
+      state = nextState;
+      validateAction = action;
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-approve-merge`);
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "merged") {
       extraViews.push(...(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes)));
       extraViews.push(...(await reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes)));
+    }
+    if (scenarioName === "build-turn-pause" && state.step_name === "workers-between-turns") {
+      const work = await openTab(dt);
+      try {
+        await setViewportAndTheme(work, primaryVP, primaryTheme);
+        await navigate(work, origin + "/views");
+        await waitForRenderedVersion(work, origin, "workers between turns on Work");
+        await setQuestionActivity(work, true);
+        const activity = await evaluate(work, `(() => ({
+          headline: document.querySelector(".activity-panel-line")?.innerText ?? "",
+          roles: Array.from(document.querySelectorAll(".activity-panel-role-title"), (row) => row.textContent),
+          working: document.querySelector("#highbay-agents-toggle")?.dataset.working === "true",
+          checklists: Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-checklist"),
+            list => list.querySelectorAll("li").length),
+        }))()`);
+        if (activity.working || activity.headline.includes("agents working") ||
+          activity.roles.filter((role) => role.includes("Between steps")).length !== 2 ||
+          JSON.stringify(activity.checklists) !== "[6,6]") {
+          throw new Error(`build-turn-pause: two idle roles must keep their checklists without claiming work: ${JSON.stringify(activity)}`);
+        }
+        if (captureDir !== "") {
+          await evaluate(work, 'document.querySelector(".activity-panel-header button[aria-expanded=false]")?.click()');
+          await measureAndCaptureViewports(work, captureDir, scenarioName, "work-between-steps", viewports, themes);
+        }
+      } finally {
+        await closeTab(work);
+        await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      }
     }
 
     // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
@@ -3355,6 +4978,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     let beforeSnapshot = await collectMetrics(tab);
     let liveMetrics;
     let beforeCapture = "";
+    let afterCapture = "";
     if (captureDir) {
       const preSlug = String(state.step_index).padStart(2, "0") + "-" + String(state.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
       beforeCapture = path.join(scenarioName, `${preSlug}-before-next-${primaryVP.name}-${primaryTheme}.png`);
@@ -3362,7 +4986,126 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
-    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+    if (scenarioName === "build-turn-pause" && state.step_name === "tester-reports-first") {
+      activityReader = await openActivityReader(tab, dt, origin, primaryVP, primaryTheme);
+      reducedBuildReader = await openActivityReader(tab, dt, origin, primaryVP, primaryTheme, "reduce");
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      const testerOnly = await until(activityReader, `(() => {
+        const roles = document.querySelectorAll(
+          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"] [data-activity-role]');
+        return roles.length === 1 && roles[0].querySelector("strong").innerText === "Tester";
+      })()`);
+      if (testerOnly.timed_out) throw new Error("build-turn-pause: expected the Tester to be alone in the build group");
+      const arrived = await advanceStep(origin, "build-turn-pause/architect-reports-next");
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${arrived.step_name}`);
+    } else if (scenarioName === "build-turn-pause" && state.step_name === "architect-reports-next") {
+      const phone = viewports.find(viewport => viewport.mobile) ?? primaryVP;
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      await waitForRenderedVersion(reducedBuildReader, origin, "the Architect arrives in reduced motion");
+      const architectBefore = await focusActivityAction(reducedBuildReader, "Architect", "Message", true);
+      if (architectBefore.subject !== 1 || !architectBefore.visible) {
+        throw new Error(`the reader needs the Architect visible in the second subject: ${JSON.stringify(architectBefore)}`);
+      }
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      await waitForRenderedVersion(activityReader, origin, "the Architect arrives beside the Tester");
+      const testerBefore = await focusActivityAction(activityReader, "Tester", "Message");
+      const joined = await advanceStep(origin, "build-turn-pause/workers-report-progress");
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${joined.step_name}`);
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      await waitForRenderedVersion(activityReader, origin, "Builder arrives beside the Tester");
+      const testerAfter = await evaluate(activityReader, focusedActivityPosition);
+      if (JSON.stringify(testerAfter) !== JSON.stringify(testerBefore)) {
+        throw new Error(`the Builder's arrival moved the focused Tester: ${JSON.stringify({ testerBefore, testerAfter })}`);
+      }
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      await waitForRenderedVersion(reducedBuildReader, origin, "Builder arrives in reduced motion");
+      const architectAfter = await evaluate(reducedBuildReader, focusedActivityPosition);
+      if (captureDir) await capturePNG(reducedBuildReader, path.join(captureDir, scenarioName, "activity-later-subject.png"));
+      if (!architectAfter.focused || architectAfter.subject !== architectBefore.subject ||
+          architectAfter.index !== architectBefore.index + 1 || !architectAfter.visible ||
+          Math.round(architectAfter.x) !== Math.round(architectBefore.x) ||
+          Math.round(architectAfter.y) !== Math.round(architectBefore.y)) {
+        throw new Error(`an earlier subject grew and moved the Architect: ${JSON.stringify({ architectBefore, architectAfter })}`);
+      }
+      const revealed = await until(reducedBuildReader, `(() => {
+        const button = document.querySelector("[data-activity-above]");
+        if (!button?.textContent.includes("Builder")) return false;
+        button.click();
+        return true;
+      })()`);
+      if (revealed.timed_out) throw new Error("the Builder who started above the reader must have a jump action");
+      const focusedArrival = await until(reducedBuildReader, `(() => {
+        const row = document.activeElement;
+        const title = row?.querySelector(".activity-panel-role-title");
+        const viewport = row?.closest(".activity-panel-details");
+        return row?.matches("[data-activity-role]") && title?.textContent.startsWith("Builder") &&
+          title.getBoundingClientRect().top >= viewport.getBoundingClientRect().top &&
+          document.querySelector("[data-activity-above]") === null;
+      })()`);
+      if (focusedArrival.timed_out) throw new Error("the jump action must reveal and focus the new Builder row");
+      await setViewportAndTheme(reducedBuildReader, phone, primaryTheme, "reduce");
+      const reduced = await evaluate(reducedBuildReader, `(() => {
+        const rows = document.querySelectorAll(
+          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"] [data-activity-role]');
+        return { roles: Array.from(rows, row => ({
+          title: row.querySelector("strong").innerText,
+          opacity: getComputedStyle(row).opacity,
+          visibility: getComputedStyle(row).visibility,
+        })), effects: window.__workspaceMotion };
+      })()`);
+      if (Object.keys(reduced.effects).length !== 0 || reduced.roles.length !== 2 ||
+        reduced.roles[0].title !== "Tester" || !reduced.roles[1].title.startsWith("Builder") ||
+        reduced.roles.some(role => role.opacity !== "1" || role.visibility !== "visible")) {
+        throw new Error(`build-turn-pause: reduced motion must show both roles immediately: ${JSON.stringify(reduced)}`);
+      }
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      if (captureDir !== "") {
+        fs.mkdirSync(path.join(captureDir, scenarioName), { recursive: true });
+        fs.writeFileSync(path.join(captureDir, scenarioName, "activity-entry-motion.json"),
+          JSON.stringify({ testerBefore, testerAfter, architectBefore, architectAfter, reduced }, null, 2));
+      }
+    } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") {
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      const before = await focusActivityAction(activityReader, "Tester", "Message", true);
+      const blocked = await advanceStep(origin, "build-turn-pause/builder-needs-input");
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${blocked.step_name}`);
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      await waitForRenderedVersion(activityReader, origin, "the Builder needs input");
+      const after = await evaluate(activityReader, focusedActivityPosition);
+      const builder = `Array.from(document.querySelectorAll(".activity-panel-details [data-activity-role]"))
+        .find(row => row.querySelector("strong").innerText.startsWith("Builder"))`;
+      const showsAttention = await evaluate(activityReader, `(() => {
+        const row = ${builder};
+        return row?.querySelector(".activity-panel-role-title").textContent.includes("Needs you") &&
+          row.dataset.activityWorking === undefined;
+      })()`);
+      if (!showsAttention || JSON.stringify(after) !== JSON.stringify(before)) {
+        throw new Error(`a Builder needing input changed the focused Tester: ${JSON.stringify({ before, after, showsAttention })}`);
+      }
+      if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-attention-keeps-tester-in-place.png"));
+      await setQuestionActivity(activityReader, false);
+      await setQuestionActivity(activityReader, true);
+      const first = await evaluate(activityReader, 'document.querySelector(\'.activity-panel-details [data-activity-subject^="build:"] [data-activity-role] strong\')?.innerText');
+      if (!first?.startsWith("Builder")) throw new Error("reopening Activity did not bring the Builder needing input to the top of its group");
+      await evaluate(activityReader, "delete window.__focusedActivityAction");
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+    } else if (scenarioName === "identity-wake-spoof" && state.step_name === "roster-tester-present") {
+      ({ nextState: state, beforeSnapshot, beforeCapture, afterCapture, liveMetrics } =
+        await checkLiveRosterMembership(tab, origin, viewports, primaryTheme, captureDir));
+    } else if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      const terminal = `Array.from(document.querySelectorAll("main .architect-work button"))
+        .find(button => /^(Open|Close) terminal$/.test(button.textContent.trim()))`;
+      await evaluate(tab, `(${terminal})?.click()`);
+      const opened = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null &&
+        (${terminal})?.textContent.trim() === "Close terminal"`);
+      if (opened.timed_out) throw new Error("Design did not open its Architect terminal");
+      await evaluate(tab, `(${terminal})?.click()`);
+      const closed = await until(tab, `document.querySelector('#highbay-agents[data-tab="terminals"]') === null &&
+        document.activeElement === (${terminal}) && document.activeElement.textContent.trim() === "Open terminal"`);
+      if (closed.timed_out) throw new Error("Design did not close its terminal on a second click and return focus");
       await holdProposalOverviews(tab, state.change_id);
       const [stepped, evaluating] = await Promise.all([
         advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
@@ -3423,23 +5166,42 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       }
       await evaluate(tab, 'document.querySelector(".proposal-version-notice button").click()');
       const reopened = await until(tab, `new URL(location.href).searchParams.get("revision") === ${JSON.stringify(newerRevision)} &&
-        document.querySelector(".ui-question-pick:not(:disabled)") !== null`);
+        document.querySelector(".ui-question-pick:not(:disabled)") !== null &&
+        document.querySelector(".proposal-deferred") === null`);
       if (reopened.timed_out) throw new Error("answer-receipt: the revised proposal did not reopen for answering");
+    } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-finish") {
+      state = await checkLiveBuildUpdate(tab, reducedBuildReader, dt, origin, viewports, captureDir);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
       const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
-      const beforeTop = await evaluate(tab, activityTop);
+      const beforeTop = await evaluate(activityReader, activityTop);
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
       });
-      const afterTop = await evaluate(tab, activityTop);
+      await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
+      await waitForRenderedVersion(activityReader, origin, "workers finished in the background");
+      const afterTop = await evaluate(activityReader, activityTop);
       if (typeof beforeTop !== "number" || typeof afterTop !== "number" || Math.abs(beforeTop - afterTop) > 1) {
         throw new Error(`build-turn-pause: the expanded Activity panel moved when workers finished: ${beforeTop} → ${afterTop}`);
       }
+      await closeTab(activityReader);
       const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;
       if (finishShift > 0.01) {
         throw new Error(`build-turn-pause: finishing workers shifted the Activity or channel content by ${finishShift.toFixed(4)}`);
       }
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      await waitForRenderedVersion(reducedBuildReader, origin, "workers finished in reduced motion");
+      const reducedAfter = await evaluate(reducedBuildReader, testerActivityOffset);
+      if (typeof reducedBefore !== "number" || typeof reducedAfter !== "number" || reducedBefore === reducedAfter) {
+        throw new Error(`build-turn-pause: the Tester row did not move in reduced motion: ${reducedBefore} → ${reducedAfter}`);
+      }
+      await navigate(reducedBuildReader, await evaluate(tab, "location.href"));
+      await waitForRenderedVersion(reducedBuildReader, origin, "completed workers in the phone Build reader");
+      await observeWorkspaceMotion(reducedBuildReader);
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
       state = res.nextState;
       draftPreservation = res.probe;
       beforeSnapshot = res.beforeMetrics;
@@ -3456,6 +5218,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = res.nextState;
       phoneDraftCheck = res.check;
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    } else if (scenarioName === "build-activity-overflow" && state.step_name === "builder-reports-first") {
+      state = await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir);
+    } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
+      state = await checkActivityRecovery(tab, origin, captureDir);
+    } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
+      state = await checkHeldActivityRecovery(tab, origin, captureDir);
     } else {
       const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`).catch((error) => {
         if (scenarioName !== "reopen-architect-delivery" || state.step_name !== "project-reopened") {
@@ -3470,32 +5238,96 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
       const cleared = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") === null');
       if (cleared.timed_out) throw new Error("Verify must remove the blocked input prompt once the Builder resumes");
+      const stale = await evaluate(tab, `document.querySelector('.activity-panel-checklist, [aria-label="Builder checklist"], [aria-label="Tester checklist"]') !== null`);
+      if (stale) throw new Error("reading the repair assignment must not bring back earlier checklists");
       sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, repairViewports, themes), "The saved Verify failure");
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    }
+
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-workers-idle") {
+      const current = await evaluate(tab, 'document.querySelector(".build-list [aria-selected=true]")?.id');
+      for (const id of ["build-tab-service:catalog", "build-tab-service:loans"]) {
+        await evaluate(tab, `document.getElementById(${JSON.stringify(id)})?.click()`);
+        const retained = await until(tab, `(() => {
+          const detail = document.getElementById("build-stage-detail");
+          return detail?.getAttribute("aria-labelledby") === ${JSON.stringify(id)} &&
+            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6 &&
+            detail.querySelector(".terminal-output-line") === null;
+        })()`);
+        if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist and hide live terminal output`);
+      }
+      await evaluate(tab, `document.getElementById(${JSON.stringify(current)})?.click()`);
+    }
+
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-in-progress") {
+      for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 1440)) {
+        await setViewportAndTheme(tab, viewport, primaryTheme);
+        const counts = await evaluate(tab, `(() => {
+          const found = Array.from(document.querySelectorAll(".build-list-count"));
+          return found.length > 0 && found.every(count => count.clientWidth >= count.scrollWidth &&
+            count.getBoundingClientRect().right <= count.closest(".ui-button").getBoundingClientRect().right);
+        })()`);
+        if (!counts) throw new Error(`the current step count must fit at ${viewport.width}px`);
+      }
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    }
+
+    if (scenarioName === "answer-receipt" && ["architect-evaluated-draft", "answers-taken"].includes(state.step_name)) {
+      if (state.step_name === "architect-evaluated-draft") {
+        await setViewportAndTheme(tab, primaryVP, primaryTheme);
+        const clear = await until(tab, `(() => {
+          const activity = document.querySelector(".workspace-activity-panel");
+          const architect = document.querySelector("main .architect-work");
+          if (!activity?.querySelector(".activity-panel-summary")?.textContent.includes("Evaluating the draft") ||
+              activity.querySelector("button") !== null || !architect?.querySelector(".terminal-output")) return false;
+          return ${stageActivityGeometry("main .architect-work, main .ui-question-card")}.clear;
+        })()`);
+        if (clear.timed_out) throw new Error("One Activity status must leave the Architect and question cards uncovered at 1440×900");
+      }
+      const phone = viewports.find(({ width }) => width === 390);
+      await setViewportAndTheme(tab, phone, primaryTheme);
+      const visibleStep = await until(tab, `(() => {
+        const step = document.querySelector("main .architect-work-summary");
+        if (!step?.textContent.includes("Trace how reservations expire")) return false;
+        const bounds = step.getBoundingClientRect();
+        return bounds.top >= 0 && bounds.bottom <= innerHeight &&
+          step.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+      })()`);
+      if (visibleStep.timed_out) throw new Error(`the Architect’s design step must be in the first phone viewport during ${state.step_name}`);
+      if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, `architect-${state.step_name}-phone.png`));
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     }
 
     if ((scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") ||
         (scenarioName === "verify-repair-recovery" && state.step_name === "repair-in-progress")) {
-      const activity = await until(tab, `document.querySelector('[aria-label="Team activity"]') !== null &&
-        document.querySelector('main .agent-work-stack') === null`);
-      if (activity.timed_out) throw new Error("Live build activity must use one panel outside the stage");
-      const disclosure = await evaluate(tab, `(() => {
-        const button = document.querySelector(".workspace-activity-panel button[aria-expanded=false]");
-        if (!button) return null;
-        const bounds = button.getBoundingClientRect();
-        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
-      })()`);
-      if (disclosure) {
-        await tab.dt.send("Input.dispatchMouseEvent", {
-          type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...disclosure,
-        }, tab.sessionId);
-        await tab.dt.send("Input.dispatchMouseEvent", {
-          type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...disclosure,
-        }, tab.sessionId);
+      if (scenarioName === "build-turn-pause") {
+        const service = await evaluate(tab, `(() => {
+          const row = document.getElementById("build-tab-service:catalog");
+          const descriptionID = row?.getAttribute("aria-describedby");
+          return {
+            name: row?.getAttribute("aria-label"),
+            step: descriptionID === null || descriptionID === undefined
+              ? null : document.getElementById(descriptionID)?.textContent.trim(),
+          };
+        })()`);
+        if (service.name !== "catalog" || service.step !== "Open the service contract · 2 of 6") {
+          throw new Error(`the catalog row did not name its exact live step separately: ${JSON.stringify(service)}`);
+        }
       }
-      const buildChecklist = await until(tab,
-        `document.querySelector('.activity-panel-group[data-activity-subject^="build:"] .activity-panel-checklist li') !== null`);
-      if (buildChecklist.timed_out) throw new Error("A Builder's live checklist must appear under the active Build subject");
+      await evaluate(tab, 'document.getElementById("build-tab-service:catalog")?.click()');
+      const buildChecklist = await until(tab, `(() => {
+        const details = document.querySelector('[data-build-row="service:catalog"]');
+        const panel = document.querySelector('.workspace-activity-panel');
+        return details?.querySelector('[aria-label="Builder checklist"] [data-work-step]') !== null &&
+          details?.querySelector('[aria-label="Builder checklist"] [data-work-step]') !== undefined &&
+          panel?.querySelector('[data-activity-subject^="build:"]') == null;
+      })()`);
+      if (buildChecklist.timed_out) throw new Error("The Builder's checklist must appear only in its current Build row");
+      if (scenarioName === "build-turn-pause") {
+        const line = await until(tab, `document.querySelector('[data-build-row="service:catalog"] .terminal-output-line')
+          ?.textContent.trim() === "Highbay scripted agent"`);
+        if (line.timed_out) throw new Error("the selected builder did not show its latest printable line");
+      }
     }
 
     // 4. Hover ArrivalToast on new @You arrivals before multi-viewport captures so
@@ -3516,12 +5348,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "queue-scale-posted" && queueScaleCheck === null) {
-      queueScaleCheck = await exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes);
+      const result = await exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, viewports, themes);
+      state = result.nextState;
+      beforeSnapshot = result.beforeSnapshot;
+      beforeCapture = result.beforeCapture;
+      queueScaleCheck = result.check;
     }
 
     // 5. Capture the immediate post-update frame at the primary viewport/theme.
-    let afterCapture = "";
-    if (captureDir) {
+    if (captureDir && afterCapture === "") {
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
       const postSlug = String(state.step_index).padStart(2, "0") + "-" + String(state.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
       afterCapture = path.join(scenarioName, `${postSlug}-after-update-${primaryVP.name}-${primaryTheme}.png`);
@@ -3529,11 +5364,22 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
+    if (scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") {
+      await checkBuildActivityControls(tab, origin, viewports, primaryTheme, captureDir);
+    }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed") {
       await checkMobileBuildHeader(tab, themes);
     }
     if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
+      await keepAndReopenProposal(tab, viewports, themes);
       answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+    }
+    if (scenarioName === "build-turn-pause" && (state.step_name === "first-update-ready" || state.step_name === "second-update-ready")) {
+      const observed = await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir, origin);
+      state = observed ?? state;
+    }
+    if (scenarioName === "build-turn-pause" && state.step_name === "build-question-ready") {
+      await checkBuildQuestionReentry(tab, state.change_id, viewports, themes, captureDir);
     }
   }
 
@@ -3543,6 +5389,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
     const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
+    const simultaneous = await evaluate(tab, `(() => {
+      const receipt = document.querySelector(".answer-receipt")?.dataset.answerUpdate;
+      return Array.from(document.querySelectorAll(".workspace-activity-panel [data-activity-update]"))
+        .map(item => ({ sameUpdate: item.dataset.activityUpdate === receipt, label: item.textContent.trim() }));
+    })()`);
+    if (simultaneous.some(item => item.sameUpdate)) {
+      throw new Error(`the applied answer still appeared as unfinished in Activity: ${JSON.stringify(simultaneous)}`);
+    }
+    if (!simultaneous.some(item => item.label.startsWith("More saved answers"))) {
+      throw new Error(`the other queued answers need a separate label: ${JSON.stringify(simultaneous)}`);
+    }
     sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
     sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
     if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
@@ -3612,6 +5469,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   } else if (scenarioName === "reopen-architect-delivery") {
     await closeAgentsDock(tab);
     await verifyDockTabs(tab, viewports, primaryTheme, true, captureDir);
+    await verifyCustomModelLayout(tab, viewports, themes, captureDir);
     await verifyDockPreference(tab, viewports, primaryTheme);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
@@ -3639,6 +5497,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     scenario: scenarioName,
     origin,
     total_steps: stepsReport.length,
+    workspace_setup_ms: Math.round(journeyStarted - setupStarted),
+    journey_ms: Math.round(performance.now() - journeyStarted),
     wake_log: finalState.wake_log || [],
     dismiss_check: dismissCheck,
     phone_draft_check: phoneDraftCheck,
@@ -3667,18 +5527,9 @@ async function main() {
   const dt = await DevTools.connect(input.devtools);
   try {
     const version = await dt.send("Browser.getVersion");
-    const scenarios = input.scenarios || [
-      "build-turn-pause",
-      "verify-repair-recovery",
-      "identity-wake-spoof",
-      "reopen-architect-delivery",
-      "design-scale-reading",
-      "design-failed-eval",
-      "answer-receipt",
-    ];
     const results = [];
     let activeOrigin = input.origin;
-    for (const name of scenarios) {
+    for (const name of input.scenarios) {
       const result = await runScenario(dt, input, activeOrigin, name);
       activeOrigin = result.origin || activeOrigin;
       results.push(result);

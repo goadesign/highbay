@@ -1,6 +1,7 @@
 // Browser features share these primitives, page frames, and domain displays.
 export { Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextInput } from "./primitives";
 export { Select, type SelectOption } from "./select";
+export { useOpenListOrder } from "./open-list-order";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { Popover } from "./popover";
@@ -22,12 +23,18 @@ export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,
 } from "./attention";
-export { isNarrowEditableFocused, useCheckSettling, usePresence, type PresenceState } from "./motion";
+export {
+  animateLiveLayout, finishLiveLayout, isNarrowEditableFocused, motionDuration,
+  useCheckSettling, usePresence, type PresenceState,
+} from "./motion";
 export {
   RoleAvatar,
   renderProseWithMentions,
 } from "./team-activity";
 export { TerminalPane } from "./terminal";
+export { TerminalOutputLine } from "./terminal-output-line";
+export { ProgressChecklist } from "./progress-checklist";
+export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
 
 export {

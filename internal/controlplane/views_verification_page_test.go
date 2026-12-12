@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -35,6 +36,20 @@ type verificationPageFixture struct {
 func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	user := asCaller(pageOwner, CallerUser)
+	guide := asCaller(pageOwner, CallerGuide)
+	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
+	require.NoError(t, err)
+	require.NotEmpty(t, agreed.Examples)
+	payload := revisionPayload(agreed.ChangeID, agreed.RequestRevision, "Record the delivery location", agreed.Examples[0].ID)
+	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+	revised, err := fixture.ReviseChange(guide, payload)
+	require.NoError(t, err)
+	require.NotNil(t, revised.ProposedRevision)
+	_, err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: revised.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
 	failed, ok := fixture.earlier.State.AsCompleted()
 	require.True(t, ok)
 	failed.Report.Counts.Required, failed.Report.Counts.Passed = 2, 1
@@ -58,6 +73,7 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "earlier": fixture.earlier.RunID,
 		"target": fixture.current.TargetID, "tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"agreedTitle": agreed.Summary, "keptTitle": revised.ProposedRevision.Summary,
 	}, `
 const dialog = (page) => page.$('main[data-view="verdict"]');
 const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text && !button.disabled);
@@ -65,7 +81,7 @@ const link = (page, text) => page.$$("main a").find(item => item.textContent.tri
 const search = "?change=" + input.change + "&verdict=" + input.run;
 let page = await openPage(origin, {link: input.link, search});
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
-expect(page.text("main h1") === "1 test passed", "the verdict did not show the current result");
+expect(page.text("main h1") === "1 scenario passed", "the verdict did not show the current result");
 link(page, "See verification evidence").click();
 const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
 picker.focus();
@@ -73,7 +89,7 @@ picker.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubble
 const earlierOption = await until(() => page.$$('[role="option"]').find(el => el.getAttribute("aria-selected") === "false"), "the earlier run option did not open");
 earlierOption.focus();
 earlierOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-await until(() => page.text("main").includes("1 test failed"), "the earlier report did not reopen");
+await until(() => page.text("main").includes("1 scenario failed"), "the earlier report did not reopen");
 expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("tab=evidence") && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
 expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
@@ -113,8 +129,16 @@ page.close();
 page = await openPage(origin, {link: input.link + "-2"});
 const landed = await until(() => page.$('section[aria-label="Merged"] a[href="/views' + search + '"]'),
   "Project did not retain the exact landed verdict link");
+expect(page.text('section[aria-label="Designing"]').includes(input.keptTitle),
+  "Work did not keep the newer proposal beside the merged result");
 landed.click();
 await until(() => page.text("main h1") === "Merged into main", "the saved merge was lost after reopening from Project");
+expect(page.text(".workspace-subject") === input.agreedTitle,
+  "the merged header named the newer kept proposal: " + page.text(".workspace-subject"));
+expect(page.win.document.title.startsWith(input.agreedTitle + " · "),
+  "the browser title did not name the exact merged agreement");
+expect(link(page, "Back to project") && !link(page, "Review the next proposal"),
+  "the merged verdict prompted for a proposal the person kept for later");
 page.close();
 `)
 }
@@ -139,7 +163,127 @@ expect(!page.$$("main button").some(button => button.textContent.trim() === "Mer
 expect(page.text("main h1") === "Approval on record", "the earlier approval still claimed a pending merge");
 const approval = page.$$("main a").find(link => link.textContent === "Verification and approval record");
 approval.click();
-await until(() => page.text("main").includes("Approved by"), "the superseded approval record could not be read");
+const recorded = await until(() => page.$$(".verification-record").find(section =>
+  section.querySelector("h2")?.textContent === "Approval on record"), "the superseded approval record could not be read");
+expect(!recorded.textContent.includes("Approved by") && !recorded.textContent.includes("uid:"),
+  "the approval evidence disclosed the owner's internal identifier");
+page.close();
+`)
+}
+
+// TestViewsPageKeepsApprovedRunOpenWhenNewCheckStarts keeps the addressed
+// approval visible through a live refresh and reopening the same link.
+func TestViewsPageKeepsApprovedRunOpenWhenNewCheckStarts(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	_, err := fixture.ApproveAndMerge(t.Context(), &genhighbay.ApproveAndMergePayload{RunID: original.RunID})
+	require.ErrorContains(t, err, "The branch moved")
+	ps := startPageServer(t, fixture)
+	ps.act("start-check", func() {
+		fixture.mu.Lock()
+		fixture.earlier = original
+		fixture.mu.Unlock()
+		_, startErr := fixture.VerifyBuildTarget(t.Context(), &genhighbay.VerifyBuildTargetPayload{
+			TargetID: original.TargetID,
+		})
+		assert.NoError(t, startErr)
+	})
+	runPageScript(t, ps, map[string]any{"change": original.ChangeID, "run": original.RunID}, `
+const search = "?change=" + input.change + "&verdict=" + input.run;
+const page = await openPage(origin, {link: input.link, search});
+await until(() => page.text("main h1") === "Approved. Merge pending.", "the current approval did not open");
+await control(origin, "act", {key: "start-check"});
+page.$("#highbay-agents-toggle").click();
+await until(() => page.text("main h1") === "Approval on record",
+  "starting a new check did not keep the addressed approval visible");
+expect(page.win.location.search === search, "the active check changed the approval address");
+const reopened = await openPage(origin, {search, storage: page.win.localStorage});
+page.close();
+await until(() => reopened.text("main h1") === "Approval on record",
+  "reopening showed the active check in place of the approval");
+reopened.close();
+`)
+}
+
+// TestViewsPageTracksVerificationProgress reads the accepted check's actual
+// stage through Validate and keeps the earlier saved result within reach.
+func TestViewsPageTracksVerificationProgress(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	ps := startPageServer(t, fixture)
+	stages := map[string]genhighbay.VerificationProgress{
+		"compile": genhighbay.NewVerificationProgressPreparing(
+			&genhighbay.VerificationPreparation{Stage: "compile"}),
+		"describe": genhighbay.NewVerificationProgressPreparing(
+			&genhighbay.VerificationPreparation{Stage: "describe"}),
+		"suite": genhighbay.NewVerificationProgressRunningScenarios(
+			&genhighbay.VerificationScenarios{Stage: "suite", ScenarioTotal: 14}),
+		"report": genhighbay.NewVerificationProgressRunningScenarios(
+			&genhighbay.VerificationScenarios{Stage: "report", ScenarioTotal: 14}),
+	}
+	for stage, progress := range stages {
+		ps.act(stage, func() {
+			fixture.mu.Lock()
+			defer fixture.mu.Unlock()
+			run, target := *fixture.current, *fixture.target
+			run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{
+				StartedAt: run.AcceptedAt, Progress: progress,
+			})
+			attempt := *target.Verification.LatestAttempt
+			attempt.Progress = progress
+			setFixtureVerification(&target, attempt)
+			fixture.current, fixture.target = &run, &target
+		})
+	}
+	runPageScript(t, ps, map[string]any{
+		"change": original.ChangeID, "run": original.RunID, "earlier": fixture.earlier.RunID,
+	}, `
+const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run + "&tab=evidence"});
+const again = await until(() => page.$$("main button").find(button => button.textContent.trim() === "Check again"),
+  "the current result did not offer another check");
+again.click();
+const check = '[aria-label="Current check"]';
+const earlier = '[aria-label="Previous run"]';
+const titles = () => page.$$(check + " li").map(row => row.querySelector(".progress-step-copy span").textContent);
+const activeRow = () => page.$(check + ' [aria-current="step"]');
+await until(() => activeRow()?.textContent.includes("Build the services"), "the accepted check did not show the first step");
+expect(titles().join("|") === "Build the services|Compile the tests|Run the scenarios|Check what the scenarios prove",
+  "the progress list did not show the four verification steps");
+expect(page.text(earlier).includes("1 scenario failed"), "the earlier failure disappeared when a new check started");
+expect(activeRow().dataset.animated === "true", "the running step did not show the working indicator");
+const request = page.$('[aria-label="In this build"] a');
+const requested = new page.win.URL(request.href);
+expect(requested.searchParams.get("change") === input.change && requested.searchParams.get("version") === "saved",
+  "the build scope did not link to the request's saved agreement");
+const search = page.win.location.search;
+for (const [stage, title, completed] of [
+  ["compile", "Compile the tests", 1],
+  ["describe", "Read the scenario list", 1],
+  ["suite", "Run 14 scenarios", 2],
+  ["report", "Check what the scenarios prove", 3],
+]) {
+  await control(origin, "act", {key: stage});
+  await control(origin, "reply", {key: "GET /change-updates", status: 200, body: {version: stage}});
+  await until(() => activeRow()?.textContent.includes(title), "the recorded step did not appear: " + stage);
+  expect(page.$$(check + ' [data-status="done"]').length === completed, "the checklist marked the wrong steps done");
+  expect(page.win.location.search === search && page.text(earlier).includes("1 scenario failed"),
+    "progress changed the current address or erased the earlier failure");
+}
+expect(titles()[2] === "Run 14 scenarios" && !page.text(check).includes("14 of"),
+  "only the declared total may appear in the checklist");
+await control(origin, "hold", {key: "GET /workspace/overview"});
+await control(origin, "reply", {
+  key: "GET /change-updates", status: 500,
+  body: {name: "fault", id: "offline", message: "Disconnected.", temporary: false, timeout: false, fault: true},
+});
+await until(() => activeRow()?.textContent.includes("Check what the scenarios prove") &&
+  !activeRow().hasAttribute("data-animated"), "the last observed step kept animating while disconnected");
+await control(origin, "release", {key: "GET /workspace/overview"});
+page.$(earlier + " a").click();
+await until(() => new page.win.URLSearchParams(page.win.location.search).get("run") === input.earlier,
+  "the previous result link did not address the earlier check");
 page.close();
 `)
 }
@@ -320,11 +464,13 @@ const page = await openPage(origin, {link: input.link,
   search: "?change=" + input.change + "&verdict=" + input.run + "&tab=evidence&run=" + input.earlier});
 const check = await until(() => page.$$("main button").find(button => button.textContent === "Check current build" && !button.disabled),
   "earlier evidence could not start a fresh check of the current target");
-expect(page.text("main").includes("1 test failed"), "the check action displaced the earlier evidence");
+expect(page.text("main").includes("1 scenario failed"), "the check action displaced the earlier evidence");
 check.click();
 await until(() => page.sent("POST", "/build/target/" + input.target + "/verify").length === 1,
   "Check again did not send the current target");
-await until(() => page.text("main h1") === "Running tests against the assembled build", "the running check did not open in Build");
+await until(() => page.text("main h1") === "Checking your build" &&
+  new URLSearchParams(page.win.location.search).get("verdict") === "fresh-check",
+  "Validate did not open the exact run accepted for the current build");
 page.close();
 `)
 }
@@ -519,9 +665,14 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 	defer fixture.mu.Unlock()
 	run := *fixture.current
 	run.RunID = "fresh-check"
-	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: run.AcceptedAt})
+	active := genhighbay.NewVerificationProgressPreparing(&genhighbay.VerificationPreparation{Stage: "checkout"})
+	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{
+		StartedAt: run.AcceptedAt, Progress: active,
+	})
 	progress := *fixture.target
-	setFixtureVerification(&progress, genhighbay.VerificationAttempt{RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt})
+	setFixtureVerification(&progress, genhighbay.VerificationAttempt{
+		RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt, Progress: active,
+	})
 	fixture.target, fixture.current = &progress, &run
 	return pageRunSummary(&run), nil
 }

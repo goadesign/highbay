@@ -1,0 +1,21 @@
+// Keep preferences and drafts usable in the current tab when local storage
+// is blocked. Callers own each key and the format of its saved value.
+
+/** storedValue reads a saved string or returns null when it cannot be read. */
+export function storedValue(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** saveStoredValue writes a string or removes the key for a null value. */
+export function saveStoredValue(key: string, value: string | null): void {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // The tab can continue using its current value if persistence fails.
+  }
+}

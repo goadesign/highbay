@@ -22,12 +22,33 @@ const reopenArchitectScenario = "reopen-architect-delivery"
 const reopenedBrief = "Add draft reservations to the library service."
 
 var scenarios = map[string][]step{
+	"build-activity-overflow": {
+		{name: "agreement-ready", run: prepareBuild},
+		{name: "builder-reports-first", run: reportBuilderBeforeTester},
+		{name: "tester-joins", run: reportTesterJoiningActivity},
+		{name: "tester-reports-next-step", run: reportTesterNextActivityStep},
+		{name: "workers-between-turns", run: pauseWorkerTurns},
+	},
+	"build-activity-recovery": {
+		{name: "agreement-ready", run: prepareBuild},
+		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
+		{name: "builder-recovery-needed", run: reportBuilderFailure},
+		{name: "tester-and-architect-working", run: reportTesterWithOtherActivity},
+		{name: "builder-recovery-during-slide", run: reportBuilderFailure},
+	},
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
-		{name: "workers-report-progress", run: reportWorkerProgress},
+		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
+		{name: "architect-reports-next", run: reportOtherDesignActivity},
+		{name: "workers-report-progress", run: reportBuilderJoiningActivity},
+		{name: "builder-needs-input", run: reportBuilderNeedsInput},
 		{name: "workers-between-turns", run: pauseWorkerTurns},
 		{name: "workers-resume", run: resumeWorkerTurns},
 		{name: "workers-finish", run: finishWorkerTurns},
+		{name: "first-update-ready", run: proposePickupUpdate},
+		{name: "another-proposal-ready", run: proposeAdditionalBuildChange},
+		{name: "second-update-ready", run: proposeExpiryUpdate},
+		{name: "build-question-ready", run: proposeBuildQuestion},
 	},
 	"verify-repair-recovery": {
 		{name: "build-ready", run: prepareRepairBuild},
@@ -40,6 +61,7 @@ var scenarios = map[string][]step{
 		{name: "repair-in-progress", run: reportRepairProgress},
 		{name: "repair-workers-idle", run: pauseRepairProgress},
 		{name: "verification-passed", run: checkRepairedServices},
+		{name: "another-verification-accepted", run: acceptAnotherFixtureCheck},
 		{name: "merged", run: observeMergedBuild},
 		{name: "merged-new-brief", run: submitBriefAfterMerge},
 	},
@@ -54,6 +76,17 @@ var scenarios = map[string][]step{
 		{name: "replacement-answer-observed", run: observeAnswer},
 		{name: "lookalike-posted", run: postLookalike},
 		{name: "queue-scale-posted", run: postQueueScaleNotices},
+		{name: "queue-follow-up-posted", run: postQueueFollowUpNotice},
+		{name: "queue-terminal-request", run: postQueueTerminalRequest},
+		{name: "queue-proposal-question", run: postQueueProposalQuestion},
+		{name: "roster-tester-present", run: showRosterTester},
+		{name: "roster-notify-builder-joins", run: showRosterBuilder},
+		{name: "roster-quick-message-tester-present", run: showRosterTester},
+		{name: "roster-quick-message-builder-joins", run: showRosterBuilder},
+		{name: "roster-terminals-tester-present", run: showRosterTester},
+		{name: "roster-terminals-builder-joins", run: showRosterBuilder},
+		{name: "roster-switcher-tester-present", run: showRosterTester},
+		{name: "roster-switcher-builder-joins", run: showRosterBuilder},
 	},
 	reopenArchitectScenario: {
 		{name: "project-reopened", run: prepareReopenedArchitect},
@@ -69,6 +102,7 @@ var scenarios = map[string][]step{
 		{name: "design-evaluation-failed", run: evaluateFailedDesign},
 	},
 	"answer-receipt": {
+		{name: "brief-saved", run: saveAnswerBrief},
 		{name: "proposal-with-choices", run: prepareAnswerFlow},
 		{name: "architect-evaluated-draft", run: evaluateDraftBeforeAnswers},
 		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
@@ -97,10 +131,20 @@ func prepareReopenedArchitect(ctx context.Context, ws *workspace) error {
 	if err := startArchitect(ctx, ws); err != nil {
 		return err
 	}
-	if _, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
+	submitted, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
 		SubmissionKey: "3145a02a-86aa-4e4c-a6f5-1b0d0a4f04dd",
 		Brief:         reopenedBrief,
 		Attachments:   []*genhighbay.TeamMessageAttachment{},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := ws.guide.ReportProgress()(ctx, &genhighbay.ReportProgressPayload{
+		ChangeID: &submitted.ChangeID, Stage: "discovering", Headline: "Reviewing reservation expiry",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read the reservation policy", Status: "done"},
+			{Title: "Compare expiry options", Status: "in_progress"},
+		},
 	}); err != nil {
 		return err
 	}
@@ -219,6 +263,12 @@ func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 // browser proves realistic 15+ item scrolling, pinned header/footer, and viewport
 // fit inside the anchored Needs you tray across desktop and phone viewports.
 func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
+	// Leave one brief with the Architect so a blocked terminal has work to resume.
+	if _, err := ws.guide.BeginChange()(ctx, &genhighbay.BeginChangePayload{
+		Brief: "Make weekend book returns easier.",
+	}); err != nil {
+		return err
+	}
 	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
 		return err
@@ -238,8 +288,8 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 		"@You Confirm whether reference-only periodicals should appear in member catalog search with an in-branch badge.",
 		"@You Should lost-item replacement invoices accept partial payments at the circulation desk?",
 		"@You Confirm whether staff announcements pin to the top of the member portal for forty-eight hours.",
-		"@You Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
-		"@You Confirm whether email digests combine multiple due-soon items into one daily summary message.",
+		"@You\n\nShould bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?\n\nI will document the pickup schedule.",
+		"@You",
 	}
 	for _, text := range topics {
 		ws.team.AgentMessage(current.Team.Channel, ws.guideHandle, text)
@@ -247,6 +297,66 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 	ws.run.summary = "Inspect sixteen pending requests inside the anchored Needs you tray across desktop and phone."
 	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		return len(view.Waiting) >= len(topics)
+	})
+}
+
+// postQueueFollowUpNotice adds one question while the existing queue is open.
+func postQueueFollowUpNotice(ctx context.Context, ws *workspace) error {
+	const message = "@You Should library cards renew automatically after a move?"
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, message, true); err != nil {
+		return err
+	}
+	ws.run.summary = "A new request arrived while Reply was focused in the open queue."
+	return nil
+}
+
+// postQueueTerminalRequest blocks the Architect while the open tray has focus.
+func postQueueTerminalRequest(ctx context.Context, ws *workspace) error {
+	if err := ws.setTerminalStatus(ws.guideHandle, "blocked"); err != nil {
+		return err
+	}
+	ws.run.summary = "The Architect's terminal now needs input."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsAgent()
+			return ok && request.Handle == ws.guideHandle && request.Kind == "unknown"
+		})
+	})
+}
+
+// postQueueProposalQuestion saves a second change with one decision for the owner.
+func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
+	const summary = "Reserve seats for library events"
+	const question = "Should members be able to reserve more than one seat?"
+	brief, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
+	if err != nil {
+		return err
+	}
+	if _, err := ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary: summary,
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
+				Question: question, Options: []string{"One seat", "Up to two seats"},
+			}},
+			Examples: []*genhighbay.CP1AnalysisExample{{
+				Scenario:         "Reserve a free seat",
+				InputSummary:     "A library member requests one seat for an event with ten free seats.",
+				ExpectedOutcome:  "The reservation holds one seat and leaves nine available.",
+				VerificationKind: "deterministic",
+			}},
+			PreservedBehaviors: []string{},
+		},
+	}); err != nil {
+		return err
+	}
+	ws.run.summary = "The second change has a proposal question for the project owner."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsQuestion()
+			return ok && request.ChangeID == brief.ChangeID && request.Prompt == question
+		})
 	})
 }
 

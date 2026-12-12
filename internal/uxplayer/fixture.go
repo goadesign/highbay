@@ -51,7 +51,8 @@ func main() {
 }
 `
 	}
-	build := scenario == "build-turn-pause" || scenario == "verify-repair-recovery"
+	build := scenario == "build-turn-pause" || scenario == "build-activity-overflow" ||
+		scenario == "build-activity-recovery" || scenario == "verify-repair-recovery"
 	if build {
 		files["eval/go.mod"] = suiteManifest(files["go.mod"])
 		files["eval/design/design.go"] = suiteDesign
@@ -345,6 +346,7 @@ func flowSource(service string, index int, title string, branches, calls bool) s
 	key := fmt.Sprintf("%s_flow_%d", service, index+1)
 	action := key + "_request"
 	done := key + "_shown"
+	memberAction := "A member tries to " + strings.ToLower(title) + "."
 	call := ""
 	if calls {
 		call = fmt.Sprintf("; Calls(%q, \"status\")", service)
@@ -353,11 +355,11 @@ func flowSource(service string, index int, title string, branches, calls bool) s
 	Trigger(%q, %q, %q, func() { InArea(%q)%s })
 	Happens(%q, "The member sees the result", func() { After(%q); InArea(%q); AsOutcome() })
 	Example("member_request", "A member reads the current result", func(){
-		Input("A member submits a valid request.")
+		Input(%q)
 		Expect("The member receives the current result.")
 		Kind("deterministic")
 	})
-`, key, title, action, service+"_member", title, service+"_area", call, done, action, service+"_area")
+`, key, title, action, service+"_member", title, service+"_area", call, done, action, service+"_area", memberAction)
 	if branches {
 		body += fmt.Sprintf(`Branch("a_requested_record_is_unavailable", func(){
 	Description("The library cannot find the record the member requested.")
@@ -472,7 +474,7 @@ var Definition = Service(%q, func() {
 // run side by side through the product's parallel Builder path.
 func libraryServices(scenario string) []string {
 	switch scenario {
-	case "build-turn-pause":
+	case "build-turn-pause", "build-activity-overflow", "build-activity-recovery":
 		return fixtureServices[:2]
 	case "design-failed-eval":
 		return fixtureServices[:1]

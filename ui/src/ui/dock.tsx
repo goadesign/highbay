@@ -2,6 +2,7 @@
 // tabs, keyboard resizing, and an expanded view.
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
+import { saveStoredValue, storedValue } from "../browser-storage";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
 
@@ -65,22 +66,8 @@ interface DockProps<T extends string> {
 // storedDockHeight restores the user's preferred height before CSS applies
 // the current viewport's limits.
 function storedDockHeight(): number | undefined {
-  try {
-    const height = Number(window.localStorage.getItem(dockHeightKey));
-    return Number.isSafeInteger(height) && height > 0 ? height : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-// saveDockHeight saves a completed resize, or removes the preference on reset.
-function saveDockHeight(height: number | undefined) {
-  try {
-    if (height === undefined) window.localStorage.removeItem(dockHeightKey);
-    else window.localStorage.setItem(dockHeightKey, String(height));
-  } catch {
-    // Resizing still works until reload when browser storage is unavailable.
-  }
+  const height = Number(storedValue(dockHeightKey));
+  return Number.isSafeInteger(height) && height > 0 ? height : undefined;
 }
 
 function boundedDockHeight(pixels: number, size: DockSize): number {
@@ -94,7 +81,7 @@ export function Dock<T extends string>(props: DockProps<T>) {
   const { mounted, state } = usePresence(props.open, pane);
   const setHeight = useCallback((height: number | undefined) => {
     setPreferredHeight(height);
-    saveDockHeight(height);
+    saveStoredValue(dockHeightKey, height === undefined ? null : String(height));
   }, []);
   return mounted ? (
     <DockPanel {...props} pane={pane} state={state} preferredHeight={preferredHeight} onHeightChange={setHeight} />

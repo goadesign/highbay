@@ -996,7 +996,7 @@ carries a credential, and the credential fixes the caller's kind:
 
 | Caller | Credential | What it is trusted with |
 | --- | --- | --- |
-| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the team's conversation, agent startup, and terminals |
+| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the agents' conversation, startup, and terminals |
 | The Architect (`guide`) | Its agent credential | Writing the design and proposing and revising changes, and creating the project |
 | The Skeptic (`skeptic`) | Its agent credential | Reading the evaluated design and submitting review notes |
 | A Builder (`builder`) | Its agent credential | Code, checks, live targets and prompt drafts, and asking for verification |
@@ -1097,6 +1097,7 @@ all act for that owner.
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
 | [`dismiss_team_message`](#dismiss_team_message) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
+| [`get_agent_terminal_output`](#get_agent_terminal_output) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
@@ -1466,8 +1467,8 @@ to edit.
 `designing`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
 `target_branch?`, `open_build?`).
 
-Lists the project's Change Cards, most recently saved first (ties by
-`change_id`). `designing` holds saved briefs whose Change Cards have not
+Lists the project's Change Cards, newest original brief submission first
+(ties by `change_id`). `designing` holds saved briefs whose Change Cards have not
 been proposed yet. Each entry gives the change ID, an excerpt of its
 brief, the submission time, and the Architect's first read time when
 Highbay has observed that read. While [`init_project`](#init_project) is actively creating a
@@ -1482,7 +1483,9 @@ otherwise. While `changes` is empty and `initializing_phase` is omitted,
 Change Card exists. Each item has `change_id`, `summary`, `status`
 (`needs_confirmation` or `confirmed`), the `request_revision` in force,
 `proposed_revision` while a proposed revision waits, `saved_at`, and
-`latest_verification`, absent when no run was started. `last_merge` names the
+`latest_verification`, absent when no run was started. A running summary carries
+the [current verification progress](#get_verification), and a new stage
+changes the version returned by `wait_for_changes`. `last_merge` names the
 revision and exact verification run of the latest landing Highbay recorded.
 Use [`get_build`](#get_build) to see the open build's result, including a
 merge Highbay observed in Git before recording it.
@@ -1505,8 +1508,8 @@ the project: the branch [`approve_and_merge`](#approve_and_merge) and
 or HEAD is detached, and also when reading it fails; the error is then
 recorded on the read's span and the merge reads the branch again itself.
 `version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, agreement placement or `open_build` changes, and also when a build, the
-team, the Story evaluation or the live target changes. A card, build or run
-that cannot be read fails the call instead of being left out.
+team, the Story evaluation or the live target changes. An unreadable card,
+original brief, build, or run fails the call.
 
 `latest_verification` describes the change's most recently accepted run:
 
@@ -1531,19 +1534,28 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `test_repair`, `migration`, and `channel_history_incomplete`.
 
 - `activity` groups observed agent work and Highbay operations by project,
-  change, exact build target, or verification run. The most recently active
-  subject comes first, and each subject lists its selected work first. A
-  report for an earlier target cannot appear on the current build. Passing
+  change, exact build target, or verification run, in that order. Subjects of
+  the same kind follow ID order. Each subject lists agents in team order,
+  followed by saved Design updates in queue order and Highbay operations.
+  An agent's `state` is `current` or `stopped`. A stopped state has a
+  `last_report` with `reported` or `none`. A report carries the saved
+  headline, checklist, timestamp, and its original subject. The page labels
+  a report from an earlier build assignment as past work. Passing
   results that need your review appear in `waiting`. While Highbay evaluates
   the workspace draft, `evaluating_design` appears on the active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
   **Current design**.
+- `designing` and `ready_proposals` list the newest original brief submissions
+  first. `merged` lists the latest landings first. Both orders use change ID
+  for ties. `waiting` lists unanswered Project channel requests oldest first.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
+  When the owner chose **Not now**, `deferral.question_keys` lists the
+  questions they can still answer when they reopen that revision.
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,
@@ -1575,7 +1587,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `assembled_commit`, optional `auto_verify_failure`, and optional
   `verification` (`latest_attempt` and optional `repair_attempt`, each carrying
   `number`, `target_id`, `run_id`, `state`, `inputs_current`, `accepted_at`,
-  and up to three bounded `failure_reasons`). The workspace also returns
+  up to three bounded `failure_reasons`, and
+  [`progress`](#get_verification) while running). The workspace also returns
   `target_branch` and `target_branch_commit` when available.
 
 Each request in `waiting` identifies a saved proposal, an unanswered question
@@ -2989,9 +3002,22 @@ Reads one run, whatever happened to the card since. It returns
 
 | `state.type` | Fields of `state.value` |
 | --- | --- |
-| `running` | `started_at` |
+| `running` | `started_at` and `progress` |
 | `completed` | `suite_id`, `environment` and the Builder view of the `report`, in which hidden scenarios appear only as `holdout-N` |
-| `not_completed` | `kind` (`execution_failed` or `interrupted`), `stage` (`checkout`, `build`, `describe`, `suite`, `report` or `supervise`) and a `summary`; the full output stays in the run directory's `executor.log` |
+| `not_completed` | `kind` (`execution_failed` or `interrupted`), `stage` (a verification stage below or `supervise` if the run's processes stopped) and a `summary`. The full output stays in the run directory's `executor.log`. |
+
+The running `progress` has a `type` and a `value`. The value carries the
+current `stage`. Once the suite declares its scenarios, the value also includes
+`scenario_total`, which counts every scenario, including hidden ones.
+
+| `progress.type` | `stage` | Work in progress |
+| --- | --- | --- |
+| `preparing` | `checkout` | Check the request and fetch the candidate commit. |
+| `preparing` | `build` | Build the candidate services. |
+| `preparing` | `compile` | Prepare and compile the accepted tests. |
+| `preparing` | `describe` | Read the suite's scenario declaration. |
+| `running_scenarios` | `suite` | Run the declared scenarios against the candidate. |
+| `running_scenarios` | `report` | Assemble and save the report. |
 
 `test_source`, recorded when the run started, is `evaluator`, or
 `written_tests` with the tests' `commit` and the `notice` `These tests were
@@ -3351,9 +3377,11 @@ compares it with the latest accepted target, including one still in setup.
 ### `defer_proposal`
 
 `POST /changes/{change_id}/defer` with the exact proposal's `request_revision`.
-The proposal leaves **Needs you** and stays available in `ready_proposals`.
-A newer proposal appears in **Needs you** when it is ready. A revision that
-already changed or was agreed returns `conflict` (409).
+After **Not now**, the proposal and its questions leave **Needs you**. The
+proposal stays in `designing` with its exact revision and `deferral`.
+Review readiness is still reported by `ready_proposals`. Saving an answer
+or a newer proposal clears the deferral. A revision that already changed or
+was agreed returns `conflict` (409).
 
 ### `drop_build`
 
@@ -3814,6 +3842,34 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | `conflict` (`409`) | `revise_answers` names a `request_revision` that is not the change's latest revision, or another revision became the latest while the message was being posted; the message was then sent and no answer was recorded. |
 | `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
 
+### `get_agent_terminal_output`
+
+The project owner sends `POST /team/agents/{agent_handle}/terminal-output`
+with the registered handle and the exact assignment shown in the agent detail.
+The `assignment` object contains a `type` and a `value`. Use an
+`architect` change ID, a `builder` object with `target_id` and `service_key`,
+or a `tester` build target ID.
+
+When the assignment is current and one terminal is live, Highbay reads its
+screen once, without terminal history or input. Ordinary workspace reads do
+not request a screen. The `reading` object has a `type` of `output` with a
+`value.line` of up to 120 characters. This is the last printable line on the
+current screen. Saved progress comes from the agent's progress reports.
+
+A `no_output` reading has one of these values.
+
+| Value | Meaning |
+| --- | --- |
+| `stopped` | The terminal process stopped or the terminal disappeared during the read. |
+| `no_terminal` | Highbay found no terminal for the selected agent. |
+| `several_terminals` | More than one matching terminal is live, such as when the Highbay-managed Architect and an Architect session the owner attached are both running. Highbay does not choose a screen to read. |
+| `assignment_changed` | The selected assignment is no longer current or the terminal changed during the read. |
+| `no_printable_output` | The screen has no printable line after blank rows and spinner rows are skipped. |
+
+An unknown handle returns `404` (`not_found`). A failed read from Herdr, the
+terminal manager, returns `503` (`team_unavailable`). Failure to read the
+saved assignment returns a server error.
+
 <a id="show_team_pane"></a>
 ### Terminal stream
 
@@ -3943,9 +3999,10 @@ optional `detail`). **Output:** `TeamRoleProgress` with the server-recorded
 `updated_at` timestamp.
 
 Highbay derives the calling role and Chorus handle from authentication,
-validates or derives `change_id` from the caller's real work, keeps the
-checklist ephemerally in memory for the browser workspace, and clears it
-automatically once the role goes idle or its build ends.
+validates or derives `change_id` from the caller's work, and saves the last
+accepted report for this registration. A later report replaces it. If the
+write fails, callers receive a server error and can retry. The previous
+report remains available.
 
 | Refusal | When |
 | --- | --- |
@@ -4353,11 +4410,11 @@ with the root requirements currently in this repository, run:
 
 ```sh
 GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.0 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.1 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.1 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.1 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -28,6 +29,7 @@ type projectChanges struct {
 	list               *genhighbay.ChangeList
 	records            []storedChangeCard
 	pendingBriefs      []briefRecord
+	briefSubmissions   briefSubmissionTimes
 	held               *genhighbay.StartedBuild
 	heldID             string
 	target             *genhighbay.BuildTargetProgress
@@ -48,6 +50,9 @@ type projectChanges struct {
 	unknown            []*genhighbay.UnreadableWorkspaceChange
 }
 
+// briefSubmissionTimes orders the changes in one read by their original submission.
+type briefSubmissionTimes map[string]time.Time
+
 const (
 	// defaultChangesWait bounds one wait_for_changes call when nothing changes.
 	// It stays below the project server's five-second ordered-shutdown grace,
@@ -63,8 +68,8 @@ const (
 	waitForChangesSpan = "highbay.controlplane.wait_for_changes"
 )
 
-// ListChanges returns the caller's saved Change Cards for this project, most
-// recently saved first (tie-broken by change_id), with the state of each
+// ListChanges returns the caller's saved Change Cards for this project, newest
+// original brief submission first (ties by change ID), with the state of each
 // card's most recently accepted verification run, whether this server can
 // record approvals, and a version that changes whenever any listed value
 // changes, a build's get_build rendering changes, the owner's Story
@@ -198,6 +203,31 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read submitted briefs")
 		return nil, errors.New("list changes: saved briefs could not be read")
 	}
+	// A card is created from its owner's brief. Losing that brief makes the
+	// record unreadable for this list, just like damage to the card itself.
+	submissions := make(briefSubmissionTimes, len(records)+len(briefs.pending))
+	for _, brief := range briefs.pending {
+		submissions[brief.ChangeID] = brief.SubmittedAt
+	}
+	records = slices.DeleteFunc(records, func(record storedChangeCard) bool {
+		if record.owner != owner {
+			return true
+		}
+		id := record.card.ChangeID
+		brief, found, err := c.cards.loadBrief(id)
+		if err == nil && (!found || brief.Owner != owner) {
+			err = errors.New("the Change Card has no original brief for its owner")
+		}
+		if err != nil {
+			unreadable = append(unreadable, unreadableChangeFile{
+				name: filepath.Base(c.cards.path(id)),
+				err:  fmt.Errorf("read original brief for change %q: %w", id, err),
+			})
+			return true
+		}
+		submissions[id] = brief.SubmittedAt
+		return false
+	})
 	projectBuild, err := c.cards.loadProjectBuilds()
 	var saved buildFile
 	found := projectBuild.Current != nil
@@ -218,12 +248,8 @@ func (c *ControlPlane) readProjectChanges(
 		span.SetStatus(codes.Error, "read builds")
 		return nil, errors.New("list changes: saved builds could not be read")
 	}
-	records = slices.DeleteFunc(records, func(r storedChangeCard) bool { return r.owner != owner })
 	slices.SortFunc(records, func(a, b storedChangeCard) int {
-		if byTime := b.savedAt.Compare(a.savedAt); byTime != 0 {
-			return byTime
-		}
-		return strings.Compare(a.card.ChangeID, b.card.ChangeID)
+		return submissions.compare(a.card.ChangeID, b.card.ChangeID)
 	})
 	buildVersions := make([]string, 0, len(records))
 	studioVersions := make([]string, 0, len(records))
@@ -423,18 +449,27 @@ func (c *ControlPlane) readProjectChanges(
 	if held != nil {
 		observed = projectBuild.observedAgreements(observedBuildMerge(held.Taking))
 	}
-	recorded := projectBuild.mergedAgreements()
+	landings := projectBuild.mergedAgreements()
 	for i, record := range records {
 		id := record.card.ChangeID
-		items[i].LastMerge = recorded[id].change(record)
+		items[i].LastMerge = landings[id].change(record)
 		landing := items[i].LastMerge
 		if agreement, found := observed[id]; found {
+			// The workspace also shows a newer merge observed in Git, before
+			// Highbay records it as the last merge on the Change Card.
+			landings[id] = agreement
 			landing = agreement.change(record)
 		}
 		if landing != nil {
 			merged = append(merged, landing)
 		}
 	}
+	slices.SortFunc(merged, func(a, b *genhighbay.MergedChange) int {
+		return cmp.Or(
+			cmp.Compare(landings[b.ChangeID].buildNumber, landings[a.ChangeID].buildNumber),
+			strings.Compare(a.ChangeID, b.ChangeID),
+		)
+	})
 	if c.team.Owner == owner {
 		agreements, err = c.projectAgreements(ctx, records, projectBuild, held, provenance)
 		if err != nil {
@@ -459,7 +494,8 @@ func (c *ControlPlane) readProjectChanges(
 			Changes: items, Designing: designing, ApprovalAvailable: approvalAvailable,
 			InitializingPhase: initializing, DraftState: draftState, TargetBranch: targetBranch, OpenBuild: openBuild,
 		},
-		records: records, pendingBriefs: briefs.pending, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,
+		held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
@@ -469,6 +505,27 @@ func (c *ControlPlane) readProjectChanges(
 		state.terminalRequests = workspaceTerminalRequests(state)
 		state.activity = selectWorkspaceActivity(state, owner, baselineChecking)
 	}
+	// Use the wire encoders so an absent progress union is omitted from
+	// settled runs and a new stage changes the version a browser waits on.
+	changeWire := make([]json.RawMessage, len(items))
+	for i, item := range items {
+		encoded, err := genhighbay.EncodeChangeSummary(item)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "encode change summary")
+			return nil, fmt.Errorf("encode change summary for version: %w", err)
+		}
+		changeWire[i] = encoded
+	}
+	var targetWire json.RawMessage
+	if target != nil {
+		targetWire, err = genhighbay.EncodeBuildTargetProgress(target)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "encode build target progress")
+			return nil, fmt.Errorf("encode build target progress for version: %w", err)
+		}
+	}
 	raw, err := json.Marshal(struct {
 		Adoption                 string                                  `json:"adoption,omitempty"`
 		TestRepair               *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
@@ -476,7 +533,7 @@ func (c *ControlPlane) readProjectChanges(
 		Designing                []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries               map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes            map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes                  []*genhighbay.ChangeSummary             `json:"changes"`
+		Changes                  []json.RawMessage                       `json:"changes"`
 		Builds                   []string                                `json:"builds"`
 		Studio                   []string                                `json:"studio,omitempty"`
 		BaselineLayout           string                                  `json:"baseline_layout,omitempty"`
@@ -491,14 +548,14 @@ func (c *ControlPlane) readProjectChanges(
 		TargetBranch             *string                                 `json:"target_branch,omitempty"`
 		TargetBranchCommit       *string                                 `json:"target_branch_commit,omitempty"`
 		OpenBuild                *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
-		BuildTarget              *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		BuildTarget              json.RawMessage                         `json:"build_target,omitempty"`
 		Agreements               agreementPlacements                     `json:"agreements"`
 		CheckableMerges          []*genhighbay.BuildTarget               `json:"checkable_merges"`
 		UnreadableFiles          []string                                `json:"unreadable_files,omitempty"`
 		Unreadable               []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity                 []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, target, agreements, checkable, unreadableNames, unknown, state.activity})
+	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+		openBuild, targetWire, agreements, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -511,6 +568,11 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	state.list.Version = hex.EncodeToString(sum[:])
 	return state, nil
+}
+
+// compare puts the newer original brief first and uses its change ID for equal times.
+func (submissions briefSubmissionTimes) compare(a, b string) int {
+	return cmp.Or(submissions[b].Compare(submissions[a]), strings.Compare(a, b))
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.
@@ -552,6 +614,7 @@ func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.Verif
 	return &genhighbay.VerificationRunSummary{
 		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
 		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:   verificationProgress(run.State),
 	}
 }
 

@@ -52,17 +52,12 @@ type (
 		ended atomic.Bool
 	}
 
-	// httpReadKey marks the context of an HTTP request sent with GET that is
-	// not a WebSocket upgrade. Every such route the user's session may call
-	// only reads, so for its requests the method identifies a read without a
-	// list of operation names. The terminal stream is opened with GET too,
-	// but as an upgrade, which can type and is never marked. The builder's
-	// and the test writer's assignment reads are GET routes that record that
-	// they were read; the operation table refuses them to the user's session,
-	// and TestUserGETRoutesOnlyRead checks every route it allows.
-	// NewHTTPHandler sets the mark; MCP calls, always sent with POST, never
-	// carry it.
-	httpReadKey struct{}
+	// operationReadKey marks a read that should enter the owner's local
+	// diagnostics history only on failure. NewHTTPHandler marks the user's
+	// ordinary GET requests, and the terminal output endpoint marks its
+	// structured read. A WebSocket can type into a terminal and is excluded.
+	// TestUserGETRoutesOnlyRead checks every GET route allowed to the user.
+	operationReadKey struct{}
 )
 
 // unsavedWaitSpans names the waiting reads' request boundary spans and inner
@@ -108,7 +103,7 @@ func (c *ControlPlane) ListTraces(
 // Start returns the SDK's unchanged context so parent-child accounting keeps
 // seeing its concrete SDK parent span. Only the separately returned local span
 // owns recording the authenticated operation when its caller ends it. Spans
-// of a GET request by the user's session are appended only when they end with
+// of a marked read by the user's session are appended only when they end with
 // error status or a panic.
 func (t diagnosticTracer) Start(
 	ctx context.Context,
@@ -124,7 +119,7 @@ func (t diagnosticTracer) Start(
 	if !span.IsRecording() || !ok || unsavedWaitSpans[name] {
 		return next, span
 	}
-	read, _ := ctx.Value(httpReadKey{}).(bool)
+	read, _ := ctx.Value(operationReadKey{}).(bool)
 	return next, &diagnosticSpan{
 		ReadWriteSpan: span.(sdktrace.ReadWriteSpan),
 		store:         t.store,

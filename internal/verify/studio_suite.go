@@ -469,13 +469,13 @@ func (r *runner) prepareWrittenStudioSuite(
 ) (_ string, retErr error) {
 	relSuite, err := filepath.Rel(filepath.Clean(p.CandidateModule), filepath.Clean(p.SuiteModule))
 	if err != nil || !filepath.IsLocal(relSuite) || relSuite == "." {
-		return "", stageError(StageCheckout, summaryPlan,
+		return "", stageError(StageCompile, summaryPlan,
 			fmt.Errorf("suite module %q must sit inside candidate module %q", p.SuiteModule, p.CandidateModule))
 	}
 	slashRelSuite := filepath.ToSlash(relSuite)
 	expectedParentRel, err := filepath.Rel(filepath.Clean(p.SuiteModule), filepath.Clean(p.CandidateModule))
 	if err != nil {
-		return "", stageError(StageCheckout, summaryPlan, err)
+		return "", stageError(StageCompile, summaryPlan, err)
 	}
 	expectedParentRel = path.Clean(filepath.ToSlash(expectedParentRel))
 
@@ -483,64 +483,64 @@ func (r *runner) prepareWrittenStudioSuite(
 	suiteRawDir := filepath.Join(p.WorkDir, "suite-raw")
 	defer func() {
 		if rmErr := errors.Join(os.RemoveAll(baseRawDir), os.RemoveAll(suiteRawDir)); rmErr != nil && retErr == nil {
-			retErr = stageError(StageCheckout, "Cleaning raw suite staging directories failed.", rmErr)
+			retErr = stageError(StageCompile, "Cleaning raw suite staging directories failed.", rmErr)
 		}
 	}()
 
 	if err := r.checkout(ctx, "base", p.CandidateRepo, p.BaseCommit, baseRawDir); err != nil {
-		return "", stageError(StageCheckout, "Checking out the Studio build base commit failed.", err)
+		return "", stageError(StageCompile, "Checking out the Studio build base commit failed.", err)
 	}
 	baseModuleDir, err := resolveInside(baseRawDir, p.CandidateModule)
 	if err != nil {
-		return "", stageError(StageCheckout, summaryPlan, fmt.Errorf("base module %q: %w", p.CandidateModule, err))
+		return "", stageError(StageCompile, summaryPlan, fmt.Errorf("base module %q: %w", p.CandidateModule, err))
 	}
 	if err := rejectGoWorkFiles(baseRawDir, baseModuleDir); err != nil {
-		return "", stageError(StageCheckout, "The Studio build base contains a Go workspace file (go.work), which is not allowed.", err)
+		return "", stageError(StageCompile, "The Studio build base contains a Go workspace file (go.work), which is not allowed.", err)
 	}
 
 	if err := r.checkout(ctx, "suite", p.SuiteRepo, p.SuiteCommit, suiteRawDir); err != nil {
-		return "", stageError(StageCheckout, "Checking out the evaluator suite failed.", err)
+		return "", stageError(StageCompile, "Checking out the evaluator suite failed.", err)
 	}
 	suiteRawModuleDir, err := resolveInside(suiteRawDir, p.SuiteModule)
 	if err != nil {
-		return "", stageError(StageCheckout, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
+		return "", stageError(StageCompile, summaryPlan, fmt.Errorf("suite module %q: %w", p.SuiteModule, err))
 	}
 	if _, err := resolveInside(suiteRawModuleDir, p.SuiteCommand); err != nil {
-		return "", stageError(StageCheckout, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
+		return "", stageError(StageCompile, summaryPlan, fmt.Errorf("suite command %q: %w", p.SuiteCommand, err))
 	}
 	if err := rejectGoWorkFiles(suiteRawDir, suiteRawModuleDir); err != nil {
-		return "", stageError(StageCheckout, "The evaluator suite contains a Go workspace file (go.work), which is not allowed.", err)
+		return "", stageError(StageCompile, "The evaluator suite contains a Go workspace file (go.work), which is not allowed.", err)
 	}
 
 	suiteDir := filepath.Join(p.WorkDir, "suite")
 	stagedParentDir := filepath.Join(suiteDir, filepath.FromSlash(path.Clean(p.CandidateModule)))
 	suiteModuleDir := filepath.Join(suiteDir, filepath.FromSlash(path.Clean(p.SuiteModule)))
 	if err := stageContractClosureParent(baseModuleDir, stagedParentDir, slashRelSuite); err != nil {
-		return "", stageError(StageCheckout, "Staging the agreed contract closure for the suite failed.", err)
+		return "", stageError(StageCompile, "Staging the agreed contract closure for the suite failed.", err)
 	}
 	if err := stageSuiteModuleTree(suiteRawModuleDir, suiteModuleDir); err != nil {
-		return "", stageError(StageCheckout, "Staging the evaluator suite module failed.", err)
+		return "", stageError(StageCompile, "Staging the evaluator suite module failed.", err)
 	}
 	if err := validateStudioSuiteManifest(stagedParentDir, suiteModuleDir, expectedParentRel); err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild, err)
+		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	if err := supplementSuiteGoSum(stagedParentDir, suiteModuleDir); err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild, err)
+		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	if err := errors.Join(os.RemoveAll(baseRawDir), os.RemoveAll(suiteRawDir)); err != nil {
-		return "", stageError(StageCheckout, "Cleaning raw suite staging directories failed.", err)
+		return "", stageError(StageCompile, "Cleaning raw suite staging directories failed.", err)
 	}
 
 	baseToolchain, err := r.prepareBuild(ctx, "suite-base", stagedParentDir, p.WorkDir)
 	if err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild, err)
+		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	suiteToolchain, err := r.prepareBuild(ctx, "suite", suiteModuleDir, p.WorkDir)
 	if err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild, err)
+		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	if err := checkStudioSuiteModuleCompatibility(ctx, baseToolchain, suiteToolchain, stagedParentDir, suiteModuleDir); err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild, err)
+		return "", stageError(StageCompile, summarySuiteBuild, err)
 	}
 	suiteBin := filepath.Join(suiteBinDir, "suite")
 	suiteLog := filepath.Join(r.evidenceDir, "build-suite.log")
@@ -549,7 +549,7 @@ func (r *runner) prepareWrittenStudioSuite(
 		GOROOT: suiteToolchain.goroot, ModCache: suiteToolchain.modCache, WorkDir: suiteToolchain.workDir,
 		BuildCacheDir: buildCacheDir, LogFile: suiteLog,
 	}, (*exec.Cmd).Run); err != nil {
-		return "", stageError(StageBuild, summarySuiteBuild,
+		return "", stageError(StageCompile, summarySuiteBuild,
 			fmt.Errorf("build suite: %w%s", err, excerptFile(suiteLog, "build output")))
 	}
 	return suiteBin, nil

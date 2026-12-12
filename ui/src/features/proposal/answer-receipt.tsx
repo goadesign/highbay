@@ -5,7 +5,8 @@ import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journe
 import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
-import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue, savedUpdateAnswers } from "../../workspace-route";
+import { saveStoredValue } from "../../browser-storage";
+import { proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -159,7 +160,8 @@ export function AnswerReceipt({
       </ul>
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
-          <strong role="status">{applied === undefined ? "Answers saved" : appliedSummary(links)}</strong>
+          <strong role="status">{applied !== undefined ? appliedSummary(links) : status?.state === "applying"
+            ? "The Architect is applying your answers" : "Answers saved · The Architect will apply them"}</strong>
           {applied !== undefined && links.length > 0 ? (
             <div className="answer-receipt-links">
               {visibleLinks.map((change) => {

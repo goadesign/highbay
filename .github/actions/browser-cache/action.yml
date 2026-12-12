@@ -1,0 +1,34 @@
+name: Highbay browser compiler inputs
+description: Set isolated Go directories and the exact browser compiler cache key.
+inputs:
+  go-version:
+    description: Exact toolchain selected by setup-go.
+    required: true
+outputs:
+  key:
+    description: Cache key shared by the trusted producer and browser jobs.
+    value: ${{ steps.paths.outputs.key }}
+  paths:
+    description: Build and module directories stored in one browser archive.
+    value: ${{ steps.paths.outputs.paths }}
+runs:
+  using: composite
+  steps:
+    - name: Locate browser compiler inputs
+      id: paths
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        BROWSER_GO_VERSION: ${{ inputs.go-version }}
+        BROWSER_DEPENDENCIES: ${{ hashFiles('go.mod', 'go.sum', 'internal/uxplayer/fixture.go', 'internal/uxplayer/library_fixture.go', 'internal/testmodule/testmodule.go', 'internal/scaffold/templates/**', '.github/scripts/ux-scenarios.sh') }}
+      run: |
+        exec </dev/null
+        : "${ImageOS:?hosted runner image family is required}"
+        browser_build="$RUNNER_TEMP/highbay-browser-go-build"
+        browser_modules="$RUNNER_TEMP/highbay-browser-go-mod"
+        mkdir -m 700 -p "$browser_build" "$browser_modules"
+        printf 'GOCACHE=%s\nGOMODCACHE=%s\nHIGHBAY_TEST_BUILD_CACHE=%s\n' \
+          "$browser_build" "$browser_modules" "$browser_build" >> "$GITHUB_ENV"
+        printf 'paths<<browser_cache_paths\n%s\n%s\nbrowser_cache_paths\n' \
+          "$browser_build" "$browser_modules" >> "$GITHUB_OUTPUT"
+        echo "key=highbay-browser-v1-race-browser-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$BROWSER_GO_VERSION-$BROWSER_DEPENDENCIES" >> "$GITHUB_OUTPUT"

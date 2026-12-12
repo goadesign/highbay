@@ -168,6 +168,10 @@ type Client struct {
 	// restart_team_role endpoint.
 	RestartTeamRoleDoer goahttp.Doer
 
+	// GetAgentTerminalOutput Doer is the HTTP client used to make requests to the
+	// get_agent_terminal_output endpoint.
+	GetAgentTerminalOutputDoer goahttp.Doer
+
 	// CreateTerminalTicket Doer is the HTTP client used to make requests to the
 	// create_terminal_ticket endpoint.
 	CreateTerminalTicketDoer goahttp.Doer
@@ -540,6 +544,7 @@ func NewClient(
 		SetParallelBuilderLimitDoer:     doer,
 		SetTeamAgentChoiceDoer:          doer,
 		RestartTeamRoleDoer:             doer,
+		GetAgentTerminalOutputDoer:      doer,
 		CreateTerminalTicketDoer:        doer,
 		AttachRoleTerminalDoer:          doer,
 		ListTeamAgentOptionsDoer:        doer,
@@ -1462,6 +1467,30 @@ func (c *Client) RestartTeamRole() goa.Endpoint {
 		resp, err := c.RestartTeamRoleDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "restart_team_role", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetAgentTerminalOutput returns an endpoint that makes HTTP requests to the
+// highbay service get_agent_terminal_output server.
+func (c *Client) GetAgentTerminalOutput() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetAgentTerminalOutputRequest(c.encoder)
+		decodeResponse = DecodeGetAgentTerminalOutputResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetAgentTerminalOutputRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetAgentTerminalOutputDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_agent_terminal_output", err)
 		}
 		return decodeResponse(resp)
 	}

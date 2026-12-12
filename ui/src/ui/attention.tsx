@@ -1,20 +1,20 @@
 // Anchored Needs you tray (Radix Popover) and 7 s auto-tucking Arrival Toast.
-// Both consume GetWorkspace.Waiting directly without duplicating server rules
+// Both consume GetWorkspace.Waiting without duplicating eligibility rules
 // or pushing down the active screen (CLS = 0, DeltaX = 0).
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import {
-  channelMessageContent, stripLeadingYouMention,
-  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  stripLeadingYouMention, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
-import { formatRelativeTime, formatSenderName } from "../domain/roles";
+import { formatRelativeTime, formatSenderName, needsYouLabel } from "../domain/roles";
 import type {
   TeamMessage, TeamMessageRef, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
 } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
-import { isNarrowEditableFocused, usePresence } from "./motion";
+import { isNarrowEditableFocused } from "./motion";
+import { useOpenListOrder } from "./open-list-order";
 import { Badge, Button, LinkButton } from "./primitives";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
@@ -89,6 +89,7 @@ export function NeedsYouTray({
   const suppressCloseFocusRef = useRef(false);
   const trayContentRef = useRef<HTMLDivElement>(null);
   const reviewCount = waiting.length;
+  const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
     suppressCloseFocusRef.current = true;
@@ -109,9 +110,9 @@ export function NeedsYouTray({
   }
 
   const triggerLabel = disconnected && reviewCount > 0
-    ? `Needs you, last known count ${reviewCount}`
+    ? `${needsYouLabel}, last known count ${reviewCount}`
     : statusUnknown
-      ? "Needs you, count unavailable"
+      ? `${needsYouLabel}, count unavailable`
       : undefined;
 
   return (
@@ -127,7 +128,7 @@ export function NeedsYouTray({
           aria-label={triggerLabel}
           aria-expanded={open}
         >
-          Needs you
+          {needsYouLabel}
           <span className="workspace-count" data-dimmed={disconnected || statusUnknown || undefined}>
             {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
           </span>
@@ -138,7 +139,7 @@ export function NeedsYouTray({
           ref={trayContentRef}
           id="highbay-needs-you-tray"
           className="needs-you-tray"
-          aria-label="Needs you"
+          aria-label={needsYouLabel}
           tabIndex={-1}
           align="end"
           sideOffset={8}
@@ -156,11 +157,11 @@ export function NeedsYouTray({
           }}
         >
           <div className="needs-you-tray-head">
-            <h2>Needs you</h2>
+            <h2>{needsYouLabel}</h2>
             <button
               type="button"
               className="needs-you-tray-close"
-              aria-label="Close Needs you"
+              aria-label={`Close ${needsYouLabel}`}
               onClick={() => onOpenChange(false)}
             >
               <Icon name="close" />
@@ -186,27 +187,18 @@ export function NeedsYouTray({
             ) : null}
             {reviewCount > 0 ? (
               <ul className="needs-you-tray-list">
-                {waiting.map(({ request }) => {
+                {orderedWaiting.map(item => {
+                  const { request } = item;
+                  const itemKey = waitingRequestKey(item);
                   if (request.type === "agent") {
                     const req = request.value;
                     const role = roles.find((item) => item.handle === req.handle);
                     const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
                     const ref = req.message;
-                    const itemKey = ref !== undefined
-                      ? `agent:message:${teamMessageRefKey(ref)}`
-                      : `agent:${req.kind}:${req.handle}`;
-
                     if (req.kind === "message") {
                       const loaded = ref === undefined
                         ? undefined
                         : messages.find((item) => teamMessageRefMatches(item, ref));
-                      const parsed = loaded !== undefined ? channelMessageContent(loaded.text) : undefined;
-                      const rawProse = parsed !== undefined
-                        ? stripLeadingYouMention(parsed.prose)
-                        : stripLeadingYouMention(req.summary);
-                      const displayProse = rawProse === "" ? "Attached a file in Project channel." : rawProse;
-                      const hasMoreContent = ref !== undefined &&
-                        (displayProse.length > 140 || displayProse.includes("\n") || (parsed?.files.length ?? 0) > 0);
                       const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
                       const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
                       const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
@@ -218,9 +210,9 @@ export function NeedsYouTray({
                             {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                           </div>
                           <div className="needs-you-tray-summary">
-                            <p>{renderProseWithMentions(displayProse, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
+                            <p>{renderProseWithMentions(req.summary, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
                           </div>
-                          {hasMoreContent ? (
+                          {ref === undefined ? null : (
                             <div className="needs-you-tray-open">
                               <LinkButton
                                 variant="quiet"
@@ -232,7 +224,7 @@ export function NeedsYouTray({
                                 Read message
                               </LinkButton>
                             </div>
-                          ) : null}
+                          )}
                           <div className="needs-you-tray-actions">
                             <Button
                               variant="secondary"
@@ -348,7 +340,7 @@ export function NeedsYouTray({
                         ? "Verification passed"
                         : "Ready to agree.";
                   return (
-                    <li key={waitingRequestKey(request)} className="needs-you-tray-row">
+                    <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink
                         address={targetAddress}
                         onNavigate={(next) => {
@@ -374,14 +366,14 @@ export function NeedsYouTray({
               <div className="needs-you-tray-unreadable">
                 <p className="needs-you-tray-note">
                   {unreadable.length === 1
-                    ? "One change could not be read right now."
-                    : `${unreadable.length} changes could not be read right now.`}
+                    ? "Could not read one request."
+                    : `Could not read ${unreadable.length} requests.`}
                 </p>
                 <ul className="needs-you-tray-unreadable-list">
                   {unreadable.map((change, index) => (
                     <li key={change.change_id ?? index}>
                       {change.change_id === undefined || change.summary === undefined ? (
-                        <span>Could not read this change right now.</span>
+                        <span>Could not read this request.</span>
                       ) : (
                         <WorkspaceLink
                           address={{ kind: "change", id: change.change_id }}
@@ -448,16 +440,7 @@ export function ArrivalToast({
   onHide,
   onOpenTray,
 }: ArrivalToastProps) {
-  const toastRef = useRef<HTMLElement>(null);
   const open = request !== null && request.kind === "message" && request.message !== undefined;
-  const presence = usePresence(open, toastRef);
-  const retainedRef = useRef<{ request: WorkspaceAgentRequest; message?: TeamMessage; extraCount: number } | null>(null);
-  if (open && request !== null) {
-    retainedRef.current = { request, message, extraCount };
-  }
-  const active = open && request !== null
-    ? { request, message, extraCount }
-    : retainedRef.current;
 
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -492,25 +475,19 @@ export function ArrivalToast({
     return () => document.removeEventListener("focusin", handleFocusIn);
   }, [open]);
 
-  if (!presence.mounted || active === null || active.request.message === undefined) {
+  if (request === null || request.kind !== "message" || request.message === undefined) {
     return null;
   }
 
-  const req = active.request;
-  const ref = active.request.message;
-  const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-  const rawProse = active.message !== undefined
-    ? stripLeadingYouMention(channelMessageContent(active.message.text).prose)
-    : stripLeadingYouMention(req.summary);
-  const prose = rawProse === "" ? "Attached a file in Project channel." : rawProse;
-  const asksQuestion = prose.includes("?");
+  const ref = request.message;
+  const name = formatSenderName(request.role, request.service_key, serviceTitles, singleServiceKey);
+  const preview = request.summary;
+  const asksQuestion = preview.includes("?");
 
   return (
     <aside
-      ref={toastRef}
       id="highbay-arrival-toast"
       className="arrival-toast"
-      data-state={presence.state}
       data-message-id={teamMessageRefID(ref)}
       role="status"
       aria-live="polite"
@@ -526,7 +503,7 @@ export function ArrivalToast({
     >
       <div className="arrival-toast-head">
         <div className="arrival-toast-who">
-          <RoleAvatar role={req.role} />
+          <RoleAvatar role={request.role} />
           <strong>{name}</strong>
           <span>{asksQuestion ? "asked you" : "messaged you"}</span>
         </div>
@@ -540,14 +517,14 @@ export function ArrivalToast({
         </button>
       </div>
       <p className="arrival-toast-body">
-        {renderProseWithMentions(prose, active.message?.mentions ?? [], serviceTitles, singleServiceKey)}
+        {renderProseWithMentions(preview, message?.mentions ?? [], serviceTitles, singleServiceKey)}
       </p>
       {dismissError === null ? null : (
         <p className="workspace-error arrival-toast-error" role="alert">{dismissError}</p>
       )}
       <div className="arrival-toast-foot">
         <div className="arrival-toast-actions">
-          <Button variant="primary" disabled={disabled} onClick={() => onReply(req)}>
+          <Button variant="primary" disabled={disabled} onClick={() => onReply(request)}>
             Reply
           </Button>
           <Button
@@ -559,9 +536,9 @@ export function ArrivalToast({
             {dismissing ? "Dismissing…" : "Dismiss"}
           </Button>
         </div>
-        {active.extraCount > 0 ? (
+        {extraCount > 0 ? (
           <LinkButton variant="quiet" onClick={onOpenTray}>
-            +{active.extraCount} more in Needs you
+            +{extraCount} more in Needs you
           </LinkButton>
         ) : null}
       </div>
@@ -569,8 +546,15 @@ export function ArrivalToast({
   );
 }
 
-// waitingRequestKey distinguishes separate non-agent requests for the same change.
-function waitingRequestKey(request: Exclude<WorkspaceAttention["request"], { type: "agent" }>): string {
-  if (request.type === "design_update") return `${request.value.change_id}/design_update/${request.value.update_id}`;
-  return `${request.value.change_id}/${request.type}${request.type === "question" ? "/" + request.value.decision_key : ""}`;
+// waitingRequestKey identifies the action so updates use the same row in Needs you.
+function waitingRequestKey({ request }: WorkspaceAttention): string {
+  if (request.type === "agent") {
+    const { message, kind, handle } = request.value;
+    return message !== undefined ? `agent:message:${teamMessageRefKey(message)}` : `agent:${kind}:${handle}`;
+  }
+  const key = `${request.value.change_id}/${request.type}`;
+  if (request.type === "design_update") return `${key}/${request.value.update_id}`;
+  if (request.type === "question") return `${key}/${request.value.decision_key}`;
+  if (request.type === "verdict") return `${key}/${request.value.run_id}`;
+  return key;
 }

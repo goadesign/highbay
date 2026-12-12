@@ -730,6 +730,7 @@ func saveStoryCard(t *testing.T, cp *ControlPlane, changeID, status string, stor
 	rev, err := computeCanonicalRevision(card, "alice@example.com", "")
 	require.NoError(t, err)
 	card.RequestRevision = rev
+	saveBriefFixture(t, cp, "alice@example.com", changeID, card.Prompt)
 	cp.mu.Lock()
 	defer cp.mu.Unlock()
 	require.NoError(t, cp.cards.save(storedChangeCard{card: card, owner: "alice@example.com", stories: stories}))

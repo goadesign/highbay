@@ -424,6 +424,8 @@ type (
 		traceProvider *sdktrace.TracerProvider
 		// mu serializes every read-check-write of a saved card in this
 		// process; the cards directory lock keeps other processes out.
+		// A progress report holds mu before taking the project state lock so
+		// its assignment cannot change while the project saves the report.
 		mu sync.RWMutex
 		// cards saves pending and confirmed CP1 Change Cards by change_id.
 		cards *cardStore
@@ -930,7 +932,7 @@ func NewHTTPHandler(svc genhighbay.Service, auth RequestAuthenticator) http.Hand
 		}
 		ctx := WithPrincipal(r.Context(), principal)
 		if r.Method == http.MethodGet && !websocket.IsWebSocketUpgrade(r) {
-			ctx = context.WithValue(ctx, httpReadKey{}, true)
+			ctx = context.WithValue(ctx, operationReadKey{}, true)
 		}
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	})

@@ -314,6 +314,31 @@ var TerminalTicketResult = Type("TerminalTicketResult", func() {
 	Required("ticket", "expires_at")
 })
 
+// BuilderTerminalAssignment identifies the service and build target selected in Build.
+var BuilderTerminalAssignment = Type("BuilderTerminalAssignment", func() {
+	Description("The exact build target and service whose Builder terminal the workspace owner selected.")
+	Attribute("target_id", BuildTargetID, "The build target that owns the service assignment.")
+	Attribute("service_key", String, "The selected service slice in that target.", func() { MinLength(1) })
+	Required("target_id", "service_key")
+})
+
+// AgentTerminalLine presents one line observed in a coding agent's live terminal.
+var AgentTerminalLine = Type("AgentTerminalLine", func() {
+	Description("One plain-text line from the live terminal's current screen, for display in the selected agent's detail.")
+	Attribute("line", String, "Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Required("line")
+})
+
+// AgentTerminalAbsence explains why an agent detail has no terminal output.
+var AgentTerminalAbsence = Type("AgentTerminalAbsence", String, func() {
+	Description("Reason the selected agent has no line to display. No terminal means none matched. Several terminals means more than one matching terminal is live. The agent may also have stopped, changed assignment, or have no printable output.")
+	Enum("stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output")
+})
+
 // TerminalResize carries terminal grid dimensions in columns and rows.
 var TerminalResize = Type("TerminalResize", func() {
 	Description("Terminal viewport dimensions in character cells.")
@@ -391,7 +416,7 @@ var TerminalServerFrame = Type("TerminalServerFrame", func() {
 // teamMethods exposes browser-only team management, Chorus conversation, and live terminal streaming.
 func teamMethods() {
 	Method("get_team", func() {
-		Description("Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.")
+		Description("Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.")
 		Result(TeamSnapshot)
 		HTTP(func() {
 			GET("/team")
@@ -521,6 +546,41 @@ func teamMethods() {
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
+	Method("get_agent_terminal_output", func() {
+		Description("Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.")
+		Payload(func() {
+			Attribute("agent_handle", String, "Exact registered handle from the selected workspace activity.", func() {
+				Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+			})
+			OneOf("assignment", "The exact assignment the selected detail represents.", func() {
+				TypeName("AgentTerminalAssignment")
+				Attribute("architect", String, "The change the Architect is working on.", func() {
+					MinLength(1)
+					MaxLength(128)
+				})
+				Attribute("builder", BuilderTerminalAssignment)
+				Attribute("tester", BuildTargetID, "The build target the Tester is working on.")
+			})
+			Required("agent_handle", "assignment")
+		})
+		Result(func() {
+			OneOf("reading", "The screen line or the reason no line is available.", func() {
+				TypeName("AgentTerminalOutput")
+				Attribute("output", AgentTerminalLine)
+				Attribute("no_output", AgentTerminalAbsence)
+			})
+			Required("reading")
+		})
+		Error("not_found", ErrorResult, "The project has no registered agent with that handle.")
+		Error("team_unavailable", ErrorResult, "Herdr could not complete the requested terminal read.")
+		HTTP(func() {
+			POST("/team/agents/{agent_handle}/terminal-output")
+			Param("agent_handle")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
 	Method("create_terminal_ticket", func() {
 		Description("Mint a single-use 30-second WebSocket upgrade ticket for the live terminal of the registered agent the project owner selected.")
 		Payload(func() {
@@ -595,7 +655,7 @@ func teamMethods() {
 		})
 	})
 	Method("report_progress", func() {
-		Description("Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.")
+		Description("Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.")
 		Tool("report_progress", "Publish a headline and ordered checklist of up to eight steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).", func() { MinLength(1) })

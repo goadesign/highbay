@@ -10,6 +10,43 @@ that works before Highbay knows the system's name. Let the next action
 identify whose turn it is. Report a quiet result only where the person
 opened a view expecting that result.
 
+## Product names
+
+Use the same name for a thing wherever it appears, including headings, buttons,
+status, errors, counts, accessible names, guides, and mockups. A request is a
+request from Discover through Merged, even when it shares a build with others.
+Name its state or what the person can do when that information matters.
+Call the Architect, Skeptic, Builders, and Tester the agents when referring to
+them together. Use team for the people working on the project.
+When renaming a label, search the repository for its previous wording and read
+the affected screen tests for partial matches. Update the assertions that rely
+on that wording.
+
+| What the person sees | Name |
+| --- | --- |
+| The work they ask for, with their words and files | Request, attached files |
+| The Architect’s design for that request | Proposal, version, agreed design |
+| A saved edit or answer applied to that design | Design update |
+| A choice they need to make and the choice they made | Question, answer, design decision |
+| A default they can correct | Assumption |
+| The Skeptic’s review and its details | Independent review, review record, finding |
+| Automated checks of the design | Design checks |
+| Choosing the proposal for a build | Agree, agreement |
+| Keeping a proposal for later | Not now, Kept for later |
+| Leaving one request out of a build and putting it back | Set aside, Resume |
+| Project and request navigation | Work, Current design, Discover, Design, Build, Validate, Merged |
+| Parts of a design | Outcome, flow, branch, step, example, backward check, system boundary |
+| Reading the design | Overview, All flows, Walk the design, Architecture, Contracts, Goa source, Design doc, Before and after, History |
+| Editing or restoring a design | Markdown, Design updates, Restore this version |
+| Implementation and its requests | Build, In this build, Requests in this build, Requests for the next build |
+| Work within a build | Prepare, named services, Acceptance tests, Verify |
+| Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
+| Accepting a passing result into the project branch | Approve and merge, approval, Merged |
+| Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Needs you |
+| The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Terminals, Models |
+| Existing-repository setup | Repository readiness, baseline tests, migration, test repair |
+| Help and diagnostics | Reference, Support info |
+
 ## Experience rules
 
 **Overall test:** Within five seconds on any screen, the person can tell what is
@@ -45,7 +82,16 @@ happening, whether they need to do anything, and what they can do if they want t
    visible across momentary turn pauses until the assignment finishes or is
    replaced, and keep each live status in one authoritative place inside a fixed
    frame so live updates never jump layout anchors (`CLS = 0`) or silently erase
-   an active failure while recovery runs.
+   an active failure while recovery runs. When an existing card moves across a
+   newly inserted card, reserve the new card's space and reveal it after the
+   movement. For reduced motion or an explicit focus action, show the card
+   immediately.
+   Give live lists a stable starting order from the server. While an action
+   queue is open, append new rows below the ones the person already sees.
+   Keep row state, focus, and keyboard selection tied to the item's ID when
+   the list changes or the item changes sections.
+   Popovers, action menus, pickers, and notices close at once. Only opening
+   animates. A closing surface never covers or catches taps on what comes next.
 6. **Show the work, calmly — no stopwatches.** Progress is the result growing:
    Flows appearing, checks passing, and plain-English updates inside a fixed
    frame. Never show fake percentages, time estimates, or ticking 1-second
@@ -87,7 +133,7 @@ happening, whether they need to do anything, and what they can do if they want t
     link, and navigation. A draft tied to an older version says so and never
     overwrites or discards user input before an operation succeeds.
 14. **Steering is always one step away.** From anywhere, the person can message
-    the team, open an agent terminal when needed, or pause active work.
+    the agents, open an agent terminal when needed, or pause active work.
     Engineering depth is available on demand and never in the way.
 15. **Silence at rest, proportional diagrams, and scale discipline.** Omit zero
     counts and `"nothing found"` lines unless the user opened that record
@@ -161,6 +207,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `FileInput`, `Textarea` | Keep native file selection and themed multiline editing. |
 | `Checkbox`, `TextInput` | Choose a labeled boolean or single-line text setting with themed controls. |
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
+| `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open a tabbed companion view below the workspace bar and close portaled menus when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
@@ -179,10 +226,15 @@ To review the real UI interactively without LLMs or Docker, run:
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
 | `ActivityPanel`, `ActivityPanelAction`, `ActivityPanelGroup`, `ActivityPanelRole`, `ActivityPanelRow` | Render the workspace shell’s one activity disclosure, a separate recovery action, and grouped observed work with links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
+| `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
+| `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |
 | `RoleAvatar`, `renderProseWithMentions` | Render role identity and display Project channel prose. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
+| `TerminalOutputLine` | Show the last printable line when the person opens one working agent's detail. The line belongs to that agent's current assignment. |
+| `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
+| `BuildScopeCard` | Link to the saved agreements in the displayed build from Build and Validate. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
 
 Run the build to enforce these boundaries and regenerate the embedded page.

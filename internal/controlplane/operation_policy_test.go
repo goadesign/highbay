@@ -227,6 +227,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"start_team_role":            {CallerUser},
 		"set_parallel_builder_limit": {CallerUser},
 		"set_team_agent_choice":      {CallerUser},
+		"get_agent_terminal_output":  {CallerUser},
 		"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 		"report_progress": {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 		"get_build":       {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},

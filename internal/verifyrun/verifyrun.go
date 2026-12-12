@@ -6,6 +6,7 @@
 //	<root>/<run_id>/request.json  immutable: owner, Change Card revision,
 //	                              candidate commit and the full verify.Plan
 //	<root>/<run_id>/lock          held exclusively by the run's supervisor
+//	<root>/<run_id>/progress.json latest stage, updated by the executor
 //	<root>/<run_id>/result.json   terminal outcome, written by the supervisor
 //	<root>/<run_id>/*.log         supervisor and executor output
 //
@@ -24,10 +25,10 @@
 // supervisor dies instead, the executor sees its control pipe close and kills
 // its own group.
 //
-// Read classifies a run by the kernel lock alone: a held lock means the run is
-// in progress; otherwise result.json is its outcome, and a missing result
-// means the run's processes ended before it finished. Nothing else records a
-// run's state.
+// Read uses the kernel lock to choose the record. While the supervisor holds
+// the lock, progress.json names the current stage. After the lock is released,
+// result.json gives the outcome, and a missing result means the run's processes
+// ended before it finished.
 package verifyrun
 
 import (
@@ -63,6 +64,8 @@ type (
 		PID int
 		// Exited closes after the parent has reaped the process.
 		Exited <-chan struct{}
+		// Accepted is the starting state published with the request.
+		Accepted State
 	}
 
 	// Request is the immutable record of one accepted verification run.
@@ -124,6 +127,8 @@ type (
 	State struct {
 		// Kind is the state.
 		Kind StateKind
+		// Progress is the last saved stage when Kind is StateRunning.
+		Progress verify.Progress
 		// Report is the saved report when Kind is StateCompleted.
 		Report verify.Report
 		// Result is the terminal outcome when Kind is StateNotCompleted.
@@ -174,11 +179,11 @@ const (
 	// StateNotCompleted is a run that ended without a report.
 	StateNotCompleted StateKind = "not_completed"
 
-	// requestFile, lockFile, resultFile and workDir are the entries of a
-	// run directory.
-	requestFile = "request.json"
-	lockFile    = "lock"
-	resultFile  = "result.json"
+	// The saved records and supervisor lock live in each run directory.
+	requestFile  = "request.json"
+	lockFile     = "lock"
+	progressFile = "progress.json"
+	resultFile   = "result.json"
 
 	// passedFD is the descriptor a supervisor and an executor receive from
 	// their parent: the locked run file and the control pipe respectively.
@@ -225,7 +230,7 @@ func NewRunID() string {
 }
 
 // Start accepts req under root and starts its supervisor, then returns the
-// supervisor's PID without waiting for the run. command is the argument list
+// process identity and starting state without waiting for the run. command is the argument list
 // that runs this program, such as the path of the highbay executable; Start
 // appends "verify-run supervise <dir> <build-cache-dir>". The supervisor gets this process's
 // environment plus settings, the provider request settings the run's test
@@ -308,6 +313,10 @@ func Start(
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return Supervisor{}, fmt.Errorf("lock run: %w", err)
 	}
+	accepted := State{Kind: StateRunning, Progress: verify.Progress{Stage: verify.StageCheckout}}
+	if err := writeJSON(dir, progressFile, accepted.Progress); err != nil {
+		return Supervisor{}, err
+	}
 	if err := writeJSON(dir, requestFile, req); err != nil {
 		return Supervisor{}, err
 	}
@@ -330,7 +339,7 @@ func Start(
 	started = true
 	exited := make(chan struct{})
 	go reap(cmd, exited)
-	return Supervisor{PID: cmd.Process.Pid, Exited: exited}, nil
+	return Supervisor{PID: cmd.Process.Pid, Exited: exited, Accepted: accepted}, nil
 }
 
 // Supervise runs as `highbay verify-run supervise <dir> <build-cache-dir>`. It holds the run lock
@@ -426,7 +435,7 @@ func Supervise(dir string, command []string, buildCacheDir string) error {
 // goes to errLog, which stays with the evaluator.
 func Execute(
 	dir string,
-	run func(context.Context, verify.Plan, []string) (verify.Report, error),
+	run func(context.Context, verify.Plan, []string, verify.ProgressRecorder) (verify.Report, error),
 	out, errLog io.Writer,
 ) error {
 	syscall.CloseOnExec(passedFD)
@@ -445,7 +454,9 @@ func Execute(
 	// can stop its candidates and remove its pinned binaries.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM)
 	defer stop()
-	report, err := run(ctx, req.Plan, append(os.Environ(), providers...))
+	report, err := run(ctx, req.Plan, append(os.Environ(), providers...), func(progress verify.Progress) error {
+		return writeJSON(dir, progressFile, progress)
+	})
 	result := Result{Kind: ResultReport, ReportDigest: report.Digest}
 	if err != nil {
 		var stage *verify.StageError
@@ -656,15 +667,19 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// readState classifies the run in dir by its kernel lock and, once unlocked,
-// its result.json and saved report.
+// readState reads the current stage or the terminal outcome, as chosen by the
+// supervisor's lock.
 func readState(dir string, req Request) (State, error) {
 	lock, busy, err := tryRunReadLock(dir)
 	if err != nil {
 		return State{}, err
 	}
 	if busy {
-		return State{Kind: StateRunning}, nil
+		progress, err := readProgress(dir)
+		if err != nil {
+			return State{}, err
+		}
+		return State{Kind: StateRunning, Progress: progress}, nil
 	}
 	defer lock.Close()
 	raw, err := os.ReadFile(filepath.Join(dir, resultFile))
@@ -686,6 +701,29 @@ func readState(dir string, req Request) (State, error) {
 		return State{}, err
 	}
 	return State{Kind: StateCompleted, Report: report}, nil
+}
+
+// readProgress checks the stage and scenario total before readers project them.
+func readProgress(dir string) (verify.Progress, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, progressFile))
+	if err != nil {
+		return verify.Progress{}, fmt.Errorf("read verification progress: %w", err)
+	}
+	var progress verify.Progress
+	if err := json.Unmarshal(raw, &progress); err != nil {
+		return verify.Progress{}, fmt.Errorf("decode verification progress: %w", err)
+	}
+	switch progress.Stage {
+	case verify.StageCheckout, verify.StageBuild, verify.StageCompile, verify.StageDescribe:
+		if progress.ScenarioTotal == nil {
+			return progress, nil
+		}
+	case verify.StageSuite, verify.StageReport:
+		if progress.ScenarioTotal != nil && *progress.ScenarioTotal >= 0 {
+			return progress, nil
+		}
+	}
+	return verify.Progress{}, errors.New("verification progress has an inconsistent stage or scenario total")
 }
 
 // tryRunReadLock opens the run's regular lock and attempts a shared hold. A

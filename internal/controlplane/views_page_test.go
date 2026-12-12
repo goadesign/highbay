@@ -192,6 +192,122 @@ reopened.close();
 `)
 }
 
+// TestViewsPageCarriesAnswerWhenReviewingRevision checks that reviewing a
+// revision keeps an unsent answer visible, whether its question remains or leaves.
+func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
+	t.Parallel()
+	for _, scenario := range []struct {
+		name         string
+		keepQuestion bool
+		openFromWork bool
+		hasNewDraft  bool
+	}{
+		{name: "kept", keepQuestion: true},
+		{name: "removed"},
+		{name: "from_work", keepQuestion: true, openFromWork: true},
+		{name: "newer_draft", keepQuestion: true, openFromWork: true, hasNewDraft: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
+			cp := pageControlPlane(t, Options{})
+			guide := asCaller(pageOwner, CallerGuide)
+			const question = "When should customers receive delivery updates?"
+			evaluation := baseStudioSystemEval()
+			evaluation.Decisions = []*genhighbay.StudioDecision{{
+				Key: "notify_delay", FlowKey: evaluation.Flows[0].Key, Prompt: question,
+				Options: []*genhighbay.StudioDecisionOption{{
+					Label: "After 15 minutes", NoStructuralChange: true, Commitment: new("Notify after 15 minutes."),
+				}},
+			}}
+			initial := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "delivery", evaluation)
+			card, err := proposeWithBriefFixture(t, cp, guide, "Show customers when their delivery status changes.",
+				&genhighbay.ProposeChangePayload{ChangeID: "delivery", StoryRefreshOpID: &initial, Analysis: studioCP1Analysis()})
+			require.NoError(t, err)
+			ps := startPageServer(t, cp)
+			ps.act("revise", func() {
+				revised := baseStudioSystemEval()
+				revised.Decisions = nil
+				if scenario.keepQuestion {
+					revised.Decisions = evaluation.Decisions
+				}
+				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "delivery-revised", revised)
+				analysis := studioCP1RevisionAnalysis(card.Examples)
+				analysis.Summary = "Notify after the package leaves the depot"
+				_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+					StoryRefreshOpID: &op, RevisionNote: "Use the depot departure event.", Analysis: analysis,
+				})
+				assert.NoError(t, err)
+			})
+			runPageScript(t, ps, map[string]any{
+				"change": card.ChangeID, "revision": card.RequestRevision, "question": question,
+				"keep": scenario.keepQuestion, "fromWork": scenario.openFromWork,
+				"hasNewDraft": scenario.hasNewDraft,
+			}, `
+const words = "Send delivery updates after the carrier confirms pickup.";
+const path = "/changes/" + input.change + "/decisions/answers";
+await control(origin, "hold", { key: "GET /change-updates" });
+await control(origin, "hold", { key: "POST " + path });
+const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=notify_delay";
+const page = await openPage(origin, { link: input.link, search });
+const field = await until(() => page.$('.ui-question-card textarea'), "the question did not open");
+page.type(field, words);
+page.$('.ui-question-card button[type=submit]').click();
+await control(origin, "wait-held", { key: "POST " + path });
+await control(origin, "act", { key: "revise" });
+await control(origin, "release", { key: "POST " + path });
+const review = await until(() => page.$$("main button").find((button) => button.textContent === "Review updated proposal"),
+  "the refused answer did not offer the new proposal");
+const refusal = page.sent("POST", path)[0];
+expect(refusal?.status === 409 && JSON.parse(refusal.answer).name === "conflict", "the answer did not reach the version check");
+expect(field.value === words, "the conflict cleared the answer");
+const draftKey = (revision) => "highbay.proposal-answer:" + JSON.stringify([input.change, revision, "notify_delay"]);
+const newerWords = "Send an update when the parcel leaves the depot.";
+if (input.hasNewDraft) {
+  const latest = page.sent("GET", "/changes/" + input.change).filter((read) => read.status === 200).at(-1);
+  const revision = JSON.parse(latest.answer).request_revision;
+  expect(revision !== input.revision, "the page did not read the latest revision");
+  page.win.localStorage.setItem(draftKey(revision), JSON.stringify({choice:"custom", words:newerWords}));
+}
+const current = input.fromWork
+  ? await openPage(origin, { search: "?change=" + input.change, storage: page.win.localStorage })
+  : page;
+if (!input.fromWork) review.click();
+await until(() => current.text("main h1") === "Notify after the package leaves the depot", "the new proposal did not open");
+const hasDraft = (tab) => input.keep ? tab.$('.ui-question-card textarea')?.value === (input.hasNewDraft ? newerWords : words)
+  : tab.$('main section[aria-label="Unsent answer"]')?.textContent.includes(input.question) &&
+    tab.text('main section[aria-label="Unsent answer"] figcaption') === "Your answer" &&
+    tab.text('main section[aria-label="Unsent answer"] .unsent-answer-words') === words;
+expect(hasDraft(current), "the new proposal hid the unsent answer");
+if (input.hasNewDraft) {
+  expect(JSON.parse(current.win.localStorage.getItem(draftKey(input.revision))).words === words,
+    "opening a proposal with a newer draft discarded the earlier draft");
+}
+expect(page.sent("POST", path).length === 1, "reviewing sent the answer again");
+const reopened = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
+await until(() => hasDraft(reopened), "reopening the new proposal lost the answer");
+if (!input.keep) {
+  expect(current.$(".walk-ready-main .proposal-agreement") !== null,
+    "agreement actions fell outside the design overview's content column");
+  const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
+    .find((button) => button.textContent === label);
+  answerButton(reopened, "Send as a message").click();
+  await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");
+  const [sent] = reopened.sent("POST", "/team/messages");
+  expect(sent?.body.to === "guide" && sent.body.text.includes("> " + input.question) &&
+    sent.body.text.includes(words), "the message lost the original question or words");
+  answerButton(current, "Discard").click();
+  await until(() => !hasDraft(current), "Discard did not remove the draft");
+  expect(current.sent("POST", "/team/messages").length === 0, "Discard sent a message");
+}
+reopened.close();
+if (current !== page) current.close();
+page.close();
+`)
+		})
+	}
+}
+
 // TestViewsPageRestoresArchivedQuestionContext keeps the original question
 // with its unsent answer when a published revision removes the question.
 func TestViewsPageRestoresArchivedQuestionContext(t *testing.T) {
@@ -292,9 +408,9 @@ await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
 early.click();
 const form = await until(dialog, "the early agreement confirmation did not reopen");
-const buildTeam = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build team"),
-  "the Build team settings did not load");
-buildTeam.click();
+const buildAgents = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build agents"),
+  "the Build agents settings did not load");
+buildAgents.click();
 const skip = await until(() => page.$(".model-permissions input"), "the build launch permissions did not open");
 expect(skip.checked, "the permission option did not default on");
 skip.click();
@@ -534,10 +650,11 @@ await control(origin, "act", { key: "damage-card" });
 await until(() => count() === "?" && page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 1,
   "the warning replaced readable requests");
 expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
-  page.text("#highbay-needs-you-tray").includes("One change could not be read right now."),
+  page.text("#highbay-needs-you-tray").includes("Could not read one request."),
   "the workspace omitted a readable proposal or the warning");
 page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
-await until(() => page.text("main h1").includes("could not be read"), "the damaged change did not open a recovery view");
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the damaged request did not open a recovery view");
 expect(page.$$("main button").some((button) => button.textContent === "Ask Architect to repair"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
@@ -545,6 +662,51 @@ page.$('#highbay-needs-you-toggle').click();
 await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
   page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,
   "the workspace lost the other change after repair");
+page.close();
+`)
+}
+
+// TestViewsPageExplainsMissingRequest opens a missing request through the
+// browser and checks that recovery uses its own wording for the named error.
+func TestViewsPageExplainsMissingRequest(t *testing.T) {
+	t.Parallel()
+	ps := startPageServer(t, pageControlPlane(t, Options{}))
+	runPageScript(t, ps, nil, `
+const page = await openPage(origin, { link: input.link, search: "?change=missing-request" });
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the missing request did not open its recovery view");
+const failure = page.requests.find((request) => request.path.endsWith("/changes/briefs/missing-request"));
+expect(failure?.status === 404 && JSON.parse(failure.answer).name === "not_found",
+  "the server did not return the declared missing-request error");
+expect(page.text("main [role=alert]") === "Highbay could not find a saved request at this link.",
+  "the recovery view did not explain the missing request");
+page.close();
+`)
+}
+
+// TestViewsPageRecoversFromMissingDesignVersion opens an invalid saved version
+// and follows the recovery action to the current proposal.
+func TestViewsPageRecoversFromMissingDesignVersion(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	card := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "summary": card.Summary}, `
+const search = "?change=" + input.change + "&revision=missing-version&version=saved";
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the missing version did not open the design recovery view");
+const failure = page.requests.find((request) => request.path.endsWith("/studio/snapshot") &&
+  new URLSearchParams(request.search).get("request_revision") === "missing-version");
+expect(failure?.status === 409 && JSON.parse(failure.answer).name === "conflict",
+  "the server did not return the declared missing-version error");
+expect(page.text("main [role=alert]") === "This link points to a design version that Highbay could not find.",
+  "the recovery view did not explain the missing design version");
+const current = page.$$("main button").find((button) => button.textContent === "Open the proposal");
+expect(current && !current.disabled, "the missing version had no recovery action");
+current.click();
+await until(() => page.text("main h1") === input.summary, "the current proposal did not open");
 page.close();
 `)
 }
@@ -866,10 +1028,9 @@ expect(page.requests.every(({ method, path }) => method !== "POST" || !path.incl
 picks[1].click();
 await until(() => page.text(".answer-receipt").includes("Explore webhook export"),
   "one click did not replace the question with its saved answer");
-await until(() => page.$(".workspace-activity-panel")?.dataset.expanded === "true",
-  "the saved answer did not open Team activity");
 const receipt = page.$(".answer-receipt").dataset.answerUpdate;
-expect(receipt && page.$("[data-activity-update='" + receipt + "']"), "activity did not link the exact saved answer");
+expect(receipt && !page.$("[data-activity-update='" + receipt + "']"),
+  "the exact saved answer also appeared in Activity");
 const submissions = page.requests.filter(({ method, path }) => method === "POST" && path.includes("/decisions/"));
 expect(submissions.length === 1 && submissions[0].path.endsWith("/decisions/answers"),
   "a single answer must use the same endpoint as multiple answers");
@@ -1009,6 +1170,8 @@ const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Need
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
 expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
+expect(tray.querySelector(".needs-you-tray-summary").textContent === "should Sev-1 canary rollbacks require responder sign-off?",
+  "Needs you must preview the addressed paragraph");
 expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
   "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
 const readBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Read message");
@@ -1089,6 +1252,8 @@ page.$("#highbay-agents-toggle").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
 page.$("#highbay-needs-you-toggle").click();
 const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
+expect(!trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A:"),
+  "loading Project channel must preserve the addressed preview");
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
 expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
 replyBtn.click();

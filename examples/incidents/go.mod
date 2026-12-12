@@ -13,7 +13,7 @@ require (
 	go.opentelemetry.io/otel v1.47.0
 	go.temporal.io/sdk v1.52.0
 	goa.design/clue v1.3.0
-	goa.design/goa-ai v0.91.0
+	goa.design/goa-ai v0.91.1
 	goa.design/goa/v3 v3.37.0
 	goa.design/model v1.16.12-0.20261210090312-0623a7b2ccea
 	goa.design/pulse v1.11.1

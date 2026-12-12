@@ -16,6 +16,7 @@ var VerificationRunSummary = Type("VerificationRunSummary", func() {
 	})
 	Attribute("inputs_current", Boolean, "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.")
 	Attribute("accepted_at", String, "When the server accepted the verification run.", func() { Format(FormatDateTime) })
+	Extend(verificationProgressFields)
 	Required("run_id", "state", "inputs_current", "accepted_at")
 })
 
@@ -39,10 +40,10 @@ var ChangeSummary = Type("ChangeSummary", func() {
 
 // ChangeList is the project's change list at one moment.
 var ChangeList = Type("ChangeList", func() {
-	Description("The project's saved Change Cards, most recently saved first (tie-broken by change_id).")
-	Attribute("changes", ArrayOf(ChangeSummary), "Saved Change Cards, most recently saved first.")
+	Description("The project's saved Change Cards, newest original brief submission first, with ties by change_id.")
+	Attribute("changes", ArrayOf(ChangeSummary), "Saved Change Cards ordered by original brief submission, newest first.")
 	Attribute("designing", ArrayOf(DesigningChange), "Saved briefs without a Change Card, most recently submitted first.")
-	Attribute("version", String, "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.")
+	Attribute("version", String, "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.")
 	Attribute("approval_available", Boolean, "Whether approve_merge can record approvals on this server: true when the server runs Checkpoint 4 verification, as every server highbay starts does, and any stored promotion settings could be resolved; false when the server runs no verification or resolving the promotion target fails.")
 	Attribute("initializing_phase", String, "What init_project is doing now, as a short sentence for the user, such as \"Resolving the service's Go modules\"; absent when no initialization is running. A first initialization downloads Go modules and can take a few minutes. version changes with it, so wait_for_changes reports each phase.")
 	Attribute("draft_state", String, "Progress of preparing the project's first Change Card while changes is empty and initializing_phase is absent: initialized after init_project published the starter in this server run, editing once update_draft prepared the guide's draft, evaluating_story while refresh_story is checking the Story and Goa design, story_ready after refresh_story succeeded and before propose_change saves the card, or story_failed when the latest refresh_story failed. Absent once a Change Card exists, while initializing_phase is set, or before starter initialization and draft preparation begin. version changes with it.", func() {
@@ -76,9 +77,9 @@ func changeListMethods() {
 	})
 
 	Method("list_changes", func() {
-		Description("List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.")
+		Description("List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card or its original brief fails the list. Agents use it to find a change_id.")
 		Result(ChangeList)
-		Tool("list_changes", "List this project's Change Cards, most recently saved first, with their summary, request_revision in force, proposed_revision (the request_revision of a revision proposed beside a confirmed card while it waits for the user to adopt or decline it), latest verification, last_merge, and save time. last_merge gives the latest landing Highbay recorded and may name an earlier revision. Use get_build for an open build's result. Briefs awaiting a first proposal are listed in designing. Open one with get_brief(change_id). Read an evaluated card and its proposed revision with get_change(change_id).")
+		Tool("list_changes", "List this project's Change Cards, newest original brief submission first, with their summary, request_revision in force, proposed_revision (the request_revision of a revision proposed beside a confirmed card while it waits for the user to adopt or decline it), latest verification, last_merge, and save time. last_merge gives the latest landing Highbay recorded and may name an earlier revision. Use get_build for an open build's result. Briefs awaiting a first proposal are listed in designing. Open one with get_brief(change_id). Read an evaluated card and its proposed revision with get_change(change_id).")
 		HTTP(func() {
 			GET("/changes")
 			Response(StatusOK)

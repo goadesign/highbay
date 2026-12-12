@@ -66,8 +66,10 @@ func runVerifyRun(args []string) error {
 	case "supervise":
 		return verifyrun.Supervise(dir, self, buildCacheDir)
 	case "execute":
-		return verifyrun.Execute(dir, func(ctx context.Context, plan verify.Plan, environ []string) (verify.Report, error) {
-			return verify.Run(ctx, plan, environ, buildCacheDir)
+		return verifyrun.Execute(dir, func(
+			ctx context.Context, plan verify.Plan, environ []string, record verify.ProgressRecorder,
+		) (verify.Report, error) {
+			return verify.Run(ctx, plan, environ, buildCacheDir, record)
 		}, os.Stdout, os.Stderr)
 	case "live":
 		return verifyrun.Live(dir, func(ctx context.Context, plan verify.Plan) (verify.Prepared, error) {

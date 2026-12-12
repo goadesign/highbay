@@ -74,6 +74,15 @@ func (c TerminalConnection) Get(_ context.Context, address string) (hc.Terminal,
 	return term, nil
 }
 
+// ReadScreen returns the same scripted output as a viewer's first paint.
+func (c TerminalConnection) ReadScreen(ctx context.Context, address string) (string, error) {
+	_, err := c.Get(ctx, address)
+	if err != nil {
+		return "", err
+	}
+	return "Highbay scripted agent\n", nil
+}
+
 // Label applies changes to a terminal's labels as Herdr does.
 func (c TerminalConnection) Label(_ context.Context, address string, labels map[string]string) (hc.Terminal, error) {
 	t := c.team

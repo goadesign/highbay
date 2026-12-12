@@ -12,11 +12,11 @@ system should do and which verified result to merge.
 
 ```mermaid
 flowchart LR
-    Brief["You submit a brief"] --> Saved["Highbay saves the brief and files"]
-    Saved --> Architect["The Architect opens the brief"]
+    Request["You submit a request"] --> Saved["Highbay saves the request and files"]
+    Saved --> Architect["The Architect opens the request"]
     Architect --> Proposal["The Architect saves a proposal"]
     Proposal --> Review["The Skeptic reviews the design"]
-    Review --> Agreement["You agree to a revision"]
+    Review --> Agreement["You agree to a version of the proposal"]
     Agreement --> Build["Builders and Tester work in parallel"]
     Build --> Check["Highbay verifies the candidate"]
     Check --> Merge["You approve and merge"]
@@ -26,7 +26,9 @@ flowchart LR
 
 <a id="starting-highbay-the-team-and-the-studio"></a>
 
-## Start with a brief
+<a id="start-with-a-brief"></a>
+
+## Start with a request
 
 After installing Highbay, run [`highbay up`](REFERENCE.md#highbay-up). It
 checks dependencies, registers Highbay with installed coding agents, and
@@ -38,12 +40,12 @@ like to build. Describe the outcome, who needs it, and constraints or existing
 systems the Architect should know about. You can add up to five files, each up
 to 5 MiB. Select **Start designing**.
 
-Highbay saves your words and files and adds the change to **Designing**. In an
+Highbay saves your words and files and adds the request to **Designing**. In an
 empty folder or established Highbay project, it then contacts the Architect and
-starts one when needed. The change immediately opens **Discover**, showing
-when the Architect starts, when it is waiting to open your request, and the
-checklist steps it reports after opening it. **Project channel** shows the
-conversation with the team. If the project channel or Architect is
+starts one when needed. **Discover** opens for that request and shows when the
+Architect starts, when it waits to open your request, and the checklist steps
+it reports after opening it. **Project channel** shows the
+conversation with the agents. If the project channel or Architect is
 unavailable, the page offers **Send to Architect** on the same saved request. A
 reopened tab can recover a request whose save reply was lost.
 
@@ -72,7 +74,7 @@ observed repository class, module path, commit, and any readiness findings:
   Discover lets you either adopt the module while designing your request or
   choose **Migrate first** (**Start migration**). With **Migrate first**,
   Highbay holds your feature request safely queued while the Architect frames a
-  separate migration change preserving existing behavior on the Golden Path
+  separate migration preserving existing behavior on the Golden Path
   (if a baseline test repair lands a newer passing commit on that branch before
   the migration opens, Discover offers **Restart migration** on the new commit
   while keeping your request queued).
@@ -112,9 +114,9 @@ is saved. The Skeptic uses its choice when there is a proposal to review.
 **Skip permission prompts** describes what each selected client allows. If
 Highbay finds no installed client, install one and select **Refresh installed**.
 
-Open the project name to return to the project list and start another change.
-The change page keeps the original words and files under **Your request** while
-you follow the design. When the Architect posts its first outcomes, use the edit
+Open the project name to return to the project list and start another request.
+Open **Your request** to read your original words and files while you follow
+the design. When the Architect posts its first outcomes, use the edit
 action beside an outcome to open an inline correction box beneath that row. The
 Architect continues drafting while the outcomes are visible. Open **Project
 channel** to read the agents' messages, pick or mention a recipient with `@`,
@@ -133,11 +135,13 @@ words for the project.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay
-and uses the same change identity through design and review. In an empty
+and keeps the same request through design and review. In an empty
 folder it creates the starter project. An existing project gives the
-Architect a design and repository to read before drafting the change.
+Architect a design and repository to read before drafting a proposal.
 
-## Designing a change
+<a id="designing-a-change"></a>
+
+## Designing a request
 
 The Architect drafts four connected parts in its working copy.
 
@@ -151,15 +155,19 @@ The Architect drafts four connected parts in its working copy.
 The Architect evaluates the four parts together before saving a proposal.
 For example, if the Story says an alert triggers a notification, the
 evaluation checks that the declared services and call can implement it.
-The project keeps a **Change Card** once the Architect saves a proposal.
-That card records one request and the design revisions associated with it.
+The saved request links to the proposal and its earlier versions.
 
-Open the activity panel at the bottom of the workspace to follow reported
-steps as the Architect designs a change or the Builder and Tester work on the
-build. The panel links to each agent's terminal and recent posts in **Project
-channel**. If the Architect stops before opening a saved request, use
-**Start** in the panel to resume. **Needs you** shows questions and decisions
-that require a response.
+The submitted request shows whether the Architect has opened it and what they
+are doing. Open **Design** to see the Architect’s checklist while the proposal
+takes shape. **Activity** shows work happening elsewhere. It keeps your
+place as agents report progress and points to arrivals outside the visible
+rows. An agent who is waiting keeps their current checklist under **Between
+steps**. When an agent stops, their last report shows the saved step and time.
+It stays available after you reopen the project. The panel links to live
+terminals and recent posts in **Project channel**.
+If the Architect stops before opening a saved request, use
+**Start** in the panel to resume. **Needs you** shows questions and other
+actions that require a response.
 
 When Highbay evaluates a draft for the open proposal, the activity panel
 shows that work while you keep reading the saved design. If the checks block
@@ -168,7 +176,7 @@ agreement, use **View design checks** beside **Agree and build** to see why.
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.
 Select **Where the Architect looked** to read any source notes the Architect
-saved privately with the change. A source may document a contract for a
+saved privately with the proposal. A source may document a contract for a
 specific version. Deployment requires its own evidence.
 
 ### Reading Goa source
@@ -192,7 +200,7 @@ the passage and its revision to the Project channel.
 When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.
 
-Open **Design updates** from any tab on the change's Design stage to follow
+Open **Design updates** from any tab in **Design** to follow
 what Highbay has saved. **Activity** also shows each update waiting for the
 Architect or being applied. Select **Review answers** to reopen the exact
 answer you saved.
@@ -205,16 +213,18 @@ An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
 version. If another update changes the proposal first, the restore appears in
 **Needs you**. Cancel it, review the newer design, then request the restore
-again. The agreement in use and its build keep their saved addresses.
+again. The agreed design and its build keep their saved addresses.
 
-### Decisions
+<a id="decisions"></a>
 
-A **Decision** is a choice that changes behavior you can review. For example,
-if a notification recipient has muted a channel, should an escalation
-still reach them? The Architect ties the Decision to the flow or step it
-affects and records the alternatives the design can represent.
+### Questions
 
-When a proposal has open Decisions, the **Design** overview shows the first
+When a choice affects behavior, the Architect links a **question** to the
+affected flow or step. For example, if a notification recipient has
+muted a channel, should an escalation still reach them? The Architect
+shows the alternatives and records your choice as a **design decision**.
+
+When a proposal has open questions, the **Design** overview shows the first
 question. Select an option to send it. Use **See what changes** to preview an
 option's effect before choosing it, or enter your own words and select **Send**.
 The answer appears where the question was, and the next open question appears
@@ -235,8 +245,8 @@ failure modes, trust boundaries, and choices that need an answer. The
 full findings in **Open review record**. If the Skeptic finds a defect, the
 Architect repairs it and the Skeptic checks the repair on the current proposal.
 You can agree early while the review runs if all other checks pass. A filed
-defect still blocks Agreement. When the Skeptic identifies a choice only you
-can make, the Architect links a Decision for you to answer. After Highbay
+defect still prevents you from agreeing. When the Skeptic identifies a choice
+only you can make, the Architect links a question for you to answer. After Highbay
 accepts a review or recheck, the Skeptic posts a short outcome in Project
 channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).
 
@@ -259,9 +269,9 @@ that wait for them. A named branch is readable even when the Architect has
 written no example for it. You can send a correction from the case and
 continue reading. Use **Agree and build** when you want to start.
 
-Use **Download SVG** to export the selected diagram from an agreement,
-including an earlier agreement. Architecture exports use that revision's saved
-arrangement. Once the project has a merged change or a committed Goa Golden
+Use **Download SVG** to export the selected diagram from an agreed design.
+Architecture exports use the arrangement saved with that version.
+Once the project has a merged request or a committed Goa Golden
 Path design, the project header shows **Work** and **Current design** tabs.
 **Current design** opens the project's evaluated **All flows**,
 **Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
@@ -269,19 +279,29 @@ its architecture view, **Arrange layout** lets you move items, and **Save
 layout** writes the arrangement to `diagram/layout.json` when the working tree
 is clean.
 
-Agreement applies to one exact proposal and its answers. If the Architect
-changes an agreed design, the new proposal waits alongside the agreed
-revision. You can adopt the proposal or decline it. An answer applies to
-the commitment you chose on the proposal you read. It carries forward when
-the same commitment is available and the new design passes its checks. If
-the commitment changes, you choose again.
+You agree to one exact version of the proposal and its answers. If the
+Architect revises an agreed design, the new proposal waits alongside the
+agreed design. You can adopt the proposal or decline it. Your design decision
+carries forward if the new proposal preserves what you chose and passes its
+checks. If the choice changes, you choose again.
 
-Open a question from **Needs you** to jump straight to that Decision in the
+Open a question from **Needs you** to jump straight to it in the
 proposal it came from. If the proposal changes while you are answering,
-Highbay keeps your draft so you can read the latest proposal before submitting.
-**Skip for now** leaves the question open so you can come back to it. On a
-ready proposal, **Change** beside **Agree and build** shows who will start and
-their launch choices.
+open the latest proposal to continue the question with your unsent answer.
+If the Architect removed the question, Highbay shows it with your draft.
+Use **Send as a message** to send both to the Architect, or **Discard** to
+remove the draft.
+**Skip for now** leaves the question open. **Not now** keeps the whole
+proposal for later and removes its questions from **Needs you**. Open the
+**Kept for later** row in Work to answer the remaining questions. Answering
+a question or receiving a newer proposal ends the deferral. On a ready
+proposal, **Change** beside **Agree and build** shows who will start and their
+launch choices.
+
+When a proposal changes work in the active build, **Not now** returns to its
+card under **Proposed during this build**. **Discard update** keeps the current
+build as agreed. **Agree for after this build** queues that design for the
+next build. **In this build** shows the requests the agents are building now.
 
 The [change operations](REFERENCE.md#changes) describe how the user and
 agents read or act on each revision.
@@ -289,17 +309,19 @@ agents read or act on each revision.
 ## Building
 
 **Agree and build** saves your agreement and starts work on the exact design.
-While a build is open, choose **Agree and update build** to add the agreement or
+While a build is open, choose **Agree and update build** to build that design or
 **Agree for after this build** to keep the current work in force. An update can
-include several agreements in design order. Open **Build** to see which
-agreements the team is carrying out.
+include several requests in design order. Open **Build** to see which
+requests the agents are building.
 
 Highbay generates code for the accepted design. Builders work in separate Git
 working copies for affected services, and a Tester writes scenarios for the
 agreed flows. **Build** presents a stage list (**Prepare**, affected service
-slices, **Acceptance tests**, and **Verify**) alongside a detail pane that
-shows live Builder and Tester checklists, verification attempts, failure causes
-during repair, and recovery actions without shifting the page. When you update
+slices, **Acceptance tests**, and **Verify**). Select a service or **Acceptance
+tests** to see its own checklist, latest terminal line, and agent controls. Use
+**All requests** when the build holds more requests than its summary shows.
+Verification attempts, repair evidence, and recovery actions stay with the
+affected row. When you update
 the build, Highbay carries committed work forward and checks it against the new
 design. A Builder's unfinished files stay in its working copy until it can take
 the new assignment.
@@ -342,19 +364,23 @@ change and check again to include it in the verified result.
 Highbay builds the candidate for the selected build target and runs its
 accepted tests. **Validate** organizes the result into **Overview**, **Try it
 live**, and **Evidence & runs**. Open **Evidence & runs** to see the checked
-agreements, the candidate and tests, and the scenarios that passed or failed.
+requests, the candidate and tests, and the scenarios that passed or failed.
 When the run recorded a mapping to the design, the evidence names the flows and
-the changes that touched them. Holdout results appear without scenario names.
+the requests that affected them. Holdout results appear without scenario names.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. **Check again** starts another run for the current candidate.
+**Overview** marks the current step and shows the scenario total once the test
+suite declares it. The previous result stays available while the check runs.
+When the check ends, **Overview** shows the new result.
 Open an earlier run to compare its evidence. A run can finish after you close
-the browser or add another agreement. It still belongs to the target it checked.
+the browser or add another request to the build. It still belongs to the
+target it checked.
 
 ## Approving and merging
 
 **Approve and merge** records approval of the passed run shown in **Validate**,
-then integrates its agreements into the project branch. A waiting enhancement
+then merges the verified build into the project branch. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.
 
@@ -372,9 +398,8 @@ Open **Needs you** to find proposals to review, unanswered questions even
 while the Architect is drafting their flows, agent requests (sign-in,
 permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and unanswered `@You` Project
-channel messages), and passing verifications. While agents work, live progress
-checklists appear inline inside **Discover** (as the Architect drafts) and
-inside the **Build** detail pane (for each Builder and Tester). Open **Agents**
+channel messages), and passing verifications. **Open activity** takes you to
+the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Selecting an agent focuses its latest
 message in **Project channel**; use **Terminals** under **Agents** (or **Open
@@ -382,6 +407,10 @@ terminal** when an agent needs input) to open its terminal. An attached
 terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
+
+For a Project channel question, **Needs you** shows the paragraph addressed to
+you. Open the message to read the rest and reply in its thread. The request
+clears when you reply or when the asker posts the resolution in that thread.
 
 ## Workspace reference
 
@@ -397,29 +426,30 @@ attached, or reload and attach the listed files again.
 
 ## Going back
 
-Reopen a saved change from Designing or its address in the browser. You can
-ask for another proposal for the same change or submit a separate brief.
-A proposal awaiting agreement leaves the agreed revision in force. A new
-agreement requires a build and verification that cover the new inputs.
+Reopen a saved request from **Designing** or its address in the browser. You can
+ask for another proposal for the same request or submit a separate request.
+The agreed design remains in use while a proposal waits. When you agree to a
+new proposal, Highbay builds and verifies the new design.
 
 ## Who does what
 
 | Actor | Responsibility |
 | --- | --- |
-| You | Describe the outcome, settle Decisions, and agree to and approve specific revisions. |
-| Architect | Reads your brief and files, drafts the design, and saves the proposal. |
+| You | Describe the outcome, answer questions, agree to a proposal, and approve the result. |
+| Architect | Reads your request and files, drafts the design, and saves the proposal. |
 | Skeptic | Reviews the design independently and records findings for you and the Architect. |
 | Builder | Implements and checks the affected service. |
 | Tester | Writes scenario tests for the agreed outcomes. |
-| Highbay | Saves change identities and revisions, checks build and verification inputs, and enforces which actions each caller can take. |
+| Highbay | Saves requests and design versions, checks build and verification inputs, and enforces which actions each caller can take. |
 
 ### Words used on every step
 
-A **brief** is the original request and submitted files. A **Change Card**
-holds the evaluated proposal and its revisions. A **build** is the work
-produced against an agreed revision. A **verification run** records checks
-against one exact candidate and test input. An **approval** names the
-verified result you accepted.
+A **request** is the work you ask Highbay to do. It keeps your original words
+and files. A **proposal** is the Architect's design for that request. A
+**question** asks you to choose how the design should work. A **design decision**
+records the choice. A **build** implements the agreed designs for one or more
+requests. A **verification run** checks one exact build and its test inputs.
+An **approval** records which passing result you accepted for merge.
 
 ### Who may call what
 

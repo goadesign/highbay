@@ -104,6 +104,13 @@
 .project-composer-card {
   display: grid;
   gap: var(--s3);
+  padding-block-start: clamp(var(--s4), 4vh, var(--s7));
+  opacity: 1;
+  transition: opacity var(--dur-medium) var(--ease-standard);
+}
+
+@starting-style {
+  .project-composer-card { opacity: 0; }
 }
 
 .project-build-heading {
@@ -183,6 +190,27 @@
   width: 14px;
   height: 14px;
   color: var(--faint);
+}
+
+.project-kept-proposal {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  display: grid;
+  gap: var(--s1);
+}
+
+.workspace-rows span.project-kept-open {
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.workspace-rows > li[data-proposal-arrival]:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--r-lg);
 }
 
 .project-build-agreement {

@@ -46,10 +46,12 @@ function formatOptionDetail(summary?: string, commitment?: string): string | und
 interface DecisionStepperProps {
   snapshot: StudioSnapshot;
   questions: readonly ProposalQuestionItem[];
+  questionIdentity: string;
   activeKey: string;
   draft: QuestionDraft;
   disabled: boolean;
   previewOption: StudioDecisionOption | undefined;
+  reviewLater?: React.ReactNode;
   onPreview: (option: StudioDecisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
@@ -59,7 +61,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, activeKey, draft, disabled, previewOption, onPreview,
+  snapshot, questions, questionIdentity, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onSkip, onBack,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -91,7 +93,7 @@ export function DecisionStepper({
     </div>
   ) : null;
   return (
-    <section className="decision-stepper" aria-label="Design questions">
+    <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
       <QuestionCard key={active.key} question={active.text}
         explanation={decision?.architect_view ?? active.ambiguity?.explanation}
         exampleCase={flow?.examples[0]?.input}
@@ -105,6 +107,7 @@ export function DecisionStepper({
           label, inDraft: active.ambiguity?.draft_option === label,
         })) ?? []}
         progress={questions.length > 1 ? { position: index + 1, count: questions.length } : undefined}
+        headerAction={reviewLater}
         answer={active.answer} answerNotice={answerNotice} draft={draft} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}

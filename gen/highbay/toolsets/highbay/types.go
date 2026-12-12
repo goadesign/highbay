@@ -764,9 +764,11 @@ type (
 		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message string
 	}
 	// GetStudioSnapshotPayload defines the JSON payload for the highbay.get_studio_snapshot tool.
@@ -1021,13 +1023,13 @@ type (
 	}
 	// ListChangesResult defines the JSON result for the highbay.list_changes tool.
 	ListChangesResult = struct {
-		// Saved Change Cards, most recently saved first.
+		// Saved Change Cards ordered by original brief submission, newest first.
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
-		// team's latest observed state change. Compare it only for equality.
+		// agents' latest observed state change. Compare it only for equality.
 		Version string
 		// Whether approve_merge can record approvals on this server: true when the
 		// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -1370,9 +1372,11 @@ type (
 		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message string
 	}
 	// ReportDesignUpdateAttentionPayload defines the JSON payload for the highbay.report_design_update_attention tool.
@@ -4016,6 +4020,10 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress VerificationProgress
 	}
 	// VerificationCheck is a nested type used by the generated JSON contract.
 	VerificationCheck = struct {
@@ -4064,9 +4072,14 @@ type (
 		// ended before it finished.
 		Kind string
 		// Where the run stopped.
-		Stage string
+		Stage VerificationStage
 		// Builder-safe description of what stopped the run; never command output.
 		Summary string
+	}
+	// VerificationPreparation is a nested type used by the generated JSON contract.
+	VerificationPreparation = struct {
+		// Current work before the scenario total is known.
+		Stage VerificationStage
 	}
 	// VerificationReview is a nested type used by the generated JSON contract.
 	VerificationReview = struct {
@@ -4132,11 +4145,19 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress VerificationProgress
 	}
 	// VerificationRunning is a nested type used by the generated JSON contract.
 	VerificationRunning = struct {
 		// When the run was accepted.
 		StartedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress VerificationProgress
 	}
 	// VerificationScenario is a nested type used by the generated JSON contract.
 	VerificationScenario = struct {
@@ -4149,6 +4170,16 @@ type (
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string
 	}
+	// VerificationScenarios is a nested type used by the generated JSON contract.
+	VerificationScenarios = struct {
+		// Current work after reading the scenario declaration.
+		Stage VerificationStage
+		// Number of declared scenarios, including hidden scenarios. This count does
+		// not identify any scenario.
+		ScenarioTotal int
+	}
+	// VerificationStage is a nested type used by the generated JSON contract.
+	VerificationStage = string
 	// WorkspaceAdoption is a nested type used by the generated JSON contract.
 	WorkspaceAdoption = struct {
 		// Facts about the currently bound workspace.

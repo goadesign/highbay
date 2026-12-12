@@ -31,15 +31,12 @@ func main() {
 
 // run owns the temporary project root and the interactive control loop.
 func run(args []string) (err error) {
+	if handled, err := uxplayer.RunFixtureCommand(args, os.Stdin, os.Stdout, os.Stderr); handled {
+		return err
+	}
 	self, err := os.Executable()
 	if err != nil {
 		return err
-	}
-	if len(args) == 1 && args[0] == "fixture-check" {
-		return uxplayer.FixtureCheck(os.Stdin, os.Stdout)
-	}
-	if len(args) == 4 && args[0] == "verify-run" {
-		return uxplayer.FixtureVerification(args[1], args[2], args[3], self, os.Stdout, os.Stderr)
 	}
 	flags := flag.NewFlagSet("uxpreview", flag.ContinueOnError)
 	name := flags.String("scenario", "build-turn-pause", "scenario: "+strings.Join(uxplayer.Names(), ", "))

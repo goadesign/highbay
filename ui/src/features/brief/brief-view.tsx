@@ -18,6 +18,7 @@ import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
+  architectWork?: React.ReactNode;
   designAddress?: WorkspaceAddress;
   onNavigate?: (address: WorkspaceAddress) => void;
   adoption?: WorkspaceAdoption;
@@ -47,6 +48,7 @@ interface BriefViewProps {
 // a saved request, and live Architect startup and design progress once the real wake occurs.
 export function BriefView({
   brief,
+  architectWork,
   designAddress,
   onNavigate,
   adoption,
@@ -103,11 +105,21 @@ export function BriefView({
     (architect.state === "ended" || architect.state === "error" || sent);
   const showManualRetry = !architectStopped && brief.action === "retry" &&
     (waitingOnAdoption || !running);
+  const requestLeads = direction === undefined && !hasDesign;
+  const requestStatus = architectWork ?? (
+    <p className="stage-subtitle">{read ? "The Architect read this request."
+      : sent ? "Sent to the Architect. It hasn’t been opened yet."
+        : canStartSaved ? "Saved. Choose Start designing to send it to the Architect."
+          : waitingOnAdoption ? "Saved. Waiting for the repository checks."
+            : architectStopped || showManualRetry ? "Saved. The Architect hasn’t opened this request."
+              : "Saved. Waiting to reach the Architect."}</p>
+  );
 
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
-      ? staleDelivery
+      ? read && !staleDelivery ? "Your request"
+        : staleDelivery
         ? "Repository moved to a newer commit"
         : needsServiceChoice(adoption)
           ? "Choose what Highbay should design"
@@ -156,9 +168,13 @@ export function BriefView({
   }
 
   return (
-    <WorkspaceStage layout="split" view="brief">
+    <WorkspaceStage layout={requestLeads ? "solo" : "split"} view="brief">
       <StageLead>
         <h1>{heading}</h1>
+        {requestLeads ? <><OriginalBrief brief={brief} />{requestStatus}</> : null}
+        {requestLeads && adoption?.repository.class === "new" ? (
+          <p className="stage-subtitle">The Architect adds the starter files after opening your request.</p>
+        ) : null}
         {staleDelivery && !migrationRestart && delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
             This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
@@ -178,7 +194,9 @@ export function BriefView({
                   ? <>Migration and cleanup settled on commit <code>{currentCommitShort}</code>. Start designing your saved request now.</>
                   : staleDelivery
                     ? <>Start designing on commit <code>{currentCommitShort}</code> to check its baseline and notify the Architect.</>
-                    : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
+                    : read
+                      ? <>Start designing to confirm commit <code>{currentCommitShort}</code> for this request.</>
+                      : <>Start designing on commit <code>{currentCommitShort}</code> to run baseline checks and notify the Architect.</>}
               </p>
             ) : null}
             {savedStrategySelector}
@@ -256,9 +274,12 @@ export function BriefView({
           </div>
         ) : null}
       </StageLead>
-      <StageRail title="Your request" label="Submitted request">
-        <OriginalBrief brief={brief} />
-      </StageRail>
+      {requestLeads ? null : (
+        <StageRail title="Your request" label="Submitted request">
+          <OriginalBrief brief={brief} />
+          {requestStatus}
+        </StageRail>
+      )}
     </WorkspaceStage>
   );
 }
@@ -302,7 +323,7 @@ export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] 
       <LinkButton variant="text" onClick={() => setOpen(true)}>Where the Architect looked</LinkButton>
       <ModalDialog id="workspace-private-source-reads" open={open} title="Sources the Architect read"
         onClose={() => setOpen(false)}>
-        <Ledger label="Sources read for this change">
+        <Ledger label="Sources read for this request">
           {sources.map((source, index) => (
             <LedgerRow key={index}>
               <strong>{source.label}</strong>

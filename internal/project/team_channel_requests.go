@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -16,6 +17,14 @@ import (
 	"github.com/yuin/goldmark/ast"
 	goldtext "github.com/yuin/goldmark/text"
 )
+
+// channelAddress holds the prose around the first top-level owner mention.
+type channelAddress struct {
+	// body starts immediately after the mention in the addressed paragraph.
+	body string
+	// following is the next top-level paragraph, if the message has one.
+	following string
+}
 
 // channelRequestSummaryLimit bounds the plain-text preview returned for one
 // unanswered Project channel message so UI cards clamp cleanly without cutting
@@ -133,7 +142,8 @@ func messageDismissed(record Record, target string, message *genchorus.Message) 
 	return false
 }
 
-// channelRequests walks the history Chorus already retained, newest first.
+// channelRequests walks retained history newest first to match replies, then
+// returns outstanding requests in the order they arrived.
 // A missing sequence makes prior requests unknown rather than declaring them
 // resolved. This read keeps no separate copy of the channel across calls.
 func channelRequests(
@@ -144,7 +154,11 @@ func channelRequests(
 	for _, role := range roles {
 		rolesByHandle[role.Handle] = role
 	}
-	replied := make(map[int]bool)
+	type replyKey struct {
+		sequence int
+		sender   string
+	}
+	replied := make(map[replyKey]bool)
 	next := channel.HeadSeq
 	if n := len(channel.Messages); n > 0 {
 		// A concurrent send can publish the message before advancing the head.
@@ -162,10 +176,14 @@ func channelRequests(
 			model = *message.Model
 		}
 		human := message.Human != nil && *message.Human || model == "human"
-		if message.Sender == user && human && message.ReplyTo != nil && *message.ReplyTo < message.Seq {
-			replied[*message.ReplyTo] = true
+		agent := message.Human == nil && model != "human" && model != "service"
+		// A reply settles a request only from its author or the verified owner.
+		canSettle := (agent && message.Sender != user) || (human && message.Sender == user)
+		if canSettle && message.ReplyTo != nil && *message.ReplyTo < message.Seq {
+			replied[replyKey{sequence: *message.ReplyTo, sender: message.Sender}] = true
 		}
-		if message.Human != nil || model == "human" || model == "service" || replied[message.Seq] ||
+		if !agent || replied[replyKey{sequence: message.Seq, sender: user}] ||
+			replied[replyKey{sequence: message.Seq, sender: message.Sender}] ||
 			messageDismissed(record, channel.Name, message) {
 			continue
 		}
@@ -177,14 +195,14 @@ func channelRequests(
 		if role == "" {
 			continue
 		}
-		paragraph, end := channelOwnerAddress(message.Text, user)
-		if end == 0 {
+		address, addressed := channelOwnerAddress(message.Text, user)
+		if !addressed {
 			continue
 		}
 		requests = append(requests, &genhighbay.WorkspaceAgentRequest{
 			Role: role, Handle: message.Sender, ServiceKey: serviceKey,
 			Kind:    "message",
-			Summary: channelRequestSummary(paragraph, end),
+			Summary: channelRequestSummary(address),
 			Message: &genhighbay.TeamMessageRef{
 				Channel:  channel.Name,
 				Seq:      message.Seq,
@@ -192,48 +210,67 @@ func channelRequests(
 			},
 		})
 	}
+	slices.Reverse(requests)
 	return requests, incomplete || next != 0
 }
 
-// channelRequestSummary removes control codes and a redundant leading @You or
-// @<owner> prefix when prose follows, then bounds the preview cleanly on a word
-// boundary so UI cards clamp without mid-word splits.
-func channelRequestSummary(paragraph string, end int) string {
-	body := paragraph[end:]
+// channelRequestSummary previews the addressed paragraph, or the next
+// paragraph when the address stands alone. It removes control codes and cuts
+// long previews on a word boundary before the workspace renders them.
+func channelRequestSummary(address channelAddress) string {
+	body := address.body
 	if strings.HasPrefix(body, ":") || strings.HasPrefix(body, ",") {
 		body = body[1:]
 	}
 	clean := strings.TrimLeftFunc(hc.PrintableText(body), unicode.IsSpace)
 	if clean == "" {
-		clean = paragraph[:end]
+		clean = strings.TrimLeftFunc(hc.PrintableText(address.following), unicode.IsSpace)
+	}
+	if clean == "" {
+		return "Mentioned you in Project channel."
 	}
 	return truncateWordSafe(clean, channelRequestSummaryLimit)
 }
 
-// channelOwnerAddress returns text from the start of the first top-level
-// paragraph addressed to the owner and the end of its mention. An address
-// in a quote, code example, or the middle of a paragraph is ordinary prose.
+// channelOwnerAddress finds the first top-level paragraph addressed to the
+// owner. An address in a quote, code example, or the middle of a paragraph is
+// ordinary prose.
 // Remove this convention when structured questions replace channel requests.
-func channelOwnerAddress(message, owner string) (string, int) {
+func channelOwnerAddress(message, owner string) (channelAddress, bool) {
 	if !strings.Contains(message, "@") {
-		return "", 0
+		return channelAddress{}, false
 	}
 	document := goldmark.DefaultParser().Parse(goldtext.NewReader([]byte(message)))
 	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
-		paragraph, ok := node.(*ast.Paragraph)
-		if !ok || paragraph.Lines().Len() == 0 {
-			continue
-		}
-		prose := strings.TrimLeftFunc(message[paragraph.Lines().At(0).Start:], unicode.IsSpace)
+		prose := channelParagraphText(message, node)
 		if !strings.HasPrefix(prose, "@") {
 			continue
 		}
 		for start, end := range chorusMentionSpans(prose) {
-			if start == 0 && (strings.EqualFold(prose[1:end], "you") || strings.EqualFold(prose[1:end], owner)) {
-				return prose, end
+			mention := prose[start+1 : end]
+			if start != 0 || !strings.EqualFold(mention, "you") && !strings.EqualFold(mention, owner) {
+				break
 			}
-			break
+			address := channelAddress{body: prose[end:]}
+			for next := node.NextSibling(); next != nil; next = next.NextSibling() {
+				if address.following = channelParagraphText(message, next); address.following != "" {
+					break
+				}
+			}
+			return address, true
 		}
 	}
-	return "", 0
+	return channelAddress{}, false
+}
+
+// channelParagraphText reads the original prose for one Markdown paragraph.
+// Other block types supply no prose to the address or its preview.
+func channelParagraphText(message string, node ast.Node) string {
+	paragraph, ok := node.(*ast.Paragraph)
+	if !ok || paragraph.Lines().Len() == 0 {
+		return ""
+	}
+	lines := paragraph.Lines()
+	first, last := lines.At(0), lines.At(lines.Len()-1)
+	return strings.TrimLeftFunc(message[first.Start:last.Stop], unicode.IsSpace)
 }

@@ -470,7 +470,7 @@ rl.once("line", async (line) => {
 	assert.True(t, facts.Adoption.SavedWithScope, "Start designing did not save the request with the selected cmd/worker scope")
 	assert.True(t, facts.Adoption.StaleCommitOffered, "committing a fix did not update the open brief to offer Start designing on the new commit")
 	assert.True(t, facts.Adoption.AutoSentNoManual, "passing baseline did not notify the Architect automatically without showing manual Send")
-	assert.True(t, facts.Adoption.Read, "Architect read did not transition the open brief to Architect is reading your request")
+	assert.True(t, facts.Adoption.Read, "the Architect's reported step did not appear in the open brief")
 	assert.Empty(t, facts.Adoption.Violations, "existing-repository Discover flow triggered CSP violations")
 	for _, r := range facts.Adoption.Responsive {
 		assert.LessOrEqual(t, r.DocumentScrollWidth, r.ViewportWidth, "horizontal overflow at %dpx", r.Width)
@@ -552,10 +552,10 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}
 	}
 	steps[0].Status = "in_progress"
-	server.RecordRoleProgress("skeptic", skeptic.Handle, &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("skeptic", skeptic.Handle, &genhighbay.TeamRoleProgress{
 		Stage: "reviewing", Headline: "Reviewing the order design",
 		Steps: steps, UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
-	}, nil)
+	}, nil))
 	observeCore(t, server, &teamFakes{core: core})
 	work, err := vp.cp.Load().GetWorkspace(user)
 	require.NoError(t, err)

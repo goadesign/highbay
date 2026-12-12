@@ -75,6 +75,8 @@ type teamServiceFixture struct {
 	validateChoices func(context.Context) error
 	// recordProgress lets tests observe ReportProgress forwarding.
 	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork)
+	// readScreen answers a terminal request and can change the fixture assignment during it.
+	readScreen func(context.Context, string) (genhighbay.AgentTerminalOutput, error)
 }
 
 const (
@@ -399,6 +401,18 @@ func (f *teamServiceFixture) CreateTerminalTicket(
 	return &genhighbay.TerminalTicketResult{Ticket: fixtureTerminalTicket, ExpiresAt: "2026-11-26T12:00:30Z"}, nil
 }
 
+// ReadAgentTerminalOutput records the selected agent and reads its scripted line.
+func (f *teamServiceFixture) ReadAgentTerminalOutput(ctx context.Context, handle string) (genhighbay.AgentTerminalOutput, error) {
+	f.mu.Lock()
+	f.calls = append(f.calls, "screen:"+handle)
+	read := f.readScreen
+	f.mu.Unlock()
+	if read != nil {
+		return read(ctx, handle)
+	}
+	return genhighbay.NewAgentTerminalOutputNoOutput("no_printable_output"), nil
+}
+
 // AttachTerminal records the viewer's request, then answers every input frame
 // with an output frame carrying the same bytes until the viewer closes the
 // stream, so a test sees frames cross in both directions.
@@ -609,8 +623,9 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 // RecordRoleProgress stores the latest reported progress on the matching fixture role.
 func (f *teamServiceFixture) RecordRoleProgress(
 	role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
-) {
+) error {
 	f.mu.Lock()
+	progress.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	cb := f.recordProgress
 	for i, state := range f.snapshot.Roles {
 		if state.Role == role && (callerID == "" || state.Handle == "" || state.Handle == callerID || role != "builder") {
@@ -626,6 +641,7 @@ func (f *teamServiceFixture) RecordRoleProgress(
 	if cb != nil {
 		cb(role, callerID, progress, work)
 	}
+	return nil
 }
 
 // Supervise is a bounded stand-in that ends when its owner does.

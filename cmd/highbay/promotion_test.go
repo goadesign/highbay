@@ -269,6 +269,13 @@ func (f *workflowTeamFixture) CreateTerminalTicket(
 	return nil, errors.New("the test host has no terminals")
 }
 
+// ReadAgentTerminalOutput reports the absence of a terminal on this test host.
+func (f *workflowTeamFixture) ReadAgentTerminalOutput(
+	context.Context, string,
+) (genhighbay.AgentTerminalOutput, error) {
+	return genhighbay.NewAgentTerminalOutputNoOutput("no_terminal"), nil
+}
+
 // AttachTerminal refuses: this fixture has no terminals.
 func (f *workflowTeamFixture) AttachTerminal(
 	context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream,
@@ -362,10 +369,12 @@ func (f *workflowTeamFixture) RecordRoleActivity(
 	return nil
 }
 
-// RecordRoleProgress ignores progress updates in the promotion fixture.
+// RecordRoleProgress stamps the acceptance time and retains no report in the fixture.
 func (f *workflowTeamFixture) RecordRoleProgress(
-	string, string, *genhighbay.TeamRoleProgress, *controlplane.BuildWork,
-) {
+	_, _ string, report *genhighbay.TeamRoleProgress, _ *controlplane.BuildWork,
+) error {
+	report.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	return nil
 }
 
 // Supervise ends with its owning control plane and starts no background worker.

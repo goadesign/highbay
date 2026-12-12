@@ -145,24 +145,35 @@ func acceptFixtureTests(ctx context.Context, ws *workspace) error {
 	return errors.New("the build has no scripted Tester")
 }
 
-// awaitFailedFixtureRun waits for the evaluator's saved failure. An interrupted
-// run would exercise a different product state and cannot stand in for it.
+// awaitFailedFixtureRun waits for the evaluator's saved failure and the
+// Loans Builder's request for input after the repair assignment is observed.
 func awaitFailedFixtureRun(ctx context.Context, ws *workspace) error {
 	run, err := ws.completedVerification(ctx, "")
 	if err != nil {
 		return err
-	}
-	if run.State != "failed" {
-		return fmt.Errorf("the first candidate should fail acceptance, got %s", run.State)
 	}
 	details, err := invoke[genhighbay.VerificationRun](ctx, ws.user.GetVerification(),
 		&genhighbay.GetVerificationPayload{RunID: run.RunID})
 	if err != nil {
 		return err
 	}
+	if incomplete, ok := details.State.AsNotCompleted(); ok {
+		return fmt.Errorf("the first candidate did not reach acceptance: %s", incomplete.Summary)
+	}
+	if run.State != "failed" {
+		return fmt.Errorf("the first candidate should fail acceptance, got %s", run.State)
+	}
 	completed, ok := details.State.AsCompleted()
 	if !ok || completed.Report.Counts.Failed == 0 || completed.Report.Counts.HarnessError != 0 {
 		return errors.New("fixture verification needs a failed public assertion and a working harness")
+	}
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsAgent()
+			return ok && request.Role == "builder" && textOrEmpty(request.ServiceKey) == "loans" && request.Kind == "unknown"
+		})
+	}); err != nil {
+		return fmt.Errorf("observe the Loans Builder's request for input: %w", err)
 	}
 	ws.run.failedRun = run.RunID
 	ws.run.summary = "Verification found that the checked services still show unavailable reservations."
@@ -287,6 +298,31 @@ func checkRepairedServices(ctx context.Context, ws *workspace) error {
 	}
 	ws.run.summary = "The repaired build passed verification. Review and merge it in the browser."
 	return ws.awaitWorkspace(ctx, workersBetweenTurns)
+}
+
+// acceptAnotherFixtureCheck starts a check from the second owner session while
+// the browser reads the build's existing evidence.
+func acceptAnotherFixtureCheck(ctx context.Context, ws *workspace) error {
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	if view.OpenBuild == nil || view.OpenBuild.TargetProgress == nil {
+		return errors.New("the fixture has no open build target to check")
+	}
+	run, err := invoke[genhighbay.VerificationRun](ctx, ws.user.VerifyBuildTarget(),
+		&genhighbay.VerifyBuildTargetPayload{TargetID: view.OpenBuild.TargetProgress.Target.ID})
+	if err != nil {
+		return err
+	}
+	ws.run.summary = "The build has another check while the earlier evidence stays open."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		if view.OpenBuild == nil || view.OpenBuild.TargetProgress == nil {
+			return false
+		}
+		verification := view.OpenBuild.TargetProgress.Verification
+		return verification != nil && verification.LatestAttempt != nil && verification.LatestAttempt.RunID == run.RunID
+	})
 }
 
 // observeMergedBuild confirms that the person's approval landed in Git, then

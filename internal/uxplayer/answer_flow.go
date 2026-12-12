@@ -6,34 +6,97 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// prepareAnswerFlow publishes a design with two open choices about a library hold.
-func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
+// saveAnswerBrief gives the reader a saved request while the Architect is working.
+func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	if err := startArchitect(ctx, ws); err != nil {
 		return err
 	}
 	if err := ws.passBaseline(ctx); err != nil {
 		return err
 	}
-	draft, err := ws.refresh(ctx)
+	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."})
 	if err != nil {
 		return err
 	}
-	if err := ws.editLibraryDraft(draft); err != nil {
+	ws.run.changeID = begun.ChangeID
+	if _, err := ws.guide.GetBrief()(ctx, &genhighbay.GetBriefPayload{ChangeID: begun.ChangeID}); err != nil {
 		return err
+	}
+	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
+		return err
+	}
+	_, err = ws.guide.ReportProgress()(ctx, &genhighbay.ReportProgressPayload{
+		ChangeID: &begun.ChangeID,
+		Stage:    "designing",
+		Headline: "Checking the reservation and reminder rules before saving the design",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read your request and confirm the current library rules", Status: "done"},
+			{Title: "Check how holds are stored in the catalog and loans services", Status: "done"},
+			{Title: "Trace how reservations expire", Status: "in_progress"},
+			{Title: "Draft the pickup workflow", Status: "pending"},
+			{Title: "Draft the cancellation rules", Status: "pending"},
+			{Title: "Compare pickup desk and home branch options", Status: "pending"},
+			{Title: "Check the design against your request", Status: "pending"},
+			{Title: "Save the final proposal for review", Status: "pending"},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	ws.run.summary = "The original request is readable while the Architect checks the design."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Handle == ws.guideHandle && role.State == "working" && role.Progress != nil
+		})
+	})
+}
+
+// prepareAnswerFlow publishes a design with two open choices for the saved request.
+func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
+	draft, err := ws.prepareReservationQuestions(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
+		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary:            "Explain how reservation holds expire",
+			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples:           []*genhighbay.CP1AnalysisExample{},
+			PreservedBehaviors: []string{"Members can still search the catalog."},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	ws.run.summary = "Two open choices on the saved proposal."
+	return nil
+}
+
+// prepareReservationQuestions evaluates library Story with two open Decisions.
+func (ws *workspace) prepareReservationQuestions(ctx context.Context) (*genhighbay.StoryRefresh, error) {
+	draft, err := ws.refresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := ws.editLibraryDraft(draft); err != nil {
+		return nil, err
 	}
 	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
 	words, err := os.ReadFile(story)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	prefix, flow, found := strings.Cut(string(words), "\n\tTrigger(")
 	if !found {
-		return errors.New("the library flow has no trigger")
+		return nil, errors.New("the library flow has no trigger")
 	}
 	const choices = `Decision("hold_window", "How long does the library hold an unclaimed reservation?", func() {
 		DraftOption("One full day")
@@ -45,32 +108,9 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	})
 	`
 	if err := os.WriteFile(story, []byte(prefix+"\n\t"+choices+"Trigger("+flow), 0o600); err != nil {
-		return err
+		return nil, err
 	}
-	draft, err = ws.refresh(ctx)
-	if err != nil {
-		return err
-	}
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: "Help members understand when an unclaimed reservation expires."})
-	if err != nil {
-		return err
-	}
-	_, err = ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
-		ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
-		Analysis: &genhighbay.CP1Analysis{
-			Summary:            "Explain how reservation holds expire",
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
-			Examples:           []*genhighbay.CP1AnalysisExample{},
-			PreservedBehaviors: []string{"Members can still search the catalog."},
-		},
-	})
-	if err != nil {
-		return err
-	}
-	ws.run.changeID = begun.ChangeID
-	ws.run.summary = "Two open choices on the saved proposal."
-	return nil
+	return ws.refresh(ctx)
 }
 
 // takeAnswerFlow claims the saved answer so the browser can offer a later change.

@@ -71,9 +71,38 @@ jobs:
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
-      - name: Check the Docker engine
+      - name: Configure the Docker Hub mirror
         if: inputs.docker
-        run: docker version </dev/null
+        run: |
+          exec </dev/null
+          mirror=https://mirror.gcr.io
+          sudo -n python3 - "$mirror" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from tempfile import NamedTemporaryFile
+
+          mirror = sys.argv[1]
+          config = Path("/etc/docker/daemon.json")
+          settings = json.loads(config.read_text()) if config.exists() else {}
+          mirrors = settings.get("registry-mirrors")
+          if mirrors is None:
+              mirrors = []
+          settings["registry-mirrors"] = [mirror, *(url for url in mirrors if url.rstrip("/") != mirror)]
+
+          config.parent.mkdir(parents=True, exist_ok=True)
+          with NamedTemporaryFile(mode="w", dir=config.parent, delete=False) as updated:
+              json.dump(settings, updated)
+              updated.write("\n")
+          Path(updated.name).replace(config)
+          PY
+
+          # Restart this job's daemon before any test containers start.
+          sudo -n systemctl restart docker
+          docker version
+          loaded_mirror=$(docker info --format '{{index .RegistryConfig.Mirrors 0}}')
+          test "${loaded_mirror%/}" = "$mirror"
+          printf 'Docker Hub mirror %s\n' "$loaded_mirror"
       - name: Install the Temporal CLI
         if: inputs.temporal
         run: |
@@ -96,8 +125,13 @@ jobs:
         run: |
           exec </dev/null
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update
-            sudo apt-get install -y redis-server
+            # Redis comes from Ubuntu's archive. Scope both commands to that source.
+            ubuntu_archive=(
+              -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+              -o Dir::Etc::sourceparts=-
+            )
+            sudo -n apt-get "${ubuntu_archive[@]}" update
+            sudo -n apt-get "${ubuntu_archive[@]}" install -y redis-server
           else
             brew list --versions redis || brew install redis
           fi

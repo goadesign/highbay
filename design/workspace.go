@@ -13,9 +13,17 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
+	Attribute("deferral", ProposalDeferral, "The owner's choice to review this exact proposed revision later, when saved.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
+})
+
+// ProposalDeferral describes a proposal the owner kept for later.
+var ProposalDeferral = Type("ProposalDeferral", func() {
+	Description("A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.")
+	Attribute("question_keys", ArrayOf(String), "Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.")
+	Required("question_keys")
 })
 
 // MergedChange identifies a change integrated into a project branch.
@@ -117,19 +125,19 @@ var WorkspaceAttention = Type("WorkspaceAttention", func() {
 var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
 	Attribute("version", String, "Opaque current workspace version to pass to wait_for_changes.")
-	Attribute("team", TeamSnapshot, "The project team's last observed role states and Chorus connectivity.")
-	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.")
-	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
-	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including proposals the owner chose to review later.")
+	Attribute("team", TeamSnapshot, "The agents' last observed states and Chorus connectivity.")
+	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work and queued Design updates in project, change, build target, and verification order. Subjects of the same kind are ordered by ID. Empty when there is no current work.")
+	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.")
+	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.")
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
 	Attribute("waiting_agreements", ArrayOf(BuildAgreement), "Saved agreements outside the current build that are waiting to enter a build.")
 	Attribute("preparing_agreements", ArrayOf(BuildAgreement), "Saved waiting agreements the Architect is checking against the project after a merge.")
 	Attribute("set_aside_agreements", ArrayOf(BuildAgreement), "Agreements set aside by the owner, including the revisions to name to restore them.")
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
-	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch.")
+	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.")
 	Attribute("has_current_design", Boolean, "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.")
-	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
+	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.")
 	Attribute("channel_history_incomplete", Boolean, "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")

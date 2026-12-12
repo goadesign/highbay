@@ -2,10 +2,10 @@
 import React from "react";
 import { Button, Icon, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
-import type { WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
-// WorkspaceReference explains the design stages and when the team needs the user.
+// WorkspaceReference explains the design stages and when the agents need the user.
 export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) {
   const outcome = snapshot?.flows.flatMap((flow) => flow.steps).find((step) => step.is_outcome);
   const step = snapshot?.flows.find((flow) => flow.steps.length > 0)?.steps[0];
@@ -115,7 +115,6 @@ export function ProjectTabsHeader({
 
 interface ProjectHomeProps {
   workspace: WorkspaceOverview;
-  hasCurrentDesign: boolean;
   mergeNotice?: ProjectMergeNotice;
   adoptionPanel?: React.ReactNode;
   adoptionFirst?: boolean;
@@ -133,27 +132,16 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   proposal: "Design",
 };
 
-// ProjectHome shows bands only when they contain real work.
+// ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
-  workspace, hasCurrentDesign, mergeNotice, adoptionPanel, adoptionFirst = true,
+  workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
   composer, build, setAside, mergeChecks, onNavigate, onRetry,
 }: ProjectHomeProps) {
-  if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
-    workspace.unreadable.length === 0 && build === null && setAside === null &&
-    mergeChecks.length === 0 && mergeNotice === undefined && !hasCurrentDesign) {
-    return (
-      <WorkspaceStage layout="solo" view="start">
-        <div className="workspace-first">
-          {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
-          {adoptionFirst ? adoptionPanel : null}
-          {composer}
-          {adoptionFirst ? null : adoptionPanel}
-        </div>
-      </WorkspaceStage>
-    );
-  }
   return (
     <WorkspaceStage layout="project" view="project">
+      {adoptionFirst ? adoptionPanel : null}
+      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
+      {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
       {mergeNotice === undefined ? null : (
         <section className="project-merge-notice" role="status" aria-label="Merge confirmation">
           <div className="project-merge-copy">
@@ -177,13 +165,14 @@ export function ProjectHome({
           </div>
         </section>
       )}
-      {adoptionFirst ? adoptionPanel : null}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
         <ul className="workspace-rows">{workspace.designing.map((change) => {
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
+          const kept = change.deferral;
+          const count = kept?.question_keys.length ?? 0;
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           const rowState = change.state !== "proposal"
@@ -193,16 +182,16 @@ export function ProjectHome({
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={rowState}
-              proposalRevision={inOpenBuild ? change.request_revision : undefined}
+              state={kept === undefined ? rowState : count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
+                `Kept for later · ${count} ${count === 1 ? "question" : "questions"}`}
+              kept={kept !== undefined}
+              proposalRevision={inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               onNavigate={onNavigate}
             />
           );
         })}</ul>
       </section>}
       {build}
-      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
-      {adoptionFirst ? null : adoptionPanel}
       {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section className="project-band" aria-label="Merged">
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
@@ -215,17 +204,19 @@ export function ProjectHome({
         </div>}
       </section>}
       {setAside}
+      {adoptionFirst ? null : adoptionPanel}
     </WorkspaceStage>
   );
 }
 
 // ProjectChangeRow opens the current change, a replacement proposal revision on
 // an active build, or its exact merged verdict.
-function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, onNavigate }: {
+function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state?: string;
   proposalRevision?: string;
   verdictRunID?: string;
+  kept?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   const address: WorkspaceAddress = verdictRunID !== undefined
@@ -234,10 +225,17 @@ function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, onNav
       ? { kind: "change", id: change.change_id, proposal: { revision: proposalRevision } }
       : { kind: "change", id: change.change_id };
   return (
-    <li>
+    <li tabIndex={kept ? -1 : undefined}
+      data-proposal-arrival={kept && proposalRevision !== undefined
+        ? `deferred:${changeRevisionKey({ change_id: change.change_id, request_revision: proposalRevision })}` : undefined}>
       <WorkspaceLink address={address} onNavigate={onNavigate}>
-        <strong>{change.summary}</strong>
-        {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        {kept ? <>
+          <span className="project-kept-proposal"><strong>{change.summary}</strong><span>{state}</span></span>
+          <span className="project-kept-open">Open</span>
+        </> : <>
+          <strong>{change.summary}</strong>
+          {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        </>}
       </WorkspaceLink>
     </li>
   );
@@ -251,13 +249,13 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
 }) {
   if (changes.length === 0) return null;
   return (
-    <section className="project-band" aria-label="Unreadable changes">
+    <section className="project-band" aria-label="Unreadable requests">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>Could not read this change right now.</li>
+          ? <li className="workspace-unreadable" key={index}>Could not read this request.</li>
           : <ProjectChangeRow key={change.change_id}
               change={{ change_id: change.change_id, summary: change.summary }}
-              state="Could not read this change right now." onNavigate={onNavigate} />)}
+              state="Could not read this request." onNavigate={onNavigate} />)}
       </ul>
       <Button variant="ghost" onClick={onRetry}>Retry now</Button>
     </section>

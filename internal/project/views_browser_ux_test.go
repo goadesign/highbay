@@ -6,17 +6,19 @@
 // wait_for_changes digest synchronization), zero CSP/console/exception errors,
 // zero horizontal overflow across desktop and phone, preserved focus and unsent
 // drafts across live updates, layout stability, Build checklist continuity, and
-// Design Studio reading invariants. Remaining strict checks (HIGHBAY_UX_STRICT=1)
-// gate the final pre-release identity check.
+// Design Studio reading invariants in regular CI.
 package project_test
 
 import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -62,6 +64,8 @@ type (
 		Scenario           string                         `json:"scenario"`
 		Origin             string                         `json:"origin"`
 		TotalSteps         int                            `json:"total_steps"`
+		WorkspaceSetupMS   int64                          `json:"workspace_setup_ms"`
+		JourneyMS          int64                          `json:"journey_ms"`
 		WakeLog            []uxWakeObservation            `json:"wake_log"`
 		DismissCheck       *uxDismissCheck                `json:"dismiss_check,omitempty"`
 		PhoneDraftCheck    *uxPhoneDraftCheck             `json:"phone_draft_check,omitempty"`
@@ -322,30 +326,29 @@ type (
 
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
-		DeliveryStatus           string                  `json:"delivery_status"`
-		URL                      string                  `json:"url"`
-		Route                    string                  `json:"route"`
-		Title                    string                  `json:"title"`
-		ViewportWidth            int                     `json:"viewport_width"`
-		ScrollWidth              int                     `json:"scroll_width"`
-		OverflowPx               int                     `json:"overflow_px"`
-		CLSTotal                 float64                 `json:"cls_total"`
-		LayoutShiftCount         int                     `json:"layout_shift_count"`
-		Anchors                  map[string]uxAnchorRect `json:"anchors"`
-		ChecklistCount           int                     `json:"checklist_count"`
-		ActivityChecklistLengths []int                   `json:"activity_checklist_lengths"`
-		ShiftSources             []string                `json:"shift_sources"`
-		BuildStageRows           []uxBuildStageRow       `json:"build_stage_rows"`
-		RecoveryButton           string                  `json:"recovery_button"`
-		FailureNotices           []string                `json:"failure_notices"`
-		StopwatchMatches         []string                `json:"stopwatch_matches"`
-		RawHandles               []string                `json:"raw_handles"`
-		RawAtTokens              []string                `json:"raw_at_tokens"`
-		RawSnakeBranches         []string                `json:"raw_snake_branches"`
-		ClippedInputs            []uxClippedInput        `json:"clipped_inputs"`
-		Diagrams                 []uxDiagramMetric       `json:"diagrams"`
-		OutlineCount             int                     `json:"outline_count"`
-		OpenDiagramLinks         int                     `json:"open_diagram_links"`
+		DeliveryStatus   string                  `json:"delivery_status"`
+		URL              string                  `json:"url"`
+		Route            string                  `json:"route"`
+		Title            string                  `json:"title"`
+		ViewportWidth    int                     `json:"viewport_width"`
+		ScrollWidth      int                     `json:"scroll_width"`
+		OverflowPx       int                     `json:"overflow_px"`
+		CLSTotal         float64                 `json:"cls_total"`
+		LayoutShiftCount int                     `json:"layout_shift_count"`
+		Anchors          map[string]uxAnchorRect `json:"anchors"`
+		ChecklistCount   int                     `json:"checklist_count"`
+		ShiftSources     []string                `json:"shift_sources"`
+		BuildStageRows   []uxBuildStageRow       `json:"build_stage_rows"`
+		RecoveryButton   string                  `json:"recovery_button"`
+		FailureNotices   []string                `json:"failure_notices"`
+		StopwatchMatches []string                `json:"stopwatch_matches"`
+		RawHandles       []string                `json:"raw_handles"`
+		RawAtTokens      []string                `json:"raw_at_tokens"`
+		RawSnakeBranches []string                `json:"raw_snake_branches"`
+		ClippedInputs    []uxClippedInput        `json:"clipped_inputs"`
+		Diagrams         []uxDiagramMetric       `json:"diagrams"`
+		OutlineCount     int                     `json:"outline_count"`
+		OpenDiagramLinks int                     `json:"open_diagram_links"`
 	}
 
 	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
@@ -380,11 +383,45 @@ type (
 	}
 )
 
+// uxScenarioGroups assigns the fixture registry to three browser jobs.
+// Group sizes reflect the time their journeys took on hosted Linux.
+var uxScenarioGroups = map[string][]string{
+	"build-and-channel": {
+		"build-turn-pause",
+		"identity-wake-spoof",
+	},
+	"verify-and-reopen": {
+		"verify-repair-recovery",
+		"reopen-architect-delivery",
+	},
+	"activity-and-design": {
+		"build-activity-overflow",
+		"build-activity-recovery",
+		"design-scale-reading",
+		"design-failed-eval",
+		"answer-receipt",
+	},
+}
+
+// TestMain lets the browser test executable serve the same fixture check and
+// verification child processes as uxpreview.
+func TestMain(m *testing.M) {
+	if handled, err := uxplayer.RunFixtureCommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	m.Run()
+}
+
 // TestUXScenariosInBrowser drives the scripted zero-LLM UX scenarios
 // against a real Highbay project server in Chromium and verifies live rendering,
 // CSP cleanliness, zero horizontal overflow across viewports, and focus/draft
 // preservation across live updates.
 func TestUXScenariosInBrowser(t *testing.T) {
+	scenarios := uxScenariosForRun(t)
 	executable := project.FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -397,11 +434,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	harness, err := filepath.Abs("../../ui/testing/ux_scenario_harness.cjs")
 	require.NoError(t, err)
 
-	previewBin := filepath.Join(t.TempDir(), "uxpreview")
-	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", previewBin, "./internal/uxplayer/cmd/uxpreview")
-	buildCmd.Dir = repoRoot
-	buildOut, err := buildCmd.CombinedOutput()
-	require.NoError(t, err, "build uxpreview helper:\n%s", buildOut)
+	self, err := os.Executable()
+	require.NoError(t, err)
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
 	if buildCache == "" {
@@ -412,28 +446,17 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	}
 	require.NoError(t, os.MkdirAll(buildCache, 0o700))
 
-	scenarios := []string{
-		"build-turn-pause",
-		"verify-repair-recovery",
-		"identity-wake-spoof",
-		"reopen-architect-delivery",
-		"design-scale-reading",
-		"design-failed-eval",
-		"answer-receipt",
-	}
-	if only := strings.TrimSpace(os.Getenv("HIGHBAY_UX_SCENARIOS")); only != "" {
-		scenarios = strings.Split(only, ",")
-	}
-
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
+	initialWorkspaceStarted := time.Now()
 	player, err := uxplayer.New(ctx, uxplayer.Config{
 		Root:       t.TempDir(),
 		Source:     repoRoot,
 		BuildCache: buildCache,
-		Executable: previewBin,
+		Executable: self,
 	}, scenarios[0])
 	require.NoError(t, err)
+	initialWorkspaceSetup := time.Since(initialWorkspaceStarted)
 	t.Cleanup(func() { assert.NoError(t, player.Close()) })
 
 	browser := project.StartTestBrowser(t, executable, t.TempDir())
@@ -476,18 +499,16 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out, &report), "decode ux harness report: %s", out)
 	require.Len(t, report.Scenarios, len(scenarios))
 
-	strict := os.Getenv("HIGHBAY_UX_STRICT") == "1"
-	for _, sc := range report.Scenarios {
+	for i, sc := range report.Scenarios {
 		t.Run(sc.Scenario, func(t *testing.T) {
 			assert.Empty(t, sc.CSPViolations, "CSP violations in %s", sc.Scenario)
 			assert.Empty(t, sc.Exceptions, "uncaught page exceptions in %s", sc.Scenario)
 			assert.Empty(t, sc.ConsoleErrors, "console errors in %s", sc.Scenario)
 			assert.NotEmpty(t, sc.Steps, "scenario %s must execute milestones", sc.Scenario)
 
-			// Enforce layout stability, horizontal anchor stability, zero overflow,
-			// unclipped inputs, zero stopwatches, and zero leaked raw handles
-			// unconditionally in regular CI across every scenario.
+			// Check each rendered milestone and every same-route live transition.
 			for _, st := range sc.Steps {
+				assert.False(t, st.ChecklistVanished, "%s/%s worker checklist vanished: %+v", sc.Scenario, st.StepName, st.VanishedWorkers)
 				assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
 				assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
 				assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
@@ -495,31 +516,12 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, st.StepName, vpName)
 					assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
 					assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, st.StepName, vpName)
+					assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) leaked snake_case branch IDs", sc.Scenario, st.StepName, vpName)
 					unexpectedHandles := unexpectedRawHandles(sc, st.StepName, m.RawHandles)
 					assert.Empty(t, unexpectedHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
 				}
 				if st.Phase == "transition" && !st.RouteChanged {
-					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" ||
-						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" ||
-						sc.Scenario == "answer-receipt" {
-						assertWorkspaceLayoutShift(t, sc.Scenario, st)
-					}
-					for _, delta := range st.AnchorDeltas {
-						switch delta.Anchor {
-						case "project_name", "agents_toggle", "stage_stepper":
-							assert.False(t, delta.Disappeared, "%s/%s global chrome anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
-							assert.Equal(t, 0, delta.DeltaX, "%s/%s global chrome anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
-						case "needs_you":
-							if !delta.Disappeared {
-								assert.Equal(t, 0, delta.DeltaX, "%s/%s global chrome anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
-							}
-						case "stage_heading", "build_pipeline", "build_services", "acceptance_tests", "verification_card", "first_worker_card":
-							if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" {
-								assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
-								assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx (stage scroll %+d, document scroll %+d)", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY, st.StageScrollDelta, st.DocumentScrollDelta)
-							}
-						}
-					}
+					assertStableWorkspaceTransition(t, sc.Scenario, st)
 				}
 			}
 			for _, tab := range sc.DesignTabs {
@@ -527,6 +529,12 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, tab.Tab, vpName)
 					assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
 					assert.Empty(t, m.RawHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, tab.Tab, vpName)
+					assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
+					assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) leaked snake_case branch IDs", sc.Scenario, tab.Tab, vpName)
+					assert.Equal(t, 0, m.OpenDiagramLinks, "%s/%s (%s) redundant Open diagram links", sc.Scenario, tab.Tab, vpName)
+					for _, diag := range m.Diagrams {
+						assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s (%s) diagram font %.1fpx oversized", sc.Scenario, tab.Tab, vpName, diag.MaxFontPx)
+					}
 				}
 			}
 			switch sc.Scenario {
@@ -535,10 +543,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DraftPreservation.Exercised, "draft preservation probe must run")
 				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
 				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
-				between := uxMilestone(t, sc, "workers-between-turns")
-				assert.ElementsMatch(t, []int{6, 6}, between.Metrics.ActivityChecklistLengths,
-					"both checklists stay in the activity panel during an idle turn")
-				assert.False(t, between.ChecklistVanished)
+				uxMilestone(t, sc, "workers-between-turns")
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.DismissCheck, "long-notice Option 1 dismiss probe must run")
 				assert.True(t, sc.DismissCheck.ToastAppeared, "ArrivalToast must appear for new @You message")
@@ -648,11 +653,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
 				_, hasNeedsYouAssigned := assigned.Metrics.Anchors["needs_you"]
 				assert.False(t, hasNeedsYouAssigned, "Needs you must disappear once the Loans Builder continues")
-				assert.Empty(t, assigned.Metrics.ActivityChecklistLengths, "reading repair must not restore the previous checklists")
-				idle := uxMilestone(t, sc, "repair-workers-idle")
-				assert.ElementsMatch(t, []int{6, 6, 6}, idle.Metrics.ActivityChecklistLengths,
-					"all repair checklists stay in the activity panel during an idle turn")
-				assert.False(t, idle.ChecklistVanished)
+				uxMilestone(t, sc, "repair-workers-idle")
 			case "design-scale-reading":
 				assert.Len(t, sc.DesignTabs, 6, "must visit all five Design Studio tabs plus a multi-service flow")
 				assertDesignReadingInvariants(t, sc)
@@ -673,20 +674,55 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.FailedDesignChecks["design_doc"].HasDocProse, "Design doc must stay readable when evaluation fails")
 			}
 
-			logScenarioAudit(t, sc)
-			if strict {
-				assertStrictUXInvariants(t, sc)
+			workspaceSetup := time.Duration(sc.WorkspaceSetupMS) * time.Millisecond
+			if i == 0 {
+				workspaceSetup += initialWorkspaceSetup
 			}
+			logScenarioAudit(t, sc, workspaceSetup)
 		})
 	}
 }
 
-// assertWorkspaceLayoutShift holds the page steady during live updates and
-// also checks the full viewport when the fixed activity panel changes size.
-func assertWorkspaceLayoutShift(t *testing.T, scenario string, step uxStepReport) {
+// uxScenariosForRun checks that every fixture belongs to exactly one group.
+// CI selects a group by name. Local runs can select scenarios or run them all.
+func uxScenariosForRun(t *testing.T) []string {
+	t.Helper()
+	var all []string
+	for _, name := range slices.Sorted(maps.Keys(uxScenarioGroups)) {
+		all = append(all, uxScenarioGroups[name]...)
+	}
+	require.ElementsMatch(t, uxplayer.Names(), all, "assign every browser fixture to exactly one scenario group")
+	if group := os.Getenv("HIGHBAY_UX_SCENARIO_GROUP"); group != "" {
+		scenarios := uxScenarioGroups[group]
+		require.NotEmpty(t, scenarios, "unknown or empty browser scenario group %q", group)
+		return scenarios
+	}
+	if only := strings.TrimSpace(os.Getenv("HIGHBAY_UX_SCENARIOS")); only != "" {
+		return strings.Split(only, ",")
+	}
+	return all
+}
+
+// assertStableWorkspaceTransition checks anchor movement and layout shift on
+// the same route, including the full viewport when the Activity panel resizes.
+func assertStableWorkspaceTransition(t *testing.T, scenario string, step uxStepReport) {
 	t.Helper()
 	assert.LessOrEqual(t, step.StageCLSDelta, 0.01, "%s/%s page layout shift %.4f, sources %v", scenario, step.StepName, step.StageCLSDelta, step.Metrics.ShiftSources)
 	assert.LessOrEqual(t, step.CLSDelta, 0.1, "%s/%s full viewport layout shift %.4f, sources %v", scenario, step.StepName, step.CLSDelta, step.Metrics.ShiftSources)
+	for _, delta := range step.AnchorDeltas {
+		// Needs you leaves the bar when its last actionable item clears.
+		if delta.Anchor == "needs_you" && delta.Disappeared {
+			continue
+		}
+		assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", scenario, step.StepName, delta.Anchor)
+		assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx (stage scroll %+d, document scroll %+d)", scenario, step.StepName, delta.Anchor, delta.DeltaY, step.StageScrollDelta, step.DocumentScrollDelta)
+		horizontalBudget := 4
+		switch delta.Anchor {
+		case "project_name", "needs_you", "agents_toggle", "stage_stepper":
+			horizontalBudget = 0
+		}
+		assert.LessOrEqual(t, absInt(delta.DeltaX), horizontalBudget, "%s/%s anchor %s shifted horizontally %dpx", scenario, step.StepName, delta.Anchor, delta.DeltaX)
+	}
 }
 
 // uxMilestone locates the measured frame at a required scenario transition.
@@ -701,9 +737,8 @@ func uxMilestone(t *testing.T, sc uxScenarioReport, name string) uxStepReport {
 	return uxStepReport{}
 }
 
-// logScenarioAudit prints a concise per-scenario summary of layout stability,
-// per-worker checklist continuity, calm-time, plumbing, and clipped-input metrics.
-func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
+// logScenarioAudit reports browser checks and elapsed time for each scenario.
+func logScenarioAudit(t *testing.T, sc uxScenarioReport, workspaceSetup time.Duration) {
 	t.Helper()
 	var maxCLS float64
 	var vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped int
@@ -731,8 +766,9 @@ func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 			clipped += len(m.ClippedInputs)
 		}
 	}
-	t.Logf("%s: steps=%d maxCLS=%.4f vanishedChecklists=%d vanishedFailures=%d stopwatches=%d rawHandles=%d rawSnakeBranches=%d clippedInputs=%d wakeEvents=%d",
-		sc.Scenario, sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
+	t.Logf("%s: workspaceSetup=%s browserJourney=%s steps=%d maxCLS=%.4f vanishedChecklists=%d vanishedFailures=%d stopwatches=%d rawHandles=%d rawSnakeBranches=%d clippedInputs=%d wakeEvents=%d",
+		sc.Scenario, workspaceSetup.Round(time.Millisecond), time.Duration(sc.JourneyMS)*time.Millisecond,
+		sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
 }
 
 // assertDesignReadingInvariants enforces design reading, responsive diagram,
@@ -752,14 +788,8 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 					}
 				}
 			}
-			assert.Empty(t, m.RawHandles, "%s/%s (%s) raw handles", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) raw snake_case branches", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
-			assert.Equal(t, 0, m.OpenDiagramLinks, "%s/%s (%s) redundant Open diagram links", sc.Scenario, tab.Tab, vpName)
 			for _, diag := range m.Diagrams {
 				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
-				assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s (%s) diagram font %.1fpx oversized", sc.Scenario, tab.Tab, vpName, diag.MaxFontPx)
 				if diag.TextNodes > 0 {
 					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
 				}
@@ -813,47 +843,9 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 	}
 }
 
-// assertStrictUXInvariants enforces the remaining target UX gates (enabled
-// locally via HIGHBAY_UX_STRICT=1 until each fixing PR promotes them).
-func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
-	t.Helper()
-	for _, st := range sc.Steps {
-		assert.False(t, st.ChecklistVanished, "%s/%s worker checklist vanished: %+v", sc.Scenario, st.StepName, st.VanishedWorkers)
-		assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
-		assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
-		assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
-		for vpName, m := range st.ViewportMetrics {
-			assert.Empty(t, m.RawHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
-			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, st.StepName, vpName)
-			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) leaked snake_case branch IDs", sc.Scenario, st.StepName, vpName)
-			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
-		}
-		if st.Phase == "transition" && !st.RouteChanged {
-			assertWorkspaceLayoutShift(t, sc.Scenario, st)
-			for _, delta := range st.AnchorDeltas {
-				assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
-				assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
-				assert.LessOrEqual(t, absInt(delta.DeltaX), 4, "%s/%s anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
-			}
-		}
-	}
-	for _, tab := range sc.DesignTabs {
-		for vpName, m := range tab.ViewportMetrics {
-			assert.Empty(t, m.RawHandles, "%s/%s (%s) raw handles", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) raw snake_case branches", sc.Scenario, tab.Tab, vpName)
-			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
-			assert.Equal(t, 0, m.OpenDiagramLinks, "%s/%s (%s) redundant Open diagram links", sc.Scenario, tab.Tab, vpName)
-			for _, diag := range m.Diagrams {
-				assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s (%s) diagram font %.1fpx oversized", sc.Scenario, tab.Tab, vpName, diag.MaxFontPx)
-			}
-		}
-	}
-}
-
 // unexpectedRawHandles filters out only the intentional unassigned-peer handle
 // rendered on identity-wake-spoof's lookalike-posted milestone so every other
-// raw handle leak fails regular CI unconditionally.
+// raw handle leak fails the shared step check.
 func unexpectedRawHandles(sc uxScenarioReport, stepName string, handles []string) []string {
 	if len(handles) == 0 {
 		return nil
