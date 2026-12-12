@@ -246,6 +246,35 @@ evidence.
     ambient context or opaque handles/proofs code can correlate, never pick a
     heuristic "latest" result across concurrent calls, and never repair invalid
     model arguments with heuristics—reject them at the schema/codec boundary.
+  - **Design each step from the agent's seat:** For every step an Architect,
+    Skeptic, Builder or Tester takes, check that the agent can choose the
+    correct next action from the tool result it just read and the tools it
+    holds, without remembering earlier turns, searching other changes, or
+    guessing. When it cannot, change what code puts in the result or in the
+    first message code renders for that agent, not guidance prose (the
+    Golden Path, the skill, fixed role instructions).
+    - Put the facts Highbay holds into the results the agent already reads:
+      Decisions an earlier change settled and the option chosen, exact
+      revision and assignment IDs, the branch and its changed paths, and who
+      acts next. Never make a fact the agent must respect reachable only
+      through a tool it has to remember to call.
+    - Give each result one meaning: a wait for a report says whether that
+      report was accepted, refused, dropped or replaced. An empty list that
+      can mean either accepted or dropped breaks this rule.
+    - When code needs the model's intent, take it as an explicit typed field,
+      never inferred from wording. Let the runtime perform the transitions it
+      owns: waking an agent, starting verification, recording a milestone.
+    - When model output changes something the person decided or Highbay
+      recorded, compare the exact values in code. Either refuse the output
+      with the valid next actions, or show the person the decision and its
+      effect. Never let it pass silently. Example: a later change that drops
+      a Decision an earlier agreed change settled becomes the person's
+      question, not a deleted block.
+    - Never let a flag the model maintains drive what the person sees when
+      code can derive it.
+    - Guidance describes contracts Highbay enforces. A sentence that tells a
+      model to keep, preserve, or not delete a fact Highbay holds is a
+      blocking review finding: fix the contract instead.
   - **Runtime & schema invariants:** Keep tool schemas, projections, and
     examples as `rawjson.Message` / `tools.RawJSON` (never `map[string]any`
     outside provider SDK adapters), and consume generated `tool_specs` codecs
