@@ -369,7 +369,7 @@ func (f *workflowTeamFixture) RecordRoleActivity(
 	return nil
 }
 
-// RecordRoleProgress ignores progress updates in the promotion fixture.
+// RecordRoleProgress stamps the acceptance time and retains no report in the fixture.
 func (f *workflowTeamFixture) RecordRoleProgress(
 	_, _ string, report *genhighbay.TeamRoleProgress, _ *controlplane.BuildWork,
 ) error {
