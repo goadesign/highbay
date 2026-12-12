@@ -868,7 +868,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
-        onAnswer={(question, answer, nextDecision, draftUpdateID) => {
+        onAnswer={async (question, answer, nextDecision, draftUpdateID) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
           if (question.fromFlow) {
@@ -876,7 +876,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
               change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
             }, afterAnswer, proposalDecisionStorageKey(changeID, requestRevision, question.key, draftUpdateID));
           }
-          return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
+          if (answer.type !== "resolve_removal") {
+            return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
+          }
         }}
         onChangeAnswer={(updateID, answer) => onUpdateProposal("change_design_answer", {
           change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,

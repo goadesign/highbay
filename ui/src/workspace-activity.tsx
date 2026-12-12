@@ -133,6 +133,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
         const title = {
           answer: receipt?.kind === "update" && receipt.updateID !== update_id ? "More saved answers" : "Saved answers",
+          resolve_removal: "Earlier choice",
           document_edit: "Document edit",
           undo: "Undo",
           restore: "Restore",

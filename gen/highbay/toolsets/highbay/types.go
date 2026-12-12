@@ -764,11 +764,14 @@ type (
 		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
-		// Summary of the current Story refresh state and next action. A successful
-		// refresh lists confirmed commitments whose wording this draft changed while
-		// keeping the option label. After a dropped build remakes the draft and until
-		// a revision is saved from it, begins by naming the dropped change and saying
-		// that edits made before then are gone.
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecision
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemoval
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
 		Message string
 	}
 	// GetStudioSnapshotPayload defines the JSON payload for the highbay.get_studio_snapshot tool.
@@ -830,6 +833,8 @@ type (
 		ProposalFlowKeys []string
 		// All Decisions across Flows and which options this revision implements.
 		Decisions []*RevisionDecision
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemoval
 		// Revision-bound Decision answer records.
 		DecisionAnswers []*DecisionAnswerState
 		// Skeptic review state for this revision.
@@ -1372,11 +1377,14 @@ type (
 		Diagnostics []*StudioDesignDiagnostic
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string
-		// Summary of the current Story refresh state and next action. A successful
-		// refresh lists confirmed commitments whose wording this draft changed while
-		// keeping the option label. After a dropped build remakes the draft and until
-		// a revision is saved from it, begins by naming the dropped change and saying
-		// that edits made before then are gone.
+		// Standing of Decisions evaluated from this draft. Empty until evaluation
+		// succeeds.
+		Decisions []*DraftDecision
+		// Previously accepted choices whose removal still needs a response.
+		DecisionRemovals []*DecisionRemoval
+		// Summary of the current Story refresh state and next action. After a dropped
+		// build remakes the draft and until a revision is saved from it, names the
+		// dropped change and says that edits made before then are gone.
 		Message string
 	}
 	// ReportDesignUpdateAttentionPayload defines the JSON payload for the highbay.report_design_update_attention tool.
@@ -2387,6 +2395,29 @@ type (
 		// verified_at_revision.
 		SupersededBy *string
 	}
+	// DecisionAssessment is a nested type used by the generated JSON contract.
+	DecisionAssessment = struct {
+		// How a Decision stands in this design.
+		Standing DecisionStanding
+	}
+	// DecisionRemoval is a nested type used by the generated JSON contract.
+	DecisionRemoval = struct {
+		// Stable key of the missing Decision.
+		DecisionKey string
+		// Question the person previously answered.
+		Prompt string
+		// Exact choice this draft would remove.
+		Previous *RecordedCommitment
+		// Whether the person needs to respond here or in an earlier change.
+		Assessment *DecisionAssessment
+	}
+	// DecisionSource is a nested type used by the generated JSON contract.
+	DecisionSource = struct {
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevision
+		// Name of the change where this Decision belongs.
+		Summary string
+	}
 	// DesignAnswer is a nested type used by the generated JSON contract.
 	DesignAnswer = struct {
 		// Decision whose answer will change.
@@ -2468,6 +2499,15 @@ type (
 		Path string
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
+	}
+	// DesignUpdateEditResolveRemoval is a nested type used by the generated JSON contract.
+	DesignUpdateEditResolveRemoval = struct {
+		// Decision the person wants to keep or remove.
+		DecisionKey string
+		// Whether the person allows removal or wants the earlier commitment restored.
+		Action string
+		// Exact earlier choice the person wants to remove or restore.
+		Previous *RecordedCommitment
 	}
 	// DesignUpdateEditRestore is a nested type used by the generated JSON contract.
 	DesignUpdateEditRestore = struct {
@@ -2579,6 +2619,13 @@ type (
 		// path. In the project folder: a design file or go.mod there that cannot be
 		// parsed, with its line, or a go.mod that declares no module.
 		Problem string
+	}
+	// DraftDecision is a nested type used by the generated JSON contract.
+	DraftDecision = struct {
+		// Key of the Decision in the evaluated draft.
+		Key string
+		// How the Decision stands in the evaluated draft.
+		Assessment *DecisionAssessment
 	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
@@ -2712,6 +2759,9 @@ type (
 		// When this numbered build first started.
 		StartedAt string
 	}
+	// OpenDecision is a nested type used by the generated JSON contract.
+	OpenDecision = struct {
+	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
 	}
@@ -2828,6 +2878,20 @@ type (
 		// removed or changed), in path order; empty when both were made from the same
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
+	}
+	// RecordedCommitment is a nested type used by the generated JSON contract.
+	RecordedCommitment = struct {
+		// Label of the option the person chose.
+		Option string
+		// Exact promise the person authorized.
+		Commitment string
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevision
+		// Name of the change where this Decision belongs.
+		Summary string
+	}
+	// RecordedDecision is a nested type used by the generated JSON contract.
+	RecordedDecision = struct {
 	}
 	// RecordedRunStory is a nested type used by the generated JSON contract.
 	RecordedRunStory = struct {
@@ -2990,6 +3054,8 @@ type (
 		AddressesFindingID *string
 		// Choices and their status in the displayed draft.
 		Options []*RevisionOption
+		// How the Decision stands on this revision.
+		Assessment *DecisionAssessment
 	}
 	// RevisionOption is a nested type used by the generated JSON contract.
 	RevisionOption = struct {

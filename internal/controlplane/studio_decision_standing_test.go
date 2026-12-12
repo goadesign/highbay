@@ -1,0 +1,277 @@
+// This file exercises Decision ownership across live design revisions.
+package controlplane
+
+import (
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestViewsPageKeepsAnAgreedPredecessorChoice checks the proposal, Agreement,
+// and Needs you when the next draft keeps a commitment that was already chosen.
+func TestViewsPageKeepsAnAgreedPredecessorChoice(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	user := asCaller(pageOwner, CallerUser)
+	evaluation := baseStudioSystemEval()
+	evaluation.Decisions = evaluation.Decisions[:1]
+	decision := evaluation.Decisions[0]
+	decision.Options = append(decision.Options, &genhighbay.StudioDecisionOption{
+		Label:              "Show timeline on request",
+		Commitment:         new("Responders open the timeline when they need it."),
+		Deltas:             []*genhighbay.StudioProposedDelta{},
+		NoStructuralChange: true,
+	})
+	firstOp := seedStudioRefreshOp(t, cp, pageOwner, "11111111111111111111111111111111", "timeline", evaluation)
+	firstAnalysis := studioCP1Analysis()
+	firstAnalysis.Summary = "Choose the live timeline policy"
+	first, err := proposeWithBriefFixture(t, cp, guide, "Record the live timeline policy", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-timeline-policy",
+		StoryRefreshOpID: &firstOp,
+		Analysis:         firstAnalysis,
+	})
+	require.NoError(t, err)
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision.Key,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(decision.Options[0].Label)),
+		}},
+	})
+	require.NoError(t, err)
+	later := *evaluation
+	renamed := *decision
+	option := *decision.Options[0]
+	option.Label = "Show the timeline as events arrive"
+	renamed.Options = []*genhighbay.StudioDecisionOption{&option, decision.Options[1]}
+	later.Decisions = []*genhighbay.StudioDecision{&renamed}
+	secondOp := seedStudioRefreshOp(t, cp, pageOwner, "22222222222222222222222222222222", "timeline-readiness", &later)
+	wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+	slot := storyRefreshKey{owner: pageOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+	cp.storyRefreshMu.Lock()
+	cp.storyRefreshes[slot].revisions = []draftDesignRevision{{
+		Ref: changeRevision{ChangeID: first.ChangeID, RequestRevision: first.RequestRevision}, InDraft: true,
+	}}
+	cp.storyRefreshMu.Unlock()
+	refresh, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	require.Len(t, refresh.Decisions, 1)
+	source, ok := refresh.Decisions[0].Assessment.Standing.AsRecordedInProposal()
+	require.True(t, ok)
+	assert.Equal(t, first.ChangeID, source.Source.ChangeID)
+	assert.Equal(t, first.RequestRevision, source.Source.RequestRevision)
+	secondAnalysis := studioCP1Analysis()
+	secondAnalysis.Summary = "Show service readiness"
+	second, err := proposeWithBriefFixture(t, cp, guide, "Show service readiness", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-service-readiness",
+		StoryRefreshOpID: &secondOp,
+		Analysis:         secondAnalysis,
+	})
+	require.NoError(t, err)
+	require.Equal(t, []*genhighbay.ChangeRevision{{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision,
+	}}, second.BasedOn)
+
+	waiting := readDecisionSnapshot(t, cp, user, second.ChangeID, second.RequestRevision)
+	require.NotNil(t, waiting.Agreement)
+	require.Len(t, waiting.Decisions, 1)
+	owner, deferred := waiting.Decisions[0].Assessment.Standing.AsDecideInPredecessor()
+	require.True(t, deferred)
+	assert.Equal(t, first.RequestRevision, owner.Source.RequestRevision)
+	assert.Contains(t, decisionBlockerKeys(waiting.Agreement), decision.Key)
+	assertNoDuplicateDecisionRequest(t, cp, second.ChangeID, decision.Key)
+
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: first.ChangeID, RequestRevision: first.RequestRevision, Answers: map[string]string{},
+		Examples: first.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	snapshot := readDecisionSnapshot(t, cp, user, second.ChangeID, second.RequestRevision)
+	require.NotNil(t, snapshot.Agreement)
+	require.Len(t, snapshot.Decisions, 1)
+	assert.True(t, snapshot.Decisions[0].Options[0].InDraft)
+	assert.NotContains(t, decisionBlockerKeys(snapshot.Agreement), decision.Key)
+	settled, ok := snapshot.Decisions[0].Assessment.Standing.AsSettledInPredecessor()
+	require.True(t, ok)
+	assert.Equal(t, agreed.RequestRevision, settled.Source.RequestRevision)
+	assert.Equal(t, *decision.Options[0].Commitment, settled.Commitment)
+	assertNoDuplicateDecisionRequest(t, cp, second.ChangeID, decision.Key)
+
+	require.NoError(t, cp.Close())
+	reopened := newControlPlane(t, Options{
+		CardsDir: cp.cards.dir, WorkspaceDir: wsDir,
+		Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}},
+	})
+	persisted := readDecisionSnapshot(t, reopened, user, second.ChangeID, second.RequestRevision)
+	assert.Equal(t, snapshot.Decisions, persisted.Decisions)
+	assert.Equal(t, snapshot.Agreement, persisted.Agreement)
+	assertNoDuplicateDecisionRequest(t, reopened, second.ChangeID, decision.Key)
+	view := startPageServer(t, reopened)
+	runPageScript(t, view, map[string]any{
+		"link": pageLink, "key": decision.Key, "change": second.ChangeID, "revision": second.RequestRevision,
+		"settled":       "You chose " + settled.Option + " in “" + agreed.Summary + "”",
+		"currentOption": option.Label,
+	}, `
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, decision: input.key });
+const page = await openPage(origin, { search, link: input.link });
+await until(() => page.text(".ui-question-card").includes(input.settled), "the earlier answer was not visible");
+expect(!page.$(".ui-question-card .ui-question-pick"), "the settled request offered a duplicate answer");
+expect(page.text(".ui-question-card").includes("This draft keeps it as " + input.currentOption + "."),
+  "the renamed inherited option did not show which choice this draft implements");
+page.close();
+`)
+
+	removed := later
+	removed.Decisions = nil
+	seedRemoval := func(id string, records ...*genhighbay.ChangeCard) string {
+		t.Helper()
+		op := seedStudioRefreshOp(t, reopened, pageOwner, id, "timeline-policy-removal", &removed)
+		reopened.storyRefreshMu.Lock()
+		for _, card := range records {
+			reopened.storyRefreshes[slot].revisions = append(reopened.storyRefreshes[slot].revisions, draftDesignRevision{
+				Ref: changeRevision{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}, InDraft: true,
+			})
+		}
+		reopened.storyRefreshMu.Unlock()
+		return op
+	}
+	removedOp := seedRemoval("33333333333333333333333333333333", agreed, second)
+	removalAnalysis := studioCP1RevisionAnalysis(second.Examples)
+	removalAnalysis.Summary = second.Summary
+	removedFromSecond, err := reopened.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision, Prompt: second.Prompt,
+		RevisionNote: "Remove the timeline policy choice", StoryRefreshOpID: &removedOp,
+		Analysis: removalAnalysis,
+	})
+	require.NoError(t, err)
+	thirdOp := seedRemoval("44444444444444444444444444444444", agreed, removedFromSecond)
+	thirdAnalysis := studioCP1Analysis()
+	thirdAnalysis.Summary = "Measure readiness over time"
+	third, err := proposeWithBriefFixture(t, reopened, guide, "Track how long readiness takes", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-timing", StoryRefreshOpID: &thirdOp, Analysis: thirdAnalysis,
+	})
+	require.NoError(t, err)
+	thirdSnapshot := readDecisionSnapshot(t, reopened, user, third.ChangeID, third.RequestRevision)
+	require.Len(t, thirdSnapshot.DecisionRemovals, 1)
+	owner, deferred = thirdSnapshot.DecisionRemovals[0].Assessment.Standing.AsDecideInPredecessor()
+	require.True(t, deferred)
+	assert.Equal(t, removedFromSecond.RequestRevision, owner.Source.RequestRevision)
+	assert.Contains(t, decisionBlockerKeys(thirdSnapshot.Agreement), decision.Key)
+	assertNoDuplicateDecisionRequest(t, reopened, third.ChangeID, decision.Key)
+	runPageScript(t, view, map[string]any{
+		"link": pageLink, "key": decision.Key, "earlier": removedFromSecond.ChangeID, "revision": removedFromSecond.RequestRevision,
+		"later": third.ChangeID, "laterRevision": third.RequestRevision, "earlierTitle": removedFromSecond.Summary,
+	}, `
+const openQuestion = (change, revision, suffix) => openPage(origin, {
+  search: "?" + new URLSearchParams({ change, revision, decision: input.key }),
+  link: input.link + "-" + suffix,
+});
+const later = await openQuestion(input.later, input.laterRevision, "later");
+await until(() => later.text(".ui-question-card").includes("Decide in " + input.earlierTitle),
+  "the later request did not route the question to its owner");
+const source = later.$(".ui-question-card a");
+expect(source?.href.includes("change=" + input.earlier), "the decision link opened the wrong request");
+expect(!later.$(".ui-question-card .ui-question-pick"), "the later request offered a duplicate answer");
+later.close();
+const earlier = await openQuestion(input.earlier, input.revision, "earlier");
+await until(() => earlier.text(".ui-question-card").includes("Keep your earlier choice?"),
+  "the proposed removal did not display the choice");
+const buttons = earlier.$$(".ui-question-card button").map((item) => item.textContent.trim());
+expect(buttons.includes("Keep my choice") && buttons.includes("Let this change drop it"),
+  "the removal view did not offer both responses");
+expect(buttons.filter((text) => text === "Not now" || text === "Back to design" || text === "Skip for now").join() === "Not now",
+  "the focused removal must have a single exit");
+earlier.$$(".ui-question-card button").find((item) => item.textContent.trim() === "Not now").click();
+await until(() => earlier.$(".inspect-page") && !earlier.$(".ui-question-card"), "Not now did not return to Design");
+expect(earlier.sent("POST", "/changes/" + input.earlier + "/defer").length === 0 &&
+  earlier.sent("POST", "/team/messages").length === 0,
+  "leaving the question changed the proposal or sent a message");
+earlier.$("#highbay-needs-you-toggle").click();
+const removal = await until(() => earlier.$$("#highbay-needs-you-tray a[href*='decision=']").find((item) => {
+  const params = new URL(item.href).searchParams;
+  return params.get("change") === input.earlier && params.get("revision") === input.revision && params.get("decision") === input.key;
+}), "Needs you lost the unanswered removal");
+removal.click();
+await until(() => earlier.text(".ui-question-card h2") === "Keep your earlier choice?", "the removal did not reopen");
+earlier.close();
+`)
+}
+
+// TestAppliedRemovalClearsOnlyTheAcceptedChoice checks that removing one
+// earlier choice cannot clear another choice later recorded for the same key.
+func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
+	t.Parallel()
+	const (
+		key      = "timeline-delivery"
+		applied  = "follow-up-revision"
+		previous = "Send live timeline updates to responders."
+	)
+	source := genhighbay.ChangeRevision{ChangeID: "chg-timeline", RequestRevision: "earlier-revision"}
+	revision := storedRevision{
+		card:     &genhighbay.ChangeCard{RequestRevision: "later-follow-up-revision"},
+		draftSeq: 2,
+	}
+	record := storedChangeCard{
+		card:     &genhighbay.ChangeCard{RequestRevision: applied},
+		draftSeq: 1,
+		proposed: &revision,
+		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
+			Input: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
+				DecisionKey: key,
+				Action:      "remove",
+				Previous:    &genhighbay.RecordedCommitment{Commitment: previous, Source: &source},
+			}),
+			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+				RequestRevision: applied,
+			}),
+		}}},
+	}
+	for _, test := range []struct {
+		name       string
+		source     genhighbay.ChangeRevision
+		commitment string
+		wantChoice bool
+	}{
+		{"the authorized choice is removed", source, previous, false},
+		{"another commitment survives", source, "Open the timeline on request.", true},
+		{"a choice from another revision survives", genhighbay.ChangeRevision{
+			ChangeID: source.ChangeID, RequestRevision: "newer-revision",
+		}, previous, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			choices := map[string]earlierDecision{key: {choice: &genhighbay.RecordedCommitment{
+				Commitment: test.commitment, Source: &test.source,
+			}}}
+			record.clearAcceptedRemovals(revision, choices)
+			_, kept := choices[key]
+			assert.Equal(t, test.wantChoice, kept)
+		})
+	}
+}
+
+// assertNoDuplicateDecisionRequest checks the common Needs you view while a
+// proposal inherits either an unresolved choice or its settled commitment.
+func assertNoDuplicateDecisionRequest(t *testing.T, cp *ControlPlane, changeID, key string) {
+	t.Helper()
+	workspace, err := cp.GetWorkspace(asCaller(pageOwner, CallerUser))
+	require.NoError(t, err)
+	for _, attention := range workspace.Waiting {
+		if question, ok := attention.Request.AsQuestion(); ok && question.ChangeID == changeID {
+			assert.NotEqual(t, key, question.DecisionKey)
+		}
+	}
+}
+
+// decisionBlockerKeys lists only the choices the person must resolve before Agreement.
+func decisionBlockerKeys(readiness *genhighbay.StudioAgreementReadiness) []string {
+	var keys []string
+	for _, blocker := range readiness.Blockers {
+		if blocker.Kind == "decision" && blocker.TargetKey != nil {
+			keys = append(keys, *blocker.TargetKey)
+		}
+	}
+	return keys
+}

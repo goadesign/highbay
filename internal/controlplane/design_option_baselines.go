@@ -36,6 +36,9 @@ func (record storedChangeCard) checkAppliedOptionBaselines(
 			!slices.Contains(record.revisionOrder, applied.RequestRevision) {
 			continue
 		}
+		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
+			delete(choices, removal.DecisionKey)
+		}
 		for answer := range answersForUpdate(update) {
 			choices[answer.DecisionKey] = appliedDesignChoice{
 				answer: answer, from: update.AppliedFrom, result: applied.RequestRevision,

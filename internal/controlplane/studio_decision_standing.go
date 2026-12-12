@@ -1,0 +1,335 @@
+// This file determines which saved change owns each Decision in an evaluated design.
+package controlplane
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+)
+
+// revisionDecisionAssessment is shared by Agreement, Needs you, the Studio,
+// and Story refresh. The evaluated Story remains the authored design.
+type revisionDecisionAssessment struct {
+	// standing records the decision outcome by stable key.
+	standing map[string]genhighbay.DecisionStanding
+	// inDraft identifies the current option that implements an earlier answer.
+	inDraft map[string]*genhighbay.StudioDecisionOption
+	// applied identifies choices applied through the current change's queue.
+	applied map[string]studioAppliedChoice
+	// answers supplies authorization evidence for decisions and linked findings.
+	answers map[string]*genhighbay.DecisionAnswerState
+	// unfinished marks flows whose open Decisions do not hold up Agreement.
+	unfinished map[string]bool
+	// removals retains questions omitted from the draft that still need consent.
+	removals []*genhighbay.DecisionRemoval
+}
+
+// earlierDecision pairs a saved question with the evidence that authorizes it.
+type earlierDecision struct {
+	// question is shown when this Decision is absent from the evaluated draft.
+	question string
+	// choice names the source revision and the exact authorized promise.
+	choice *genhighbay.RecordedCommitment
+	// answer supplies the source's verified answer for the Agreement gate.
+	answer *genhighbay.DecisionAnswerState
+	// agreed distinguishes an earlier agreement from an answer on a draft.
+	agreed bool
+}
+
+// decisionBasis records the commitments and outstanding Decisions inherited
+// from the exact revisions in a draft's saved order.
+type decisionBasis struct {
+	// choices provides prior authorization by Decision key.
+	choices map[string]earlierDecision
+	// owners routes outstanding questions to their earlier proposals.
+	owners map[string]*genhighbay.DecisionSource
+}
+
+// assessRevisionDecisions reads predecessor designs and the same change's
+// earlier answers under the card lock. A question absent from the new
+// evaluation can still need an explicit response.
+func (c *ControlPlane) assessRevisionDecisions(
+	record storedChangeCard, revision storedRevision,
+) (revisionDecisionAssessment, error) {
+	if revision.systemEval == nil {
+		return revisionDecisionAssessment{}, nil
+	}
+	basis, err := c.readDecisionBasis(record.owner, changeRevisions(revision.card.BasedOn), false)
+	if err != nil {
+		return revisionDecisionAssessment{}, err
+	}
+	if err := record.readEarlierDecisionChoices(revision, basis); err != nil {
+		return revisionDecisionAssessment{}, err
+	}
+	return basis.assess(revision.card.ChangeID, revision.systemEval, revision.decisionAnswers), nil
+}
+
+// readEarlierDecisionChoices includes answers recorded before this revision,
+// even when a later draft removed the Decision or changed its options.
+func (record storedChangeCard) readEarlierDecisionChoices(revision storedRevision, basis decisionBasis) error {
+	id := revision.card.RequestRevision
+	seq := record.revisionDraftSeq(id)
+	for _, previous := range record.revisionOrder {
+		if previous == id {
+			break
+		}
+		if record.revisionDraftSeq(previous) >= seq {
+			continue
+		}
+		prior, found, err := record.revisionAt(previous)
+		if err != nil {
+			return err
+		}
+		if found {
+			basis.acceptChoices(prior)
+			record.clearAcceptedRemovals(prior, basis.choices)
+		}
+	}
+	record.clearAcceptedRemovals(revision, basis.choices)
+	return nil
+}
+
+// readDecisionBasis reads only the designs named by the snapshot being
+// evaluated. If Agreement changed the revision digest, the same saved design
+// can obtain its authorization from the corresponding agreement.
+func (c *ControlPlane) readDecisionBasis(
+	owner string, refs []changeRevision, refresh bool,
+) (decisionBasis, error) {
+	basis := decisionBasis{
+		choices: make(map[string]earlierDecision),
+		owners:  make(map[string]*genhighbay.DecisionSource),
+	}
+	for _, ref := range refs {
+		record, found, err := c.cards.load(ref.ChangeID)
+		if err != nil {
+			return decisionBasis{}, err
+		}
+		if !found || record.owner != owner {
+			return decisionBasis{}, errors.New("an earlier design revision is unavailable")
+		}
+		prior, found, err := record.revisionAt(ref.RequestRevision)
+		if err != nil {
+			return decisionBasis{}, err
+		}
+		if !found {
+			return decisionBasis{}, errors.New("an earlier design revision is unavailable")
+		}
+		if prior.card.Status != StatusConfirmed && record.agreedRevision() != "" {
+			matches, err := sameDesignCommitments(record, ref.RequestRevision, record.agreedRevision())
+			if err != nil {
+				return decisionBasis{}, err
+			}
+			if matches {
+				prior = record.revisionInForce()
+			}
+		}
+		if prior.systemEval == nil {
+			continue
+		}
+		if prior.card.Status == StatusConfirmed || refresh {
+			if err := record.readEarlierDecisionChoices(prior, basis); err != nil {
+				return decisionBasis{}, err
+			}
+			basis.acceptChoices(prior)
+		}
+		if prior.card.Status != StatusConfirmed {
+			source := decisionSourceFor(prior)
+			for _, decision := range prior.systemEval.Decisions {
+				if decision == nil {
+					continue
+				}
+				if _, owns := basis.owners[decision.Key]; owns {
+					continue
+				}
+				previous := basis.choices[decision.Key]
+				if previous.choice == nil || optionWithCommitment(decision, previous.choice.Commitment) == nil {
+					basis.owners[decision.Key] = source
+				}
+			}
+			for key := range basis.choices {
+				if basis.owners[key] == nil && findDecision(prior.systemEval.Decisions, key) == nil {
+					basis.owners[key] = source
+				}
+			}
+		}
+	}
+	return basis, nil
+}
+
+// acceptChoices remembers commitments only when the exact evaluated option
+// can be traced to a verified, non-exploratory answer.
+func (b decisionBasis) acceptChoices(prior storedRevision) {
+	if prior.systemEval == nil {
+		return
+	}
+	for _, answer := range prior.decisionAnswers {
+		if answer == nil || answer.Status != decisionStatusConfirmed || answer.VerifiedAtRevision == nil || answer.Commitment == nil {
+			continue
+		}
+		decision := findDecision(prior.systemEval.Decisions, answer.DecisionKey)
+		if decision == nil {
+			continue
+		}
+		option := optionWithCommitment(decision, *answer.Commitment)
+		if option == nil {
+			continue
+		}
+		source := decisionSourceFor(prior)
+		// A later revision keeps the original source until the person agrees
+		// to that choice.
+		before := b.choices[decision.Key]
+		agreed := prior.card.Status == StatusConfirmed
+		if before.choice != nil && before.choice.Source.ChangeID == source.Source.ChangeID &&
+			before.choice.Commitment == *answer.Commitment && (before.agreed || !agreed) {
+			continue
+		}
+		b.choices[decision.Key] = earlierDecision{
+			question: decision.Prompt,
+			choice: &genhighbay.RecordedCommitment{
+				Source: source.Source, Summary: source.Summary,
+				Option: option.Label, Commitment: *answer.Commitment,
+			},
+			answer: answer,
+			agreed: agreed,
+		}
+	}
+}
+
+// assess compares the saved commitments with the evaluated options by their
+// exact wording. A label has no authority to preserve a changed promise.
+func (b decisionBasis) assess(
+	changeID string, evaluation *designeval.SystemEvaluation, answers []*genhighbay.DecisionAnswerState,
+) revisionDecisionAssessment {
+	assessment := revisionDecisionAssessment{
+		standing: make(map[string]genhighbay.DecisionStanding),
+		inDraft:  make(map[string]*genhighbay.StudioDecisionOption),
+		answers:  make(map[string]*genhighbay.DecisionAnswerState),
+	}
+	if evaluation == nil {
+		return assessment
+	}
+	assessment.unfinished = uniqueUnfinishedFlowKeys(evaluation.Flows)
+	for _, answer := range answers {
+		if answer != nil {
+			assessment.answers[answer.DecisionKey] = answer
+		}
+	}
+	for _, decision := range evaluation.Decisions {
+		if decision == nil {
+			continue
+		}
+		key := decision.Key
+		previous := b.choices[key]
+		owner := b.owners[key]
+		answer := assessment.answers[key]
+		switch {
+		case owner != nil:
+			assessment.standing[key] = genhighbay.NewDecisionStandingDecideInPredecessor(owner)
+		case answer != nil && answer.Status != decisionStatusOptionsUpdated:
+			assessment.standing[key] = genhighbay.NewDecisionStandingRecordedHere(&genhighbay.RecordedDecision{})
+		case previous.choice == nil:
+			assessment.standing[key] = genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
+		default:
+			option := optionWithCommitment(decision, previous.choice.Commitment)
+			if option == nil {
+				assessment.standing[key] = genhighbay.NewDecisionStandingChangedCommitment(previous.choice)
+				continue
+			}
+			switch {
+			case previous.agreed:
+				assessment.standing[key] = genhighbay.NewDecisionStandingSettledInPredecessor(previous.choice)
+			case previous.choice.Source.ChangeID == changeID:
+				assessment.standing[key] = genhighbay.NewDecisionStandingRecordedHere(&genhighbay.RecordedDecision{})
+			default:
+				assessment.standing[key] = genhighbay.NewDecisionStandingRecordedInProposal(previous.choice)
+			}
+			assessment.answers[key] = previous.answer
+			assessment.inDraft[key] = option
+		}
+	}
+	for key, previous := range b.choices {
+		if _, present := assessment.standing[key]; !present {
+			standing := genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
+			if owner := b.owners[key]; owner != nil {
+				standing = genhighbay.NewDecisionStandingDecideInPredecessor(owner)
+			}
+			assessment.standing[key] = standing
+			assessment.removals = append(assessment.removals, &genhighbay.DecisionRemoval{
+				DecisionKey: key, Prompt: previous.question, Previous: previous.choice,
+				Assessment: &genhighbay.DecisionAssessment{Standing: standing},
+			})
+		}
+	}
+	slices.SortFunc(assessment.removals, func(a, b *genhighbay.DecisionRemoval) int {
+		return cmp.Compare(a.DecisionKey, b.DecisionKey)
+	})
+	return assessment
+}
+
+// clearAcceptedRemovals uses only Design updates already applied by this
+// revision. A later update cannot alter an older revision's questions.
+func (record storedChangeCard) clearAcceptedRemovals(
+	revision storedRevision, choices map[string]earlierDecision,
+) {
+	id := revision.card.RequestRevision
+	seq := record.revisionDraftSeq(id)
+	for _, update := range record.designUpdates {
+		applied, ok := update.Item.Status.AsApplied()
+		if !ok {
+			continue
+		}
+		appliedSeq := record.revisionDraftSeq(applied.RequestRevision)
+		if applied.RequestRevision != id && (appliedSeq == 0 || appliedSeq > seq) {
+			continue
+		}
+		if response, removal := update.Item.Input.AsResolveRemoval(); removal && response.Action == "remove" {
+			prior := choices[response.DecisionKey].choice
+			if prior != nil && *prior.Source == *response.Previous.Source && prior.Commitment == response.Previous.Commitment {
+				delete(choices, response.DecisionKey)
+			}
+		}
+	}
+}
+
+// question reports whether the person can answer here, independently of
+// whether the question blocks Agreement on an unfinished Flow.
+func (a revisionDecisionAssessment) question(key string) bool {
+	standing := a.standing[key]
+	switch standing.Kind() {
+	case genhighbay.DecisionStandingKindOpen, genhighbay.DecisionStandingKindChangedCommitment:
+		return true
+	case genhighbay.DecisionStandingKindRecordedHere:
+		answer := a.answers[key]
+		return answer.Status == decisionStatusSuperseded && !isDecisionResolvedForAgreement(answer, a.answers)
+	default:
+		return false
+	}
+}
+
+// blocks reports whether an existing Decision still prevents Agreement.
+func (a revisionDecisionAssessment) blocks(decision *genhighbay.StudioDecision) bool {
+	if a.unfinished[decision.FlowKey] {
+		return false
+	}
+	switch a.standing[decision.Key].Kind() {
+	case genhighbay.DecisionStandingKindSettledInPredecessor:
+		return false
+	case genhighbay.DecisionStandingKindRecordedHere:
+		return !isDecisionResolvedForAgreement(a.answers[decision.Key], a.answers)
+	default:
+		return true
+	}
+}
+
+// decisionSourceFor names the saved revision the person can open.
+func decisionSourceFor(revision storedRevision) *genhighbay.DecisionSource {
+	return &genhighbay.DecisionSource{
+		Source: &genhighbay.ChangeRevision{
+			ChangeID: revision.card.ChangeID, RequestRevision: revision.card.RequestRevision,
+		},
+		Summary: revision.card.Summary,
+	}
+}

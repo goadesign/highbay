@@ -42,6 +42,7 @@ type studioBaseline struct {
 // explicitly waived while pending/running.
 func validateStudioAgreementGate(
 	base storedRevision,
+	decisions revisionDecisionAssessment,
 	baselineEval *designeval.SystemEvaluation,
 	serviceChanges []designeval.ServiceChange,
 	opState, opDiag string,
@@ -84,6 +85,7 @@ func validateStudioAgreementGate(
 	)
 	readiness := computeStudioAgreementReadiness(
 		base,
+		decisions,
 		baselineEval,
 		serviceChanges,
 		refreshState,
@@ -147,6 +149,7 @@ func effectiveProposalRefreshState(
 // only when no other blocker exists.
 func computeStudioAgreementReadiness(
 	base storedRevision,
+	assessment revisionDecisionAssessment,
 	baselineEval *designeval.SystemEvaluation,
 	serviceChanges []designeval.ServiceChange,
 	refreshState string,
@@ -158,33 +161,32 @@ func computeStudioAgreementReadiness(
 	if updateBlocker != nil {
 		blockers = append(blockers, updateBlocker)
 	}
-	decisions, answersByKey, unfinishedFlows := studioDecisionsAndAnswers(base)
+	answersByKey, unfinishedFlows := assessment.answers, assessment.unfinished
 
 	// 1. User decisions on finished Flows.
+	var decisions []*genhighbay.StudioDecision
+	if base.systemEval != nil {
+		decisions = base.systemEval.Decisions
+	}
 	for _, dec := range decisions {
-		if dec == nil || unfinishedFlows[dec.FlowKey] {
+		if dec == nil || !assessment.blocks(dec) {
 			continue
 		}
 		decKey := dec.Key
 		ans := answersByKey[decKey]
-		if ans == nil {
-			blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
-				Kind:      "decision",
-				TargetKey: &decKey,
-				Message:   fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt),
-			})
-			continue
-		}
-		if isDecisionResolvedForAgreement(ans, answersByKey) {
-			continue
-		}
 		var msg string
-		switch ans.Status {
-		case decisionStatusSuperseded:
-			msg = fmt.Sprintf("decision %q has an implementation change (%s) that needs verification before Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
-		case decisionStatusOptionsUpdated:
+		previous, deferred := assessment.standing[decKey].AsDecideInPredecessor()
+		_, changed := assessment.standing[decKey].AsChangedCommitment()
+		switch {
+		case deferred:
+			msg = fmt.Sprintf("decide %q in %s before confirming Agreement here", dec.Prompt, previous.Summary)
+		case changed || ans != nil && ans.Status == decisionStatusOptionsUpdated:
 			msg = fmt.Sprintf("decision %q no longer offers the commitment you accepted; choose again before Agreement", dec.Key)
-		case decisionStatusDraft:
+		case ans == nil:
+			msg = fmt.Sprintf("decision %q (%s) has no recorded answer; choose an option before confirming Agreement", dec.Key, dec.Prompt)
+		case ans.Status == decisionStatusSuperseded:
+			msg = fmt.Sprintf("decision %q has an implementation change (%s) that needs verification before Agreement", dec.Key, cmp.Or(derefStr(ans.SupersededBy), "updated draft"))
+		case ans.Status == decisionStatusDraft:
 			msg = fmt.Sprintf("decision %q selected exploratory draft option %q; ask your Architect to model its concrete contract/C4 effect and revise the change before confirming Agreement", dec.Key, ans.Answer)
 		default:
 			msg = fmt.Sprintf("decision %q answer %q is still waiting on the Architect (%s); revise and verify the draft before confirming Agreement", dec.Key, ans.Answer, ans.Status)
@@ -193,6 +195,16 @@ func computeStudioAgreementReadiness(
 			Kind:      "decision",
 			TargetKey: &decKey,
 			Message:   msg,
+		})
+	}
+	for _, removal := range assessment.removals {
+		message := fmt.Sprintf("the draft removed %q; confirm removal or keep the earlier choice before Agreement", removal.Prompt)
+		if source, deferred := removal.Assessment.Standing.AsDecideInPredecessor(); deferred {
+			message = fmt.Sprintf("review the removal of %q in %s before confirming Agreement here", removal.Prompt, source.Summary)
+		}
+		blockers = append(blockers, &genhighbay.StudioAgreementBlocker{
+			Kind: "decision", TargetKey: &removal.DecisionKey,
+			Message: message,
 		})
 	}
 
@@ -383,26 +395,6 @@ func isDecisionResolvedForAgreement(
 		}
 	}
 	return false
-}
-
-// studioDecisionsAndAnswers returns saved decisions, the answers used to
-// resolve them, and the unfinished flows that are exempt from Agreement.
-func studioDecisionsAndAnswers(
-	base storedRevision,
-) ([]*genhighbay.StudioDecision, map[string]*genhighbay.DecisionAnswerState, map[string]bool) {
-	answers := make(map[string]*genhighbay.DecisionAnswerState, len(base.decisionAnswers))
-	for _, answer := range base.decisionAnswers {
-		if answer != nil {
-			answers[answer.DecisionKey] = answer
-		}
-	}
-	var decisions []*genhighbay.StudioDecision
-	var unfinished map[string]bool
-	if base.systemEval != nil {
-		decisions = base.systemEval.Decisions
-		unfinished = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
-	}
-	return decisions, answers, unfinished
 }
 
 // uniqueUnfinishedFlowKeys returns the set of Flow keys that appear once in

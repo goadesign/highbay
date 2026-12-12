@@ -6,6 +6,14 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
+// DraftDecision reports the standing of a Decision found by a refresh.
+var DraftDecision = Type("DraftDecision", func() {
+	Description("How a Decision from the evaluated draft relates to choices already saved in Highbay.")
+	Attribute("key", String, "Key of the Decision in the evaluated draft.", func() { MinLength(1) })
+	Attribute("assessment", DecisionAssessment, "How the Decision stands in the evaluated draft.")
+	Required("key", "assessment")
+})
+
 // StoryQuestion describes an unresolved decision attached to a Story flow or step.
 var StoryQuestion = Type("StoryQuestion", func() {
 	Description("Unresolved decision attached to a Story flow or step in declaration order.")
@@ -76,8 +84,10 @@ var StoryRefresh = Type("StoryRefresh", func() {
 	Attribute("stories", ArrayOf(StorySummary), "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).")
 	Attribute("diagnostics", ArrayOf(StudioDesignDiagnostic), "Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.")
 	Attribute("diagnostic", String, "Safe failure or timeout diagnostic when state is failed; omitted otherwise.")
-	Attribute("message", String, "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.")
-	Required("state", "stories", "diagnostics", "message", "draft_folder")
+	Attribute("decisions", ArrayOf(DraftDecision), "Standing of Decisions evaluated from this draft. Empty until evaluation succeeds.")
+	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
+	Attribute("message", String, "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, names the dropped change and says that edits made before then are gone.")
+	Required("state", "stories", "diagnostics", "decisions", "decision_removals", "message", "draft_folder")
 })
 
 // DraftCorrection is one file to correct before update_draft can bring a

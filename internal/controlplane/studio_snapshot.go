@@ -85,7 +85,7 @@ func buildStudioSnapshotFromEval(
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
-	appliedAnswers map[string]studioAppliedChoice,
+	assessment *revisionDecisionAssessment,
 	fallbackDocs *genhighbay.StudioDesignDocs,
 ) *genhighbay.StudioSnapshot {
 	res := &genhighbay.StudioSnapshot{
@@ -102,6 +102,7 @@ func buildStudioSnapshotFromEval(
 		Areas:               []*genhighbay.StudioArea{},
 		Flows:               []*genhighbay.StudioFlow{},
 		Decisions:           []*genhighbay.RevisionDecision{},
+		DecisionRemovals:    []*genhighbay.DecisionRemoval{},
 		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
 		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
 		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
@@ -121,12 +122,16 @@ func buildStudioSnapshotFromEval(
 		res.Diagnostics = append(res.Diagnostics, extraDiags...)
 	}
 	var authoredDecisions []*genhighbay.StudioDecision
+	if assessment == nil {
+		assessment = &revisionDecisionAssessment{}
+	}
 	if sysEval != nil {
 		res.ModelJSON = sysEval.ModelJSON
 		res.Areas = nonNilSlice(sysEval.Areas)
 		res.Flows = nonNilSlice(sysEval.Flows)
 		authoredDecisions = sysEval.Decisions
-		res.Decisions = studioSnapshotDecisions(authoredDecisions, appliedAnswers)
+		res.Decisions = studioSnapshotDecisions(authoredDecisions, *assessment)
+		res.DecisionRemovals = nonNilSlice(assessment.removals)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
@@ -371,6 +376,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		c.mu.RUnlock()
 		return nil, err
 	}
+	assessment, err := c.assessRevisionDecisions(record, targetRev)
+	if err != nil {
+		c.mu.RUnlock()
+		return nil, err
+	}
 
 	// Capture the comparison baseline under c.mu before Drop can replace draft provenance.
 	baseline, err := c.studioComparisonBaseline(ctx, record, targetRev, adopting)
@@ -447,7 +457,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
-	appliedAnswers := record.studioAppliedAnswers(targetRev)
+	assessment.applied = record.studioAppliedAnswers(targetRev)
 	decisionAnswers := targetRev.decisionAnswers
 	if subjectKind == "proposal" && isLatest {
 		decisionAnswers, err = record.proposedDecisionAnswers(targetRev)
@@ -466,7 +476,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		skepticStatus,
 		targetRev.skepticFindings,
 		decisionAnswers,
-		appliedAnswers,
+		&assessment,
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" && !historical {
@@ -476,6 +486,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
+			assessment,
 			baseline.evaluation,
 			serviceChanges,
 			refreshState,

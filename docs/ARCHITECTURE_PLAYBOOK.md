@@ -494,12 +494,19 @@ that baseline. Each blocker has a kind:
 
 | Blocker | Agreement waits until |
 | --- | --- |
-| `decision` | Every Decision on a finished flow has a confirmed answer, or an answer superseded by a later Decision whose answer is confirmed |
+| `decision` | Every Decision on a finished flow has an authorized choice, and every proposed removal of a previously accepted choice has been resolved |
 | `review_note` | Every current review note that needs a decision is dismissed with a reason, or is addressed by a Decision whose answer is confirmed |
 | `evaluation_failed`, `evaluation_not_run` | The draft's evaluation has run and the design compiles |
 | `diagnostic`, `missing_specification` | No diagnostic remains outside an unfinished flow; a `missing_service_doc` diagnostic shows as `missing_specification` |
 | `missing_flow_or_example` | The design has a service and a finished flow. A change to an existing design affects a service, finished flow, or flow example, and each affected service has the [required flow or example coverage](REFERENCE.md#confirm_intent). |
 | `skeptic_running` | The Skeptic finishes; while it is the only blocker, the user may agree without its review (`waive_skeptic`) |
+
+The control plane reads the exact earlier revisions saved with a proposal to
+evaluate Decisions for the snapshot, Needs you, Agreement, and Story refresh.
+An agreed predecessor supplies authorization for the same commitment. An
+unagreed predecessor still owns a Decision that needs its agreement. The
+Design update queue records and verifies the person's response when a draft
+removes an authorized choice.
 
 `AffectedServices` compares the build's base design with the agreed one and
 returns the services whose contract, C4 container, client inputs, flow

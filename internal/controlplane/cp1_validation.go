@@ -505,8 +505,12 @@ func (c *ControlPlane) confirm(
 	if adopting || record.card.Status != StatusConfirmed {
 		opState, opDiag = c.activeProposalOpStateLocked(principal.ID, p.ChangeID, wsDir, wsDev, wsIno)
 	}
+	decisions, err := c.assessRevisionDecisions(record, base)
+	if err != nil {
+		return storedChangeCard{}, false, err
+	}
 	effectiveSkepticStatus, err := validateStudioAgreementGate(
-		base, baseline.evaluation, serviceChanges, opState, opDiag, p.WaiveSkeptic,
+		base, decisions, baseline.evaluation, serviceChanges, opState, opDiag, p.WaiveSkeptic,
 	)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)

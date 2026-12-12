@@ -5,6 +5,7 @@ import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } fr
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
+import { decisionRemovalLabel } from "../../workspace-route";
 import { Badge, Button, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
@@ -95,7 +96,8 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
 
   const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
-  const title = path !== undefined ? formatUpdatePath(path) : (input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update");
+  const title = path !== undefined ? formatUpdatePath(path) : input.kind === "resolve_removal" ? "Earlier choice"
+    : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update";
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
   });
@@ -123,6 +125,11 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           {renderMessageMarkdown(choice.answer, { softBreak: "space" })}
         </blockquote>
       )) : null}
+      {input.kind !== "resolve_removal" ? null : (
+        <blockquote className="request-answer-quote">
+          <strong>{decisionRemovalLabel[input.action]}</strong> · {input.previous.option}
+        </blockquote>
+      )}
       {item.reply === undefined ? null : (
         <blockquote className="request-answer-quote">
           {renderMessageMarkdown(item.reply.answer, { softBreak: "space" })}
