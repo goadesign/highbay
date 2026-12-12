@@ -20,6 +20,12 @@ import {
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 
+// OpenDesignAction pairs a design version's visible name with its navigation.
+interface OpenDesignAction {
+  label: string;
+  open: () => void;
+}
+
 interface ProposalViewProps {
   changeID: string;
   revision: ChangeCard | ProposedRevision;
@@ -42,7 +48,7 @@ interface ProposalViewProps {
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
   onDraft: (draft: QuestionDraft) => void;
-  onOpenCurrent?: () => void;
+  openCurrent?: OpenDesignAction;
   onOpenAgreed?: () => void;
   agreement: ProposalAgreementProps;
   walkFlows: StudioFlow[];
@@ -68,7 +74,7 @@ interface ProposalViewProps {
 export function ProposalView({
   changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources,
-  disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
+  disabled, error, draft, activeNote, sendingNote, onDraft, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
@@ -448,9 +454,9 @@ export function ProposalView({
     {savedReceipt === null ? updateNotice : undefined}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-    {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
+    {openCurrent === undefined && onOpenAgreed === undefined ? null : (
       <div className="workspace-actions">
-        {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
+        {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
         {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
       </div>
     )}
@@ -681,7 +687,7 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, answer, notice, receipt, earlierDesign, decisionKey, onRetry, onOpenCurrent, onAsk,
+  error, answer, notice, receipt, earlierDesign, decisionKey, onRetry, openCurrent, onAsk,
 }: {
   error: string | null;
   answer: string;
@@ -690,7 +696,7 @@ export function ProposalReadFallback({
   earlierDesign?: StudioSnapshot;
   decisionKey?: string;
   onRetry?: () => void;
-  onOpenCurrent?: () => void;
+  openCurrent?: OpenDesignAction;
   onAsk?: () => void;
 }) {
   const question = earlierDesign?.decisions.find((item) => item.key === decisionKey);
@@ -712,7 +718,7 @@ export function ProposalReadFallback({
         {onRetry === undefined ? null : (
           <div className="workspace-actions">
             <Button variant="primary" onClick={onRetry}>Retry</Button>
-            {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
+            {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
             {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
           </div>
         )}

@@ -587,7 +587,7 @@ expect(failure?.status === 409 && JSON.parse(failure.answer).name === "conflict"
   "the server did not return the declared missing-version error");
 expect(page.text("main [role=alert]") === "This link points to a design version that Highbay could not find.",
   "the recovery view did not explain the missing design version");
-const current = page.$$("main button").find((button) => button.textContent === "Open current proposal");
+const current = page.$$("main button").find((button) => button.textContent === "Open the proposal");
 expect(current && !current.disabled, "the missing version had no recovery action");
 current.click();
 await until(() => page.text("main h1") === input.summary, "the current proposal did not open");
