@@ -13293,8 +13293,8 @@ type WorkingCopyReviewResponseBody struct {
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Path of the Builder's working copy relative to the project.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
-	// The checked-out branch. Omitted for a detached checkout.
-	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Whether the observed commit is checked out on a branch or directly.
+	Checkout *WorkingCopyCheckoutResponseBody `form:"checkout,omitempty" json:"checkout,omitempty" xml:"checkout,omitempty"`
 	// Commit checked out when Highbay observed the block.
 	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
 	// The branch the Builder is assigned to.
@@ -13307,6 +13307,18 @@ type WorkingCopyReviewResponseBody struct {
 	PathCount *int `form:"path_count,omitempty" json:"path_count,omitempty" xml:"path_count,omitempty"`
 	// Time the check captured this evidence.
 	ObservedAt *string `form:"observed_at,omitempty" json:"observed_at,omitempty" xml:"observed_at,omitempty"`
+}
+
+// WorkingCopyBranchResponseBody is used to define fields on response body
+// types.
+type WorkingCopyBranchResponseBody struct {
+	// Name of the branch checked out in the copy.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+}
+
+// DetachedWorkingCopyResponseBody is used to define fields on response body
+// types.
+type DetachedWorkingCopyResponseBody struct {
 }
 
 // AutoVerifyFailureResponseBody is used to define fields on response body
@@ -23918,6 +23930,188 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("source", raw.Type, []any{
 			string(VerificationTestSourceResponseBodyKindEvaluator),
 			string(VerificationTestSourceResponseBodyKindWrittenTests),
+		})
+	}
+	return nil
+}
+
+// WorkingCopyCheckoutResponseBody holds exactly one of its branch values.
+type WorkingCopyCheckoutResponseBody struct {
+	kind     WorkingCopyCheckoutResponseBodyKind
+	onBranch *WorkingCopyBranchResponseBody
+	detached *DetachedWorkingCopyResponseBody
+}
+
+// WorkingCopyCheckoutResponseBodyKind records which WorkingCopyCheckoutResponseBody branch is selected.
+type WorkingCopyCheckoutResponseBodyKind string
+
+const (
+	// WorkingCopyCheckoutResponseBodyKindOnBranch identifies the on_branch branch.
+	WorkingCopyCheckoutResponseBodyKindOnBranch WorkingCopyCheckoutResponseBodyKind = "on_branch"
+	// WorkingCopyCheckoutResponseBodyKindDetached identifies the detached branch.
+	WorkingCopyCheckoutResponseBodyKindDetached WorkingCopyCheckoutResponseBodyKind = "detached"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyCheckoutResponseBody) Kind() WorkingCopyCheckoutResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkingCopyCheckoutResponseBodyOnBranch constructs WorkingCopyCheckoutResponseBody with the on_branch branch set.
+func NewWorkingCopyCheckoutResponseBodyOnBranch(v *WorkingCopyBranchResponseBody) WorkingCopyCheckoutResponseBody {
+	return WorkingCopyCheckoutResponseBody{
+		kind:     WorkingCopyCheckoutResponseBodyKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// AsOnBranch returns the value when the on_branch branch is selected.
+func (u WorkingCopyCheckoutResponseBody) AsOnBranch() (_ *WorkingCopyBranchResponseBody, ok bool) {
+	if u.kind != WorkingCopyCheckoutResponseBodyKindOnBranch {
+		return
+	}
+	return u.onBranch, true
+}
+
+// SetOnBranch selects the on_branch branch and stores v.
+func (u *WorkingCopyCheckoutResponseBody) SetOnBranch(v *WorkingCopyBranchResponseBody) {
+	*u = WorkingCopyCheckoutResponseBody{
+		kind:     WorkingCopyCheckoutResponseBodyKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// NewWorkingCopyCheckoutResponseBodyDetached constructs WorkingCopyCheckoutResponseBody with the detached branch set.
+func NewWorkingCopyCheckoutResponseBodyDetached(v *DetachedWorkingCopyResponseBody) WorkingCopyCheckoutResponseBody {
+	return WorkingCopyCheckoutResponseBody{
+		kind:     WorkingCopyCheckoutResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u WorkingCopyCheckoutResponseBody) AsDetached() (_ *DetachedWorkingCopyResponseBody, ok bool) {
+	if u.kind != WorkingCopyCheckoutResponseBodyKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *WorkingCopyCheckoutResponseBody) SetDetached(v *DetachedWorkingCopyResponseBody) {
+	*u = WorkingCopyCheckoutResponseBody{
+		kind:     WorkingCopyCheckoutResponseBodyKindDetached,
+		detached: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyCheckoutResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyCheckoutResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyCheckoutResponseBodyKindOnBranch),
+			string(WorkingCopyCheckoutResponseBodyKindDetached),
+		})
+	case WorkingCopyCheckoutResponseBodyKindOnBranch:
+		if u.onBranch == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckoutResponseBody")
+		}
+		return u.onBranch, nil
+	case WorkingCopyCheckoutResponseBodyKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckoutResponseBody")
+		}
+		return u.detached, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyCheckoutResponseBodyKindOnBranch),
+			string(WorkingCopyCheckoutResponseBodyKindDetached),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyCheckoutResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyCheckoutResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyCheckoutResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyCheckoutResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyCheckoutResponseBodyKindOnBranch):
+		var v *WorkingCopyBranchResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOnBranch(v)
+	case string(WorkingCopyCheckoutResponseBodyKindDetached):
+		var v *DetachedWorkingCopyResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyCheckoutResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyCheckoutResponseBodyKindOnBranch),
+			string(WorkingCopyCheckoutResponseBodyKindDetached),
 		})
 	}
 	return nil
@@ -60583,6 +60777,9 @@ func ValidateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody) 
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
 	}
+	if body.Checkout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", "body"))
+	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
@@ -60608,6 +60805,23 @@ func ValidateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody) 
 		if utf8.RuneCountInString(*body.Folder) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
 		}
+	}
+	if body.Checkout != nil {
+
+		if err2 := body.Checkout.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Checkout.Kind()) {
+			case "on_branch":
+				actual, _ := body.Checkout.AsOnBranch()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchResponseBody(actual, "body.checkout.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -60643,6 +60857,9 @@ func validateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody, 
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
 	}
+	if body.Checkout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", path))
+	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
 	}
@@ -60669,6 +60886,23 @@ func validateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody, 
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
 		}
 	}
+	if body.Checkout != nil {
+
+		if err2 := body.Checkout.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Checkout.Kind()) {
+			case "on_branch":
+				actual, _ := body.Checkout.AsOnBranch()
+				if actual != nil {
+					if err2 := validateWorkingCopyBranchResponseBody(actual, path+".checkout.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
@@ -60690,6 +60924,34 @@ func validateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody, 
 	}
 	if body.ObservedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".observed_at", *body.ObservedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateWorkingCopyBranchResponseBody runs the validations defined on
+// WorkingCopyBranch
+func ValidateWorkingCopyBranchResponseBody(body *WorkingCopyBranchResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	return
+}
+
+// validateWorkingCopyBranchResponseBody checks WorkingCopyBranch and reports
+// errors using the path supplied by its caller
+func validateWorkingCopyBranchResponseBody(body *WorkingCopyBranchResponseBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
 	}
 	return
 }

@@ -19820,17 +19820,56 @@ func unmarshalWorkingCopyReviewResponseBodyToHighbayWorkingCopyReview(v *Working
 	res := &highbay.WorkingCopyReview{
 		ID:             highbay.WorkingCopyReviewID(*v.ID),
 		Folder:         *v.Folder,
-		Branch:         v.Branch,
 		Commit:         highbay.RepositoryCommit(*v.Commit),
 		ExpectedBranch: *v.ExpectedBranch,
 		ExpectedBase:   highbay.RepositoryCommit(*v.ExpectedBase),
 		PathCount:      *v.PathCount,
 		ObservedAt:     *v.ObservedAt,
 	}
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *highbay.WorkingCopyBranch
+		if actual != nil {
+			obj = unmarshalWorkingCopyBranchResponseBodyToHighbayWorkingCopyBranch(actual)
+		}
+		u := res.Checkout
+		u.SetOnBranch((*highbay.WorkingCopyBranch)(obj))
+		res.Checkout = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *highbay.DetachedWorkingCopy
+		if actual != nil {
+			obj = unmarshalDetachedWorkingCopyResponseBodyToHighbayDetachedWorkingCopy(actual)
+		}
+		u := res.Checkout
+		u.SetDetached((*highbay.DetachedWorkingCopy)(obj))
+		res.Checkout = u
+	}
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val
 	}
+
+	return res
+}
+
+// unmarshalWorkingCopyBranchResponseBodyToHighbayWorkingCopyBranch builds a
+// value of type *highbay.WorkingCopyBranch from a value of type
+// *WorkingCopyBranchResponseBody.
+func unmarshalWorkingCopyBranchResponseBodyToHighbayWorkingCopyBranch(v *WorkingCopyBranchResponseBody) *highbay.WorkingCopyBranch {
+	res := &highbay.WorkingCopyBranch{
+		Name: *v.Name,
+	}
+
+	return res
+}
+
+// unmarshalDetachedWorkingCopyResponseBodyToHighbayDetachedWorkingCopy builds
+// a value of type *highbay.DetachedWorkingCopy from a value of type
+// *DetachedWorkingCopyResponseBody.
+func unmarshalDetachedWorkingCopyResponseBodyToHighbayDetachedWorkingCopy(v *DetachedWorkingCopyResponseBody) *highbay.DetachedWorkingCopy {
+	res := &highbay.DetachedWorkingCopy{}
 
 	return res
 }

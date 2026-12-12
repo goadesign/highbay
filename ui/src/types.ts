@@ -215,7 +215,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" } | { "branch"?: string; "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
   worker: BuildWorker;
 }
 
@@ -3989,6 +3989,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "required": [
               "id",
               "folder",
+              "checkout",
               "commit",
               "expected_branch",
               "expected_base",
@@ -3998,8 +3999,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "kind"
             ],
             "properties": {
-              "branch": {
-                "type": "string"
+              "checkout": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "on_branch"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "detached"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
               },
               "commit": {
                 "type": "string"

@@ -1584,7 +1584,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `review_ready`), `paused`, `running_attached_workers`, `worker_blockers`
   (`ended_managed`, `needs_attention` with `reason` in `auth`, `permission`,
   `question`, `silent`, `unknown`, or `error`, `unavailable`, or
-  `working_copy_review` with the observed branch and commit, expected branch
+  `working_copy_review` with the observed commit, an `on_branch` or `detached`
+  checkout, expected branch
   and base, relative copy folder, bounded path list and total), optional
   `assembled_commit`, optional `auto_verify_failure`, and optional
   `verification` (`latest_attempt` and optional `repair_attempt`, each carrying

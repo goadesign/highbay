@@ -275,6 +275,22 @@ export function formatSenderName(
   return `${base} · ${title}`;
 }
 
+// copyReviewTitle names the Builder who owns the copy in Build and Needs you.
+export function copyReviewTitle(
+  serviceKey: string | undefined,
+  serviceTitles?: ReadonlyMap<string, string>,
+  singleServiceKey?: string,
+): string {
+  const name = serviceKey === undefined || serviceKey === singleServiceKey
+    ? "Builder" : `${serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey)} Builder`;
+  return `Unexpected changes in the ${name}’s copy`;
+}
+
+// unexpectedCopyFiles describes the total number of files Highbay found.
+export function unexpectedCopyFiles(count: number): string {
+  return `${count} unexpected ${count === 1 ? "file" : "files"}`;
+}
+
 // formatMessageSender formats the sender label for a conversation message using
 // only the server's attributed role and handle (never overlaying mutable live
 // Builder slot assignments onto historical posts). Unbound Chorus participants

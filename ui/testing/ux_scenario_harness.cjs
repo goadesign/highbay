@@ -4191,15 +4191,16 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
   const needsYou = await until(tab, `(() => {
     const tray = document.querySelector("#highbay-needs-you-tray");
     return [...(tray?.querySelectorAll("a") ?? [])].some(link =>
-      link.textContent.includes("Review changes") && link.textContent.includes("1 affected path"));
+      link.textContent.includes("Unexpected changes") && link.textContent.includes("1 unexpected file"));
   })()`);
   if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
   const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
   await evaluate(tab, `[...document.querySelectorAll("#highbay-needs-you-tray a")]
-    .find(link => link.textContent.includes("Review changes")).click()`);
+    .find(link => link.textContent.includes("Unexpected changes")).click()`);
   const build = await until(tab, `(() => {
     const review = document.querySelector("[data-copy-review]");
-    return review?.textContent.includes("1 affected path") && review.textContent.includes("library-notes.txt");
+    return review?.textContent.includes("1 unexpected file") && review.textContent.includes("library-notes.txt") &&
+      document.querySelector(".build-detail-head") && document.activeElement === review.querySelector("[data-copy-review-check]");
   })()`);
   if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
   await setQuestionActivity(tab, false, true);
@@ -4211,20 +4212,52 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
   }
 }
 
-// recheckBuilderCopy drives the real owner action and observes the request
-// leaving Build after the owner preserved the fixture's local change.
-async function recheckBuilderCopy(tab, origin) {
-  const acted = await evaluate(tab, `(() => {
-    const button = [...document.querySelectorAll("[data-copy-review] button")]
-      .find(item => item.textContent.trim() === "Check the copy again");
-    if (button === undefined || button.disabled) return false;
-    button.click();
+// recheckBuilderCopy drives the owner's check of real Git changes. When
+// capturing, it pauses HTTP delivery long enough to show the pending action.
+async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
+  const reviewID = await evaluate(tab, 'document.querySelector("[data-copy-review]")?.dataset.copyReview');
+  const focused = await evaluate(tab, `(() => {
+    const button = document.querySelector("[data-copy-review-check]");
+    if (button === null || button.disabled) return false;
+    button.focus({ preventScroll: true });
     return true;
   })()`);
-  if (!acted) throw new Error("Build did not offer the saved review's recheck");
-  const cleared = await until(tab, 'document.querySelector("[data-copy-review]") === null');
-  if (cleared.timed_out) throw new Error("The passed copy check did not remove the review");
-  await waitForRenderedVersion(tab, origin, "copy recheck passed");
+  if (!focused) throw new Error("Build did not offer the saved review's recheck");
+  if (checkingCapture !== undefined) {
+    await tab.dt.send("Fetch.enable", { patterns: [{
+      urlPattern: origin + "/build/target/*/working-copy-reviews/*/check", requestStage: "Request",
+    }] }, tab.sessionId);
+  }
+  try {
+    const requestPaused = checkingCapture === undefined ? null : tab.dt.waitForEvent(event =>
+      event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
+      event.params.request.method === "POST", "the owner's working copy recheck");
+    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
+    await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "rawKeyDown" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+    if (requestPaused !== null) {
+      const { params } = await requestPaused;
+      const pending = await until(tab, `(() => {
+        const button = document.querySelector("[data-copy-review-check]");
+        return button?.disabled && button.getAttribute("aria-busy") === "true";
+      })()`);
+      if (pending.timed_out) throw new Error("The copy check did not show it was in progress");
+      await capturePNG(tab, checkingCapture);
+      await tab.dt.send("Fetch.continueRequest", { requestId: params.requestId }, tab.sessionId);
+    }
+  } finally {
+    if (checkingCapture !== undefined) await tab.dt.send("Fetch.disable", {}, tab.sessionId);
+  }
+  const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
+    const review = document.querySelector("[data-copy-review]");
+    return review?.dataset.copyReview === ${JSON.stringify(reviewID)} &&
+      review.textContent.includes("${remaining} unexpected files") &&
+      review.querySelectorAll('[aria-label="Unexpected files"] li').length === 5 &&
+      !review.querySelector("[data-copy-review-check]").disabled;
+  })()`;
+  const checked = await until(tab, expected);
+  if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
+  await waitForRenderedVersion(tab, origin, "copy recheck settled");
 }
 
 // checkHeldActivityRecovery pauses a real entrance while a later subject moves
@@ -5360,8 +5393,28 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       await openBuilderCopyReview(tab, captureDir, scenarioName, viewports, themes);
     }
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-more-work") {
+      const checking = captureDir ? path.join(captureDir, scenarioName, "copy-review-checking-desktop-light.png") : undefined;
+      await recheckBuilderCopy(tab, origin, 15, checking);
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-desktop-light.png"));
+      }
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      const tray = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.textContent.includes("15 unexpected files")');
+      if (tray.timed_out) throw new Error("Needs you and Build disagreed on the number of unexpected files");
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-needs-you-desktop-light.png"));
+      }
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+    }
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-preserved") {
-      await recheckBuilderCopy(tab, origin);
+      await recheckBuilderCopy(tab, origin, 0);
+      // The explicit owner action cleared its own button. Keep measuring the
+      // remaining Build anchors and layout shift across that same transition.
+      if (beforeSnapshot.anchors.primary_action?.text === "Check the copy again") delete beforeSnapshot.anchors.primary_action;
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-cleared-desktop-light.png"));
+      }
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {

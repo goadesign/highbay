@@ -77,6 +77,16 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 
 	recheck := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: targetID, ReviewID: block.ID}
 	before := readBuildFile(t, cp, card.ChangeID)
+	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assertRefused(t, err, "working_copy_busy")
+	assert.ErrorContains(t, err, "asked the person to review the changes")
+	_, err = cp.CheckProject(builder)
+	assertRefused(t, err, "working_copy_busy")
+	assert.ErrorContains(t, err, "asked the person to review the changes")
+	assert.Equal(t, before, readBuildFile(t, cp, card.ChangeID))
+	assert.Equal(t, staged, productionBuildGit(t, dir, "show", ":staged.txt"))
+	assert.Equal(t, dirty, productionBuildGit(t, dir, "status", "--porcelain=v1"))
+
 	stale := *recheck
 	stale.TargetID = genhighbay.BuildTargetID("ffffffffffffffffffffffffffffffff")
 	_, err = cp.CheckBuildWorkingCopy(user, &stale)

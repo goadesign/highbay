@@ -10390,9 +10390,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("branch")},
-		JSONType:    "string",
-		Description: "The checked-out branch. Omitted for a detached checkout.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout")},
+		JSONType:    "object",
+		Description: "Whether the observed commit is checked out on a branch or directly.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -10401,6 +10401,81 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
 				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"on_branch",
+			"detached",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout")},
+		JSONType:    "object",
+		Description: "The Builder's copy is checked out on a branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout"), tools.FixedField("kind")},
+				Value:         "on_branch",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout"), tools.FixedField("name")},
+		JSONType:    "string",
+		Description: "Name of the branch checked out in the copy.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout"), tools.FixedField("kind")},
+				Value:         "on_branch",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout")},
+		JSONType:    "object",
+		Description: "The Builder's copy is checked out directly at the observed commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("checkout"), tools.FixedField("kind")},
+				Value:         "detached",
 			},
 		},
 	},
@@ -56530,10 +56605,10 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "branch":
-			if err := validateStringJSONValue(
+		case "checkout":
+			if err := validateGetBuildResultWorkingCopyReviewTransportCheckoutJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The checked-out branch. Omitted for a detached checkout.",
+				typed[key], "Whether the observed commit is checked out on a branch or directly.",
 			); err != nil {
 				return err
 			}
@@ -56595,7 +56670,7 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"branch",
+				"checkout",
 				"commit",
 				"expected_base",
 				"expected_branch",
@@ -56604,6 +56679,76 @@ func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, valu
 				"observed_at",
 				"path_count",
 				"paths",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultWorkingCopyReviewTransportCheckoutJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultWorkingCopyReviewTransportCheckoutJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"on_branch", "detached"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "on_branch":
+		return validateGetBuildResultWorkingCopyBranchTransportJSONValue(path, branch, "")
+	case "detached":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"on_branch", "detached"})
+	}
+}
+
+// validateGetBuildResultWorkingCopyBranchTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultWorkingCopyBranchTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "name":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the branch checked out in the copy.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"name",
 			})
 		}
 	}
@@ -65461,17 +65606,48 @@ func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *toolhttp.WorkingCopy
 	res := &WorkingCopyReview{
 		ID:             WorkingCopyReviewID(*v.ID),
 		Folder:         *v.Folder,
-		Branch:         v.Branch,
 		Commit:         RepositoryCommit(*v.Commit),
 		ExpectedBranch: *v.ExpectedBranch,
 		ExpectedBase:   RepositoryCommit(*v.ExpectedBase),
 		PathCount:      *v.PathCount,
 		ObservedAt:     *v.ObservedAt,
 	}
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *WorkingCopyBranch
+		if actual != nil {
+			obj = decodeWorkingCopyBranchTransportToWorkingCopyBranch(actual)
+		}
+		u := res.Checkout
+		u.SetOnBranch((*WorkingCopyBranch)(obj))
+		res.Checkout = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *DetachedWorkingCopy
+		if actual != nil {
+			obj = decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(actual)
+		}
+		u := res.Checkout
+		u.SetDetached((*DetachedWorkingCopy)(obj))
+		res.Checkout = u
+	}
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val
 	}
+
+	return res
+}
+func decodeWorkingCopyBranchTransportToWorkingCopyBranch(v *toolhttp.WorkingCopyBranchTransport) *WorkingCopyBranch {
+	res := &WorkingCopyBranch{
+		Name: *v.Name,
+	}
+
+	return res
+}
+func decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(v *toolhttp.DetachedWorkingCopyTransport) *DetachedWorkingCopy {
+	res := &DetachedWorkingCopy{}
 
 	return res
 }
@@ -66106,7 +66282,6 @@ func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *Unavailabl
 func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *toolhttp.WorkingCopyReviewTransport {
 	res := &toolhttp.WorkingCopyReviewTransport{
 		Folder:         &v.Folder,
-		Branch:         v.Branch,
 		ExpectedBranch: &v.ExpectedBranch,
 		PathCount:      &v.PathCount,
 		ObservedAt:     &v.ObservedAt,
@@ -66117,10 +66292,44 @@ func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *
 	res.Commit = &commit
 	expectedBase := toolhttp.RepositoryCommitTransport(v.ExpectedBase)
 	res.ExpectedBase = &expectedBase
+	var checkoutValue toolhttp.WorkingCopyCheckout
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *toolhttp.WorkingCopyBranchTransport
+		if actual != nil {
+			obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport(actual)
+		}
+		u := checkoutValue
+		u.SetOnBranch((*toolhttp.WorkingCopyBranchTransport)(obj))
+		checkoutValue = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *toolhttp.DetachedWorkingCopyTransport
+		if actual != nil {
+			obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(actual)
+		}
+		u := checkoutValue
+		u.SetDetached((*toolhttp.DetachedWorkingCopyTransport)(obj))
+		checkoutValue = u
+	}
+	res.Checkout = &checkoutValue
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val
 	}
+
+	return res
+}
+func encodeWorkingCopyBranchToWorkingCopyBranchTransport(v *WorkingCopyBranch) *toolhttp.WorkingCopyBranchTransport {
+	res := &toolhttp.WorkingCopyBranchTransport{
+		Name: &v.Name,
+	}
+
+	return res
+}
+func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(v *DetachedWorkingCopy) *toolhttp.DetachedWorkingCopyTransport {
+	res := &toolhttp.DetachedWorkingCopyTransport{}
 
 	return res
 }

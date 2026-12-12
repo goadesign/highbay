@@ -5031,6 +5031,188 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyCheckout holds exactly one of its branch values.
+type WorkingCopyCheckout struct {
+	kind     WorkingCopyCheckoutKind
+	onBranch *WorkingCopyBranch
+	detached *DetachedWorkingCopy
+}
+
+// WorkingCopyCheckoutKind records which WorkingCopyCheckout branch is selected.
+type WorkingCopyCheckoutKind string
+
+const (
+	// WorkingCopyCheckoutKindOnBranch identifies the on_branch branch.
+	WorkingCopyCheckoutKindOnBranch WorkingCopyCheckoutKind = "on_branch"
+	// WorkingCopyCheckoutKindDetached identifies the detached branch.
+	WorkingCopyCheckoutKindDetached WorkingCopyCheckoutKind = "detached"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyCheckout) Kind() WorkingCopyCheckoutKind {
+	return u.kind
+}
+
+// NewWorkingCopyCheckoutOnBranch constructs WorkingCopyCheckout with the on_branch branch set.
+func NewWorkingCopyCheckoutOnBranch(v *WorkingCopyBranch) WorkingCopyCheckout {
+	return WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// AsOnBranch returns the value when the on_branch branch is selected.
+func (u WorkingCopyCheckout) AsOnBranch() (_ *WorkingCopyBranch, ok bool) {
+	if u.kind != WorkingCopyCheckoutKindOnBranch {
+		return
+	}
+	return u.onBranch, true
+}
+
+// SetOnBranch selects the on_branch branch and stores v.
+func (u *WorkingCopyCheckout) SetOnBranch(v *WorkingCopyBranch) {
+	*u = WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// NewWorkingCopyCheckoutDetached constructs WorkingCopyCheckout with the detached branch set.
+func NewWorkingCopyCheckoutDetached(v *DetachedWorkingCopy) WorkingCopyCheckout {
+	return WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u WorkingCopyCheckout) AsDetached() (_ *DetachedWorkingCopy, ok bool) {
+	if u.kind != WorkingCopyCheckoutKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *WorkingCopyCheckout) SetDetached(v *DetachedWorkingCopy) {
+	*u = WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindDetached,
+		detached: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyCheckout) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyCheckout) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	case WorkingCopyCheckoutKindOnBranch:
+		if u.onBranch == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckout")
+		}
+		return u.onBranch, nil
+	case WorkingCopyCheckoutKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckout")
+		}
+		return u.detached, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyCheckout) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyCheckout branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyCheckout) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyCheckout")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyCheckoutKindOnBranch):
+		var v *WorkingCopyBranch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOnBranch(v)
+	case string(WorkingCopyCheckoutKindDetached):
+		var v *DetachedWorkingCopy
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyCheckout")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	}
+	return nil
+}
+
 // WrittenTestProgress holds exactly one of its branch values.
 type WrittenTestProgress struct {
 	kind         WrittenTestProgressKind

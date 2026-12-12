@@ -3066,6 +3066,12 @@ type (
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDeliveryTransport `json:"delivery,omitempty"`
 	}
+	// DetachedWorkingCopyTransport is the internal JSON transport type for DetachedWorkingCopyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DetachedWorkingCopyTransport struct {
+	}
 	// DraftCorrectionTransport is the internal JSON transport type for DraftCorrectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5124,6 +5130,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
+	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkingCopyBranchTransport struct {
+		// Name of the branch checked out in the copy.
+		Name *string `json:"name"`
+	}
 	// WorkingCopyReviewIDTransport is the internal JSON transport type for WorkingCopyReviewIDTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5138,8 +5152,8 @@ type (
 		ID *WorkingCopyReviewIDTransport `json:"id"`
 		// Path of the Builder's working copy relative to the project.
 		Folder *string `json:"folder"`
-		// The checked-out branch. Omitted for a detached checkout.
-		Branch *string `json:"branch,omitempty"`
+		// Whether the observed commit is checked out on a branch or directly.
+		Checkout *WorkingCopyCheckout `json:"checkout"`
 		// Commit checked out when Highbay observed the block.
 		Commit *RepositoryCommitTransport `json:"commit"`
 		// The branch the Builder is assigned to.

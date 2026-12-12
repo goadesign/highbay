@@ -5,7 +5,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { formatRelativeTime } from "../../domain/roles";
+import { unexpectedCopyFiles } from "../../domain/roles";
 import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
@@ -105,7 +105,7 @@ interface BuildViewProps {
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
   copyReviews?: {
-    requests: readonly { review: WorkingCopyReview; workerName: string; role?: TeamRoleState }[];
+    requests: readonly { review: WorkingCopyReview; title: string; handle: string; serviceKey?: string; role?: TeamRoleState }[];
     recheck: (reviewID: WorkingCopyReview["id"]) => void;
   };
   verdict?: WorkspaceAddress;
@@ -350,6 +350,7 @@ export function BuildView({
   onVerifyNow, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
+  const [checkingCopy, setCheckingCopy] = useState<WorkingCopyReview["id"]>();
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
   const [manualSelection, setManualSelection] = useState<{ targetID?: string; key: string } | null>(null);
@@ -457,8 +458,9 @@ export function BuildView({
 
   const stickyKey = manualSelection !== null && manualSelection.targetID === targetID ? manualSelection.key : undefined;
   const focusKey = focusPinned !== null && focusPinned.targetID === targetID ? focusPinned.key : undefined;
-  const recoveryService = activityFocusHandle === undefined
-    ? undefined : services.find(service => service.activity?.handle === activityFocusHandle);
+  const requestedReview = copyReviews?.requests.find(({ handle }) => handle === activityFocusHandle);
+  const recoveryService = activityFocusHandle === undefined ? undefined : services.find(service =>
+    service.activity?.handle === activityFocusHandle || service.id === requestedReview?.serviceKey);
   const recoveryKey = recoveryService !== undefined ? `service:${recoveryService.id}`
     : activityFocusHandle !== undefined && testerActivity?.handle === activityFocusHandle ? "tests" : undefined;
   const pinnedKey = recoveryKey ?? stickyKey ?? focusKey;
@@ -468,18 +470,27 @@ export function BuildView({
   const selectedRow = rows.find((row) => row.key === activeKey) ?? rows[0];
 
   useLayoutEffect(() => {
-    if (recoveryKey === undefined && !detailRequested.current) return;
     const detail = detailRef.current;
-    const action = recoveryKey === undefined ? null
-      : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
+    if (!busy && checkingCopy !== undefined) {
+      if (document.activeElement === document.body) {
+        const checked = detail?.querySelector<HTMLElement>(`[data-copy-review="${checkingCopy}"] [data-copy-review-check]`);
+        (checked ?? detail?.querySelector<HTMLElement>("h2"))?.focus({ preventScroll: true });
+      }
+      setCheckingCopy(undefined);
+    }
+    if (requestedReview !== undefined && loadingSlices) return;
+    if (requestedReview === undefined && recoveryKey === undefined && !detailRequested.current) return;
+    const action = requestedReview !== undefined
+      ? detail?.querySelector<HTMLElement>(`[data-copy-review="${requestedReview.review.id}"] [data-copy-review-check]:not(:disabled)`)
+      : recoveryKey === undefined ? null : detail?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
     const destination = action ?? detail?.querySelector<HTMLElement>("h2");
     detailRequested.current = false;
-    destination?.scrollIntoView?.({ block: recoveryKey === undefined ? "start" : "center" });
+    destination?.scrollIntoView?.({ block: recoveryKey === undefined && requestedReview === undefined ? "start" : "center" });
     destination?.focus({ preventScroll: true });
     if (recoveryKey !== undefined) {
       if (stickyKey !== recoveryKey) setManualSelection({ targetID, key: recoveryKey });
-      onActivityFocused?.();
     }
+    if (recoveryKey !== undefined || requestedReview !== undefined) onActivityFocused?.();
   });
 
   const onSelectRow = (key: string) => {
@@ -657,35 +668,6 @@ export function BuildView({
             }
           }}
         >
-          {copyReviews?.requests.map(({ review, workerName, role }) => (
-            <Alert key={review.id} variant="warning" data-copy-review={review.id}>
-              <strong>Review changes in {workerName}’s copy</strong>
-              <p>
-                Highbay kept {review.path_count} affected {review.path_count === 1 ? "path" : "paths"} in <code>{review.folder}</code>.
-                {" "}Checked <time dateTime={review.observed_at}>{formatRelativeTime(Date.parse(review.observed_at), nowMs)}</time>.
-              </p>
-              <p>
-                {review.branch === undefined ? "The copy was detached." : <>The copy was on <code>{review.branch}</code>.</>}
-                {" "}The assignment uses <code>{review.expected_branch}</code>. Preserve the changes before checking again.
-              </p>
-              {review.paths.length === 0 ? null : (
-                <ul className="build-conflicts" aria-label="Affected paths">
-                  {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
-                </ul>
-              )}
-              <div className="workspace-actions">
-                <Button variant="primary" disabled={busy || offline} onClick={() => copyReviews.recheck(review.id)}>Check the copy again</Button>
-                {role === undefined || workerActions === undefined ? null : (
-                  <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
-                )}
-                {role === undefined || !role.has_terminal || workerActions === undefined ? null : (
-                  <Button variant="secondary" disabled={busy || offline} onClick={(event) => workerActions.terminal(role, event.currentTarget)}>
-                    {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
-                  </Button>
-                )}
-              </div>
-            </Alert>
-          ))}
           <BuildDetailPane
             key={selectedRow?.key}
             targetID={targetID}
@@ -718,6 +700,43 @@ export function BuildView({
             onFocusAgent={onFocusAgent}
             onVerifyNow={onVerifyNow}
           />
+          {copyReviews?.requests.map(({ review, title, role }) => (
+            <Alert key={review.id} variant="warning" data-copy-review={review.id}>
+              <strong>{title}</strong>
+              {review.path_count === 1 ? (
+                <p>Highbay found 1 unexpected file and kept it{review.paths.length === 1 ? <>. <code>{review.paths[0]}</code>.</> : "."}</p>
+              ) : review.path_count > 1 ? (
+                <p>Highbay found {unexpectedCopyFiles(review.path_count)} and kept them.
+                  {review.path_count > review.paths.length ? ` Showing ${review.paths.length}.` : ""}
+                </p>
+              ) : <p>The Builder’s copy still needs your attention.</p>}
+              <p>
+                {review.path_count > 0 && role?.has_terminal && workerActions !== undefined ? "If the files are yours, open the terminal and save them outside this copy. " : ""}
+                {review.path_count > 0 && role !== undefined && workerActions !== undefined ? "If they belong in the build, message the Builder to keep them. " : ""}
+                Check the copy again after you review the changes.
+              </p>
+              <div className="workspace-actions">
+                <Button variant="primary" disabled={busy || offline} aria-busy={checkingCopy === review.id || undefined}
+                  data-copy-review-check="" onClick={() => {
+                    setCheckingCopy(review.id);
+                    copyReviews.recheck(review.id);
+                  }}>
+                  {checkingCopy === review.id ? "Checking the copy…" : "Check the copy again"}
+                </Button>
+                {role === undefined || workerActions === undefined ? null : (
+                  <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
+                )}
+                {role === undefined || !role.has_terminal || workerActions === undefined ? null : (
+                  <Button variant="secondary" disabled={busy || offline} onClick={(event) => workerActions.terminal(role, event.currentTarget)}>
+                    {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
+                  </Button>
+                )}
+              </div>
+              {review.path_count > 1 ? <ul className="build-conflicts" aria-label="Unexpected files">
+                {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
+              </ul> : null}
+            </Alert>
+          ))}
           {recovery === undefined ? null : (
             <Alert variant="warning" role="alert">
               <p>{recovery.reason}</p>

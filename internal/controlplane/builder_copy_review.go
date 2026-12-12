@@ -444,8 +444,10 @@ func builderCopyEvidence(
 		ExpectedBranch: destination.branch, ExpectedBase: genhighbay.RepositoryCommit(destination.base),
 		Paths: append([]string{}, facts.Uncommitted...), PathCount: facts.UncommittedCount,
 	}
-	if !facts.Detached {
-		evidence.Branch = &facts.Branch
+	if facts.Detached {
+		evidence.Checkout = genhighbay.NewWorkingCopyCheckoutDetached(&genhighbay.DetachedWorkingCopy{})
+	} else {
+		evidence.Checkout = genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: facts.Branch})
 	}
 	return evidence
 }
@@ -507,8 +509,8 @@ func (build buildFile) validateBuilderCopyReviews() error {
 // builderCopyReviewMessage gives the worker the same evidence as the owner.
 func builderCopyReviewMessage(evidence genhighbay.WorkingCopyReview) string {
 	head := "detached at " + string(evidence.Commit)
-	if evidence.Branch != nil {
-		head = fmt.Sprintf("on %s at %s", formatRefusalBranch(*evidence.Branch), evidence.Commit)
+	if branch, ok := evidence.Checkout.AsOnBranch(); ok {
+		head = fmt.Sprintf("on %s at %s", formatRefusalBranch(branch.Name), evidence.Commit)
 	}
 	paths := make([]string, 0, len(evidence.Paths))
 	for _, path := range evidence.Paths {

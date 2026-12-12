@@ -8406,6 +8406,19 @@ func ValidateVerificationStageTransport(body VerificationStageTransport) (err er
 	return
 }
 
+// ValidateWorkingCopyBranchTransport runs the validations defined on WorkingCopyBranchTransport.
+func ValidateWorkingCopyBranchTransport(body *WorkingCopyBranchTransport) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Name != nil {
+		if utf8.RuneCountInString(*body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))
+		}
+	}
+	return
+}
+
 // ValidateWorkingCopyReviewIDTransport runs the validations defined on WorkingCopyReviewIDTransport.
 func ValidateWorkingCopyReviewIDTransport(body WorkingCopyReviewIDTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{32}$"))
@@ -8419,6 +8432,9 @@ func ValidateWorkingCopyReviewTransport(body *WorkingCopyReviewTransport) (err e
 	}
 	if body.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Checkout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", "body"))
 	}
 	if body.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -8445,6 +8461,23 @@ func ValidateWorkingCopyReviewTransport(body *WorkingCopyReviewTransport) (err e
 		if utf8.RuneCountInString(*body.Folder) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
 		}
+	}
+	if body.Checkout != nil {
+
+		if err2 := body.Checkout.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Checkout.Kind()) {
+			case "on_branch":
+				actual, _ := body.Checkout.AsOnBranch()
+				if actual != nil {
+					if err2 := ValidateWorkingCopyBranchTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if body.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))

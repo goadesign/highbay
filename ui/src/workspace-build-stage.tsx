@@ -3,7 +3,7 @@
 // into the List-Detail BuildView.
 import React from "react";
 import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
-import { formatSenderName } from "./domain/roles";
+import { copyReviewTitle } from "./domain/roles";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, type buildStageWork,
@@ -92,7 +92,9 @@ export function WorkspaceBuildStage({
   const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
     blocker.kind === "working_copy_review" ? [{
       review: blocker,
-      workerName: formatSenderName(worker.role, worker.service_key, serviceTitles, singleServiceKey),
+      title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
+      handle: worker.handle,
+      serviceKey: worker.service_key,
       role: team.roles.find(({ handle }) => handle === worker.handle),
     }] : []);
   const unavailableNames = new Intl.ListFormat("en").format(

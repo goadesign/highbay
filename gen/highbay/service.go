@@ -2467,6 +2467,10 @@ type DesigningChange struct {
 	Delivery *BriefDelivery
 }
 
+// The Builder's copy is checked out directly at the observed commit.
+type DetachedWorkingCopy struct {
+}
+
 // DiffPayload is the payload type of the highbay service diff method.
 type DiffPayload struct {
 	// Previous design module.
@@ -6419,6 +6423,12 @@ type WaitForTestWriterAssignmentPayload struct {
 	SinceVersion *string
 }
 
+// The Builder's copy is checked out on a branch.
+type WorkingCopyBranch struct {
+	// Name of the branch checked out in the copy.
+	Name string
+}
+
 // A Builder stopped at a Git check because the copy holds changes that need
 // the owner's review. The evidence records what the check observed. Check the
 // copy again after preserving the work.
@@ -6427,8 +6437,8 @@ type WorkingCopyReview struct {
 	ID WorkingCopyReviewID
 	// Path of the Builder's working copy relative to the project.
 	Folder string
-	// The checked-out branch. Omitted for a detached checkout.
-	Branch *string
+	// Whether the observed commit is checked out on a branch or directly.
+	Checkout WorkingCopyCheckout
 	// Commit checked out when Highbay observed the block.
 	Commit RepositoryCommit
 	// The branch the Builder is assigned to.
@@ -11557,6 +11567,19 @@ func validatejsonDesigningChangeTransport(value *jsonDesigningChangeTransport) (
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	return err
+}
+
+// jsonDetachedWorkingCopyTransport stores JSON fields until they have been validated.
+type jsonDetachedWorkingCopyTransport struct {
+}
+
+// validatejsonDetachedWorkingCopyTransport checks decoded JSON before it becomes a service value.
+func validatejsonDetachedWorkingCopyTransport(value *jsonDetachedWorkingCopyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -22282,6 +22305,28 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	return err
 }
 
+// jsonWorkingCopyBranchTransport stores JSON fields until they have been validated.
+type jsonWorkingCopyBranchTransport struct {
+	// Name of the branch checked out in the copy.
+	Name *string `json:"name"`
+}
+
+// validatejsonWorkingCopyBranchTransport checks decoded JSON before it becomes a service value.
+func validatejsonWorkingCopyBranchTransport(value *jsonWorkingCopyBranchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	return err
+}
+
 // jsonWorkingCopyReviewIDTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyReviewIDTransport string
 
@@ -22297,8 +22342,8 @@ type jsonWorkingCopyReviewTransport struct {
 	ID *jsonWorkingCopyReviewIDTransport `json:"id"`
 	// Path of the Builder's working copy relative to the project.
 	Folder *string `json:"folder"`
-	// The checked-out branch. Omitted for a detached checkout.
-	Branch *string `json:"branch,omitempty"`
+	// Whether the observed commit is checked out on a branch or directly.
+	Checkout *jsonWorkingCopyCheckoutTransport `json:"checkout"`
 	// Commit checked out when Highbay observed the block.
 	Commit *jsonRepositoryCommitTransport `json:"commit"`
 	// The branch the Builder is assigned to.
@@ -22323,6 +22368,9 @@ func validatejsonWorkingCopyReviewTransport(value *jsonWorkingCopyReviewTranspor
 	}
 	if value.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Checkout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", "body"))
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -22349,6 +22397,23 @@ func validatejsonWorkingCopyReviewTransport(value *jsonWorkingCopyReviewTranspor
 		if utf8.RuneCountInString(*value.Folder) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
 		}
+	}
+	if value.Checkout != nil {
+
+		if err2 := value.Checkout.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Checkout.Kind()) {
+			case "on_branch":
+				actual, _ := value.Checkout.AsOnBranch()
+				if actual != nil {
+					if err2 := validatejsonWorkingCopyBranchTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -24571,6 +24636,9 @@ func validateBuildWorkerBlockBranchNeedsAttentionOriginal(value *BuildWorkerBloc
 
 // validateWorkingCopyReviewOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyReviewOriginal(value *WorkingCopyReview) (err error) {
+	if value.Checkout.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", "value"))
+	}
 	if value.Paths == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "value"))
 	}
@@ -24578,6 +24646,21 @@ func validateWorkingCopyReviewOriginal(value *WorkingCopyReview) (err error) {
 	if utf8.RuneCountInString(value.Folder) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.folder", value.Folder, utf8.RuneCountInString(value.Folder), 1, true))
 	}
+
+	if err2 := value.Checkout.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Checkout.Kind()) {
+		case "on_branch":
+			actual, _ := value.Checkout.AsOnBranch()
+			if actual != nil {
+				if err2 := validateWorkingCopyBranchOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", string(value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	if utf8.RuneCountInString(value.ExpectedBranch) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.expected_branch", value.ExpectedBranch, utf8.RuneCountInString(value.ExpectedBranch), 1, true))
@@ -24590,6 +24673,14 @@ func validateWorkingCopyReviewOriginal(value *WorkingCopyReview) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.path_count", value.PathCount, 0, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.observed_at", value.ObservedAt, goa.FormatDateTime))
+	return err
+}
+
+// validateWorkingCopyBranchOriginal checks the original typed value before JSON conversion.
+func validateWorkingCopyBranchOriginal(value *WorkingCopyBranch) (err error) {
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
 	return err
 }
 
@@ -36695,6 +36786,171 @@ func (u *jsonVerificationTestSourceTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonWorkingCopyCheckoutTransport stores exactly one selected Goa OneOf branch.
+type jsonWorkingCopyCheckoutTransport struct {
+	kind     jsonWorkingCopyCheckoutTransportKind
+	OnBranch *jsonWorkingCopyBranchTransport
+	Detached *jsonDetachedWorkingCopyTransport
+}
+
+// jsonWorkingCopyCheckoutTransportKind identifies the selected branch of jsonWorkingCopyCheckoutTransport.
+type jsonWorkingCopyCheckoutTransportKind string
+
+const (
+	jsonWorkingCopyCheckoutTransportKindOnBranch jsonWorkingCopyCheckoutTransportKind = "on_branch"
+	jsonWorkingCopyCheckoutTransportKindDetached jsonWorkingCopyCheckoutTransportKind = "detached"
+)
+
+// Kind returns the selected branch.
+func (u jsonWorkingCopyCheckoutTransport) Kind() jsonWorkingCopyCheckoutTransportKind {
+	return u.kind
+}
+
+// newjsonWorkingCopyCheckoutTransportOnBranch creates jsonWorkingCopyCheckoutTransport with its on_branch branch selected.
+func newjsonWorkingCopyCheckoutTransportOnBranch(value *jsonWorkingCopyBranchTransport) jsonWorkingCopyCheckoutTransport {
+	return jsonWorkingCopyCheckoutTransport{kind: jsonWorkingCopyCheckoutTransportKindOnBranch, OnBranch: value}
+}
+
+// AsOnBranch returns the on_branch branch when it is selected.
+func (u jsonWorkingCopyCheckoutTransport) AsOnBranch() (_ *jsonWorkingCopyBranchTransport, ok bool) {
+	if u.kind != jsonWorkingCopyCheckoutTransportKindOnBranch {
+		return
+	}
+	return u.OnBranch, true
+}
+
+// SetOnBranch selects the on_branch branch.
+func (u *jsonWorkingCopyCheckoutTransport) SetOnBranch(value *jsonWorkingCopyBranchTransport) {
+	u.kind = jsonWorkingCopyCheckoutTransportKindOnBranch
+	u.OnBranch = value
+}
+
+// newjsonWorkingCopyCheckoutTransportDetached creates jsonWorkingCopyCheckoutTransport with its detached branch selected.
+func newjsonWorkingCopyCheckoutTransportDetached(value *jsonDetachedWorkingCopyTransport) jsonWorkingCopyCheckoutTransport {
+	return jsonWorkingCopyCheckoutTransport{kind: jsonWorkingCopyCheckoutTransportKindDetached, Detached: value}
+}
+
+// AsDetached returns the detached branch when it is selected.
+func (u jsonWorkingCopyCheckoutTransport) AsDetached() (_ *jsonDetachedWorkingCopyTransport, ok bool) {
+	if u.kind != jsonWorkingCopyCheckoutTransportKindDetached {
+		return
+	}
+	return u.Detached, true
+}
+
+// SetDetached selects the detached branch.
+func (u *jsonWorkingCopyCheckoutTransport) SetDetached(value *jsonDetachedWorkingCopyTransport) {
+	u.kind = jsonWorkingCopyCheckoutTransportKindDetached
+	u.Detached = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonWorkingCopyCheckoutTransport) Validate() error {
+	switch u.kind {
+	case jsonWorkingCopyCheckoutTransportKindOnBranch:
+		if u.OnBranch == nil {
+			return goa.MissingFieldError("value", "jsonWorkingCopyCheckoutTransport")
+		}
+		return nil
+	case jsonWorkingCopyCheckoutTransportKindDetached:
+		if u.Detached == nil {
+			return goa.MissingFieldError("value", "jsonWorkingCopyCheckoutTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "jsonWorkingCopyCheckoutTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonWorkingCopyCheckoutTransportKindOnBranch), string(jsonWorkingCopyCheckoutTransportKindDetached)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonWorkingCopyCheckoutTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonWorkingCopyCheckoutTransportKindOnBranch:
+		value = u.OnBranch
+	case jsonWorkingCopyCheckoutTransportKindDetached:
+		value = u.Detached
+	default:
+		return nil, fmt.Errorf("unexpected jsonWorkingCopyCheckoutTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("jsonWorkingCopyCheckoutTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonWorkingCopyCheckoutTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "jsonWorkingCopyCheckoutTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonWorkingCopyCheckoutTransportKindOnBranch):
+		var value *jsonWorkingCopyBranchTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkingCopyCheckoutTransportKindOnBranch
+		u.OnBranch = value
+	case string(jsonWorkingCopyCheckoutTransportKindDetached):
+		var value *jsonDetachedWorkingCopyTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkingCopyCheckoutTransportKindDetached
+		u.Detached = value
+	default:
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonWorkingCopyCheckoutTransportKindOnBranch), string(jsonWorkingCopyCheckoutTransportKindDetached)})
+	}
+	return u.Validate()
+}
+
 // jsonWorkspaceActivityActorTransport stores exactly one selected Goa OneOf branch.
 type jsonWorkspaceActivityActorTransport struct {
 	kind         jsonWorkspaceActivityActorTransportKind
@@ -41828,7 +42084,7 @@ func DecodeBuildTargetSetup(data []byte) (out *BuildTargetSetup, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue15("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue18("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildTargetSetup JSON: %w", err)
 	}
 	var body *jsonBuildTargetSetupTransport
@@ -42073,7 +42329,7 @@ func DecodeBuildVerificationProgress(data []byte) (out *BuildVerificationProgres
 	if err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue18("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue21("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuildVerificationProgress JSON: %w", err)
 	}
 	var body *jsonBuildVerificationProgressTransport
@@ -48121,6 +48377,77 @@ func DecodeDesigningChange(data []byte) (out *DesigningChange, err error) {
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
 		}
+	}
+	return out, nil
+}
+
+// EncodeDetachedWorkingCopy turns a service value into JSON using the field names in the Goa design.
+func EncodeDetachedWorkingCopy(in *DetachedWorkingCopy) ([]byte, error) {
+	if err := checkDetachedWorkingCopyValue(in); err != nil {
+		return nil, fmt.Errorf("encode DetachedWorkingCopy JSON: %w", err)
+	}
+	var body *jsonDetachedWorkingCopyTransport
+	{
+		body = &jsonDetachedWorkingCopyTransport{}
+	}
+	if err := validatejsonDetachedWorkingCopyTransport(body); err != nil {
+		return nil, fmt.Errorf("validate DetachedWorkingCopy JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode DetachedWorkingCopy JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateDetachedWorkingCopyValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateDetachedWorkingCopyValue(in *DetachedWorkingCopy) error {
+	if err := checkDetachedWorkingCopyValue(in); err != nil {
+		return fmt.Errorf("validate DetachedWorkingCopy value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "DetachedWorkingCopy")
+	}
+
+	var body *jsonDetachedWorkingCopyTransport
+	{
+		body = &jsonDetachedWorkingCopyTransport{}
+	}
+	if err := validatejsonDetachedWorkingCopyTransport(body); err != nil {
+		return fmt.Errorf("validate DetachedWorkingCopy value: %w", err)
+	}
+	return nil
+}
+
+// DecodeDetachedWorkingCopy checks JSON field names from the Goa design and returns a service value.
+func DecodeDetachedWorkingCopy(data []byte) (out *DetachedWorkingCopy, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
+	}
+	if err := validateBuildTargetProgressJSONValue16("", root, ""); err != nil {
+		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
+	}
+	var body *jsonDetachedWorkingCopyTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode DetachedWorkingCopy JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode DetachedWorkingCopy JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode DetachedWorkingCopy JSON after first value: %w", err)
+	}
+	if err := validatejsonDetachedWorkingCopyTransport(body); err != nil {
+		return out, fmt.Errorf("validate DetachedWorkingCopy JSON: %w", err)
+	}
+	{
+		out = &DetachedWorkingCopy{}
 	}
 	return out, nil
 }
@@ -72806,7 +73133,7 @@ func DecodeVerificationAttempt(data []byte) (out *VerificationAttempt, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue19("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue22("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationAttempt JSON: %w", err)
 	}
 	var body *jsonVerificationAttemptTransport
@@ -73197,7 +73524,7 @@ func DecodeVerificationFailure(data []byte) (out *VerificationFailure, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
-	if err := validateBuildTargetProgressJSONValue21("", root, ""); err != nil {
+	if err := validateBuildTargetProgressJSONValue24("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationFailure JSON: %w", err)
 	}
 	var body *jsonVerificationFailureTransport
@@ -75132,6 +75459,89 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 	return out, nil
 }
 
+// EncodeWorkingCopyBranch turns a service value into JSON using the field names in the Goa design.
+func EncodeWorkingCopyBranch(in *WorkingCopyBranch) ([]byte, error) {
+	if err := checkWorkingCopyBranchValue(in); err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyBranch JSON: %w", err)
+	}
+	if err := validateWorkingCopyBranchOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyBranch value: %w", err)
+	}
+	var body *jsonWorkingCopyBranchTransport
+	{
+		body = &jsonWorkingCopyBranchTransport{
+			Name: &in.Name,
+		}
+	}
+	if err := validatejsonWorkingCopyBranchTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WorkingCopyBranch JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WorkingCopyBranch JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWorkingCopyBranchValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWorkingCopyBranchValue(in *WorkingCopyBranch) error {
+	if err := checkWorkingCopyBranchValue(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyBranch value: %w", err)
+	}
+	if err := validateWorkingCopyBranchOriginal(in); err != nil {
+		return fmt.Errorf("validate WorkingCopyBranch value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WorkingCopyBranch")
+	}
+
+	var body *jsonWorkingCopyBranchTransport
+	{
+		body = &jsonWorkingCopyBranchTransport{
+			Name: &in.Name,
+		}
+	}
+	if err := validatejsonWorkingCopyBranchTransport(body); err != nil {
+		return fmt.Errorf("validate WorkingCopyBranch value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWorkingCopyBranch checks JSON field names from the Goa design and returns a service value.
+func DecodeWorkingCopyBranch(data []byte) (out *WorkingCopyBranch, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
+	}
+	if err := validateBuildTargetProgressJSONValue15("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
+	}
+	var body *jsonWorkingCopyBranchTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WorkingCopyBranch JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WorkingCopyBranch JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WorkingCopyBranch JSON after first value: %w", err)
+	}
+	if err := validatejsonWorkingCopyBranchTransport(body); err != nil {
+		return out, fmt.Errorf("validate WorkingCopyBranch JSON: %w", err)
+	}
+	{
+		out = &WorkingCopyBranch{
+			Name: *body.Name,
+		}
+	}
+	return out, nil
+}
+
 // EncodeWorkingCopyReview turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkingCopyReview(in *WorkingCopyReview) ([]byte, error) {
 	if err := checkWorkingCopyReviewValue(in); err != nil {
@@ -75144,7 +75554,6 @@ func EncodeWorkingCopyReview(in *WorkingCopyReview) ([]byte, error) {
 	{
 		body = &jsonWorkingCopyReviewTransport{
 			Folder:         &in.Folder,
-			Branch:         in.Branch,
 			ExpectedBranch: &in.ExpectedBranch,
 			ObservedAt:     &in.ObservedAt,
 		}
@@ -75156,6 +75565,28 @@ func EncodeWorkingCopyReview(in *WorkingCopyReview) ([]byte, error) {
 		body.ExpectedBase = &expectedBase
 		pathCount := buildTargetProgressIntTransport(in.PathCount)
 		body.PathCount = &pathCount
+		var checkoutValue jsonWorkingCopyCheckoutTransport
+		switch string(in.Checkout.Kind()) {
+		case "on_branch":
+			actual, _ := in.Checkout.AsOnBranch()
+			var obj *jsonWorkingCopyBranchTransport
+			if actual != nil {
+				obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport(actual)
+			}
+			u := checkoutValue
+			u.SetOnBranch((*jsonWorkingCopyBranchTransport)(obj))
+			checkoutValue = u
+		case "detached":
+			actual, _ := in.Checkout.AsDetached()
+			var obj *jsonDetachedWorkingCopyTransport
+			if actual != nil {
+				obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(actual)
+			}
+			u := checkoutValue
+			u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+			checkoutValue = u
+		}
+		body.Checkout = &checkoutValue
 		body.Paths = make([]string, len(in.Paths))
 		for i, val := range in.Paths {
 			body.Paths[i] = val
@@ -75190,7 +75621,6 @@ func ValidateWorkingCopyReviewValue(in *WorkingCopyReview) error {
 	{
 		body = &jsonWorkingCopyReviewTransport{
 			Folder:         &in.Folder,
-			Branch:         in.Branch,
 			ExpectedBranch: &in.ExpectedBranch,
 			ObservedAt:     &in.ObservedAt,
 		}
@@ -75202,6 +75632,28 @@ func ValidateWorkingCopyReviewValue(in *WorkingCopyReview) error {
 		body.ExpectedBase = &expectedBase
 		pathCount := buildTargetProgressIntTransport(in.PathCount)
 		body.PathCount = &pathCount
+		var checkoutValue jsonWorkingCopyCheckoutTransport
+		switch string(in.Checkout.Kind()) {
+		case "on_branch":
+			actual, _ := in.Checkout.AsOnBranch()
+			var obj *jsonWorkingCopyBranchTransport
+			if actual != nil {
+				obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport(actual)
+			}
+			u := checkoutValue
+			u.SetOnBranch((*jsonWorkingCopyBranchTransport)(obj))
+			checkoutValue = u
+		case "detached":
+			actual, _ := in.Checkout.AsDetached()
+			var obj *jsonDetachedWorkingCopyTransport
+			if actual != nil {
+				obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(actual)
+			}
+			u := checkoutValue
+			u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+			checkoutValue = u
+		}
+		body.Checkout = &checkoutValue
 		body.Paths = make([]string, len(in.Paths))
 		for i, val := range in.Paths {
 			body.Paths[i] = val
@@ -75241,12 +75693,31 @@ func DecodeWorkingCopyReview(data []byte) (out *WorkingCopyReview, err error) {
 		out = &WorkingCopyReview{
 			ID:             WorkingCopyReviewID(*body.ID),
 			Folder:         *body.Folder,
-			Branch:         body.Branch,
 			Commit:         RepositoryCommit(*body.Commit),
 			ExpectedBranch: *body.ExpectedBranch,
 			ExpectedBase:   RepositoryCommit(*body.ExpectedBase),
 			PathCount:      int(*body.PathCount),
 			ObservedAt:     *body.ObservedAt,
+		}
+		switch string(body.Checkout.Kind()) {
+		case "on_branch":
+			actual, _ := body.Checkout.AsOnBranch()
+			var obj *WorkingCopyBranch
+			if actual != nil {
+				obj = decodeWorkingCopyBranchTransportToWorkingCopyBranch(actual)
+			}
+			u := out.Checkout
+			u.SetOnBranch((*WorkingCopyBranch)(obj))
+			out.Checkout = u
+		case "detached":
+			actual, _ := body.Checkout.AsDetached()
+			var obj *DetachedWorkingCopy
+			if actual != nil {
+				obj = decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(actual)
+			}
+			u := out.Checkout
+			u.SetDetached((*DetachedWorkingCopy)(obj))
+			out.Checkout = u
 		}
 		out.Paths = make([]string, len(body.Paths))
 		for i, val := range body.Paths {
@@ -78887,6 +79358,12 @@ func decodeDesigningChangeTransportToDesigningChange(v *jsonDesigningChangeTrans
 	return res
 }
 
+func decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(v *jsonDetachedWorkingCopyTransport) *DetachedWorkingCopy {
+	res := &DetachedWorkingCopy{}
+
+	return res
+}
+
 func decodeDraftAmbiguityAnswersTransportToDraftAmbiguityAnswers(v *jsonDraftAmbiguityAnswersTransport) *DraftAmbiguityAnswers {
 	res := &DraftAmbiguityAnswers{
 		ChangeID:        *v.ChangeID,
@@ -81990,16 +82467,43 @@ func decodeVerifiedBuildTargetTransportToVerifiedBuildTarget(v *jsonVerifiedBuil
 	return res
 }
 
+func decodeWorkingCopyBranchTransportToWorkingCopyBranch(v *jsonWorkingCopyBranchTransport) *WorkingCopyBranch {
+	res := &WorkingCopyBranch{
+		Name: *v.Name,
+	}
+
+	return res
+}
+
 func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *jsonWorkingCopyReviewTransport) *WorkingCopyReview {
 	res := &WorkingCopyReview{
 		ID:             WorkingCopyReviewID(*v.ID),
 		Folder:         *v.Folder,
-		Branch:         v.Branch,
 		Commit:         RepositoryCommit(*v.Commit),
 		ExpectedBranch: *v.ExpectedBranch,
 		ExpectedBase:   RepositoryCommit(*v.ExpectedBase),
 		PathCount:      int(*v.PathCount),
 		ObservedAt:     *v.ObservedAt,
+	}
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *WorkingCopyBranch
+		if actual != nil {
+			obj = decodeWorkingCopyBranchTransportToWorkingCopyBranch(actual)
+		}
+		u := res.Checkout
+		u.SetOnBranch((*WorkingCopyBranch)(obj))
+		res.Checkout = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *DetachedWorkingCopy
+		if actual != nil {
+			obj = decodeDetachedWorkingCopyTransportToDetachedWorkingCopy(actual)
+		}
+		u := res.Checkout
+		u.SetDetached((*DetachedWorkingCopy)(obj))
+		res.Checkout = u
 	}
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
@@ -83839,6 +84343,12 @@ func encodeDesigningChangeToDesigningChangeTransport(v *DesigningChange) *jsonDe
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport2(v.Delivery)
 	}
+
+	return res
+}
+
+func encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(v *DetachedWorkingCopy) *jsonDetachedWorkingCopyTransport {
+	res := &jsonDetachedWorkingCopyTransport{}
 
 	return res
 }
@@ -88469,10 +88979,17 @@ func encodeVerifiedBuildTargetToVerifiedBuildTargetTransport(v *VerifiedBuildTar
 	return res
 }
 
+func encodeWorkingCopyBranchToWorkingCopyBranchTransport(v *WorkingCopyBranch) *jsonWorkingCopyBranchTransport {
+	res := &jsonWorkingCopyBranchTransport{
+		Name: &v.Name,
+	}
+
+	return res
+}
+
 func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *jsonWorkingCopyReviewTransport {
 	res := &jsonWorkingCopyReviewTransport{
 		Folder:         &v.Folder,
-		Branch:         v.Branch,
 		ExpectedBranch: &v.ExpectedBranch,
 		ObservedAt:     &v.ObservedAt,
 	}
@@ -88484,6 +89001,28 @@ func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *
 	res.ExpectedBase = &expectedBase
 	pathCount := buildTargetProgressIntTransport(v.PathCount)
 	res.PathCount = &pathCount
+	var checkoutValue jsonWorkingCopyCheckoutTransport
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *jsonWorkingCopyBranchTransport
+		if actual != nil {
+			obj = encodeWorkingCopyBranchToWorkingCopyBranchTransport(actual)
+		}
+		u := checkoutValue
+		u.SetOnBranch((*jsonWorkingCopyBranchTransport)(obj))
+		checkoutValue = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *jsonDetachedWorkingCopyTransport
+		if actual != nil {
+			obj = encodeDetachedWorkingCopyToDetachedWorkingCopyTransport(actual)
+		}
+		u := checkoutValue
+		u.SetDetached((*jsonDetachedWorkingCopyTransport)(obj))
+		checkoutValue = u
+	}
+	res.Checkout = &checkoutValue
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val
@@ -92267,7 +92806,7 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 				return err
 			}
 		case "setup":
-			if err := validateBuildTargetProgressJSONValue15(
+			if err := validateBuildTargetProgressJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The saved setup outcome for the newest target.",
 			); err != nil {
@@ -92281,7 +92820,7 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 				return err
 			}
 		case "verification":
-			if err := validateBuildTargetProgressJSONValue18(
+			if err := validateBuildTargetProgressJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved verification attempts when this target has been checked.",
 			); err != nil {
@@ -92391,8 +92930,8 @@ func validateBuildTargetProgressJSONValue13(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92412,7 +92951,7 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "progress":
-			if err := validateBuildTargetProgressJSONValue16(
+			if err := validateBuildTargetProgressJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The target's current setup outcome.",
 			); err != nil {
@@ -92427,8 +92966,8 @@ func validateBuildTargetProgressJSONValue15(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92456,14 +92995,14 @@ func validateBuildTargetProgressJSONValue16(path string, value any, description 
 	case "ready":
 		return validateBuildSetupReadyJSONValue(path, branch, "")
 	case "stopped":
-		return validateBuildTargetProgressJSONValue17(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
+		return validateBuildTargetProgressJSONValue20(path, branch, "Setup stopped after the target was saved. Finish setup resumes work on the same target.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92506,8 +93045,8 @@ func validateBuildTargetProgressJSONValue17(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue18(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue21(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92527,14 +93066,14 @@ func validateBuildTargetProgressJSONValue18(path string, value any, description 
 	for _, key := range keys {
 		switch key {
 		case "latest_attempt":
-			if err := validateBuildTargetProgressJSONValue19(
+			if err := validateBuildTargetProgressJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The most recently accepted attempt for this target, including its observed state.",
 			); err != nil {
 				return err
 			}
 		case "repair_attempt":
-			if err := validateBuildTargetProgressJSONValue19(
+			if err := validateBuildTargetProgressJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
 			); err != nil {
@@ -92550,8 +93089,8 @@ func validateBuildTargetProgressJSONValue18(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue19(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue22(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92578,7 +93117,7 @@ func validateBuildTargetProgressJSONValue19(path string, value any, description 
 				return err
 			}
 		case "failure_reasons":
-			if err := validateBuildTargetProgressJSONValue20(
+			if err := validateBuildTargetProgressJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
 			); err != nil {
@@ -92642,8 +93181,8 @@ func validateBuildTargetProgressJSONValue19(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue20(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue23(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -92659,7 +93198,7 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateBuildTargetProgressJSONValue21(
+		if err := validateBuildTargetProgressJSONValue24(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -92669,8 +93208,8 @@ func validateBuildTargetProgressJSONValue20(path string, value any, description 
 	return nil
 }
 
-// validateBuildTargetProgressJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildTargetProgressJSONValue21(path string, value any, description string) error {
+// validateBuildTargetProgressJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue24(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -93055,10 +93594,10 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "branch":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "checkout":
+			if err := validateBuildTargetProgressJSONValue14(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The checked-out branch. Omitted for a detached checkout.",
+				typed[key], "Whether the observed commit is checked out on a branch or directly.",
 			); err != nil {
 				return err
 			}
@@ -93112,7 +93651,7 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 				return err
 			}
 		case "paths":
-			if err := validateBuildTargetProgressJSONValue14(
+			if err := validateBuildTargetProgressJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Up to five affected paths from the working copy check.",
 			); err != nil {
@@ -93120,7 +93659,7 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"branch",
+				"checkout",
 				"commit",
 				"expected_base",
 				"expected_branch",
@@ -93137,6 +93676,102 @@ func validateBuildTargetProgressJSONValue12(path string, value any, description 
 
 // validateBuildTargetProgressJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuildTargetProgressJSONValue14(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["kind"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "on_branch":
+		return validateBuildTargetProgressJSONValue15(path, branch, "")
+	case "detached":
+		return validateBuildTargetProgressJSONValue16(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateBuildTargetProgressJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue15(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the branch checked out in the copy.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue16(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateBuildTargetProgressJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildTargetProgressJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -119355,9 +119990,20 @@ func checkBuildTargetProgressWorkingCopyReviewValue(in *WorkingCopyReview, field
 		if !utf8.ValidString(string(in.Folder)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "folder", false))
 		}
-		if in.Branch != nil {
-			if !utf8.ValidString(string(*in.Branch)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "branch", false))
+		if branch1, ok := in.Checkout.AsOnBranch(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkBuildTargetProgressWorkingCopyBranchValue(branch1, generatedJSONChildPath(field, "checkout", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Checkout.AsDetached(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkBuildTargetProgressDetachedWorkingCopyValue(branch1, generatedJSONChildPath(field, "checkout", false), active); err != nil {
+				return err
 			}
 		}
 		if err := checkArchitectBriefRepositoryCommitValue(in.Commit, generatedJSONChildPath(field, "commit", false), active); err != nil {
@@ -119387,6 +120033,39 @@ func checkBuildTargetProgressWorkingCopyReviewValue(in *WorkingCopyReview, field
 func checkBuildTargetProgressWorkingCopyReviewIDValue(in WorkingCopyReviewID, field string, active map[any]bool) error {
 	if !utf8.ValidString(string(in)) {
 		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkBuildTargetProgressWorkingCopyBranchValue checks one generated value on the active path.
+func checkBuildTargetProgressWorkingCopyBranchValue(in *WorkingCopyBranch, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+	}
+	return nil
+}
+
+// checkBuildTargetProgressDetachedWorkingCopyValue checks one generated value on the active path.
+func checkBuildTargetProgressDetachedWorkingCopyValue(in *DetachedWorkingCopy, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
 	}
 	return nil
 }
@@ -123336,6 +124015,18 @@ func checkDesigningChangeValue(in *DesigningChange) error {
 	}
 	active := make(map[any]bool)
 	if err := checkChangeListDesigningChangeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkDetachedWorkingCopyValue checks text and cycles before conversion.
+func checkDetachedWorkingCopyValue(in *DetachedWorkingCopy) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkBuildTargetProgressDetachedWorkingCopyValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -131754,6 +132445,18 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, f
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "candidate_commit", false))
 		}
+	}
+	return nil
+}
+
+// checkWorkingCopyBranchValue checks text and cycles before conversion.
+func checkWorkingCopyBranchValue(in *WorkingCopyBranch) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkBuildTargetProgressWorkingCopyBranchValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }

@@ -53,7 +53,8 @@ func TestViewsPageRechecksTheBuilderCopy(t *testing.T) {
 	progress, summaries := viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
 	review := &genhighbay.WorkingCopyReview{
 		ID: genhighbay.WorkingCopyReviewID(strings.Repeat("c", 32)), Folder: ".highbay-build",
-		Branch: new("topic"), Commit: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
+		Checkout:       genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: "topic"}),
+		Commit:         genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
 		ExpectedBranch: "highbay/build-1-shipments", ExpectedBase: genhighbay.RepositoryCommit(strings.Repeat("b", 40)),
 		Paths: []string{"draft.txt", "notes.txt"}, PathCount: 2, ObservedAt: time.Now().UTC().Format(time.RFC3339),
 	}
@@ -69,12 +70,14 @@ func TestViewsPageRechecksTheBuilderCopy(t *testing.T) {
 const selector = '[data-copy-review="' + input.review + '"]';
 const openBuild = link => openPage(origin, {link, search: "?view=build"});
 const openReview = async page => {
-  await until(() => page.$(selector)?.textContent.includes("2 affected paths"), "Build lost the working copy review");
+  await until(() => page.$(selector)?.textContent.includes("2 unexpected files"), "Build lost the working copy review");
+  expect(!page.text(selector).includes(".highbay-build") && !page.text(selector).includes("highbay/build-1-shipments"),
+    "The person’s notice showed the Builder’s internal folder or branch");
   page.$("#highbay-needs-you-toggle").click();
-  await until(() => page.text("#highbay-needs-you-tray").includes("2 affected paths"), "Needs you lost the same review");
+  await until(() => page.text("#highbay-needs-you-tray").includes("2 unexpected files"), "Needs you lost the same review");
   expect(!page.$$("main button").some(item => item.textContent.trim() === "Start the agents"),
     "The copy review offered a worker restart");
-  const link = page.$$("#highbay-needs-you-tray a").find(item => item.textContent.includes("Review changes"));
+  const link = page.$$("#highbay-needs-you-tray a").find(item => item.textContent.includes("Unexpected changes"));
   expect(link !== undefined, "The review did not link to Build");
   link.click();
   await until(() => page.$(selector), "Needs you did not open the saved review");

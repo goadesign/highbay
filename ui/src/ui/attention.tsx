@@ -7,7 +7,7 @@ import {
   stripLeadingYouMention, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
-import { formatRelativeTime, formatSenderName, needsYouLabel } from "../domain/roles";
+import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
 import type {
   TeamMessage, TeamMessageRef, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
 } from "../types";
@@ -199,19 +199,19 @@ export function NeedsYouTray({
                         blocker.kind === "working_copy_review" && blocker.id === request.value.review_id)
                       : undefined;
                     const count = item?.blocker.kind === "working_copy_review" ? item.blocker.path_count : undefined;
-                    const name = item === undefined ? "Builder" : formatSenderName(item.worker.role, item.worker.service_key, serviceTitles, singleServiceKey);
                     return (
                       <li key={itemKey} className="needs-you-tray-row">
                         <WorkspaceLink address={{ kind: "build" }} onNavigate={(next) => {
                           closeForAction();
                           onNavigate(next);
+                          if (item !== undefined) onOpenRecovery(item.worker.handle);
                         }}>
                           <div className="needs-you-tray-copy">
                             <div className="needs-you-tray-meta">
                               <Badge variant="warning">Build</Badge>
-                              <strong>Review changes in {name}’s copy</strong>
+                              <strong>{copyReviewTitle(item?.worker.service_key, serviceTitles, singleServiceKey)}</strong>
                             </div>
-                            {count === undefined ? null : <span>{count} affected {count === 1 ? "path" : "paths"}</span>}
+                            {count === undefined ? null : <span>{unexpectedCopyFiles(count)}</span>}
                           </div>
                         </WorkspaceLink>
                       </li>

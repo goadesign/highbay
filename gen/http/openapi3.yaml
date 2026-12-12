@@ -50254,10 +50254,37 @@ components:
                             - kind
                         - type: object
                           properties:
-                            branch:
-                                type: string
-                                description: The checked-out branch. Omitted for a detached checkout.
-                                example: Error culpa libero maiores sed architecto in.
+                            checkout:
+                                type: object
+                                description: Whether the observed commit is checked out on a branch or directly.
+                                example:
+                                    kind: detached
+                                anyOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - on_branch
+                                        name:
+                                            type: string
+                                            description: Name of the branch checked out in the copy.
+                                            example: by2
+                                            minLength: 1
+                                      example:
+                                        name: by2
+                                      required:
+                                        - name
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - detached
+                                      example: {}
+                                      required:
+                                        - kind
                             commit:
                                 type: string
                                 description: Commit checked out when Highbay observed the block.
@@ -50310,7 +50337,8 @@ components:
                                     - Beatae sapiente qui temporibus.
                                 maxItems: 5
                           example:
-                            branch: Error culpa libero maiores sed architecto in.
+                            checkout:
+                                kind: detached
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             expected_base: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             expected_branch: p
@@ -50325,6 +50353,7 @@ components:
                           required:
                             - id
                             - folder
+                            - checkout
                             - commit
                             - expected_branch
                             - expected_base

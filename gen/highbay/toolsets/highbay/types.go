@@ -2556,6 +2556,9 @@ type (
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDelivery
 	}
+	// DetachedWorkingCopy is a nested type used by the generated JSON contract.
+	DetachedWorkingCopy = struct {
+	}
 	// DraftCorrection is a nested type used by the generated JSON contract.
 	DraftCorrection = struct {
 		// Path relative to the folder that folder names, such as design/types.go,
@@ -4218,14 +4221,19 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
+	// WorkingCopyBranch is a nested type used by the generated JSON contract.
+	WorkingCopyBranch = struct {
+		// Name of the branch checked out in the copy.
+		Name string
+	}
 	// WorkingCopyReview is a nested type used by the generated JSON contract.
 	WorkingCopyReview = struct {
 		// Identity of this request to review a working copy.
 		ID WorkingCopyReviewID
 		// Path of the Builder's working copy relative to the project.
 		Folder string
-		// The checked-out branch. Omitted for a detached checkout.
-		Branch *string
+		// Whether the observed commit is checked out on a branch or directly.
+		Checkout WorkingCopyCheckout
 		// Commit checked out when Highbay observed the block.
 		Commit RepositoryCommit
 		// The branch the Builder is assigned to.

@@ -19,6 +19,8 @@ const (
 	copyReviewBranch = "keep-library-notes"
 	// copyReviewFile is the file the Builder finds on the other branch.
 	copyReviewFile = "library-notes.txt"
+	// copyReviewFileCount exceeds the five-name sample shown in Build.
+	copyReviewFileCount = 15
 )
 
 // blockBuilderWorkingCopy records a review on the Builder's existing
@@ -53,6 +55,22 @@ func blockBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
 	})
 }
 
+// expandBuilderCopyReview adds more files after the first observation so the
+// owner's recheck must refresh the original review's evidence.
+func expandBuilderCopyReview(_ context.Context, ws *workspace) error {
+	worker, err := fixtureCopyReviewBuilder(ws)
+	if err != nil {
+		return err
+	}
+	for _, name := range copyReviewFollowupFiles() {
+		if err := os.WriteFile(filepath.Join(worker.folder, name), []byte("Keep this note.\n"), 0o600); err != nil {
+			return err
+		}
+	}
+	ws.run.summary = "More files appeared in the copy after the first check."
+	return nil
+}
+
 // preserveBuilderWorkingCopy represents the person keeping a file on a
 // separate branch. The browser still needs to submit the owner recheck.
 func preserveBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
@@ -60,7 +78,8 @@ func preserveBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	if _, err := command(ctx, worker.folder, "git", "add", copyReviewFile); err != nil {
+	paths := append([]string{"git", "add", "--", copyReviewFile}, copyReviewFollowupFiles()...)
+	if _, err := command(ctx, worker.folder, paths...); err != nil {
 		return err
 	}
 	if _, err := command(ctx, worker.folder, "git", "commit", "-m", "Keep the library notes"); err != nil {
@@ -114,6 +133,15 @@ func awaitBuilderCopyNotice(ctx context.Context, ws *workspace, handle string) e
 			return err
 		}
 	}
+}
+
+// copyReviewFollowupFiles names only the extra files owned by this fixture.
+func copyReviewFollowupFiles() []string {
+	files := make([]string, 0, copyReviewFileCount-1)
+	for number := 1; number < copyReviewFileCount; number++ {
+		files = append(files, fmt.Sprintf("local-note-%02d.txt", number))
+	}
+	return files
 }
 
 // fixtureCopyReviewBuilder finds the one Builder in the two-service fixture.

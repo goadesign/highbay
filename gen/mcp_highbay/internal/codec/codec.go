@@ -8493,6 +8493,19 @@ func ValidateGetBuildResultConfirmedAnswerTransport(value *GetBuildResultConfirm
 	return err
 }
 
+// GetBuildResultDetachedWorkingCopyTransport stores JSON fields until they have been validated.
+type GetBuildResultDetachedWorkingCopyTransport struct {
+}
+
+// ValidateGetBuildResultDetachedWorkingCopyTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultDetachedWorkingCopyTransport(value *GetBuildResultDetachedWorkingCopyTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // GetBuildResultEarlyAgreementReviewTransport stores JSON fields until they have been validated.
 type GetBuildResultEarlyAgreementReviewTransport struct {
 	// Exact proposal revision the person accepted before its review finished.
@@ -9674,6 +9687,28 @@ func ValidateGetBuildResultVerificationStageTransport(value GetBuildResultVerifi
 	return err
 }
 
+// GetBuildResultWorkingCopyBranchTransport stores JSON fields until they have been validated.
+type GetBuildResultWorkingCopyBranchTransport struct {
+	// Name of the branch checked out in the copy.
+	Name *string `json:"name"`
+}
+
+// ValidateGetBuildResultWorkingCopyBranchTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultWorkingCopyBranchTransport(value *GetBuildResultWorkingCopyBranchTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	return err
+}
+
 // GetBuildResultWorkingCopyReviewIDTransport stores JSON fields until they have been validated.
 type GetBuildResultWorkingCopyReviewIDTransport string
 
@@ -9689,8 +9724,8 @@ type GetBuildResultWorkingCopyReviewTransport struct {
 	ID *GetBuildResultWorkingCopyReviewIDTransport `json:"id"`
 	// Path of the Builder's working copy relative to the project.
 	Folder *string `json:"folder"`
-	// The checked-out branch. Omitted for a detached checkout.
-	Branch *string `json:"branch,omitempty"`
+	// Whether the observed commit is checked out on a branch or directly.
+	Checkout *GetBuildResultWorkingCopyCheckoutTransport `json:"checkout"`
 	// Commit checked out when Highbay observed the block.
 	Commit *GetBuildResultRepositoryCommitTransport `json:"commit"`
 	// The branch the Builder is assigned to.
@@ -9715,6 +9750,9 @@ func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorki
 	}
 	if value.Folder == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Checkout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checkout", "body"))
 	}
 	if value.Commit == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
@@ -9741,6 +9779,23 @@ func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorki
 		if utf8.RuneCountInString(*value.Folder) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
 		}
+	}
+	if value.Checkout != nil {
+
+		if err2 := value.Checkout.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Checkout.Kind()) {
+			case "on_branch":
+				actual, _ := value.Checkout.AsOnBranch()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultWorkingCopyBranchTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
@@ -32613,6 +32668,120 @@ func (u GetBuildResultVerificationProgressTransport) MarshalJSON() ([]byte, erro
 	}{Type: string(u.kind), Value: value})
 }
 
+// GetBuildResultWorkingCopyCheckoutTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultWorkingCopyCheckoutTransport struct {
+	kind     GetBuildResultWorkingCopyCheckoutTransportKind
+	OnBranch *GetBuildResultWorkingCopyBranchTransport
+	Detached *GetBuildResultDetachedWorkingCopyTransport
+}
+
+// GetBuildResultWorkingCopyCheckoutTransportKind identifies the selected branch of GetBuildResultWorkingCopyCheckoutTransport.
+type GetBuildResultWorkingCopyCheckoutTransportKind string
+
+const (
+	GetBuildResultWorkingCopyCheckoutTransportKindOnBranch GetBuildResultWorkingCopyCheckoutTransportKind = "on_branch"
+	GetBuildResultWorkingCopyCheckoutTransportKindDetached GetBuildResultWorkingCopyCheckoutTransportKind = "detached"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultWorkingCopyCheckoutTransport) Kind() GetBuildResultWorkingCopyCheckoutTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultWorkingCopyCheckoutTransportOnBranch creates GetBuildResultWorkingCopyCheckoutTransport with its on_branch branch selected.
+func NewGetBuildResultWorkingCopyCheckoutTransportOnBranch(value *GetBuildResultWorkingCopyBranchTransport) GetBuildResultWorkingCopyCheckoutTransport {
+	return GetBuildResultWorkingCopyCheckoutTransport{kind: GetBuildResultWorkingCopyCheckoutTransportKindOnBranch, OnBranch: value}
+}
+
+// AsOnBranch returns the on_branch branch when it is selected.
+func (u GetBuildResultWorkingCopyCheckoutTransport) AsOnBranch() (_ *GetBuildResultWorkingCopyBranchTransport, ok bool) {
+	if u.kind != GetBuildResultWorkingCopyCheckoutTransportKindOnBranch {
+		return
+	}
+	return u.OnBranch, true
+}
+
+// SetOnBranch selects the on_branch branch.
+func (u *GetBuildResultWorkingCopyCheckoutTransport) SetOnBranch(value *GetBuildResultWorkingCopyBranchTransport) {
+	u.kind = GetBuildResultWorkingCopyCheckoutTransportKindOnBranch
+	u.OnBranch = value
+}
+
+// NewGetBuildResultWorkingCopyCheckoutTransportDetached creates GetBuildResultWorkingCopyCheckoutTransport with its detached branch selected.
+func NewGetBuildResultWorkingCopyCheckoutTransportDetached(value *GetBuildResultDetachedWorkingCopyTransport) GetBuildResultWorkingCopyCheckoutTransport {
+	return GetBuildResultWorkingCopyCheckoutTransport{kind: GetBuildResultWorkingCopyCheckoutTransportKindDetached, Detached: value}
+}
+
+// AsDetached returns the detached branch when it is selected.
+func (u GetBuildResultWorkingCopyCheckoutTransport) AsDetached() (_ *GetBuildResultDetachedWorkingCopyTransport, ok bool) {
+	if u.kind != GetBuildResultWorkingCopyCheckoutTransportKindDetached {
+		return
+	}
+	return u.Detached, true
+}
+
+// SetDetached selects the detached branch.
+func (u *GetBuildResultWorkingCopyCheckoutTransport) SetDetached(value *GetBuildResultDetachedWorkingCopyTransport) {
+	u.kind = GetBuildResultWorkingCopyCheckoutTransportKindDetached
+	u.Detached = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultWorkingCopyCheckoutTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultWorkingCopyCheckoutTransportKindOnBranch:
+		if u.OnBranch == nil {
+			return goa.MissingFieldError("value", "GetBuildResultWorkingCopyCheckoutTransport")
+		}
+		return nil
+	case GetBuildResultWorkingCopyCheckoutTransportKindDetached:
+		if u.Detached == nil {
+			return goa.MissingFieldError("value", "GetBuildResultWorkingCopyCheckoutTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetBuildResultWorkingCopyCheckoutTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultWorkingCopyCheckoutTransportKindOnBranch), string(GetBuildResultWorkingCopyCheckoutTransportKindDetached)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultWorkingCopyCheckoutTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultWorkingCopyCheckoutTransportKindOnBranch:
+		value = u.OnBranch
+	case GetBuildResultWorkingCopyCheckoutTransportKindDetached:
+		value = u.Detached
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultWorkingCopyCheckoutTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetBuildResultWorkingCopyCheckoutTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
 // GetBuildResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultWrittenTestProgressTransport struct {
 	kind         GetBuildResultWrittenTestProgressTransportKind
@@ -46772,6 +46941,12 @@ func encodeDesigningChangeToListChangesResultDesigningChangeTransport(v *highbay
 	return res
 }
 
+func encodeDetachedWorkingCopyToGetBuildResultDetachedWorkingCopyTransport(v *highbay.DetachedWorkingCopy) *GetBuildResultDetachedWorkingCopyTransport {
+	res := &GetBuildResultDetachedWorkingCopyTransport{}
+
+	return res
+}
+
 func encodeDraftCorrectionToUpdateDraftResultDraftCorrectionTransport(v *highbay.DraftCorrection) *UpdateDraftResultDraftCorrectionTransport {
 	res := &UpdateDraftResultDraftCorrectionTransport{
 		Path:    &v.Path,
@@ -56460,10 +56635,17 @@ func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTranspo
 	return res
 }
 
+func encodeWorkingCopyBranchToGetBuildResultWorkingCopyBranchTransport(v *highbay.WorkingCopyBranch) *GetBuildResultWorkingCopyBranchTransport {
+	res := &GetBuildResultWorkingCopyBranchTransport{
+		Name: &v.Name,
+	}
+
+	return res
+}
+
 func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highbay.WorkingCopyReview) *GetBuildResultWorkingCopyReviewTransport {
 	res := &GetBuildResultWorkingCopyReviewTransport{
 		Folder:         &v.Folder,
-		Branch:         v.Branch,
 		ExpectedBranch: &v.ExpectedBranch,
 		PathCount:      &v.PathCount,
 		ObservedAt:     &v.ObservedAt,
@@ -56474,6 +56656,28 @@ func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highba
 	res.Commit = &commit
 	expectedBase := GetBuildResultRepositoryCommitTransport(v.ExpectedBase)
 	res.ExpectedBase = &expectedBase
+	var checkoutValue GetBuildResultWorkingCopyCheckoutTransport
+	switch string(v.Checkout.Kind()) {
+	case "on_branch":
+		actual, _ := v.Checkout.AsOnBranch()
+		var obj *GetBuildResultWorkingCopyBranchTransport
+		if actual != nil {
+			obj = encodeWorkingCopyBranchToGetBuildResultWorkingCopyBranchTransport(actual)
+		}
+		u := checkoutValue
+		u.SetOnBranch((*GetBuildResultWorkingCopyBranchTransport)(obj))
+		checkoutValue = u
+	case "detached":
+		actual, _ := v.Checkout.AsDetached()
+		var obj *GetBuildResultDetachedWorkingCopyTransport
+		if actual != nil {
+			obj = encodeDetachedWorkingCopyToGetBuildResultDetachedWorkingCopyTransport(actual)
+		}
+		u := checkoutValue
+		u.SetDetached((*GetBuildResultDetachedWorkingCopyTransport)(obj))
+		checkoutValue = u
+	}
+	res.Checkout = &checkoutValue
 	res.Paths = make([]string, len(v.Paths))
 	for i, val := range v.Paths {
 		res.Paths[i] = val

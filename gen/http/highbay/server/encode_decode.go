@@ -15021,12 +15021,33 @@ func marshalHighbayWorkingCopyReviewToWorkingCopyReviewResponseBody(v *highbay.W
 	res := &WorkingCopyReviewResponseBody{
 		ID:             string(v.ID),
 		Folder:         v.Folder,
-		Branch:         v.Branch,
 		Commit:         string(v.Commit),
 		ExpectedBranch: v.ExpectedBranch,
 		ExpectedBase:   string(v.ExpectedBase),
 		PathCount:      v.PathCount,
 		ObservedAt:     v.ObservedAt,
+	}
+	if v.Checkout.Kind() != "" {
+		switch string(v.Checkout.Kind()) {
+		case "on_branch":
+			actual, _ := v.Checkout.AsOnBranch()
+			var obj *WorkingCopyBranchResponseBody
+			if actual != nil {
+				obj = marshalHighbayWorkingCopyBranchToWorkingCopyBranchResponseBody(actual)
+			}
+			u := res.Checkout
+			u.SetOnBranch((*WorkingCopyBranchResponseBody)(obj))
+			res.Checkout = u
+		case "detached":
+			actual, _ := v.Checkout.AsDetached()
+			var obj *DetachedWorkingCopyResponseBody
+			if actual != nil {
+				obj = marshalHighbayDetachedWorkingCopyToDetachedWorkingCopyResponseBody(actual)
+			}
+			u := res.Checkout
+			u.SetDetached((*DetachedWorkingCopyResponseBody)(obj))
+			res.Checkout = u
+		}
 	}
 	if v.Paths != nil {
 		res.Paths = make([]string, len(v.Paths))
@@ -15036,6 +15057,26 @@ func marshalHighbayWorkingCopyReviewToWorkingCopyReviewResponseBody(v *highbay.W
 	} else {
 		res.Paths = []string{}
 	}
+
+	return res
+}
+
+// marshalHighbayWorkingCopyBranchToWorkingCopyBranchResponseBody builds a
+// value of type *WorkingCopyBranchResponseBody from a value of type
+// *highbay.WorkingCopyBranch.
+func marshalHighbayWorkingCopyBranchToWorkingCopyBranchResponseBody(v *highbay.WorkingCopyBranch) *WorkingCopyBranchResponseBody {
+	res := &WorkingCopyBranchResponseBody{
+		Name: v.Name,
+	}
+
+	return res
+}
+
+// marshalHighbayDetachedWorkingCopyToDetachedWorkingCopyResponseBody builds a
+// value of type *DetachedWorkingCopyResponseBody from a value of type
+// *highbay.DetachedWorkingCopy.
+func marshalHighbayDetachedWorkingCopyToDetachedWorkingCopyResponseBody(v *highbay.DetachedWorkingCopy) *DetachedWorkingCopyResponseBody {
+	res := &DetachedWorkingCopyResponseBody{}
 
 	return res
 }

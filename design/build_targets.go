@@ -138,19 +138,37 @@ var UnavailableBuildWorker = Type("UnavailableBuildWorker", func() {
 	Description("An assigned worker has no session available to open or restart.")
 })
 
+// WorkingCopyBranch names the branch checked out in the working copy.
+var WorkingCopyBranch = Type("WorkingCopyBranch", func() {
+	Description("The Builder's copy is checked out on a branch.")
+	Attribute("name", String, "Name of the branch checked out in the copy.", func() { MinLength(1) })
+	Required("name")
+})
+
+// DetachedWorkingCopy identifies a copy checked out directly at its commit.
+var DetachedWorkingCopy = Type("DetachedWorkingCopy", func() {
+	Description("The Builder's copy is checked out directly at the observed commit.")
+})
+
 // WorkingCopyReview describes Git evidence that the owner needs to review.
 var WorkingCopyReview = Type("WorkingCopyReview", func() {
 	Description("A Builder stopped at a Git check because the copy holds changes that need the owner's review. The evidence records what the check observed. Check the copy again after preserving the work.")
 	Attribute("id", WorkingCopyReviewID, "Identity of this request to review a working copy.")
 	Attribute("folder", String, "Path of the Builder's working copy relative to the project.", func() { MinLength(1) })
-	Attribute("branch", String, "The checked-out branch. Omitted for a detached checkout.")
+	OneOf("checkout", "Whether the observed commit is checked out on a branch or directly.", func() {
+		TypeName("WorkingCopyCheckout")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("on_branch", WorkingCopyBranch)
+		Attribute("detached", DetachedWorkingCopy)
+	})
 	Attribute("commit", RepositoryCommit, "Commit checked out when Highbay observed the block.")
 	Attribute("expected_branch", String, "The branch the Builder is assigned to.", func() { MinLength(1) })
 	Attribute("expected_base", RepositoryCommit, "The assigned branch's expected base commit.")
 	Attribute("paths", ArrayOf(String), "Up to five affected paths from the working copy check.", func() { MaxLength(5) })
 	Attribute("path_count", Int, "Total affected paths in that check.", func() { Minimum(0) })
 	Attribute("observed_at", String, "Time the check captured this evidence.", func() { Format(FormatDateTime) })
-	Required("id", "folder", "commit", "expected_branch", "expected_base", "paths", "path_count", "observed_at")
+	Required("id", "folder", "checkout", "commit", "expected_branch", "expected_base", "paths", "path_count", "observed_at")
 })
 
 // WorkingCopyReviewID identifies one request even when its evidence changes.

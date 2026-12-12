@@ -10469,10 +10469,34 @@ definitions:
                         - kind
                     - type: object
                       properties:
-                        branch:
-                            type: string
-                            description: The checked-out branch. Omitted for a detached checkout.
-                            example: Error culpa libero maiores sed architecto in.
+                        checkout:
+                            type: object
+                            description: Whether the observed commit is checked out on a branch or directly.
+                            example:
+                                kind: detached
+                            anyOf:
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - on_branch
+                                    name:
+                                        type: string
+                                        description: Name of the branch checked out in the copy.
+                                        example: by2
+                                        minLength: 1
+                                  required:
+                                    - name
+                                    - kind
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - detached
+                                  required:
+                                    - kind
                         commit:
                             type: string
                             description: Commit checked out when Highbay observed the block.
@@ -10527,6 +10551,7 @@ definitions:
                       required:
                         - id
                         - folder
+                        - checkout
                         - commit
                         - expected_branch
                         - expected_base

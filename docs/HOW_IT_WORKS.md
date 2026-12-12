@@ -333,10 +333,11 @@ design. A Builder's unfinished files stay in its working copy until it can take
 the new assignment.
 
 If a Builder's copy holds changes that need your review, **Build** and **Needs
-you** show the affected paths. Highbay keeps the copy as it found it. Open the
-Builder's terminal or send the Builder a message to review which changes to
-preserve. After preserving them, select **Check the copy again**. Highbay
-notifies the Builder when its assignment can resume.
+you** show how many unexpected files Highbay found. Review the file names in
+Build. If they're yours, open the Builder's terminal and save them outside the
+copy. If they belong in the build, message the Builder about the files to keep.
+Select **Check the copy again** to recheck the working copy. Highbay notifies
+the Builder when its assignment can resume.
 
 ### What a build adds
 
