@@ -140,7 +140,10 @@ func TestVerificationBinariesAbsentBeforeCompletion(t *testing.T) {
 			})
 			switch state {
 			case "running":
-				lock, err := os.OpenFile(filepath.Join(runsDir, runID, "lock"), os.O_RDWR, 0o600)
+				dir := filepath.Join(runsDir, runID)
+				require.NoError(t, os.WriteFile(filepath.Join(dir, "progress.json"),
+					[]byte(`{"stage":"checkout"}`), 0o600))
+				lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0o600)
 				require.NoError(t, err)
 				t.Cleanup(func() { assert.NoError(t, lock.Close()) })
 				require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
