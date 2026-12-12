@@ -8817,7 +8817,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "embedded views.html must not leak retired System Studio wording");
 });
 
-test("Project channel auto-follow, clean question callouts, unified server attention, and top-bar micro-craft", () => {
+test("Project channel and live workspace rows preserve reading and focus", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -9208,6 +9208,86 @@ test("Project channel auto-follow, clean question callouts, unified server atten
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
+
+    await t.test("a live roster insertion preserves the highlighted mention and Tab recipient", () => {
+      const builder = { ...guideRole, role: "builder", handle: "builder-catalog", service_key: "catalog" };
+      const newBuilder = { ...builder, handle: "builder-accounts", service_key: "accounts" };
+      let inserted;
+      const renderMentions = (roles) => {
+        const props = makeProps({ words: "@", onWords: (words, recipient) => { inserted = { words, recipient }; } });
+        React.act(() => root.render(React.createElement(ProjectChannel, {
+          ...props, key: "mention-roster", team: { ...props.team, roles },
+        })));
+      };
+      renderMentions([guideRole, builder]);
+      const composer = host.querySelector('textarea[aria-label="Message the agents"]');
+      // React loaded before JSDOM and uses its fallback input event setup.
+      composer.attachEvent = () => {};
+      composer.detachEvent = () => {};
+      React.act(() => {
+        composer.setSelectionRange(1, 1);
+        composer.focus();
+      });
+      const highlighted = () => dom.window.document.getElementById(composer.getAttribute("aria-activedescendant"));
+      const press = (key) => React.act(() => composer.dispatchEvent(
+        new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      ));
+      press("ArrowUp");
+      assert.equal(highlighted()?.querySelector(".channel-mention-name")?.textContent, "@all",
+        "ArrowUp highlights the last recipient in the initial roster");
+
+      renderMentions([guideRole, newBuilder, builder]);
+      assert.equal(highlighted()?.querySelector(".channel-mention-name")?.textContent, "@all",
+        "a newly visible Builder must not take the highlighted recipient's place");
+      press("Tab");
+      assert.equal(inserted?.words, "@all ");
+      assert.equal(inserted?.recipient?.to, "team");
+      assert.equal(inserted?.recipient?.broadcast, true);
+    });
+
+    await t.test("a completed Design update keeps its saved text open and focused", () => {
+      const { DesignUpdates } = bundleModule("src/features/inspect/design-updates.tsx", domGlobals);
+      const update = {
+        update_id: "edit-1",
+        accepted_at: new Date(now).toISOString(),
+        input: { kind: "document_edit", path: "docs/design.md", markdown: "The same saved text." },
+        status: { state: "applying" },
+      };
+      const earlier = {
+        ...update, update_id: "earlier-edit",
+        status: { state: "applied", request_revision: "r1", changes: [] },
+      };
+      const renderUpdates = (item, key = "design-updates") => React.act(() => root.render(React.createElement(DesignUpdates, {
+        key,
+        changeID: "chg-1", revision: "r2", updates: { items: [earlier, item] },
+        open: true, disabled: false, error: null,
+        onClose: () => {}, onNavigate: () => {}, onCancel: () => {},
+        onResolve: () => {}, onUndo: () => {}, onRestore: () => {},
+      })));
+      const currentRow = () => host.querySelector("#design-update-edit-1")?.closest(".request-card");
+      renderUpdates(update);
+      const before = currentRow();
+      const read = [...before.querySelectorAll("button")].find((button) => button.textContent === "Read saved text");
+      React.act(() => read.click());
+      const reading = before.querySelector("pre");
+      reading.focus();
+      assert.equal(dom.window.document.activeElement, reading);
+
+      renderUpdates({ ...update, status: { state: "applied", request_revision: "r2", changes: [] } });
+      assert.equal(currentRow()?.querySelector("pre")?.textContent, "The same saved text.",
+        "the saved words must stay expanded when the update moves to Earlier");
+      assert.equal(dom.window.document.activeElement, currentRow()?.querySelector("pre"),
+        "keyboard focus must stay with the same saved text when its update completes");
+
+      renderUpdates({ ...update, status: { state: "pending" } }, "cancel-update");
+      const cancel = [...currentRow().querySelectorAll("button")].find((button) => button.textContent === "Cancel update");
+      cancel.focus();
+      assert.equal(dom.window.document.activeElement, cancel);
+      renderUpdates({ ...update, status: { state: "cancelled" } }, "cancel-update");
+      assert.equal(cancel.isConnected, false);
+      assert.equal(dom.window.document.activeElement, currentRow().querySelector(".request-card-head"),
+        "when Cancel update disappears, focus stays in that update");
+    });
   } finally {
     if (root !== null) React.act(() => { root.render(null); });
     Object.assign(globalThis, prevGlobals);
