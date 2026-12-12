@@ -269,6 +269,13 @@ func (f *workflowTeamFixture) CreateTerminalTicket(
 	return nil, errors.New("the test host has no terminals")
 }
 
+// ReadAgentTerminalOutput reports the absence of a terminal on this test host.
+func (f *workflowTeamFixture) ReadAgentTerminalOutput(
+	context.Context, string,
+) (genhighbay.AgentTerminalOutput, error) {
+	return genhighbay.NewAgentTerminalOutputNoOutput("no_terminal"), nil
+}
+
 // AttachTerminal refuses: this fixture has no terminals.
 func (f *workflowTeamFixture) AttachTerminal(
 	context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream,

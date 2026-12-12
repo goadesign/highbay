@@ -53,6 +53,7 @@ type Endpoints struct {
 	SetParallelBuilderLimit     goa.Endpoint
 	SetTeamAgentChoice          goa.Endpoint
 	RestartTeamRole             goa.Endpoint
+	GetAgentTerminalOutput      goa.Endpoint
 	CreateTerminalTicket        goa.Endpoint
 	AttachRoleTerminal          goa.Endpoint
 	ListTeamAgentOptions        goa.Endpoint
@@ -181,6 +182,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitEndpoint(s),
 		SetTeamAgentChoice:          NewSetTeamAgentChoiceEndpoint(s),
 		RestartTeamRole:             NewRestartTeamRoleEndpoint(s),
+		GetAgentTerminalOutput:      NewGetAgentTerminalOutputEndpoint(s),
 		CreateTerminalTicket:        NewCreateTerminalTicketEndpoint(s),
 		AttachRoleTerminal:          NewAttachRoleTerminalEndpoint(s),
 		ListTeamAgentOptions:        NewListTeamAgentOptionsEndpoint(s),
@@ -299,6 +301,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SetParallelBuilderLimit = m(e.SetParallelBuilderLimit)
 	e.SetTeamAgentChoice = m(e.SetTeamAgentChoice)
 	e.RestartTeamRole = m(e.RestartTeamRole)
+	e.GetAgentTerminalOutput = m(e.GetAgentTerminalOutput)
 	e.CreateTerminalTicket = m(e.CreateTerminalTicket)
 	e.AttachRoleTerminal = m(e.AttachRoleTerminal)
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
@@ -704,6 +707,15 @@ func NewRestartTeamRoleEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RestartTeamRolePayload)
 		return nil, s.RestartTeamRole(ctx, p)
+	}
+}
+
+// NewGetAgentTerminalOutputEndpoint returns an endpoint function that calls
+// the method "get_agent_terminal_output" of service "highbay".
+func NewGetAgentTerminalOutputEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetAgentTerminalOutputPayload)
+		return s.GetAgentTerminalOutput(ctx, p)
 	}
 }
 

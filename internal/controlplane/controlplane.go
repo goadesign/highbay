@@ -930,7 +930,7 @@ func NewHTTPHandler(svc genhighbay.Service, auth RequestAuthenticator) http.Hand
 		}
 		ctx := WithPrincipal(r.Context(), principal)
 		if r.Method == http.MethodGet && !websocket.IsWebSocketUpgrade(r) {
-			ctx = context.WithValue(ctx, httpReadKey{}, true)
+			ctx = context.WithValue(ctx, operationReadKey{}, true)
 		}
 		mux.ServeHTTP(w, r.WithContext(ctx))
 	})

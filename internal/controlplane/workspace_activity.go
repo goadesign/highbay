@@ -29,8 +29,7 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 	updates := make(map[string]*savedDesignUpdate)
 	for _, record := range state.records {
 		update := record.firstUnfinishedDesignUpdate()
-		if update != nil && (update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending ||
-			update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying) {
+		if workspaceActiveDesignUpdate(update) {
 			updates[record.card.ChangeID] = update
 		}
 	}
@@ -47,7 +46,7 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 		}
 		subject, key := project, "project"
 		if role.Role == "builder" || role.Role == "test_writer" {
-			if state.target != nil && !state.target.Paused && facts.AssignedTarget == state.target.Target.ID {
+			if state.target != nil && workerHasActiveTarget(facts, state.target.Target.ID, state.target.Paused) {
 				subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
 				key = "build:" + string(facts.AssignedTarget)
 			} else {
@@ -158,22 +157,8 @@ func selectAgentActivity(
 	role *genhighbay.TeamRoleState, launch ArchitectTask, briefs map[string]briefRecord,
 	updates map[string]*savedDesignUpdate, attention string,
 ) (*genhighbay.WorkspaceAgentActivity, string) {
-	changeID := ""
-	if role.Progress != nil {
-		changeID = derefString(role.Progress.ChangeID)
-	} else if role.ActiveChangeID != nil {
-		changeID = *role.ActiveChangeID
-	}
-	if changeID == "" && role.Progress == nil && launch.Kind == ArchitectBrief {
-		if _, present := briefs[launch.ChangeID]; present {
-			changeID = launch.ChangeID
-		}
-	}
-	if changeID == "" && role.Progress == nil && launch.Kind == ArchitectDesignUpdate {
-		if update := updates[launch.ChangeID]; update != nil && update.Item.UpdateID == launch.UpdateID {
-			changeID = launch.ChangeID
-		}
-	}
+	_, pending := briefs[launch.ChangeID]
+	changeID := workspaceAgentChange(role, launch, pending, updates[launch.ChangeID])
 	brief, hasBrief := briefs[changeID]
 	unopened := role.Role == "guide" && hasBrief && brief.ArchitectReadAt == nil
 	reading := role.Role == "guide" && hasBrief && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
@@ -220,6 +205,38 @@ func selectAgentActivity(
 		}
 	}
 	return result, changeID
+}
+
+// workspaceAgentChange associates a role's progress or its checked launch
+// with the exact change that appears in the workspace and its agent detail.
+func workspaceAgentChange(
+	role *genhighbay.TeamRoleState, launch ArchitectTask, pending bool, update *savedDesignUpdate,
+) string {
+	if role.Progress != nil {
+		return derefString(role.Progress.ChangeID)
+	}
+	if changeID := derefString(role.ActiveChangeID); changeID != "" {
+		return changeID
+	}
+	if launch.Kind == ArchitectBrief && pending ||
+		launch.Kind == ArchitectDesignUpdate && workspaceActiveDesignUpdate(update) &&
+			update.Item.UpdateID == launch.UpdateID {
+		return launch.ChangeID
+	}
+	return ""
+}
+
+// workspaceActiveDesignUpdate accepts only a saved update still in the
+// Architect's queue or currently being applied.
+func workspaceActiveDesignUpdate(update *savedDesignUpdate) bool {
+	return update != nil && (update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending ||
+		update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying)
+}
+
+// workerHasActiveTarget lets work appear on a build only while the exact
+// assigned target is current and the build is open for work.
+func workerHasActiveTarget(facts ObservedWorkspaceWork, current genhighbay.BuildTargetID, paused bool) bool {
+	return !paused && current != "" && facts.AssignedTarget == current
 }
 
 // roleActivityTime orders roles using only timestamps already observed in the snapshot.

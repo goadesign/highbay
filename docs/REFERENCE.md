@@ -1097,6 +1097,7 @@ all act for that owner.
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
 | [`dismiss_team_message`](#dismiss_team_message) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
+| [`get_agent_terminal_output`](#get_agent_terminal_output) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
@@ -3817,6 +3818,33 @@ an Architect who did not receive it. Highbay handles one such message at a time.
 | `not_found` (`404`) | `revise_answers` names a `change_id` with no card. |
 | `conflict` (`409`) | `revise_answers` names a `request_revision` that is not the change's latest revision, or another revision became the latest while the message was being posted; the message was then sent and no answer was recorded. |
 | `unprocessable` (`422`) | `revise_answers` carries no answer, or answers a question the revision does not ask. |
+
+### `get_agent_terminal_output`
+
+The project owner sends `POST /team/agents/{agent_handle}/terminal-output`
+with the registered handle and the exact assignment shown in the agent detail.
+The `assignment` object contains a `type` and a `value`. Use an
+`architect` change ID, a `builder` object with `target_id` and `service_key`,
+or a `tester` build target ID.
+
+When the assignment is current and one terminal is live, Highbay reads its
+screen once, without terminal history or input. Ordinary workspace reads do
+not request a screen. The `reading` object has a `type` of `output` with a
+`value.line` of up to 120 characters. This is the last printable line on the
+current screen. Saved progress comes from the agent's progress reports.
+
+A `no_output` reading has one of these values.
+
+| Value | Meaning |
+| --- | --- |
+| `stopped` | The terminal process stopped or the terminal disappeared during the read. |
+| `no_terminal` | Highbay could not identify one live terminal for the selected agent. |
+| `assignment_changed` | The selected assignment is no longer current or the terminal changed during the read. |
+| `no_printable_output` | The screen has no printable line after blank rows and spinner rows are skipped. |
+
+An unknown handle returns `404` (`not_found`). A failed read from Herdr, the
+terminal manager, returns `503` (`team_unavailable`). Failure to read the
+saved assignment returns a server error.
 
 <a id="show_team_pane"></a>
 ### Terminal stream

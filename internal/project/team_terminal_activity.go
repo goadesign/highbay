@@ -89,6 +89,12 @@ func activityLine(text string) string {
 // two-thirds of the budget and appends "…" so prose never splits mid-word.
 func truncateWordSafe(text string, limit int) string {
 	line := strings.Join(strings.Fields(hc.PrintableText(text)), " ")
+	return truncatePrintableLine(line, limit)
+}
+
+// truncatePrintableLine clips a single plain-text line at a nearby word
+// boundary. Callers have already removed controls and chosen the line.
+func truncatePrintableLine(line string, limit int) string {
 	if limit <= 0 {
 		return ""
 	}

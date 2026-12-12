@@ -1056,6 +1056,96 @@ func BuildRestartTeamRolePayload(highbayRestartTeamRoleBody *string, highbayRest
 	return v, nil
 }
 
+// BuildGetAgentTerminalOutputPayload builds the payload for the highbay
+// get_agent_terminal_output endpoint from CLI flags.
+func BuildGetAgentTerminalOutputPayload(highbayGetAgentTerminalOutputBody *string, highbayGetAgentTerminalOutputAgentHandle *string) (*highbay.GetAgentTerminalOutputPayload, error) {
+	var err error
+	var body GetAgentTerminalOutputRequestBody
+	{
+		if highbayGetAgentTerminalOutputBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayGetAgentTerminalOutputBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"assignment\": {\n         \"type\": \"architect\",\n         \"value\": \"r\"\n      }\n   }'")
+		}
+		if body.Assignment.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+		}
+
+		if err2 := body.Assignment.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Assignment.Kind()) {
+			case "architect":
+				actual, _ := body.Assignment.AsArchitect()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+				if utf8.RuneCountInString(actual) > 128 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.assignment.value", actual, utf8.RuneCountInString(actual), 128, false))
+				}
+			case "builder":
+				actual, _ := body.Assignment.AsBuilder()
+				if actual != nil {
+					if err2 := validateBuilderTerminalAssignmentRequestBody(actual, "body.assignment.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "tester":
+				actual, _ := body.Assignment.AsTester()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.assignment.value", actual, "^[0-9a-f]{32}$"))
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+	}
+	var agentHandle string
+	{
+		if highbayGetAgentTerminalOutputAgentHandle == nil {
+			return nil, fmt.Errorf("missing required flag --agent-handle")
+		}
+		agentHandle = *highbayGetAgentTerminalOutputAgentHandle
+		err = goa.MergeErrors(err, goa.ValidatePattern("agent_handle", agentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.GetAgentTerminalOutputPayload{}
+	if body.Assignment.Kind() != "" {
+		switch string(body.Assignment.Kind()) {
+		case "architect":
+			actual, _ := body.Assignment.AsArchitect()
+			obj := highbay.AgentTerminalAssignmentBranchArchitect(actual)
+
+			u := v.Assignment
+			u.SetArchitect((highbay.AgentTerminalAssignmentBranchArchitect)(obj))
+			v.Assignment = u
+		case "builder":
+			actual, _ := body.Assignment.AsBuilder()
+			var obj *highbay.BuilderTerminalAssignment
+			if actual != nil {
+				obj = marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(actual)
+			}
+			u := v.Assignment
+			u.SetBuilder((*highbay.BuilderTerminalAssignment)(obj))
+			v.Assignment = u
+		case "tester":
+			actual, _ := body.Assignment.AsTester()
+			obj := highbay.BuildTargetID(actual)
+
+			u := v.Assignment
+			u.SetTester((highbay.BuildTargetID)(obj))
+			v.Assignment = u
+		}
+	}
+	v.AgentHandle = agentHandle
+
+	return v, nil
+}
+
 // BuildCreateTerminalTicketPayload builds the payload for the highbay
 // create_terminal_ticket endpoint from CLI flags.
 func BuildCreateTerminalTicketPayload(highbayCreateTerminalTicketRole *string, highbayCreateTerminalTicketAgentHandle *string, highbayCreateTerminalTicketServiceKey *string) (*highbay.CreateTerminalTicketPayload, error) {

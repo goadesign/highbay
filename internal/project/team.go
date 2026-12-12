@@ -32,6 +32,7 @@ type (
 		Run(context.Context, hc.RunRequest) (hc.Terminal, error)
 		List(context.Context, hc.ListRequest) ([]hc.Terminal, error)
 		Get(ctx context.Context, terminal string) (hc.Terminal, error)
+		ReadScreen(ctx context.Context, terminal string) (string, error)
 		Label(ctx context.Context, terminal string, labels map[string]string) (hc.Terminal, error)
 		Kill(ctx context.Context, terminal string) (hc.Terminal, error)
 		Remove(ctx context.Context, terminal string) error

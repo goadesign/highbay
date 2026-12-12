@@ -52,6 +52,19 @@ func TestDialHandshake(t *testing.T) {
 	}, got)
 }
 
+// TestReadScreen sends a screen-only read that cannot scroll the application
+// or mark a child's output seen.
+func TestReadScreen(t *testing.T) {
+	client, core := dialFake(t)
+	read := async(func() (string, error) { return client.ReadScreen(t.Context(), "t7") })
+	request := core.call("terminal.read")
+	assert.JSONEq(t, `{"terminal":"t7","lines":0}`, string(request.Params))
+	core.reply(request, `{"text":"Checking the build\nReady","complete":true,"how":"screen"}`)
+	screen, err := await(t, read)
+	require.NoError(t, err)
+	assert.Equal(t, "Checking the build\nReady", screen)
+}
+
 // TestDialRefused covers every way the handshake fails.
 func TestDialRefused(t *testing.T) {
 	write := func(text string) func(net.Conn) {

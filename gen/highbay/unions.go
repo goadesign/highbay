@@ -578,6 +578,354 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// AgentTerminalAssignment holds exactly one of its branch values.
+type AgentTerminalAssignment struct {
+	kind      AgentTerminalAssignmentKind
+	architect AgentTerminalAssignmentBranchArchitect
+	builder   *BuilderTerminalAssignment
+	tester    BuildTargetID
+}
+
+// AgentTerminalAssignmentKind records which AgentTerminalAssignment branch is selected.
+type AgentTerminalAssignmentKind string
+
+const (
+	// AgentTerminalAssignmentKindArchitect identifies the architect branch.
+	AgentTerminalAssignmentKindArchitect AgentTerminalAssignmentKind = "architect"
+	// AgentTerminalAssignmentKindBuilder identifies the builder branch.
+	AgentTerminalAssignmentKindBuilder AgentTerminalAssignmentKind = "builder"
+	// AgentTerminalAssignmentKindTester identifies the tester branch.
+	AgentTerminalAssignmentKindTester AgentTerminalAssignmentKind = "tester"
+)
+
+// Kind returns the selected branch.
+func (u AgentTerminalAssignment) Kind() AgentTerminalAssignmentKind {
+	return u.kind
+}
+
+// NewAgentTerminalAssignmentArchitect constructs AgentTerminalAssignment with the architect branch set.
+func NewAgentTerminalAssignmentArchitect(v AgentTerminalAssignmentBranchArchitect) AgentTerminalAssignment {
+	return AgentTerminalAssignment{
+		kind:      AgentTerminalAssignmentKindArchitect,
+		architect: v,
+	}
+}
+
+// AsArchitect returns the value when the architect branch is selected.
+func (u AgentTerminalAssignment) AsArchitect() (_ AgentTerminalAssignmentBranchArchitect, ok bool) {
+	if u.kind != AgentTerminalAssignmentKindArchitect {
+		return
+	}
+	return u.architect, true
+}
+
+// SetArchitect selects the architect branch and stores v.
+func (u *AgentTerminalAssignment) SetArchitect(v AgentTerminalAssignmentBranchArchitect) {
+	*u = AgentTerminalAssignment{
+		kind:      AgentTerminalAssignmentKindArchitect,
+		architect: v,
+	}
+}
+
+// NewAgentTerminalAssignmentBuilder constructs AgentTerminalAssignment with the builder branch set.
+func NewAgentTerminalAssignmentBuilder(v *BuilderTerminalAssignment) AgentTerminalAssignment {
+	return AgentTerminalAssignment{
+		kind:    AgentTerminalAssignmentKindBuilder,
+		builder: v,
+	}
+}
+
+// AsBuilder returns the value when the builder branch is selected.
+func (u AgentTerminalAssignment) AsBuilder() (_ *BuilderTerminalAssignment, ok bool) {
+	if u.kind != AgentTerminalAssignmentKindBuilder {
+		return
+	}
+	return u.builder, true
+}
+
+// SetBuilder selects the builder branch and stores v.
+func (u *AgentTerminalAssignment) SetBuilder(v *BuilderTerminalAssignment) {
+	*u = AgentTerminalAssignment{
+		kind:    AgentTerminalAssignmentKindBuilder,
+		builder: v,
+	}
+}
+
+// NewAgentTerminalAssignmentTester constructs AgentTerminalAssignment with the tester branch set.
+func NewAgentTerminalAssignmentTester(v BuildTargetID) AgentTerminalAssignment {
+	return AgentTerminalAssignment{
+		kind:   AgentTerminalAssignmentKindTester,
+		tester: v,
+	}
+}
+
+// AsTester returns the value when the tester branch is selected.
+func (u AgentTerminalAssignment) AsTester() (_ BuildTargetID, ok bool) {
+	if u.kind != AgentTerminalAssignmentKindTester {
+		return
+	}
+	return u.tester, true
+}
+
+// SetTester selects the tester branch and stores v.
+func (u *AgentTerminalAssignment) SetTester(v BuildTargetID) {
+	*u = AgentTerminalAssignment{
+		kind:   AgentTerminalAssignmentKindTester,
+		tester: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentTerminalAssignment) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentTerminalAssignment) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentTerminalAssignmentKindArchitect),
+			string(AgentTerminalAssignmentKindBuilder),
+			string(AgentTerminalAssignmentKindTester),
+		})
+	case AgentTerminalAssignmentKindArchitect:
+		return u.architect, nil
+	case AgentTerminalAssignmentKindBuilder:
+		if u.builder == nil {
+			return nil, goa.MissingFieldError("value", "AgentTerminalAssignment")
+		}
+		return u.builder, nil
+	case AgentTerminalAssignmentKindTester:
+		return u.tester, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentTerminalAssignmentKindArchitect),
+			string(AgentTerminalAssignmentKindBuilder),
+			string(AgentTerminalAssignmentKindTester),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentTerminalAssignment) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentTerminalAssignment) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentTerminalAssignment")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentTerminalAssignmentKindArchitect):
+		var v AgentTerminalAssignmentBranchArchitect
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetArchitect(v)
+	case string(AgentTerminalAssignmentKindBuilder):
+		var v *BuilderTerminalAssignment
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuilder(v)
+	case string(AgentTerminalAssignmentKindTester):
+		var v BuildTargetID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetTester(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentTerminalAssignment")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentTerminalAssignmentKindArchitect),
+			string(AgentTerminalAssignmentKindBuilder),
+			string(AgentTerminalAssignmentKindTester),
+		})
+	}
+	return nil
+}
+
+// AgentTerminalOutput holds exactly one of its branch values.
+type AgentTerminalOutput struct {
+	kind     AgentTerminalOutputKind
+	output   *AgentTerminalLine
+	noOutput AgentTerminalAbsence
+}
+
+// AgentTerminalOutputKind records which AgentTerminalOutput branch is selected.
+type AgentTerminalOutputKind string
+
+const (
+	// AgentTerminalOutputKindOutput identifies the output branch.
+	AgentTerminalOutputKindOutput AgentTerminalOutputKind = "output"
+	// AgentTerminalOutputKindNoOutput identifies the no_output branch.
+	AgentTerminalOutputKindNoOutput AgentTerminalOutputKind = "no_output"
+)
+
+// Kind returns the selected branch.
+func (u AgentTerminalOutput) Kind() AgentTerminalOutputKind {
+	return u.kind
+}
+
+// NewAgentTerminalOutputOutput constructs AgentTerminalOutput with the output branch set.
+func NewAgentTerminalOutputOutput(v *AgentTerminalLine) AgentTerminalOutput {
+	return AgentTerminalOutput{
+		kind:   AgentTerminalOutputKindOutput,
+		output: v,
+	}
+}
+
+// AsOutput returns the value when the output branch is selected.
+func (u AgentTerminalOutput) AsOutput() (_ *AgentTerminalLine, ok bool) {
+	if u.kind != AgentTerminalOutputKindOutput {
+		return
+	}
+	return u.output, true
+}
+
+// SetOutput selects the output branch and stores v.
+func (u *AgentTerminalOutput) SetOutput(v *AgentTerminalLine) {
+	*u = AgentTerminalOutput{
+		kind:   AgentTerminalOutputKindOutput,
+		output: v,
+	}
+}
+
+// NewAgentTerminalOutputNoOutput constructs AgentTerminalOutput with the no_output branch set.
+func NewAgentTerminalOutputNoOutput(v AgentTerminalAbsence) AgentTerminalOutput {
+	return AgentTerminalOutput{
+		kind:     AgentTerminalOutputKindNoOutput,
+		noOutput: v,
+	}
+}
+
+// AsNoOutput returns the value when the no_output branch is selected.
+func (u AgentTerminalOutput) AsNoOutput() (_ AgentTerminalAbsence, ok bool) {
+	if u.kind != AgentTerminalOutputKindNoOutput {
+		return
+	}
+	return u.noOutput, true
+}
+
+// SetNoOutput selects the no_output branch and stores v.
+func (u *AgentTerminalOutput) SetNoOutput(v AgentTerminalAbsence) {
+	*u = AgentTerminalOutput{
+		kind:     AgentTerminalOutputKindNoOutput,
+		noOutput: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentTerminalOutput) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentTerminalOutput) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentTerminalOutputKindOutput),
+			string(AgentTerminalOutputKindNoOutput),
+		})
+	case AgentTerminalOutputKindOutput:
+		if u.output == nil {
+			return nil, goa.MissingFieldError("value", "AgentTerminalOutput")
+		}
+		return u.output, nil
+	case AgentTerminalOutputKindNoOutput:
+		return u.noOutput, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentTerminalOutputKindOutput),
+			string(AgentTerminalOutputKindNoOutput),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentTerminalOutput) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentTerminalOutput) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentTerminalOutput")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentTerminalOutputKindOutput):
+		var v *AgentTerminalLine
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOutput(v)
+	case string(AgentTerminalOutputKindNoOutput):
+		var v AgentTerminalAbsence
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoOutput(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentTerminalOutput")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentTerminalOutputKindOutput),
+			string(AgentTerminalOutputKindNoOutput),
+		})
+	}
+	return nil
+}
+
 // AgreementPlacement holds exactly one of its branch values.
 type AgreementPlacement struct {
 	kind          AgreementPlacementKind

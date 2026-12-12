@@ -72,6 +72,14 @@ func (l *terminalLink) client(ctx context.Context, dial func(context.Context) (T
 	return client, nil
 }
 
+// connected lets a passive read use the supervisor's existing connection
+// without dialing or starting herdr-core.
+func (l *terminalLink) connected() TeamTerminals {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.current
+}
+
 // close ends the connection, if any, for good: every later client call
 // fails with errTeamClosed.
 func (l *terminalLink) close() error {
