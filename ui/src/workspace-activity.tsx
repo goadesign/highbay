@@ -4,7 +4,7 @@ import { agentActivityTone, selectActivityRows } from "./domain/activity";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
+  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole, needsYouLabel,
 } from "./domain/roles";
 import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
@@ -22,6 +22,7 @@ const phoneQuery = "(max-width: 600px)";
 
 interface WorkspaceActivityProps {
   workspace: WorkspaceOverview;
+  observed: readonly ObservedActivity[];
   address: WorkspaceAddress;
   delivery?: MessageDeliveryTracker;
   changes: readonly { change_id: string; summary: string }[];
@@ -69,18 +70,19 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     };
   }, []);
 
-  const { address, workspace, delivery, onNavigate } = props;
+  const { address, workspace, observed, delivery, onNavigate } = props;
   const url = workspaceURL(address);
   const targetID = workspace.open_build?.target_progress?.target.id;
   const openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : undefined;
   const visible = openRunID !== undefined ? "verification:" + openRunID
     : showsOpenBuild(address, workspace.open_build) && targetID !== undefined ? "build:" + targetID
       : address.kind === "change" ? "change:" + address.id : "project";
-  const observed = props.disconnected ? [] : workspace.activity;
   useEffect(() => {
     const handoff = props.answerHandoff;
     if (handoff === undefined) return;
-    if (handoff.updateID !== undefined && !window.matchMedia(phoneQuery).matches) setPreference("open");
+    const inPanel = observed.some(({ work }) => work.some(({ actor }) =>
+      actor.type === "design_update" && actor.value.update_id === handoff.updateID));
+    if (inPanel && !window.matchMedia(phoneQuery).matches) setPreference("open");
     let motion: Animation | undefined;
     const frame = window.requestAnimationFrame(() => {
       const source = document.querySelector<HTMLElement>(".answer-receipt");
@@ -124,14 +126,14 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
+        const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
         const title = {
-          answer: "Saved answers",
+          answer: receipt?.kind === "update" && receipt.updateID !== update_id ? "More saved answers" : "Saved answers",
           document_edit: "Document edit",
           undo: "Undo",
           restore: "Restore",
         }[kind];
         const summary = phase === "pending" ? "Waiting for the Architect" : "Applying";
-        const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
         const review = has_answers && !(receipt?.kind === "update" && receipt.updateID === update_id) ? {
           label: "Review answers",
           onClick: () => {
@@ -176,8 +178,21 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
     workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
     visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
-  const focusHandle = props.agents.state.activityFocusHandle;
+  const requestedFocus = props.agents.state.activityFocusHandle;
+  const focusHandle = observed.some(({ work }) => work.some(({ actor }) =>
+    actor.type === "agent" && actor.value.handle === requestedFocus)) ? requestedFocus : null;
   const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
+  useEffect(() => {
+    if (!phone || !expanded || focusHandle !== null) return;
+    function followBuildDetail(event: FocusEvent) {
+      if (event.target instanceof HTMLElement && event.target.closest(".build-detail") !== null) {
+        // Moving into the phone detail does not change another reader's panel.
+        setPreference("closed");
+      }
+    }
+    document.addEventListener("focusin", followBuildDetail);
+    return () => document.removeEventListener("focusin", followBuildDetail);
+  }, [expanded, phone, focusHandle]);
 
   // Keep both the subject's place and its existing rows while reading this view.
   // Navigation gives the new view its own starting order.
@@ -282,7 +297,7 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     question: "Waiting for you in terminal",
     silent: "Not responding",
     error: "Stopped with an error",
-    input: "Needs your attention",
+    input: needsYouLabel,
   }[work.state];
   const tone = agentActivityTone(work.state);
   const action = tone === "you" ? terminal : undefined;

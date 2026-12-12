@@ -918,9 +918,10 @@ type AgentPolicy struct {
 	CacheAfterTools bool
 }
 
-// Reason the selected agent has no line to display. A stopped agent has ended.
-// A connected agent may have no Herdr terminal. An assignment can change
-// before a read. A live screen may contain no printable output.
+// Reason the selected agent has no line to display. No terminal means none
+// matched. Several terminals means more than one matching terminal is live.
+// The agent may also have stopped, changed assignment, or have no printable
+// output.
 type AgentTerminalAbsence string
 
 // The change the Architect is working on.
@@ -7164,8 +7165,8 @@ type jsonAgentTerminalAbsenceTransport string
 
 // validatejsonAgentTerminalAbsenceTransport checks decoded JSON before it becomes a service value.
 func validatejsonAgentTerminalAbsenceTransport(value jsonAgentTerminalAbsenceTransport) (err error) {
-	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"stopped", "no_terminal", "assignment_changed", "no_printable_output"}))
+	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "several_terminals" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output"}))
 	}
 	return err
 }
@@ -23160,8 +23161,8 @@ func validateAcceptanceExampleOriginal(value *AcceptanceExample) (err error) {
 
 // validateAgentTerminalAbsenceOriginal checks the original typed value before JSON conversion.
 func validateAgentTerminalAbsenceOriginal(value AgentTerminalAbsence) (err error) {
-	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"stopped", "no_terminal", "assignment_changed", "no_printable_output"}))
+	if !(string(value) == "stopped" || string(value) == "no_terminal" || string(value) == "several_terminals" || string(value) == "assignment_changed" || string(value) == "no_printable_output") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output"}))
 	}
 	return err
 }

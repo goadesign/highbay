@@ -186,6 +186,9 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (copy !== undefined && retiredRequestCopy.some((pattern) => pattern.test(copy))) {
       report(node, "use \"request\" for the person's work in visible copy");
     }
+    if (copy !== undefined && /\bNeeds your input\b/i.test(copy)) {
+      report(node, "use the shared \"Needs you\" label for work that requires the person to act");
+    }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       checkImport(node, node.moduleSpecifier.text);

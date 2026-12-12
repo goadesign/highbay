@@ -335,8 +335,8 @@ var AgentTerminalLine = Type("AgentTerminalLine", func() {
 
 // AgentTerminalAbsence explains why an agent detail has no terminal output.
 var AgentTerminalAbsence = Type("AgentTerminalAbsence", String, func() {
-	Description("Reason the selected agent has no line to display. A stopped agent has ended. A connected agent may have no Herdr terminal. An assignment can change before a read. A live screen may contain no printable output.")
-	Enum("stopped", "no_terminal", "assignment_changed", "no_printable_output")
+	Description("Reason the selected agent has no line to display. No terminal means none matched. Several terminals means more than one matching terminal is live. The agent may also have stopped, changed assignment, or have no printable output.")
+	Enum("stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output")
 })
 
 // TerminalResize carries terminal grid dimensions in columns and rows.

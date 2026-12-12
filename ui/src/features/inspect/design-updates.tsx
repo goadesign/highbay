@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
+import { needsYouLabel } from "../../domain/roles";
 import { Badge, Button, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 type ConflictChoice = Operations["resolve_design_update"]["request"]["resolution"];
@@ -25,7 +26,7 @@ interface DesignUpdatesProps {
 }
 
 const STATUS: Record<DesignUpdate["status"]["state"], string> = {
-  pending: "Pending", applying: "Applying", needs_attention: "Needs you",
+  pending: "Pending", applying: "Applying", needs_attention: needsYouLabel,
   applied: "Applied", not_applied: "Not applied", cancelled: "Cancelled",
 };
 
@@ -102,7 +103,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     <div className="request-card"
       onFocusCapture={(event) => { focusedControl.current = event.target; }}
       onBlurCapture={() => { focusedControl.current = null; }}>
-      {status.state === "needs_attention" ? <span className="conflict-label">Needs you</span> : null}
+      {status.state === "needs_attention" ? <span className="conflict-label">{needsYouLabel}</span> : null}
       <div className="request-card-head" id={"design-update-" + id} ref={heading} tabIndex={-1}
         data-jump-highlight={id === controls.selected || undefined}>
         <strong title={path}>{title}</strong>

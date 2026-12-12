@@ -82,7 +82,7 @@ export function AdoptionPanel({
             {repository.dirty ? <span>Uncommitted changes</span> : null}
           </div>
         </div>
-        {showBaseline ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
+        {showBaseline || (requestSaved && headBadge.label === "Ready") ? null : <Badge variant={headBadge.variant}>{headBadge.label}</Badge>}
       </header>
 
       {findings.length > 0 ? (
@@ -96,7 +96,11 @@ export function AdoptionPanel({
                   {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
                   <strong>{finding.title}</strong>
                 </div>
-                <p className="adoption-finding-detail">{finding.detail}</p>
+                <p className="adoption-finding-detail">
+                  {finding.detail}
+                  {finding.code === "missing_golden_path_assets"
+                    ? " Highbay adds the files after you choose Start designing." : null}
+                </p>
               </li>
             );
           })}

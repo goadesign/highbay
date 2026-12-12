@@ -30,6 +30,10 @@ export interface AgentPolicy {
   max_tool_calls: number;
 }
 
+export interface AgentTerminalLine {
+  line: string;
+}
+
 export interface AgreedChangeSummary {
   change_id: string;
   request_revision: string;
@@ -225,6 +229,11 @@ export interface BuilderSliceProgress {
   worker_handle?: string;
 }
 
+export interface BuilderTerminalAssignment {
+  service_key: string;
+  target_id: string;
+}
+
 export interface BuilderVerificationReport {
   counts: VerificationCounts;
   passed: boolean;
@@ -402,6 +411,14 @@ export interface ExportAgreedDesignViewRequestBody {
 
 export interface ExportAgreedDesignViewResponseBody {
   svg: string;
+}
+
+export interface GetAgentTerminalOutputRequestBody {
+  assignment: ({ "type": "architect"; "value": string } | { "type": "builder"; "value": BuilderTerminalAssignment } | { "type": "tester"; "value": string });
+}
+
+export interface GetAgentTerminalOutputResponseBody {
+  reading: ({ "type": "output"; "value": AgentTerminalLine } | { "type": "no_output"; "value": "stopped" | "no_terminal" | "several_terminals" | "assignment_changed" | "no_printable_output" });
 }
 
 export interface GoSourceLocation {
@@ -1915,6 +1932,8 @@ export type SetTeamAgentChoiceRequest = SetTeamAgentChoiceRequestBody & { "role"
 
 export type ListTeamAgentOptionsRequest = Record<string, never>;
 
+export type GetAgentTerminalOutputRequest = GetAgentTerminalOutputRequestBody & { "agent_handle": string };
+
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
   "service_key"?: string;
@@ -2008,6 +2027,7 @@ export interface Operations {
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
   set_team_agent_choice: { request: SetTeamAgentChoiceRequest; result: undefined; failure: ServerError };
   list_team_agent_options: { request: ListTeamAgentOptionsRequest; result: ListTeamAgentOptionsResponseBody; failure: ServerError };
+  get_agent_terminal_output: { request: GetAgentTerminalOutputRequest; result: GetAgentTerminalOutputResponseBody; failure: ServerError };
   create_terminal_ticket: { request: CreateTerminalTicketRequest; result: TerminalTicketResult; failure: ServerError };
   list_traces: { request: ListTracesRequest; result: TraceList; failure: ServerError };
 }
@@ -2385,6 +2405,11 @@ function encodeListTeamAgentOptions(_request: ListTeamAgentOptionsRequest): Enco
   return { path: "/team/agent-options", body: undefined };
 }
 
+function encodeGetAgentTerminalOutput(request: GetAgentTerminalOutputRequest): EncodedRequest {
+  const { agent_handle: _agent_handle, ...payload } = request;
+  return { path: "/team/agents/" + encodeURIComponent(String(request.agent_handle)) + "/terminal-output", body: JSON.stringify(payload) };
+}
+
 function encodeCreateTerminalTicket(request: CreateTerminalTicketRequest): EncodedRequest {
   const query = new URLSearchParams();
   query.set("agent_handle", String(request.agent_handle));
@@ -2713,6 +2738,10 @@ function decodeListTeamAgentOptionsFailure(_status: number, value: unknown): val
   return isServerError(value);
 }
 
+function decodeGetAgentTerminalOutputFailure(_status: number, value: unknown): value is Operations["get_agent_terminal_output"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeCreateTerminalTicketFailure(_status: number, value: unknown): value is Operations["create_terminal_ticket"]["failure"] {
   return isServerError(value);
 }
@@ -2796,6 +2825,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
   set_team_agent_choice: { method: "PUT", success: 204, encode: encodeSetTeamAgentChoice, decode: isNoContent, decodeFailure: decodeSetTeamAgentChoiceFailure },
   list_team_agent_options: { method: "GET", success: 200, encode: encodeListTeamAgentOptions, decode: isListTeamAgentOptionsResponseBody, decodeFailure: decodeListTeamAgentOptionsFailure },
+  get_agent_terminal_output: { method: "POST", success: 200, encode: encodeGetAgentTerminalOutput, decode: isGetAgentTerminalOutputResponseBody, decodeFailure: decodeGetAgentTerminalOutputFailure },
   create_terminal_ticket: { method: "POST", success: 201, encode: encodeCreateTerminalTicket, decode: isTerminalTicketResult, decodeFailure: decodeCreateTerminalTicketFailure },
   list_traces: { method: "GET", success: 200, encode: encodeListTraces, decode: isTraceList, decodeFailure: decodeListTracesFailure },
 };
@@ -2949,6 +2979,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "max_tool_calls": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AgentTerminalLine": {
+    "type": "object",
+    "required": [
+      "line"
+    ],
+    "properties": {
+      "line": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -3866,6 +3908,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         ]
       },
       "worker_handle": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuilderTerminalAssignment": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "service_key"
+    ],
+    "properties": {
+      "service_key": {
+        "type": "string"
+      },
+      "target_id": {
         "type": "string"
       }
     },
@@ -5237,6 +5295,136 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "svg": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetAgentTerminalOutputRequestBody": {
+    "type": "object",
+    "required": [
+      "assignment"
+    ],
+    "properties": {
+      "assignment": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "architect"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "builder"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/BuilderTerminalAssignment"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "tester"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "GetAgentTerminalOutputResponseBody": {
+    "type": "object",
+    "required": [
+      "reading"
+    ],
+    "properties": {
+      "reading": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "output"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/AgentTerminalLine"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "no_output"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "stopped",
+                  "no_terminal",
+                  "several_terminals",
+                  "assignment_changed",
+                  "no_printable_output"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
       }
     },
     "additionalProperties": false
@@ -12575,6 +12763,11 @@ export function isEditableDesignDocument(value: unknown): value is EditableDesig
 // isExportAgreedDesignViewResponseBody validates a parsed answer against the generated ExportAgreedDesignViewResponseBody schema.
 export function isExportAgreedDesignViewResponseBody(value: unknown): value is ExportAgreedDesignViewResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
+}
+
+// isGetAgentTerminalOutputResponseBody validates a parsed answer against the generated GetAgentTerminalOutputResponseBody schema.
+export function isGetAgentTerminalOutputResponseBody(value: unknown): value is GetAgentTerminalOutputResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/GetAgentTerminalOutputResponseBody" });
 }
 
 // isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.

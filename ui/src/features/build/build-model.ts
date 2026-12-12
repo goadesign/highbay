@@ -1,10 +1,12 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import {
-  ROLE_TITLES, describeRoleAttention, hasLiveManagedWork, roleMatchesChangeScope,
+  ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, hasLiveManagedWork, needsYouLabel,
+  roleMatchesChangeScope, workingAgentHandles,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
-  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceOpenBuild,
+  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork,
+  WorkspaceAgentActivity, WorkspaceOpenBuild,
 } from "../../types";
 
 const sliceStatus: Record<BuilderSliceProgress["state"], string> = {
@@ -77,9 +79,20 @@ export interface BuildStageListItem {
   kind: "prepare" | "service" | "tests" | "verify";
   title: string;
   summary: string;
+  currentStep?: { title: string; count?: string };
   status: BuildRowStatus;
   pulse: boolean;
   settled: boolean;
+}
+
+// buildWorkerStep describes the saved current step of working agents.
+export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): BuildStageListItem["currentStep"] {
+  if (activity === undefined || !agentActivityIsWorking(activity.state)) return undefined;
+  const step = activity.steps.findIndex((item) => item.status === "in_progress");
+  return step < 0 ? { title: "Working" } : {
+    title: activity.steps[step].title,
+    count: `${step + 1} of ${activity.steps.length}`,
+  };
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
@@ -103,7 +116,7 @@ export function buildWorkerName(
 export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): string {
   switch (blocker.kind) {
     case "needs_attention":
-      return blocker.reason === "error" ? "Stopped with error" : describeRoleAttention(blocker.reason);
+      return needsYouLabel;
     case "ended_managed":
       return "Stopped";
     case "unavailable":
@@ -120,7 +133,7 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
     case "unavailable":
       return `${name} is unavailable.`;
     case "needs_attention":
-      return undefined;
+      return item.blocker.reason === "unknown" ? undefined : describeRoleAttention(item.blocker.reason) + ".";
   }
 }
 
@@ -405,6 +418,49 @@ export function buildStageWorkers(
   return { currentDetails, usesTester, testerStatus, testerRole };
 }
 
+// buildStageWork attaches each reported checklist to its exact current build
+// and service or acceptance-tests row.
+export function buildStageWork(
+  target: BuildTargetProgress | undefined,
+  saved: ChangeBuild["build"] | null,
+  roles: readonly TeamRoleState[],
+  activity: readonly WorkspaceActivity[],
+) {
+  if (target === undefined) return undefined;
+  const workers = buildStageWorkers(target, saved, roles);
+  const subject = activity.find(({ subject }) => subject.type === "build" && subject.value === target.target.id);
+  const reports = new Map<string, Extract<WorkspaceActivityWork["actor"], { type: "agent" }>>();
+  const displayed = new Set<WorkspaceActivityWork["actor"]>();
+  for (const { actor } of subject?.work ?? []) {
+    if (actor.type === "agent") reports.set(actor.value.handle, actor);
+    else if (actor.type === "highbay" && actor.value === "build_setup" && target.setup.progress.state === "preparing") {
+      displayed.add(actor);
+    }
+  }
+  // Once the Tester submits, the saved test status describes Highbay's check.
+  // Leave the Tester's remaining activity in the panel.
+  const showTesterReport = workers.testerStatus?.state !== "reported" && workers.testerStatus?.ready !== true;
+  const tester = showTesterReport && workers.testerRole !== undefined ? reports.get(workers.testerRole.handle) : undefined;
+  if (tester !== undefined) displayed.add(tester);
+  const rows = buildServices(target, saved);
+  const services = rows.map((row) => {
+    const builder = builderRoleForSlice(roles, row, rows.length);
+    const assigned = builder !== undefined && (builder.service_key === undefined
+      ? builder.handle === row.workerHandle || rows.length === 1
+      : builder.service_key === row.id);
+    const report = assigned && !row.checked ? reports.get(builder.handle) : undefined;
+    if (report !== undefined) displayed.add(report);
+    return { ...row, builder, activity: report?.value };
+  });
+  return {
+    ...workers,
+    testerActivity: tester?.value,
+    services,
+    displayed,
+    working: workingAgentHandles(subject === undefined ? [] : [subject]),
+  };
+}
+
 // buildVerifySummary computes the Verify row status, label, and pulse directly from
 // server phase, verification attempts, and auto-verify failures.
 export function buildVerifySummary(
@@ -417,11 +473,11 @@ export function buildVerifySummary(
   const latest = verification?.latest_attempt;
   const repair = verification?.repair_attempt;
   if (phase === "review_ready") {
-    const label = latest !== undefined && latest.number > 1 ? `Passed · Attempt #${latest.number}` : "Passed";
+    const label = latest !== undefined && latest.number > 1 ? `Passed · Run #${latest.number}` : "Passed";
     return { status: "done", summary: label, pulse: false, settled: true };
   }
   if (phase === "verifying" || latest?.state === "running") {
-    const label = latest !== undefined ? `Running · Attempt #${latest.number}` : "Running";
+    const label = latest !== undefined ? `Running · Run #${latest.number}` : "Running";
     return { status: "active", summary: label, pulse: true, settled: false };
   }
   if (phase === "verification_blocked" || autoVerifyFailure !== undefined) {
@@ -430,13 +486,13 @@ export function buildVerifySummary(
   if (phase === "verification_failed") {
     const label = latest?.state === "not_completed"
       ? `Did not finish · #${latest.number}`
-      : latest !== undefined ? `Failed · Attempt #${latest.number}` : "Failed";
+      : latest !== undefined ? `Failed · Run #${latest.number}` : "Failed";
     return { status: "failed", summary: label, pulse: false, settled: false };
   }
   if (phase === "repairing" && (repair !== undefined || latest?.state === "failed" || latest?.state === "not_completed")) {
     const cause = repair ?? latest;
     if (cause !== undefined) {
-      return { status: "failed", summary: `Attempt #${cause.number} failed`, pulse: false, settled: false };
+      return { status: "failed", summary: `Run #${cause.number} failed`, pulse: false, settled: false };
     }
   }
   if (allReady && !paused) {

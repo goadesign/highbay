@@ -48364,11 +48364,12 @@ components:
                 - cache_after_tools
         AgentTerminalAbsence:
             type: string
-            description: Reason the selected agent has no line to display. A stopped agent has ended. A connected agent may have no Herdr terminal. An assignment can change before a read. A live screen may contain no printable output.
-            example: assignment_changed
+            description: Reason the selected agent has no line to display. No terminal means none matched. Several terminals means more than one matching terminal is live. The agent may also have stopped, changed assignment, or have no printable output.
+            example: several_terminals
             enum:
                 - stopped
                 - no_terminal
+                - several_terminals
                 - assignment_changed
                 - no_printable_output
         AgentTerminalAssignmentArchitect:

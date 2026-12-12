@@ -7,7 +7,7 @@ import {
   stripLeadingYouMention, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
-import { formatRelativeTime, formatSenderName } from "../domain/roles";
+import { formatRelativeTime, formatSenderName, needsYouLabel } from "../domain/roles";
 import type {
   TeamMessage, TeamMessageRef, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
 } from "../types";
@@ -110,9 +110,9 @@ export function NeedsYouTray({
   }
 
   const triggerLabel = disconnected && reviewCount > 0
-    ? `Needs you, last known count ${reviewCount}`
+    ? `${needsYouLabel}, last known count ${reviewCount}`
     : statusUnknown
-      ? "Needs you, count unavailable"
+      ? `${needsYouLabel}, count unavailable`
       : undefined;
 
   return (
@@ -128,7 +128,7 @@ export function NeedsYouTray({
           aria-label={triggerLabel}
           aria-expanded={open}
         >
-          Needs you
+          {needsYouLabel}
           <span className="workspace-count" data-dimmed={disconnected || statusUnknown || undefined}>
             {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
           </span>
@@ -139,7 +139,7 @@ export function NeedsYouTray({
           ref={trayContentRef}
           id="highbay-needs-you-tray"
           className="needs-you-tray"
-          aria-label="Needs you"
+          aria-label={needsYouLabel}
           tabIndex={-1}
           align="end"
           sideOffset={8}
@@ -157,11 +157,11 @@ export function NeedsYouTray({
           }}
         >
           <div className="needs-you-tray-head">
-            <h2>Needs you</h2>
+            <h2>{needsYouLabel}</h2>
             <button
               type="button"
               className="needs-you-tray-close"
-              aria-label="Close Needs you"
+              aria-label={`Close ${needsYouLabel}`}
               onClick={() => onOpenChange(false)}
             >
               <Icon name="close" />

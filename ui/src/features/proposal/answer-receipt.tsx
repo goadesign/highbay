@@ -160,7 +160,8 @@ export function AnswerReceipt({
       </ul>
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
-          <strong role="status">{applied === undefined ? "Answers saved" : appliedSummary(links)}</strong>
+          <strong role="status">{applied !== undefined ? appliedSummary(links) : status?.state === "applying"
+            ? "The Architect is applying your answers" : "Answers saved · The Architect will apply them"}</strong>
           {applied !== undefined && links.length > 0 ? (
             <div className="answer-receipt-links">
               {visibleLinks.map((change) => {

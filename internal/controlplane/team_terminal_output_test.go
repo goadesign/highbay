@@ -104,6 +104,19 @@ func TestAgentTerminalOutputIsOnDemand(t *testing.T) {
 	var missing *goa.ServiceError
 	require.ErrorAs(t, err, &missing)
 	assert.Equal(t, "not_found", missing.Name)
+
+	team.mu.Lock()
+	team.snapshot.Roles[0].Availability = "running"
+	team.readScreen = func(context.Context, string) (genhighbay.AgentTerminalOutput, error) {
+		return genhighbay.NewAgentTerminalOutputNoOutput("several_terminals"), nil
+	}
+	team.mu.Unlock()
+	read.AgentHandle = handle
+	reading, err = page.GetAgentTerminalOutput(ctx, read)
+	require.NoError(t, err)
+	reason, ok = reading.Reading.AsNoOutput()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.AgentTerminalAbsence("several_terminals"), reason)
 }
 
 // TestAgentTerminalOutputChecksSavedBuildAssignment refuses a previous target

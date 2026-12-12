@@ -26099,6 +26099,7 @@ definitions:
                             enum:
                                 - stopped
                                 - no_terminal
+                                - several_terminals
                                 - assignment_changed
                                 - no_printable_output
                       required:

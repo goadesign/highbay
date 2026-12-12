@@ -37959,8 +37959,8 @@ func ValidateGetAgentTerminalOutputResponseBody(body *GetAgentTerminalOutputResp
 				}
 			case "no_output":
 				actual, _ := body.Reading.AsNoOutput()
-				if !(actual == "stopped" || actual == "no_terminal" || actual == "assignment_changed" || actual == "no_printable_output") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reading.value", actual, []any{"stopped", "no_terminal", "assignment_changed", "no_printable_output"}))
+				if !(actual == "stopped" || actual == "no_terminal" || actual == "several_terminals" || actual == "assignment_changed" || actual == "no_printable_output") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reading.value", actual, []any{"stopped", "no_terminal", "several_terminals", "assignment_changed", "no_printable_output"}))
 				}
 			}
 		}

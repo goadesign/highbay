@@ -41,6 +41,8 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   deferred: boolean;
   original: React.ReactNode;
+  architectWork?: React.ReactNode;
+  architectSummary?: React.ReactNode;
   updateNotice?: React.ReactNode;
   receiptDrafts?: ReceiptDraftActions;
   designUpdatesAction?: React.ReactNode;
@@ -78,7 +80,7 @@ interface ProposalViewProps {
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
   changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
-  updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources,
+  updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
@@ -547,7 +549,9 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      actions={designUpdatesAction}
+      actions={architectSummary === undefined && designUpdatesAction === undefined ? undefined : (
+        <div className="proposal-header-tools">{architectSummary}{designUpdatesAction}</div>
+      )}
     />
   );
 
@@ -570,6 +574,7 @@ export function ProposalView({
           boundary={boundary}
           original={submittedRequest}
           actions={agreementBlock}
+          architectWork={architectWork}
         />
         {modals}
       </WorkspaceStage>
@@ -578,6 +583,7 @@ export function ProposalView({
 
   const questionFlow = activeQuestion === undefined ? undefined : activeQuestion.decision?.flow_key !== undefined
     ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key) : snapshot.flows[0];
+  const questionRail = showInlineStepper || savedReceipt !== null;
   return (
     <WorkspaceStage layout="overview" view="proposal" readyWalk={false}>
       {studioHeader}
@@ -662,8 +668,9 @@ export function ProposalView({
           )}
           {showInlineStepper && questionFlow === undefined ? null : submittedRequest}
           {receiptNotice === undefined ? agreementBlock : questionCard === null ? receiptNotice : null}
+          {questionRail ? null : architectWork}
         </StageLead>
-        {showInlineStepper || savedReceipt !== null ? (
+        {questionRail ? (
           <StageRail
             title={previewOpen ? undefined : questionFlow === undefined ? "Your request" : "This is about"}
             label={previewOpen ? "Architecture impact" : questionFlow === undefined ? "Your request" : "This is about"}
@@ -679,6 +686,7 @@ export function ProposalView({
               onNavigate={onNavigate}
               fallback={original}
             />
+            {architectWork}
           </StageRail>
         ) : null}
       </div>
@@ -748,7 +756,7 @@ export function ProposalReadFallback({
 function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   isSubjectOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, boundary, original, actions,
+  metadata, boundary, original, actions, architectWork,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
@@ -764,6 +772,7 @@ function ProposalPreview({
   boundary?: React.ReactNode;
   original: React.ReactNode;
   actions: React.ReactNode;
+  architectWork?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState<{ flowKey: string; exampleKey?: string }>();
   const [showUnchanged, setShowUnchanged] = useState(false);
@@ -893,17 +902,20 @@ function ProposalPreview({
           </div>
         }
         secondary={
-          previewViewKey === undefined ? undefined : (
-            <aside className="overview-pane" aria-label="Architecture">
-              <div className="overview-pane-head">
-                <h2>Architecture</h2>
-                <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
-              </div>
-              <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
-                address={designAddress} onNavigate={onNavigate}
-                diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
-                dimUnhighlighted />
-            </aside>
+          previewViewKey === undefined && architectWork === undefined ? undefined : (
+            <>
+              {previewViewKey === undefined ? null : <aside className="overview-pane" aria-label="Architecture">
+                <div className="overview-pane-head">
+                  <h2>Architecture</h2>
+                  <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
+                </div>
+                <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
+                  address={designAddress} onNavigate={onNavigate}
+                  diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
+                  dimUnhighlighted />
+              </aside>}
+              {architectWork}
+            </>
           )
         }
       />

@@ -157,6 +157,7 @@ export function WorkspaceAdoptionCards({
 
 export interface WorkspaceBriefStageProps {
   brief: SubmittedBrief;
+  architectWork?: React.ReactNode;
   designAddress?: WorkspaceAddress;
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
@@ -195,7 +196,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
+  brief, architectWork, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   onChangeSavedService, onChangeSavedStrategy,
@@ -254,6 +255,7 @@ export function WorkspaceBriefStage({
     <BriefView
       key={changeID}
       brief={brief}
+      architectWork={architectWork}
       designAddress={designAddress}
       onNavigate={onNavigate}
       adoption={workspaceAdoption}

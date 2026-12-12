@@ -109,6 +109,17 @@ func TestReadAgentTerminalOutputFromAttachedArchitect(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "Reply to Architect", line.Line)
 	assert.Equal(t, []string{terminal.Address}, fakes.core.screenReads)
+
+	_, err = client.Run(ctx, hc.RunRequest{Labels: map[string]string{
+		labelProject: server.state.Record.ID, labelRole: "guide", labelManaged: "true", "chorus.handle": handle,
+	}})
+	require.NoError(t, err)
+	reading, err = server.ReadAgentTerminalOutput(ctx, handle)
+	require.NoError(t, err)
+	reason, ok := reading.AsNoOutput()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.AgentTerminalAbsence("several_terminals"), reason)
+	assert.Equal(t, []string{terminal.Address}, fakes.core.screenReads, "neither competing terminal was read")
 }
 
 // TestVisibleTerminalLine keeps whole terminal text tokens and limits the

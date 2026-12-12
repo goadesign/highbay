@@ -129,6 +129,13 @@
   white-space: nowrap;
 }
 
+.build-list-description { display: flex; min-inline-size: 0; }
+
+.build-list-copy .build-list-count {
+  flex: none;
+  white-space: pre;
+}
+
 .build-list > li > .ui-button[data-status="failed"] .build-list-copy span {
   color: var(--danger);
   font-weight: 500;
@@ -223,6 +230,7 @@
 }
 
 .build-detail-title h2 {
+  scroll-margin-block-start: calc(var(--topbar-h) + var(--s3));
   margin: 0;
   font: 650 18px/1.25 var(--font);
   color: var(--text);
@@ -260,81 +268,6 @@
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
-}
-
-.build-checklist {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.build-checklist > li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13.5px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.build-checklist > li[data-status="done"] {
-  color: var(--muted);
-}
-
-.build-checklist > li[data-status="in_progress"] {
-  color: var(--text);
-  font-weight: 550;
-}
-
-.build-step-mark {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 16px;
-  block-size: 16px;
-  margin-block-start: 2px;
-  border-radius: 999px;
-  border: 1.5px dashed var(--faint);
-  background: transparent;
-  color: var(--success);
-  flex: none;
-}
-
-.build-step-mark .icon {
-  inline-size: 10px;
-  block-size: 10px;
-}
-
-.build-checklist > li[data-status="done"] .build-step-mark {
-  border-style: solid;
-  border-color: var(--success);
-  background: var(--success-soft);
-}
-
-.build-checklist > li[data-status="in_progress"] .build-step-mark {
-  border: 2px solid var(--accent-soft);
-  border-top-color: var(--accent);
-  border-right-color: var(--accent);
-  background: transparent;
-}
-
-.build-checklist > li[data-status="in_progress"][data-animated="true"] .build-step-mark {
-  animation: highbay-spin 1.1s linear infinite;
-}
-
-.build-step-copy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  min-inline-size: 0;
-}
-
-.build-step-detail {
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 400;
 }
 
 /* Verification attempts, repair context, and in-place completion hero. */
@@ -525,8 +458,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .build-status-mark[data-status="active"][data-animated="true"],
-  .build-checklist > li[data-status="in_progress"][data-animated="true"] .build-step-mark {
+  .build-status-mark[data-status="active"][data-animated="true"] {
     animation: none;
   }
 }
