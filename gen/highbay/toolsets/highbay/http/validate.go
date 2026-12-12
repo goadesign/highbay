@@ -1254,7 +1254,7 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 	}
 	for _, e := range body.Decisions {
 		if e != nil {
-			if err2 := ValidateStudioDecisionTransport(e); err2 != nil {
+			if err2 := ValidateStudioSnapshotDecisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -7356,6 +7356,72 @@ func ValidateStudioServiceContractTransport(body *StudioServiceContractTransport
 	for _, e := range body.Clients {
 		if e != nil {
 			if err2 := ValidateStudioClientPackageTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioSnapshotDecisionTransport runs the validations defined on StudioSnapshotDecisionTransport.
+func ValidateStudioSnapshotDecisionTransport(body *StudioSnapshotDecisionTransport) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	for _, e := range body.Options {
+		if e != nil {
+			if err2 := ValidateStudioSnapshotOptionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioSnapshotOptionTransport runs the validations defined on StudioSnapshotOptionTransport.
+func ValidateStudioSnapshotOptionTransport(body *StudioSnapshotOptionTransport) (err error) {
+	if body.InDraft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if body.Draft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft", "body"))
+	}
+	if body.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "body"))
+	}
+	if body.NoStructuralChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
+	}
+	if body.Label != nil {
+		if utf8.RuneCountInString(*body.Label) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
+		}
+	}
+	for _, e := range body.Deltas {
+		if e != nil {
+			if err2 := ValidateStudioProposedDeltaTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}

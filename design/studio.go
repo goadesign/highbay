@@ -139,9 +139,9 @@ var StudioProposedDelta = Type("StudioProposedDelta", func() {
 	Required("op", "target")
 })
 
-// StudioDecisionOption describes one selectable choice on a Studio Decision.
+// StudioDecisionOption describes one choice evaluated from a Story.
 var StudioDecisionOption = Type("StudioDecisionOption", func() {
-	Description("One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.")
+	Description("One selectable option on a Decision, carrying its Story declaration and structural deltas.")
 	Attribute("label", String, "Short label that says what happens under this choice.", func() { MinLength(1) })
 	Attribute("commitment", String, "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.")
 	Attribute("summary", String, "Optional explanation of this choice's tradeoff in one or two plain sentences.")
@@ -151,18 +151,40 @@ var StudioDecisionOption = Type("StudioDecisionOption", func() {
 	Required("label", "draft", "deltas", "no_structural_change")
 })
 
-// StudioDecision describes one inline Decision anchored to a Flow or Step.
+// StudioDecision describes a Decision read from the evaluated Story.
 var StudioDecision = Type("StudioDecision", func() {
 	Description("Inline architectural or product Decision anchored to a Flow or Step. Early drafts may hold 0 or 1 option until completed before Agreement.")
+	studioDecisionFields()
+	Attribute("options", ArrayOf(StudioDecisionOption), "Declared options.")
+	Required("key", "flow_key", "prompt", "options")
+})
+
+// StudioSnapshotOption describes a choice for the revision the reader opened.
+var StudioSnapshotOption = Type("StudioSnapshotOption", func() {
+	Description("A decision option and whether the displayed revision implements it.")
+	Extend(StudioDecisionOption)
+	Attribute("in_draft", Boolean, "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.")
+	Required("in_draft")
+})
+
+// StudioSnapshotDecision describes an evaluated question as seen on one revision.
+var StudioSnapshotDecision = Type("StudioSnapshotDecision", func() {
+	Description("Decision and choices shown for the selected design revision.")
+	studioDecisionFields()
+	Attribute("options", ArrayOf(StudioSnapshotOption), "Choices and their status in the displayed draft.")
+	Required("key", "flow_key", "prompt", "options")
+})
+
+// studioDecisionFields share the evaluated question and its position across
+// the authored flow and the choices shown in the Studio snapshot.
+func studioDecisionFields() {
 	Attribute("key", String, "Stable Decision key.", func() { MinLength(1) })
 	Attribute("flow_key", String, "Owning Flow key.", func() { MinLength(1) })
 	Attribute("step_key", String, "Optional Step key when anchored directly to one step.")
 	Attribute("prompt", String, "Ask what should happen in one plain question.")
 	Attribute("architect_view", String, "The Architect's recommendation and tradeoff in one or two plain sentences.")
 	Attribute("addresses_finding_id", String, "Optional server-owned skeptic_findings[].id this Decision resolves.")
-	Attribute("options", ArrayOf(StudioDecisionOption), "Declared options.")
-	Required("key", "flow_key", "prompt", "options")
-})
+}
 
 // StudioFlow describes one complete or draft causal Flow in the System Studio.
 var StudioFlow = Type("StudioFlow", func() {
@@ -550,7 +572,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("areas", ArrayOf(StudioArea), "Declared domain Areas.")
 	Attribute("flows", ArrayOf(StudioFlow), "Declared causal Flows.")
 	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
-	Attribute("decisions", ArrayOf(StudioDecision), "All declared Decisions across Flows.")
+	Attribute("decisions", ArrayOf(StudioSnapshotDecision), "All Decisions across Flows and which options this revision implements.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")

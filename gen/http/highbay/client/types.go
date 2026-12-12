@@ -3148,8 +3148,8 @@ type GetStudioSnapshotResponseBody struct {
 	// Flows still present in the proposal that changed relative to its base, in
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys,omitempty" json:"proposal_flow_keys,omitempty" xml:"proposal_flow_keys,omitempty"`
-	// All declared Decisions across Flows.
-	Decisions []*StudioDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
+	// All Decisions across Flows and which options this revision implements.
+	Decisions []*StudioSnapshotDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers,omitempty" json:"decision_answers,omitempty" xml:"decision_answers,omitempty"`
 	// Skeptic review state for this revision.
@@ -14270,6 +14270,48 @@ type StudioProposedDeltaResponseBody struct {
 	ContainerKind *string `form:"container_kind,omitempty" json:"container_kind,omitempty" xml:"container_kind,omitempty"`
 	// Optional human-facing label shown in the delta preview.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+}
+
+// StudioSnapshotDecisionResponseBody is used to define fields on response body
+// types.
+type StudioSnapshotDecisionResponseBody struct {
+	// Stable Decision key.
+	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
+	// Owning Flow key.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Optional Step key when anchored directly to one step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
+	// Ask what should happen in one plain question.
+	Prompt *string `form:"prompt,omitempty" json:"prompt,omitempty" xml:"prompt,omitempty"`
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
+	ArchitectView *string `form:"architect_view,omitempty" json:"architect_view,omitempty" xml:"architect_view,omitempty"`
+	// Optional server-owned skeptic_findings[].id this Decision resolves.
+	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
+	// Choices and their status in the displayed draft.
+	Options []*StudioSnapshotOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+}
+
+// StudioSnapshotOptionResponseBody is used to define fields on response body
+// types.
+type StudioSnapshotOptionResponseBody struct {
+	// True when this revision implements the choice. Highbay derives this from the
+	// applied answer, or a sole option with no structural change before there is
+	// an applied answer. The Architect does not set this field.
+	InDraft *bool `form:"in_draft,omitempty" json:"in_draft,omitempty" xml:"in_draft,omitempty"`
+	// Short label that says what happens under this choice.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// True when DraftOption marked this choice in the Story DSL.
+	Draft *bool `form:"draft,omitempty" json:"draft,omitempty" xml:"draft,omitempty"`
+	// Structural deltas previewed on Flows and C4 when focusing or hovering this
+	// option.
+	Deltas []*StudioProposedDeltaResponseBody `form:"deltas,omitempty" json:"deltas,omitempty" xml:"deltas,omitempty"`
+	// True when this option keeps the current C4/Contract/Flow topology unchanged.
+	NoStructuralChange *bool `form:"no_structural_change,omitempty" json:"no_structural_change,omitempty" xml:"no_structural_change,omitempty"`
 }
 
 // DecisionAnswerStateResponseBody is used to define fields on response body
@@ -34940,13 +34982,13 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 	for i, val := range body.ProposalFlowKeys {
 		v.ProposalFlowKeys[i] = val
 	}
-	v.Decisions = make([]*highbay.StudioDecision, len(body.Decisions))
+	v.Decisions = make([]*highbay.StudioSnapshotDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
 		if val == nil {
 			v.Decisions[i] = nil
 			continue
 		}
-		v.Decisions[i] = unmarshalStudioDecisionResponseBodyToHighbayStudioDecision(val)
+		v.Decisions[i] = unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision(val)
 	}
 	v.DecisionAnswers = make([]*highbay.DecisionAnswerState, len(body.DecisionAnswers))
 	for i, val := range body.DecisionAnswers {
@@ -41633,7 +41675,7 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	for _, e := range body.Decisions {
 		if e != nil {
-			if err2 := validateStudioDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
+			if err2 := validateStudioSnapshotDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -64617,6 +64659,142 @@ func validateStudioProposedDeltaResponseBody(body *StudioProposedDeltaResponseBo
 	if body.ContainerKind != nil {
 		if !(*body.ContainerKind == "service" || *body.ContainerKind == "agent" || *body.ContainerKind == "mcp" || *body.ContainerKind == "store" || *body.ContainerKind == "external") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".container_kind", *body.ContainerKind, []any{"service", "agent", "mcp", "store", "external"}))
+		}
+	}
+	return
+}
+
+// ValidateStudioSnapshotDecisionResponseBody runs the validations defined on
+// StudioSnapshotDecision
+func ValidateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResponseBody) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	for _, e := range body.Options {
+		if e != nil {
+			if err2 := validateStudioSnapshotOptionResponseBody(e, "body.options[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioSnapshotDecisionResponseBody checks StudioSnapshotDecision and
+// reports errors using the path supplied by its caller
+func validateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResponseBody, path string) (err error) {
+	if body.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", path))
+	}
+	if body.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", path))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", path))
+	}
+	if body.Key != nil {
+		if utf8.RuneCountInString(*body.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.FlowKey != nil {
+		if utf8.RuneCountInString(*body.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	for _, e := range body.Options {
+		if e != nil {
+			if err2 := validateStudioSnapshotOptionResponseBody(e, path+".options[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateStudioSnapshotOptionResponseBody runs the validations defined on
+// StudioSnapshotOption
+func ValidateStudioSnapshotOptionResponseBody(body *StudioSnapshotOptionResponseBody) (err error) {
+	if body.InDraft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if body.Draft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft", "body"))
+	}
+	if body.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "body"))
+	}
+	if body.NoStructuralChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
+	}
+	if body.Label != nil {
+		if utf8.RuneCountInString(*body.Label) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
+		}
+	}
+	for _, e := range body.Deltas {
+		if e != nil {
+			if err2 := validateStudioProposedDeltaResponseBody(e, "body.deltas[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateStudioSnapshotOptionResponseBody checks StudioSnapshotOption and
+// reports errors using the path supplied by its caller
+func validateStudioSnapshotOptionResponseBody(body *StudioSnapshotOptionResponseBody, path string) (err error) {
+	if body.InDraft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", path))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", path))
+	}
+	if body.Draft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft", path))
+	}
+	if body.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", path))
+	}
+	if body.NoStructuralChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", path))
+	}
+	if body.Label != nil {
+		if utf8.RuneCountInString(*body.Label) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".label", *body.Label, utf8.RuneCountInString(*body.Label), 1, true))
+		}
+	}
+	for _, e := range body.Deltas {
+		if e != nil {
+			if err2 := validateStudioProposedDeltaResponseBody(e, path+".deltas[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

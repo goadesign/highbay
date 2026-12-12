@@ -15090,6 +15090,118 @@ func ValidateGetStudioSnapshotResultStudioServiceContractTransport(value *GetStu
 	return err
 }
 
+// GetStudioSnapshotResultStudioSnapshotDecisionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioSnapshotDecisionTransport struct {
+	// Stable Decision key.
+	Key *string `json:"key"`
+	// Owning Flow key.
+	FlowKey *string `json:"flow_key"`
+	// Optional Step key when anchored directly to one step.
+	StepKey *string `json:"step_key,omitempty"`
+	// Ask what should happen in one plain question.
+	Prompt *string `json:"prompt"`
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
+	ArchitectView *string `json:"architect_view,omitempty"`
+	// Optional server-owned skeptic_findings[].id this Decision resolves.
+	AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
+	// Choices and their status in the displayed draft.
+	Options []*GetStudioSnapshotResultStudioSnapshotOptionTransport `json:"options"`
+}
+
+// ValidateGetStudioSnapshotResultStudioSnapshotDecisionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioSnapshotDecisionTransport(value *GetStudioSnapshotResultStudioSnapshotDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	for _, e := range value.Options {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioSnapshotOptionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultStudioSnapshotOptionTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultStudioSnapshotOptionTransport struct {
+	// True when this revision implements the choice. Highbay derives this from the
+	// applied answer, or a sole option with no structural change before there is
+	// an applied answer. The Architect does not set this field.
+	InDraft *bool `json:"in_draft"`
+	// Short label that says what happens under this choice.
+	Label *string `json:"label"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `json:"commitment,omitempty"`
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
+	Summary *string `json:"summary,omitempty"`
+	// True when DraftOption marked this choice in the Story DSL.
+	Draft *bool `json:"draft"`
+	// Structural deltas previewed on Flows and C4 when focusing or hovering this
+	// option.
+	Deltas []*GetStudioSnapshotResultStudioProposedDeltaTransport `json:"deltas"`
+	// True when this option keeps the current C4/Contract/Flow topology unchanged.
+	NoStructuralChange *bool `json:"no_structural_change"`
+}
+
+// ValidateGetStudioSnapshotResultStudioSnapshotOptionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultStudioSnapshotOptionTransport(value *GetStudioSnapshotResultStudioSnapshotOptionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.InDraft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Draft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft", "body"))
+	}
+	if value.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "body"))
+	}
+	if value.NoStructuralChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
+	}
+	if value.Label != nil {
+		if utf8.RuneCountInString(*value.Label) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 1, true))
+		}
+	}
+	for _, e := range value.Deltas {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioProposedDeltaTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultStudioWireFieldTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultStudioWireFieldTransport struct {
 	// Part of the message carrying the field.
@@ -15439,8 +15551,8 @@ type GetStudioSnapshotResultTransport struct {
 	// Flows still present in the proposal that changed relative to its base, in
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `json:"proposal_flow_keys"`
-	// All declared Decisions across Flows.
-	Decisions []*GetStudioSnapshotResultStudioDecisionTransport `json:"decisions"`
+	// All Decisions across Flows and which options this revision implements.
+	Decisions []*GetStudioSnapshotResultStudioSnapshotDecisionTransport `json:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*GetStudioSnapshotResultDecisionAnswerStateTransport `json:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -15628,7 +15740,7 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 	}
 	for _, e := range value.Decisions {
 		if e != nil {
-			if err2 := ValidateGetStudioSnapshotResultStudioDecisionTransport(e); err2 != nil {
+			if err2 := ValidateGetStudioSnapshotResultStudioSnapshotDecisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -40347,13 +40459,13 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 		for i, val := range in.ProposalFlowKeys {
 			body.ProposalFlowKeys[i] = val
 		}
-		body.Decisions = make([]*GetStudioSnapshotResultStudioDecisionTransport, len(in.Decisions))
+		body.Decisions = make([]*GetStudioSnapshotResultStudioSnapshotDecisionTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = encodeStudioDecisionToGetStudioSnapshotResultStudioDecisionTransport2(val)
+			body.Decisions[i] = encodeStudioSnapshotDecisionToGetStudioSnapshotResultStudioSnapshotDecisionTransport(val)
 		}
 		body.DecisionAnswers = make([]*GetStudioSnapshotResultDecisionAnswerStateTransport, len(in.DecisionAnswers))
 		for i, val := range in.DecisionAnswers {
@@ -53680,26 +53792,6 @@ func encodeStudioDecisionOptionToGetStudioSnapshotResultStudioDecisionOptionTran
 	return res
 }
 
-func encodeStudioDecisionOptionToGetStudioSnapshotResultStudioDecisionOptionTransport2(v *highbay.StudioDecisionOption) *GetStudioSnapshotResultStudioDecisionOptionTransport {
-	res := &GetStudioSnapshotResultStudioDecisionOptionTransport{
-		Label:              &v.Label,
-		Commitment:         v.Commitment,
-		Summary:            v.Summary,
-		Draft:              &v.Draft,
-		NoStructuralChange: &v.NoStructuralChange,
-	}
-	res.Deltas = make([]*GetStudioSnapshotResultStudioProposedDeltaTransport, len(v.Deltas))
-	for i, val := range v.Deltas {
-		if val == nil {
-			res.Deltas[i] = nil
-			continue
-		}
-		res.Deltas[i] = encodeStudioProposedDeltaToGetStudioSnapshotResultStudioProposedDeltaTransport2(val)
-	}
-
-	return res
-}
-
 func encodeStudioDecisionToGetStudioSnapshotResultStudioDecisionTransport(v *highbay.StudioDecision) *GetStudioSnapshotResultStudioDecisionTransport {
 	res := &GetStudioSnapshotResultStudioDecisionTransport{
 		Key:                &v.Key,
@@ -53716,27 +53808,6 @@ func encodeStudioDecisionToGetStudioSnapshotResultStudioDecisionTransport(v *hig
 			continue
 		}
 		res.Options[i] = encodeStudioDecisionOptionToGetStudioSnapshotResultStudioDecisionOptionTransport(val)
-	}
-
-	return res
-}
-
-func encodeStudioDecisionToGetStudioSnapshotResultStudioDecisionTransport2(v *highbay.StudioDecision) *GetStudioSnapshotResultStudioDecisionTransport {
-	res := &GetStudioSnapshotResultStudioDecisionTransport{
-		Key:                &v.Key,
-		FlowKey:            &v.FlowKey,
-		StepKey:            v.StepKey,
-		Prompt:             &v.Prompt,
-		ArchitectView:      v.ArchitectView,
-		AddressesFindingID: v.AddressesFindingID,
-	}
-	res.Options = make([]*GetStudioSnapshotResultStudioDecisionOptionTransport, len(v.Options))
-	for i, val := range v.Options {
-		if val == nil {
-			res.Options[i] = nil
-			continue
-		}
-		res.Options[i] = encodeStudioDecisionOptionToGetStudioSnapshotResultStudioDecisionOptionTransport2(val)
 	}
 
 	return res
@@ -54372,6 +54443,48 @@ func encodeStudioServiceContractToGetStudioSnapshotResultStudioServiceContractTr
 			continue
 		}
 		res.Clients[i] = encodeStudioClientPackageToGetStudioSnapshotResultStudioClientPackageTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioSnapshotDecisionToGetStudioSnapshotResultStudioSnapshotDecisionTransport(v *highbay.StudioSnapshotDecision) *GetStudioSnapshotResultStudioSnapshotDecisionTransport {
+	res := &GetStudioSnapshotResultStudioSnapshotDecisionTransport{
+		Key:                &v.Key,
+		FlowKey:            &v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             &v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*GetStudioSnapshotResultStudioSnapshotOptionTransport, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = encodeStudioSnapshotOptionToGetStudioSnapshotResultStudioSnapshotOptionTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioSnapshotOptionToGetStudioSnapshotResultStudioSnapshotOptionTransport(v *highbay.StudioSnapshotOption) *GetStudioSnapshotResultStudioSnapshotOptionTransport {
+	res := &GetStudioSnapshotResultStudioSnapshotOptionTransport{
+		InDraft:            &v.InDraft,
+		Label:              &v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              &v.Draft,
+		NoStructuralChange: &v.NoStructuralChange,
+	}
+	res.Deltas = make([]*GetStudioSnapshotResultStudioProposedDeltaTransport, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = encodeStudioProposedDeltaToGetStudioSnapshotResultStudioProposedDeltaTransport2(val)
 	}
 
 	return res

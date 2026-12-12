@@ -21625,6 +21625,54 @@ func unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(v *Stu
 	return res
 }
 
+// unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision
+// builds a value of type *highbay.StudioSnapshotDecision from a value of type
+// *StudioSnapshotDecisionResponseBody.
+func unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision(v *StudioSnapshotDecisionResponseBody) *highbay.StudioSnapshotDecision {
+	res := &highbay.StudioSnapshotDecision{
+		Key:                *v.Key,
+		FlowKey:            *v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             *v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*highbay.StudioSnapshotOption, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption(val)
+	}
+
+	return res
+}
+
+// unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption
+// builds a value of type *highbay.StudioSnapshotOption from a value of type
+// *StudioSnapshotOptionResponseBody.
+func unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption(v *StudioSnapshotOptionResponseBody) *highbay.StudioSnapshotOption {
+	res := &highbay.StudioSnapshotOption{
+		InDraft:            *v.InDraft,
+		Label:              *v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              *v.Draft,
+		NoStructuralChange: *v.NoStructuralChange,
+	}
+	res.Deltas = make([]*highbay.StudioProposedDelta, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(val)
+	}
+
+	return res
+}
+
 // unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState builds
 // a value of type *highbay.DecisionAnswerState from a value of type
 // *DecisionAnswerStateResponseBody.

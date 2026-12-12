@@ -570,7 +570,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	unEvalTarget := storedRevision{card: unEvalRec.card}
 	unEvalSnap := buildStudioSnapshotFromEval(
 		"proposal", nil, storyRefreshStateNone, false, nil, "{}", false,
-		skepticStatusDidNotRun, nil, nil, nil,
+		skepticStatusDidNotRun, nil, nil, nil, nil,
 	)
 	cp1.mu.RLock()
 	unEvalBaseline, baseSelErr := cp1.studioComparisonBaseline(t.Context(), unEvalRec, unEvalTarget, false)
@@ -592,7 +592,7 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	}
 	missingCommitSnap := buildStudioSnapshotFromEval(
 		"proposal", day2Eval, day2Eval.Outcome, false, nil, "{}", false,
-		skepticStatusDidNotRun, nil, nil, nil,
+		skepticStatusDidNotRun, nil, nil, nil, nil,
 	)
 	cp1.mu.RLock()
 	missingBaseline, mcSelErr := cp1.studioComparisonBaseline(t.Context(), missingCommitRec, missingCommitTarget, false)

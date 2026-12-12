@@ -1,7 +1,7 @@
-// Pure domain projection from evaluated StudioDecisionOption structural deltas
+// Diagram preview derived from a Studio option's structural deltas
 // onto ModelViewer proposed elements, relationships, diff marks, and plain-English
 // architecture impact lines so users preview what each choice changes before sending.
-import type { StudioDecision, StudioDecisionOption, StudioProposedDelta, StudioSnapshot } from "../types";
+import type { StudioProposedDelta, StudioSnapshot, StudioSnapshotDecision, StudioSnapshotOption } from "../types";
 
 export interface DecisionDiagramPreview {
   readonly viewKey: string | undefined;
@@ -45,8 +45,8 @@ interface ParsedModelTopology {
 // same evaluated snapshot.
 export function buildDecisionDiagramPreview(
   snapshot: Pick<StudioSnapshot, "model_json" | "proposal_view_key" | "services_views" | "system_context_views" | "flows" | "areas" | "service_contracts">,
-  decision: StudioDecision,
-  option: StudioDecisionOption | undefined,
+  decision: StudioSnapshotDecision,
+  option: StudioSnapshotOption | undefined,
 ): DecisionDiagramPreview {
   const topology = parseModelTopology(snapshot.model_json);
   const elements: DecisionDiagramPreview["proposed"]["elements"] = [];

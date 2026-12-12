@@ -16924,6 +16924,62 @@ func marshalHighbayStudioProposedDeltaToStudioProposedDeltaResponseBody(v *highb
 	return res
 }
 
+// marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody
+// builds a value of type *StudioSnapshotDecisionResponseBody from a value of
+// type *highbay.StudioSnapshotDecision.
+func marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody(v *highbay.StudioSnapshotDecision) *StudioSnapshotDecisionResponseBody {
+	res := &StudioSnapshotDecisionResponseBody{
+		Key:                v.Key,
+		FlowKey:            v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	if v.Options != nil {
+		res.Options = make([]*StudioSnapshotOptionResponseBody, len(v.Options))
+		for i, val := range v.Options {
+			if val == nil {
+				res.Options[i] = nil
+				continue
+			}
+			res.Options[i] = marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody(val)
+		}
+	} else {
+		res.Options = []*StudioSnapshotOptionResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody builds
+// a value of type *StudioSnapshotOptionResponseBody from a value of type
+// *highbay.StudioSnapshotOption.
+func marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody(v *highbay.StudioSnapshotOption) *StudioSnapshotOptionResponseBody {
+	res := &StudioSnapshotOptionResponseBody{
+		InDraft:            v.InDraft,
+		Label:              v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              v.Draft,
+		NoStructuralChange: v.NoStructuralChange,
+	}
+	if v.Deltas != nil {
+		res.Deltas = make([]*StudioProposedDeltaResponseBody, len(v.Deltas))
+		for i, val := range v.Deltas {
+			if val == nil {
+				res.Deltas[i] = nil
+				continue
+			}
+			res.Deltas[i] = marshalHighbayStudioProposedDeltaToStudioProposedDeltaResponseBody(val)
+		}
+	} else {
+		res.Deltas = []*StudioProposedDeltaResponseBody{}
+	}
+
+	return res
+}
+
 // marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody builds a
 // value of type *DecisionAnswerStateResponseBody from a value of type
 // *highbay.DecisionAnswerState.

@@ -197,6 +197,12 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	earlier := modeled.DecisionAnswers[0]
 	require.Equal(t, "options_updated", earlier.Status)
 	require.Equal(t, "Routed", earlier.Answer)
+	require.Len(t, modeled.Decisions, 1)
+	require.Len(t, modeled.Decisions[0].Options, 2)
+	for _, option := range modeled.Decisions[0].Options {
+		assert.True(t, option.NoStructuralChange, option.Label)
+		assert.Equal(t, option.Label == "Routed", option.InDraft, option.Label)
+	}
 	choice, err := j.user.AnswerDecisions(stepContext(t, journeyQuickWait), &genhighbay.AnswerDecisionsPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{

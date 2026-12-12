@@ -36787,12 +36787,12 @@ paths:
                                       superseded_by: Voluptatem eos voluptas dignissimos harum at.
                                       verified_at_revision: Est dolores magni illo dolores vitae.
                                 decisions:
-                                    - addresses_finding_id: Ut corrupti labore.
-                                      architect_view: Voluptas id rem possimus doloribus.
-                                      flow_key: "4"
-                                      key: 9b
+                                    - addresses_finding_id: Delectus ea.
+                                      architect_view: Enim impedit.
+                                      flow_key: v
+                                      key: c
                                       options:
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36808,11 +36808,19 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36828,11 +36836,19 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36848,18 +36864,26 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                      prompt: Fugiat praesentium minima.
-                                      step_key: Nihil dignissimos quod.
-                                    - addresses_finding_id: Ut corrupti labore.
-                                      architect_view: Voluptas id rem possimus doloribus.
-                                      flow_key: "4"
-                                      key: 9b
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                      prompt: Necessitatibus dicta necessitatibus corrupti.
+                                      step_key: Quia asperiores tempora eaque.
+                                    - addresses_finding_id: Delectus ea.
+                                      architect_view: Enim impedit.
+                                      flow_key: v
+                                      key: c
                                       options:
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36875,11 +36899,19 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36895,11 +36927,19 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                        - commitment: Voluptatibus quod provident nobis quos.
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                        - commitment: Suscipit est cum laudantium enim.
                                           deltas:
                                             - container_kind: store
                                               detail: Deserunt facilis itaque.
@@ -36915,12 +36955,20 @@ paths:
                                               summary: Deleniti et sed optio velit reiciendis.
                                               target: ub
                                               transport: grpc
-                                          draft: true
-                                          label: xb
-                                          no_structural_change: true
-                                          summary: Alias qui voluptatum reprehenderit omnis.
-                                      prompt: Fugiat praesentium minima.
-                                      step_key: Nihil dignissimos quod.
+                                            - container_kind: store
+                                              detail: Deserunt facilis itaque.
+                                              op: removes_container
+                                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                                              summary: Deleniti et sed optio velit reiciendis.
+                                              target: ub
+                                              transport: grpc
+                                          draft: false
+                                          in_draft: true
+                                          label: 9sa
+                                          no_structural_change: false
+                                          summary: Dolorem quia non magni.
+                                      prompt: Necessitatibus dicta necessitatibus corrupti.
+                                      step_key: Quia asperiores tempora eaque.
                                 defects_to_recheck:
                                     - Ullam eaque nemo.
                                     - Provident corrupti reiciendis aut possimus possimus deserunt.
@@ -75261,7 +75309,7 @@ components:
                     type: string
                     description: Optional explanation of this choice's tradeoff in one or two plain sentences.
                     example: Alias qui voluptatum reprehenderit omnis.
-            description: One selectable option on a Decision, carrying its draft marker and transition-verified structural deltas.
+            description: One selectable option on a Decision, carrying its Story declaration and structural deltas.
             example:
                 commitment: Voluptatibus quod provident nobis quos.
                 deltas:
@@ -78914,15 +78962,15 @@ components:
                 decisions:
                     type: array
                     items:
-                        $ref: '#/components/schemas/StudioDecision'
-                    description: All declared Decisions across Flows.
+                        $ref: '#/components/schemas/StudioSnapshotDecision'
+                    description: All Decisions across Flows and which options this revision implements.
                     example:
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
+                        - addresses_finding_id: Delectus ea.
+                          architect_view: Enim impedit.
+                          flow_key: v
+                          key: c
                           options:
-                            - commitment: Voluptatibus quod provident nobis quos.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -78938,11 +78986,19 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -78958,11 +79014,19 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -78978,18 +79042,26 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
-                        - addresses_finding_id: Ut corrupti labore.
-                          architect_view: Voluptas id rem possimus doloribus.
-                          flow_key: "4"
-                          key: 9b
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                          prompt: Necessitatibus dicta necessitatibus corrupti.
+                          step_key: Quia asperiores tempora eaque.
+                        - addresses_finding_id: Delectus ea.
+                          architect_view: Enim impedit.
+                          flow_key: v
+                          key: c
                           options:
-                            - commitment: Voluptatibus quod provident nobis quos.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -79005,11 +79077,19 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -79025,11 +79105,19 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                            - commitment: Voluptatibus quod provident nobis quos.
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                            - commitment: Suscipit est cum laudantium enim.
                               deltas:
                                 - container_kind: store
                                   detail: Deserunt facilis itaque.
@@ -79045,12 +79133,20 @@ components:
                                   summary: Deleniti et sed optio velit reiciendis.
                                   target: ub
                                   transport: grpc
-                              draft: true
-                              label: xb
-                              no_structural_change: true
-                              summary: Alias qui voluptatum reprehenderit omnis.
-                          prompt: Fugiat praesentium minima.
-                          step_key: Nihil dignissimos quod.
+                                - container_kind: store
+                                  detail: Deserunt facilis itaque.
+                                  op: removes_container
+                                  operation: Est tenetur consequatur ullam voluptatum et quae.
+                                  summary: Deleniti et sed optio velit reiciendis.
+                                  target: ub
+                                  transport: grpc
+                              draft: false
+                              in_draft: true
+                              label: 9sa
+                              no_structural_change: false
+                              summary: Dolorem quia non magni.
+                          prompt: Necessitatibus dicta necessitatibus corrupti.
+                          step_key: Quia asperiores tempora eaque.
                 defects_to_recheck:
                     type: array
                     items:
@@ -82002,12 +82098,12 @@ components:
                       superseded_by: Voluptatem eos voluptas dignissimos harum at.
                       verified_at_revision: Est dolores magni illo dolores vitae.
                 decisions:
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
+                    - addresses_finding_id: Delectus ea.
+                      architect_view: Enim impedit.
+                      flow_key: v
+                      key: c
                       options:
-                        - commitment: Voluptatibus quod provident nobis quos.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82023,11 +82119,19 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82043,11 +82147,19 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82063,18 +82175,26 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
-                    - addresses_finding_id: Ut corrupti labore.
-                      architect_view: Voluptas id rem possimus doloribus.
-                      flow_key: "4"
-                      key: 9b
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                      prompt: Necessitatibus dicta necessitatibus corrupti.
+                      step_key: Quia asperiores tempora eaque.
+                    - addresses_finding_id: Delectus ea.
+                      architect_view: Enim impedit.
+                      flow_key: v
+                      key: c
                       options:
-                        - commitment: Voluptatibus quod provident nobis quos.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82090,11 +82210,19 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82110,11 +82238,19 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                        - commitment: Voluptatibus quod provident nobis quos.
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
                           deltas:
                             - container_kind: store
                               detail: Deserunt facilis itaque.
@@ -82130,12 +82266,20 @@ components:
                               summary: Deleniti et sed optio velit reiciendis.
                               target: ub
                               transport: grpc
-                          draft: true
-                          label: xb
-                          no_structural_change: true
-                          summary: Alias qui voluptatum reprehenderit omnis.
-                      prompt: Fugiat praesentium minima.
-                      step_key: Nihil dignissimos quod.
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                      prompt: Necessitatibus dicta necessitatibus corrupti.
+                      step_key: Quia asperiores tempora eaque.
                 defects_to_recheck:
                     - Ullam eaque nemo.
                     - Provident corrupti reiciendis aut possimus possimus deserunt.
@@ -84927,6 +85071,314 @@ components:
                 - design_docs
                 - compared_with
                 - changes
+        StudioSnapshotDecision:
+            type: object
+            properties:
+                addresses_finding_id:
+                    type: string
+                    description: Optional server-owned skeptic_findings[].id this Decision resolves.
+                    example: Delectus ea.
+                architect_view:
+                    type: string
+                    description: The Architect's recommendation and tradeoff in one or two plain sentences.
+                    example: Enim impedit.
+                flow_key:
+                    type: string
+                    description: Owning Flow key.
+                    example: v
+                    minLength: 1
+                key:
+                    type: string
+                    description: Stable Decision key.
+                    example: c
+                    minLength: 1
+                options:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioSnapshotOption'
+                    description: Choices and their status in the displayed draft.
+                    example:
+                        - commitment: Suscipit est cum laudantium enim.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                        - commitment: Suscipit est cum laudantium enim.
+                          deltas:
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                            - container_kind: store
+                              detail: Deserunt facilis itaque.
+                              op: removes_container
+                              operation: Est tenetur consequatur ullam voluptatum et quae.
+                              summary: Deleniti et sed optio velit reiciendis.
+                              target: ub
+                              transport: grpc
+                          draft: false
+                          in_draft: true
+                          label: 9sa
+                          no_structural_change: false
+                          summary: Dolorem quia non magni.
+                prompt:
+                    type: string
+                    description: Ask what should happen in one plain question.
+                    example: Necessitatibus dicta necessitatibus corrupti.
+                step_key:
+                    type: string
+                    description: Optional Step key when anchored directly to one step.
+                    example: Quia asperiores tempora eaque.
+            description: Decision and choices shown for the selected design revision.
+            example:
+                addresses_finding_id: Delectus ea.
+                architect_view: Enim impedit.
+                flow_key: v
+                key: c
+                options:
+                    - commitment: Suscipit est cum laudantium enim.
+                      deltas:
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                      draft: false
+                      in_draft: true
+                      label: 9sa
+                      no_structural_change: false
+                      summary: Dolorem quia non magni.
+                    - commitment: Suscipit est cum laudantium enim.
+                      deltas:
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                      draft: false
+                      in_draft: true
+                      label: 9sa
+                      no_structural_change: false
+                      summary: Dolorem quia non magni.
+                    - commitment: Suscipit est cum laudantium enim.
+                      deltas:
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                      draft: false
+                      in_draft: true
+                      label: 9sa
+                      no_structural_change: false
+                      summary: Dolorem quia non magni.
+                prompt: Necessitatibus dicta necessitatibus corrupti.
+                step_key: Quia asperiores tempora eaque.
+            required:
+                - key
+                - flow_key
+                - prompt
+                - options
+        StudioSnapshotOption:
+            type: object
+            properties:
+                commitment:
+                    type: string
+                    description: Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.
+                    example: Suscipit est cum laudantium enim.
+                deltas:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioProposedDelta'
+                    description: Structural deltas previewed on Flows and C4 when focusing or hovering this option.
+                    example:
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                        - container_kind: store
+                          detail: Deserunt facilis itaque.
+                          op: removes_container
+                          operation: Est tenetur consequatur ullam voluptatum et quae.
+                          summary: Deleniti et sed optio velit reiciendis.
+                          target: ub
+                          transport: grpc
+                draft:
+                    type: boolean
+                    description: True when DraftOption marked this choice in the Story DSL.
+                    example: false
+                in_draft:
+                    type: boolean
+                    description: True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.
+                    example: true
+                label:
+                    type: string
+                    description: Short label that says what happens under this choice.
+                    example: 9sa
+                    minLength: 1
+                no_structural_change:
+                    type: boolean
+                    description: True when this option keeps the current C4/Contract/Flow topology unchanged.
+                    example: false
+                summary:
+                    type: string
+                    description: Optional explanation of this choice's tradeoff in one or two plain sentences.
+                    example: Dolorem quia non magni.
+            description: A decision option and whether the displayed revision implements it.
+            example:
+                commitment: Suscipit est cum laudantium enim.
+                deltas:
+                    - container_kind: store
+                      detail: Deserunt facilis itaque.
+                      op: removes_container
+                      operation: Est tenetur consequatur ullam voluptatum et quae.
+                      summary: Deleniti et sed optio velit reiciendis.
+                      target: ub
+                      transport: grpc
+                    - container_kind: store
+                      detail: Deserunt facilis itaque.
+                      op: removes_container
+                      operation: Est tenetur consequatur ullam voluptatum et quae.
+                      summary: Deleniti et sed optio velit reiciendis.
+                      target: ub
+                      transport: grpc
+                    - container_kind: store
+                      detail: Deserunt facilis itaque.
+                      op: removes_container
+                      operation: Est tenetur consequatur ullam voluptatum et quae.
+                      summary: Deleniti et sed optio velit reiciendis.
+                      target: ub
+                      transport: grpc
+                draft: false
+                in_draft: true
+                label: 9sa
+                no_structural_change: false
+                summary: Dolorem quia non magni.
+            required:
+                - in_draft
+                - label
+                - draft
+                - deltas
+                - no_structural_change
         StudioSourceIndex:
             type: object
             properties:

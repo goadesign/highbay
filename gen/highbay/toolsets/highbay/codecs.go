@@ -16288,12 +16288,12 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions")},
 		JSONType:    "array",
-		Description: "All declared Decisions across Flows.",
+		Description: "All Decisions across Flows and which options this revision implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "All declared Decisions across Flows.",
+		Description: "All Decisions across Flows and which options this revision implements.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("key")},
@@ -16328,12 +16328,17 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options")},
 		JSONType:    "array",
-		Description: "Declared options.",
+		Description: "Choices and their status in the displayed draft.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Declared options.",
+		Description: "Choices and their status in the displayed draft.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("in_draft")},
+		JSONType:    "boolean",
+		Description: "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("decisions"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}, tools.FixedField("label")},
@@ -39920,13 +39925,13 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*toolhttp.StudioDecisionTransport, len(in.Decisions))
+	out.Decisions = make([]*toolhttp.StudioSnapshotDecisionTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = encodeStudioDecisionToStudioDecisionTransport(val)
+		out.Decisions[i] = encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(val)
 	}
 	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateTransport, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -40091,13 +40096,13 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*StudioDecision, len(in.Decisions))
+	out.Decisions = make([]*StudioSnapshotDecision, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = decodeStudioDecisionTransportToStudioDecision(val)
+		out.Decisions[i] = decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(val)
 	}
 	out.DecisionAnswers = make([]*DecisionAnswerState, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -58004,7 +58009,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 		case "decisions":
 			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "All declared Decisions across Flows.",
+				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
@@ -58545,7 +58550,7 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58555,8 +58560,8 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58604,9 +58609,9 @@ func validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(path string
 				return err
 			}
 		case "options":
-			if err := validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Declared options.",
+				typed[key], "Choices and their status in the displayed draft.",
 			); err != nil {
 				return err
 			}
@@ -58639,8 +58644,8 @@ func validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(path string
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58653,7 +58658,7 @@ func validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(path
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(
+		if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58663,8 +58668,8 @@ func validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(path
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58691,7 +58696,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path 
 				return err
 			}
 		case "deltas":
-			if err := validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue(
+			if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
 			); err != nil {
@@ -58701,6 +58706,13 @@ func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path 
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when DraftOption marked this choice in the Story DSL.",
+			); err != nil {
+				return err
+			}
+		case "in_draft":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.",
 			); err != nil {
 				return err
 			}
@@ -58730,6 +58742,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path 
 				"commitment",
 				"deltas",
 				"draft",
+				"in_draft",
 				"label",
 				"no_structural_change",
 				"summary",
@@ -58739,8 +58752,8 @@ func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path 
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioDecisionOptionTransportDeltasJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -59074,7 +59087,7 @@ func validateGetStudioSnapshotResultStudioFlowTransportJSONValue(path string, va
 				return err
 			}
 		case "decisions":
-			if err := validateGetStudioSnapshotResultRootDecisionsJSONValue(
+			if err := validateGetStudioSnapshotResultStudioFlowTransportDecisionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flow- and step-anchored Decisions.",
 			); err != nil {
@@ -59217,6 +59230,214 @@ func validateGetStudioSnapshotResultStudioFlowBranchTransportJSONValue(path stri
 				"diagram_view_key",
 				"label",
 				"step_keys",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioFlowTransportDecisionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioFlowTransportDecisionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "addresses_finding_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional server-owned skeptic_findings[].id this Decision resolves.",
+			); err != nil {
+				return err
+			}
+		case "architect_view":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Architect's recommendation and tradeoff in one or two plain sentences.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owning Flow key.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable Decision key.",
+			); err != nil {
+				return err
+			}
+		case "options":
+			if err := validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Declared options.",
+			); err != nil {
+				return err
+			}
+		case "prompt":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ask what should happen in one plain question.",
+			); err != nil {
+				return err
+			}
+		case "step_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional Step key when anchored directly to one step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"addresses_finding_id",
+				"architect_view",
+				"flow_key",
+				"key",
+				"options",
+				"prompt",
+				"step_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionTransportOptionsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+			); err != nil {
+				return err
+			}
+		case "deltas":
+			if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+			); err != nil {
+				return err
+			}
+		case "draft":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when DraftOption marked this choice in the Story DSL.",
+			); err != nil {
+				return err
+			}
+		case "label":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short label that says what happens under this choice.",
+			); err != nil {
+				return err
+			}
+		case "no_structural_change":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional explanation of this choice's tradeoff in one or two plain sentences.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commitment",
+				"deltas",
+				"draft",
+				"label",
+				"no_structural_change",
+				"summary",
 			})
 		}
 	}
@@ -66475,6 +66696,46 @@ func decodeStudioProposedDeltaTransportToStudioProposedDelta(v *toolhttp.StudioP
 
 	return res
 }
+func decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(v *toolhttp.StudioSnapshotDecisionTransport) *StudioSnapshotDecision {
+	res := &StudioSnapshotDecision{
+		Key:                *v.Key,
+		FlowKey:            *v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             *v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*StudioSnapshotOption, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = decodeStudioSnapshotOptionTransportToStudioSnapshotOption(val)
+	}
+
+	return res
+}
+func decodeStudioSnapshotOptionTransportToStudioSnapshotOption(v *toolhttp.StudioSnapshotOptionTransport) *StudioSnapshotOption {
+	res := &StudioSnapshotOption{
+		InDraft:            *v.InDraft,
+		Label:              *v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              *v.Draft,
+		NoStructuralChange: *v.NoStructuralChange,
+	}
+	res.Deltas = make([]*StudioProposedDelta, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
+	}
+
+	return res
+}
 func decodeDecisionAnswerStateTransportToDecisionAnswerState(v *toolhttp.DecisionAnswerStateTransport) *DecisionAnswerState {
 	res := &DecisionAnswerState{
 		DecisionKey:        *v.DecisionKey,
@@ -67343,6 +67604,46 @@ func encodeStudioProposedDeltaToStudioProposedDeltaTransport(v *StudioProposedDe
 		Transport:     v.Transport,
 		ContainerKind: v.ContainerKind,
 		Summary:       v.Summary,
+	}
+
+	return res
+}
+func encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(v *StudioSnapshotDecision) *toolhttp.StudioSnapshotDecisionTransport {
+	res := &toolhttp.StudioSnapshotDecisionTransport{
+		Key:                &v.Key,
+		FlowKey:            &v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             &v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*toolhttp.StudioSnapshotOptionTransport, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(val)
+	}
+
+	return res
+}
+func encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(v *StudioSnapshotOption) *toolhttp.StudioSnapshotOptionTransport {
+	res := &toolhttp.StudioSnapshotOptionTransport{
+		InDraft:            &v.InDraft,
+		Label:              &v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              &v.Draft,
+		NoStructuralChange: &v.NoStructuralChange,
+	}
+	res.Deltas = make([]*toolhttp.StudioProposedDeltaTransport, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
 	}
 
 	return res

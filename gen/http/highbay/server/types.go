@@ -3148,8 +3148,8 @@ type GetStudioSnapshotResponseBody struct {
 	// Flows still present in the proposal that changed relative to its base, in
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
-	// All declared Decisions across Flows.
-	Decisions []*StudioDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	// All Decisions across Flows and which options this revision implements.
+	Decisions []*StudioSnapshotDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -14270,6 +14270,48 @@ type StudioProposedDeltaResponseBody struct {
 	ContainerKind *string `form:"container_kind,omitempty" json:"container_kind,omitempty" xml:"container_kind,omitempty"`
 	// Optional human-facing label shown in the delta preview.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+}
+
+// StudioSnapshotDecisionResponseBody is used to define fields on response body
+// types.
+type StudioSnapshotDecisionResponseBody struct {
+	// Stable Decision key.
+	Key string `form:"key" json:"key" xml:"key"`
+	// Owning Flow key.
+	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
+	// Optional Step key when anchored directly to one step.
+	StepKey *string `form:"step_key,omitempty" json:"step_key,omitempty" xml:"step_key,omitempty"`
+	// Ask what should happen in one plain question.
+	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
+	ArchitectView *string `form:"architect_view,omitempty" json:"architect_view,omitempty" xml:"architect_view,omitempty"`
+	// Optional server-owned skeptic_findings[].id this Decision resolves.
+	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
+	// Choices and their status in the displayed draft.
+	Options []*StudioSnapshotOptionResponseBody `form:"options" json:"options" xml:"options"`
+}
+
+// StudioSnapshotOptionResponseBody is used to define fields on response body
+// types.
+type StudioSnapshotOptionResponseBody struct {
+	// True when this revision implements the choice. Highbay derives this from the
+	// applied answer, or a sole option with no structural change before there is
+	// an applied answer. The Architect does not set this field.
+	InDraft bool `form:"in_draft" json:"in_draft" xml:"in_draft"`
+	// Short label that says what happens under this choice.
+	Label string `form:"label" json:"label" xml:"label"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// True when DraftOption marked this choice in the Story DSL.
+	Draft bool `form:"draft" json:"draft" xml:"draft"`
+	// Structural deltas previewed on Flows and C4 when focusing or hovering this
+	// option.
+	Deltas []*StudioProposedDeltaResponseBody `form:"deltas" json:"deltas" xml:"deltas"`
+	// True when this option keeps the current C4/Contract/Flow topology unchanged.
+	NoStructuralChange bool `form:"no_structural_change" json:"no_structural_change" xml:"no_structural_change"`
 }
 
 // DecisionAnswerStateResponseBody is used to define fields on response body
@@ -28876,16 +28918,16 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
-		body.Decisions = make([]*StudioDecisionResponseBody, len(res.Decisions))
+		body.Decisions = make([]*StudioSnapshotDecisionResponseBody, len(res.Decisions))
 		for i, val := range res.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = marshalHighbayStudioDecisionToStudioDecisionResponseBody(val)
+			body.Decisions[i] = marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody(val)
 		}
 	} else {
-		body.Decisions = []*StudioDecisionResponseBody{}
+		body.Decisions = []*StudioSnapshotDecisionResponseBody{}
 	}
 	if res.DecisionAnswers != nil {
 		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))
