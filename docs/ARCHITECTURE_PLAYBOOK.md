@@ -306,6 +306,14 @@ transaction marker (or, after marker removal and directory sync,
 replaced or ambiguous post-publication workspace fails closed while preserving
 its saved record and staging directory.
 
+When the bound folder already has a Git repository, the existing-repository
+publisher records the Git directory identity, the selected branch and the
+starter commit before updating the branch. For a branch with no commits, it
+creates the ref only while it is absent, then checks out the starter. On
+restart, it checks the recorded branch and index, fills any missing starter
+files without overwriting existing paths, and writes the workspace identity
+once the checkout is complete.
+
 `highbay verification set` and `highbay promotion set` validate a settings file and copy it into the state folder. The server reads both at start, so a change applies when Highbay is started again.
 
 ### Verification and merge ownership

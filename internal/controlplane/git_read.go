@@ -104,6 +104,12 @@ func resolveStarterRepo(ctx context.Context, dir string) (repoRoot, prefix strin
 	return lines[0], lines[1], nil
 }
 
+// emptyGitTree returns the empty tree ID in the repository's object format.
+func emptyGitTree(ctx context.Context, repo string) (string, error) {
+	out, err := runGitRead(ctx, repo, "hash-object", "-t", "tree", "--stdin")
+	return strings.TrimSuffix(string(out), "\n"), err
+}
+
 // commitExists reports whether repoRoot holds commit. git rev-parse --verify
 // --quiet exits 1, printing nothing, only when the commit is missing; any
 // other failure is an error.

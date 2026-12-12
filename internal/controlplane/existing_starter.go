@@ -1,5 +1,5 @@
-// This file publishes a starter into an existing documentation-only Git
-// repository without replacing its Git directory or tracked documentation.
+// This file publishes a starter into an existing Git repository with no
+// commits or only committed documentation, preserving its Git directory.
 package controlplane
 
 import (
@@ -19,56 +19,69 @@ import (
 // existingStarter records the exact Git change pending starter publication.
 type existingStarter struct {
 	Branch string `json:"branch"`
+	// Base is empty before the selected branch has its first commit.
 	Base   string `json:"base"`
 	Commit string `json:"commit"`
 	GitIno uint64 `json:"git_ino"`
 }
 
-// inspectExistingStarter checks that a committed workspace can receive a
-// starter. An unborn or absent repository uses the existing empty-folder path.
+// inspectExistingStarter checks that a root Git repository can receive a
+// starter. A folder with no Git directory uses the empty-folder path.
 func inspectExistingStarter(
 	ctx context.Context, dir, targetBase string, workspaceFD int, dev uint64,
 ) (*existingStarter, error) {
 	var git unix.Stat_t
 	err := unix.Fstatat(workspaceFD, ".git", &git, unix.AT_SYMLINK_NOFOLLOW)
-	if err == nil && git.Mode&unix.S_IFMT != unix.S_IFDIR {
+	if errors.Is(err, unix.ENOENT) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if git.Mode&unix.S_IFMT != unix.S_IFDIR {
 		return nil, genhighbay.MakeConflict(errors.New("initialize the main checkout containing a .git directory"))
 	}
-	if err != nil && !errors.Is(err, unix.ENOENT) {
-		return nil, err
-	}
-	repo, _, head, err := currentProjectCommit(ctx, dir)
-	if err != nil || head == "" {
-		return nil, err
-	}
-	if dir != repo || targetBase != "." {
-		return nil, genhighbay.MakeConflict(errors.New("initialize a documentation-only Git repository from its root"))
+	if targetBase != "." {
+		return nil, genhighbay.MakeConflict(errors.New("initialize the Git repository from its root"))
 	}
 	insp, err := repoclass.Inspect(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	if insp.GitRoot != dir {
+		return nil, genhighbay.MakeConflict(errors.New("initialize the Git repository from its root"))
+	}
+	_, _, head, err := currentProjectCommit(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
 	if insp.Class != repoclass.ClassNew || !insp.ScanComplete || insp.Git.HeadCommit != head {
 		return nil, genhighbay.MakeConflict(errors.New("init_project requires a new folder or a Git repository containing only documentation"))
 	}
-	files, err := runGitRead(ctx, repo, "ls-tree", "-r", "-z", "--name-only", head)
-	if err != nil {
-		return nil, err
-	}
-	for name := range strings.SplitSeq(strings.TrimSuffix(string(files), "\x00"), "\x00") {
-		if name != "" && !starterDocumentation(name) {
-			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"the repository includes %q; init_project requires a repository containing only documentation", name,
-			))
+	if insp.UnbornRoot() {
+		if finding, found := insp.FindingByCode(repoclass.FindingUncommittedChanges); found {
+			return nil, genhighbay.MakeConflict(errors.New(finding.Detail))
+		}
+	} else {
+		files, err := runGitRead(ctx, dir, "ls-tree", "-r", "-z", "--name-only", head)
+		if err != nil {
+			return nil, err
+		}
+		for name := range strings.SplitSeq(strings.TrimSuffix(string(files), "\x00"), "\x00") {
+			if name != "" && !starterDocumentation(name) {
+				return nil, genhighbay.MakeConflict(fmt.Errorf(
+					"the repository includes %q; init_project requires a repository containing only documentation", name,
+				))
+			}
+		}
+		if insp.Git.Dirty {
+			return nil, genhighbay.MakeConflict(errors.New("commit the working tree changes before initializing the existing Git repository"))
 		}
 	}
-	if insp.Git.Dirty {
-		return nil, genhighbay.MakeConflict(errors.New("commit the working tree changes before initializing the existing Git repository"))
-	}
-	if err := checkMergeWorktree(ctx, repo); err != nil {
+	if err := checkMergeWorktree(ctx, dir); err != nil {
 		return nil, genhighbay.MakeConflict(err)
 	}
-	branch, err := existingStarterBranch(ctx, repo)
+	branch, err := existingStarterBranch(ctx, dir)
 	if err != nil {
 		return nil, err
 	}
@@ -145,8 +158,8 @@ func starterDocumentation(name string) bool {
 	}
 }
 
-// prepareExistingStarter makes a commit parented by the original branch tip.
-// The private index starts with the original tree and accepts only new files.
+// prepareExistingStarter imports the starter's root commit. For a branch with
+// history it adds the starter to the original tree through a private index.
 func prepareExistingStarter(
 	ctx context.Context, repo, stage, source string, prior existingStarter,
 ) (*existingStarter, error) {
@@ -155,6 +168,10 @@ func prepareExistingStarter(
 	if _, err := runMergeGit(ctx, repo, "/dev/null", "", "fetch", "--quiet", "--no-tags",
 		"--no-write-fetch-head", "--no-auto-maintenance", "--no-recurse-submodules", "--", stage, source); err != nil {
 		return nil, err
+	}
+	if prior.Base == "" {
+		prior.Commit = source
+		return &prior, nil
 	}
 	oldFiles, err := runGitRead(ctx, repo, "ls-tree", "-r", "-z", "--name-only", prior.Base)
 	if err != nil {
@@ -235,6 +252,15 @@ func (c *ControlPlane) publishExistingStarter(
 	if current == nil || *current != existing {
 		return "", genhighbay.MakeConflict(errors.New("the Git branch changed while preparing the starter"))
 	}
+	if pending.Base == "" {
+		empty, err := emptyGitTree(ctx, root)
+		if err != nil {
+			return "", err
+		}
+		if err := checkUnbornStarterCheckout(ctx, root, empty, pending.Commit); err != nil {
+			return "", err
+		}
+	}
 	wal := workspaceFile{
 		Dir: ".", VolumeID: volID, Token: token, InPlace: true,
 		WSDev: c.initialWorkspaceDev, WSIno: c.initialWorkspaceIno, ExistingStarter: pending,
@@ -253,9 +279,9 @@ func (c *ControlPlane) publishExistingStarter(
 	return pending.Commit, nil
 }
 
-// finishExistingStarter completes publication if the same clean branch still
-// points at the recorded parent. Recovery can also finalize an already
-// fast-forwarded branch without applying the starter again.
+// finishExistingStarter publishes the starter on the recorded branch or
+// recovers a previous attempt. It finalizes the workspace only after both the
+// Git ref and the files are in place.
 func (c *ControlPlane) finishExistingStarter(
 	ctx context.Context, wf workspaceFile, workspaceFD int,
 ) error {
@@ -280,33 +306,13 @@ func (c *ControlPlane) finishExistingStarter(
 			c.cards.dir,
 		))
 	}
-	if err := checkMergeWorktree(ctx, repo); err != nil {
-		return genhighbay.MakeConflict(err)
+	if pending.Base == "" {
+		err = c.finishUnbornStarter(ctx, repo, head, *pending)
+	} else {
+		err = finishCommittedStarter(ctx, repo, head, *pending)
 	}
-	dirty, err := runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all")
 	if err != nil {
 		return err
-	}
-	if len(dirty) != 0 {
-		return genhighbay.MakeConflict(errors.New("the working tree changed while Highbay prepared the starter; preserve those files before continuing"))
-	}
-	if head == pending.Base {
-		if err := checkMergeAttributes(ctx, repo, filepath.Join(repo, ".git"), filepath.Join(repo, ".git", "info", "attributes"),
-			[]string{pending.Base, pending.Commit}); err != nil {
-			return err
-		}
-		if _, err := runMergeGit(ctx, repo, "/dev/null", strings.TrimPrefix(branch, "refs/heads/"),
-			"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", pending.Commit); err != nil {
-			return err
-		}
-		after, err := existingStarterBranch(ctx, repo)
-		if err != nil || after != branch {
-			return errors.Join(errors.New("the branch changed during starter publication"), err)
-		}
-		_, _, tip, err := currentProjectCommit(ctx, repo)
-		if err != nil || tip != pending.Commit {
-			return errors.Join(errors.New("the branch did not reach the starter commit"), err)
-		}
 	}
 	if c.initStepHook != nil {
 		c.initStepHook("after_existing_fast_forward")
@@ -322,6 +328,140 @@ func (c *ControlPlane) finishExistingStarter(
 	}
 	wf.ExistingStarter = nil
 	return c.writeWorkspaceRecord(wf)
+}
+
+// finishCommittedStarter fast-forwards a clean branch with committed
+// documentation, or checks that an earlier fast-forward finished.
+func finishCommittedStarter(ctx context.Context, repo, head string, pending existingStarter) error {
+	if err := checkMergeWorktree(ctx, repo); err != nil {
+		return genhighbay.MakeConflict(err)
+	}
+	dirty, err := runGitRead(ctx, repo, "status", "--porcelain", "-z", "--untracked-files=all")
+	if err != nil {
+		return err
+	}
+	if len(dirty) != 0 {
+		return genhighbay.MakeConflict(errors.New("the working tree changed while Highbay prepared the starter; preserve those files before continuing"))
+	}
+	if head == pending.Base {
+		if err := checkMergeAttributes(ctx, repo, filepath.Join(repo, ".git"), filepath.Join(repo, ".git", "info", "attributes"),
+			[]string{pending.Base, pending.Commit}); err != nil {
+			return err
+		}
+		if _, err := runMergeGit(ctx, repo, "/dev/null", strings.TrimPrefix(pending.Branch, "refs/heads/"),
+			"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", pending.Commit); err != nil {
+			return err
+		}
+		return checkStarterTip(ctx, repo, pending)
+	}
+	return nil
+}
+
+// finishUnbornStarter creates only the recorded branch, then fills missing
+// starter files. After a restart the ref or index may already be in place.
+func (c *ControlPlane) finishUnbornStarter(
+	ctx context.Context, repo, head string, pending existingStarter,
+) error {
+	root, _, err := resolveStarterRepo(ctx, repo)
+	if err != nil {
+		return err
+	}
+	if root != repo {
+		return genhighbay.MakeConflict(errors.New("the Git working tree changed during starter publication"))
+	}
+	empty, err := emptyGitTree(ctx, repo)
+	if err != nil {
+		return err
+	}
+	if head == "" {
+		if err := checkUnbornStarterCheckout(ctx, repo, empty, pending.Commit); err != nil {
+			return err
+		}
+		if _, err := runMergeGit(ctx, repo, "/dev/null", "", "update-ref", "--no-deref",
+			pending.Branch, pending.Commit, ""); err != nil {
+			return genhighbay.MakeConflict(fmt.Errorf("the Git branch changed while publishing the starter: %w", err))
+		}
+		if c.initStepHook != nil {
+			c.initStepHook("after_unborn_ref")
+		}
+	}
+	if err := checkStarterTip(ctx, repo, pending); err != nil {
+		return err
+	}
+	gitDir := filepath.Join(repo, ".git")
+	if err := checkMergeAttributes(ctx, repo, gitDir, filepath.Join(gitDir, "info", "attributes"),
+		[]string{pending.Commit}); err != nil {
+		return err
+	}
+	// Seed only an empty index. The two-tree merge preserves entries that an
+	// external Git command adds concurrently, and the check below rejects them.
+	index, err := runGitRead(ctx, repo, "ls-files", "--cached", "-z")
+	if err != nil {
+		return err
+	}
+	if len(index) == 0 {
+		if _, err := runMergeGit(ctx, repo, "/dev/null", "", "read-tree", "-m", "--no-sparse-checkout",
+			empty, pending.Commit); err != nil {
+			return err
+		}
+	}
+	changes, err := runGitRead(ctx, repo, "diff-index", "--cached", "--name-only", "-z", pending.Commit)
+	if err != nil {
+		return err
+	}
+	if len(changes) != 0 {
+		return genhighbay.MakeConflict(errors.New("the staged files changed during starter publication; keep them before continuing"))
+	}
+	if c.initStepHook != nil {
+		c.initStepHook("after_unborn_index")
+	}
+	// Checkout only the missing entries. Git refuses to overwrite a file
+	// created after this read, and the final status check catches other edits.
+	missing, err := runGitRead(ctx, repo, "ls-files", "--deleted", "-z")
+	if err != nil {
+		return err
+	}
+	if len(missing) != 0 {
+		if _, err := runMergeGitWithInput(ctx, repo, "/dev/null", "", missing,
+			"checkout-index", "--stdin", "-z"); err != nil {
+			return err
+		}
+	}
+	if err := checkMergeWorktree(ctx, repo); err != nil {
+		return genhighbay.MakeConflict(err)
+	}
+	return checkStarterTip(ctx, repo, pending)
+}
+
+// checkUnbornStarterCheckout names a collision before changing the new
+// branch or index. It leaves unrelated untracked paths alone.
+func checkUnbornStarterCheckout(ctx context.Context, repo, empty, commit string) error {
+	gitDir := filepath.Join(repo, ".git")
+	if err := checkMergeAttributes(ctx, repo, gitDir, filepath.Join(gitDir, "info", "attributes"),
+		[]string{commit}); err != nil {
+		return err
+	}
+	if err := checkMergeWorktree(ctx, repo); err != nil {
+		return genhighbay.MakeConflict(err)
+	}
+	if _, err := runMergeGit(ctx, repo, "/dev/null", "", "read-tree", "--dry-run", "-m", "-u",
+		"--no-sparse-checkout", empty, commit); err != nil {
+		return genhighbay.MakeConflict(fmt.Errorf("cannot add the starter files: %w", err))
+	}
+	return nil
+}
+
+// checkStarterTip verifies the exact branch and commit that were published.
+func checkStarterTip(ctx context.Context, repo string, pending existingStarter) error {
+	branch, err := existingStarterBranch(ctx, repo)
+	if err != nil || branch != pending.Branch {
+		return errors.Join(errors.New("the branch changed during starter publication"), err)
+	}
+	_, _, tip, err := currentProjectCommit(ctx, repo)
+	if err != nil || tip != pending.Commit {
+		return errors.Join(errors.New("the branch did not reach the starter commit"), err)
+	}
+	return nil
 }
 
 // existingStarterBranch returns the checked-out local branch, refusing a

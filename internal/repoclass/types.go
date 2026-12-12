@@ -97,7 +97,8 @@ type (
 		HasHead bool
 		// HeadCommit is the full 40-hex commit ID of HEAD when HasHead is true.
 		HeadCommit string
-		// Dirty is true when tracked or untracked changes exist in the working tree.
+		// Dirty reports working-tree and index changes against HEAD. Before
+		// the first commit it reports staged files, so notes may stay untracked.
 		Dirty bool
 		// UncommittedGoMod is true when the working tree has an added or modified
 		// go.mod at Directory relative to HEAD.
@@ -337,6 +338,12 @@ func (c Class) IsGoa() bool {
 // Admissible reports whether Highbay may bind a project server to this class.
 func (c Class) Admissible() bool {
 	return c == ClassNew || c.IsGo()
+}
+
+// UnbornRoot reports a repository root whose current branch has no first
+// commit. A folder below that root cannot initialize the repository itself.
+func (insp Inspection) UnbornRoot() bool {
+	return insp.Git.HasRepo && !insp.Git.HasHead && insp.GitRoot == insp.Directory
 }
 
 // HasFinding reports whether insp recorded a ReadinessFinding with code.

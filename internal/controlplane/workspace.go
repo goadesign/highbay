@@ -69,8 +69,9 @@ type (
 		TxIno uint64 `json:"tx_ino,omitempty"`
 		// Entries records each generated root entry in publication order.
 		Entries []workspaceEntry `json:"entries,omitempty"`
-		// ExistingStarter holds a pending fast-forward into a documentation-only
-		// repository. Finalized records use the same identity marker as other starters.
+		// ExistingStarter holds a pending publication into a repository with
+		// no commits or only committed documentation. Finalized records use
+		// the same identity marker as other starters.
 		ExistingStarter *existingStarter `json:"existing_starter,omitempty"`
 	}
 )

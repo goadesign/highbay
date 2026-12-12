@@ -580,7 +580,11 @@ func classifyNonGoOrNew(
 				"Uncommitted go.mod in working tree",
 				"Commit your initial go.mod and Go source files so Highbay classifies your Go module from HEAD.")
 		}
-		if insp.Git.Dirty {
+		if insp.UnbornRoot() && insp.Git.Dirty {
+			addFinding(insp, FindingUncommittedChanges, SeverityBlocker,
+				"Files staged for the first commit",
+				"Commit or unstage the staged files before initializing this Git repository.")
+		} else if insp.Git.Dirty {
 			addFinding(insp, FindingUncommittedChanges, SeverityWarning,
 				"Uncommitted changes in working tree",
 				"Commit or stash local working-tree changes before starting a Build.")
