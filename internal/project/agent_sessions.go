@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 )
 
@@ -19,7 +18,7 @@ type (
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
-		LastReport *controlplane.AcceptedRoleProgress `json:"last_report,omitempty"`
+		LastReport *savedAgentReport `json:"last_report,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {

@@ -6,6 +6,8 @@ package project
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,6 +19,90 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestManagedSessionReportUsesPrivateStorageTypes protects the file from
+// changes in the generated RPC types and keeps live-only text off disk.
+func TestManagedSessionReportUsesPrivateStorageTypes(t *testing.T) {
+	t.Parallel()
+	server, _ := teamServer(t)
+	agent, err := registerTestAgent(server, "builder-report", "builder", t.TempDir())
+	require.NoError(t, err)
+	started := server.now().In(time.FixedZone("build-time", -5*60*60))
+	work := controlplane.BuildWork{
+		BuildIdentity: controlplane.BuildIdentity{ChangeID: "chg-pickup", StartedAt: started},
+		TargetID:      strings.Repeat("a", 32),
+		ServiceKey:    "catalog",
+	}
+	require.NoError(t, server.RecordRoleProgress("builder", agent.ActorID, &genhighbay.TeamRoleProgress{
+		Stage: "verifying", Headline: "Compare pickup windows", NextStep: new("Wait for the picker"),
+		Steps: []*genhighbay.ProgressStep{{Title: "Read the contract", Status: "done"}},
+	}, &work))
+
+	path := filepath.Join(server.state.Dir, managedSessionsName)
+	var sessions map[string]managedAgentSession
+	require.NoError(t, readJSON(path, &sessions))
+	report := sessions[agent.ActorID].LastReport
+	require.NotNil(t, report)
+	assert.Equal(t, "Compare pickup windows", report.Headline)
+	assert.Equal(t, server.now().UTC(), report.ReportedAt)
+	require.Len(t, report.Steps, 1)
+	assert.Equal(t, savedAgentStep{Title: "Read the contract", Status: "done"}, report.Steps[0])
+	require.NotNil(t, report.Assignment)
+	assert.Equal(t, work.TargetID, report.Assignment.TargetID)
+	assert.Equal(t, work.ServiceKey, report.Assignment.ServiceKey)
+	assert.Equal(t, started.UTC(), report.Assignment.StartedAt)
+	build, ok := report.stoppedReport(work).Subject.AsBuild()
+	require.True(t, ok)
+	assert.True(t, build.CurrentAssignment)
+	work.RepairRunID = "repair-run"
+	earlierBuild, ok := report.stoppedReport(work).Subject.AsBuild()
+	require.True(t, ok)
+	assert.False(t, earlierBuild.CurrentAssignment, "a repair of the same service is a new assignment")
+	raw, err := readPrivate(path)
+	require.NoError(t, err)
+	assert.Contains(t, string(raw), "Compare pickup windows")
+	assert.Contains(t, string(raw), "Read the contract")
+	assert.NotContains(t, string(raw), "verifying")
+	assert.NotContains(t, string(raw), "Wait for the picker")
+
+	examined := map[reflect.Type]bool{}
+	var checkType func(reflect.Type)
+	checkType = func(typ reflect.Type) {
+		if examined[typ] {
+			return
+		}
+		examined[typ] = true
+		assert.NotContains(t, typ.PkgPath(), "/gen/", "%v must be independent of RPC type generation", typ)
+		switch typ.Kind() {
+		case reflect.Array, reflect.Pointer, reflect.Slice:
+			checkType(typ.Elem())
+		case reflect.Map:
+			checkType(typ.Key())
+			checkType(typ.Elem())
+		case reflect.Struct:
+			for field := range typ.Fields() {
+				if field.IsExported() && field.Tag.Get("json") != "-" {
+					checkType(field.Type)
+				}
+			}
+		case reflect.Interface:
+			t.Errorf("untyped field %v can hide a generated type in a session record", typ)
+		}
+	}
+	checkType(reflect.TypeFor[managedAgentSession]())
+
+	// A new assignment field must survive a restart and affect the comparison.
+	savedAssignment := reflect.TypeFor[savedAgentAssignment]()
+	for _, field := range reflect.VisibleFields(reflect.TypeFor[controlplane.BuildWork]()) {
+		if field.Anonymous {
+			continue
+		}
+		saved, ok := savedAssignment.FieldByName(field.Name)
+		if assert.True(t, ok, "the session file must preserve BuildWork.%s", field.Name) {
+			assert.Equal(t, field.Type, saved.Type, "type of BuildWork.%s", field.Name)
+		}
+	}
+}
 
 // TestWorkspaceKeepsStoppedReportAfterServerRestart checks the browser's
 // workspace read after a terminal and the project server have both stopped.
@@ -78,7 +164,7 @@ func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
 	savedRecord, savedRoles := server.currentTeam()
 	savedGuide := server.guide(savedRecord, savedRoles)
 	require.NotNil(t, savedGuide.LastReport)
-	assert.Equal(t, report, savedGuide.LastReport.Report,
+	assert.Equal(t, report.Headline, savedGuide.LastReport.Headline,
 		"a failed write must not replace the stopped report in memory")
 
 	var ended []hc.Terminal
@@ -221,7 +307,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	}
 
 	nextStep := "Run refresh_story once draft compiles"
-	setObservedRoleProgress(obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(t, obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "designing",
 		Headline:  "Drafting refund flow and service boundaries",
 		NextStep:  &nextStep,
@@ -231,7 +317,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			{Title: "Write Story flows", Status: "in_progress"},
 		},
 	}, nil)
-	setObservedRoleProgress(obs, "builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(t, obs, "builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "building",
 		Headline:  "Implementing orders service handlers",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -342,7 +428,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	}
 
 	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
-	setObservedRoleProgress(obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(t, obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "discovering",
 		Headline:  "Mapping receipt delivery paths",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -363,7 +449,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 // retires it when its Builder moves to a new service or restarts.
 func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	var observed teamObservation
-	now := time.Now()
+	now := time.Now().UTC()
 	sibling := teamRole{Role: "builder", Handle: "builder-first"}
 	idle := teamRole{Role: "builder", Handle: "builder-second"}
 	build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: now}
@@ -385,8 +471,8 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	billingProgress := &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
 	}
-	setObservedRoleProgress(&observed, sibling.Role, sibling.Handle, orderProgress, &orders)
-	setObservedRoleProgress(&observed, idle.Role, idle.Handle, billingProgress, &billing)
+	setObservedRoleProgress(t, &observed, sibling.Role, sibling.Handle, orderProgress, &orders)
+	setObservedRoleProgress(t, &observed, idle.Role, idle.Handle, billingProgress, &billing)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
@@ -413,7 +499,7 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	reassigned, _, _, newWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, genhighbay.BuildTargetID("target-2"), newWork.AssignedTarget)
 	assert.Nil(t, reassigned.Progress, "the new target must not show the previous target's checklist")
-	setObservedRoleProgress(&observed, idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
+	setObservedRoleProgress(t, &observed, idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
 	observed.clearWorkerActivity(idle)
 	assert.Nil(t, observed.roleState(now, idle, "").Progress)
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
@@ -425,10 +511,13 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 
 // setObservedRoleProgress gives an observation test an already-accepted report.
 func setObservedRoleProgress(
-	observation *teamObservation, role, handle string,
+	t *testing.T, observation *teamObservation, role, handle string,
 	report *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) {
-	observation.recordRoleProgress(role, handle, &controlplane.AcceptedRoleProgress{Report: report, Work: work})
+	t.Helper()
+	reportedAt, err := time.Parse(time.RFC3339, report.UpdatedAt)
+	require.NoError(t, err)
+	observation.recordRoleProgress(role, handle, newRoleProgress(report, work, reportedAt))
 }
 
 // TestReadWorkspaceTeamReportsPendingActivityState verifies that

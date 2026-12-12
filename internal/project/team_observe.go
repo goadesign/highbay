@@ -44,7 +44,7 @@ type (
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
 		// progress keeps the most recent agent-reported live checklist per registered role.
-		progress map[string]*controlplane.AcceptedRoleProgress
+		progress map[string]*roleProgress
 		// notified records each [owedNoticeKey, Generation] pair still present in
 		// assignments.Unread that Highbay has already announced in Chorus during
 		// this server run.
@@ -327,8 +327,7 @@ func (o *teamObservation) observeRole(
 	assigned := o.currentWorkerTask(role.Role, role.Handle)
 	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
 	if state.Availability == "stopped" && role.LastReport != nil {
-		work.LastReport = role.LastReport
-		work.ReportMatchesAssignment = role.LastReport.Work != nil && assigned == *role.LastReport.Work
+		work.LastReport = role.LastReport.stoppedReport(assigned)
 	}
 	var live []observedTerminal
 	var since time.Time
@@ -408,11 +407,8 @@ func (o *teamObservation) observeRole(
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
 	if progress != nil && (state.State == "working" ||
-		((state.State == "waiting" || state.State == "needs_you") && progress.Work != nil)) {
-		state.Progress = cloneTeamRoleProgress(progress.Report)
-		if state.Progress.ChangeID == nil && progress.Work != nil {
-			state.Progress.ChangeID = new(progress.Work.ChangeID)
-		}
+		((state.State == "waiting" || state.State == "needs_you") && progress.report.Assignment != nil)) {
+		state.Progress = progress.currentReport()
 	}
 	if state.State == "working" {
 		if len(live) == 1 && live[0].Reason == "" {
@@ -521,7 +517,7 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 
 // recordRoleProgress stores the calling agent's checklist for the browser.
 // The control plane supplies the exact work it observed when accepting it.
-func (o *teamObservation) recordRoleProgress(role, callerID string, report *controlplane.AcceptedRoleProgress) {
+func (o *teamObservation) recordRoleProgress(role, callerID string, report *roleProgress) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -530,14 +526,14 @@ func (o *teamObservation) recordRoleProgress(role, callerID string, report *cont
 		return
 	}
 	if o.progress == nil {
-		o.progress = make(map[string]*controlplane.AcceptedRoleProgress)
+		o.progress = make(map[string]*roleProgress)
 	}
 	o.progress[key] = report
 }
 
 // currentRoleProgress selects the role's own checklist for the observed work.
 // The caller holds the observation's read lock.
-func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *controlplane.AcceptedRoleProgress {
+func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
 	entry := o.progress[activityKey(state.Role, state.Handle)]
 	if entry == nil {
 		entry = o.progress[state.Role]
@@ -545,13 +541,14 @@ func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *
 	if entry == nil {
 		return nil
 	}
-	if entry.Work == nil {
+	assignment := entry.report.Assignment
+	if assignment == nil {
 		if workerRole(state.Role) && o.assignmentsKnown {
 			return nil
 		}
 		return entry
 	}
-	if o.currentWorkerTask(state.Role, state.Handle) != *entry.Work {
+	if reportAssignment(o.currentWorkerTask(state.Role, state.Handle)) != *assignment {
 		return nil
 	}
 	return entry
@@ -581,41 +578,6 @@ func (o *teamObservation) workBelongsToRole(state *genhighbay.TeamRoleState, wor
 		return build.StartedAt.Before(work.StartedAt)
 	}
 	return !o.assignments.Merged && !o.assignments.Dropped && o.assignments.HasWorkForWorker(state.Role, state.Handle)
-}
-
-// cloneTeamRoleProgress copies a progress checklist so reads never share mutable slices.
-func cloneTeamRoleProgress(in *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleProgress {
-	if in == nil {
-		return nil
-	}
-	out := &genhighbay.TeamRoleProgress{
-		Stage:     in.Stage,
-		Headline:  in.Headline,
-		UpdatedAt: in.UpdatedAt,
-	}
-	if in.ChangeID != nil {
-		v := *in.ChangeID
-		out.ChangeID = &v
-	}
-	if in.NextStep != nil {
-		v := *in.NextStep
-		out.NextStep = &v
-	}
-	if len(in.Steps) > 0 {
-		out.Steps = make([]*genhighbay.ProgressStep, len(in.Steps))
-		for i, step := range in.Steps {
-			item := &genhighbay.ProgressStep{
-				Title:  step.Title,
-				Status: step.Status,
-			}
-			if step.Detail != nil {
-				v := *step.Detail
-				item.Detail = &v
-			}
-			out.Steps[i] = item
-		}
-	}
-	return out
 }
 
 // clearGuideActivityIfWaiting clears a non-working design or maintenance role's report.

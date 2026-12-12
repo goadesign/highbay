@@ -378,8 +378,10 @@ selection in the activity panel.
 When an agent reports progress, the project server saves the accepted
 report with that role's managed-session record. A stopped role can show the
 report's original request or build assignment after the project server
-reopens. The next accepted report replaces it. Removing the registration
-removes its report.
+reopens. The project owns the report's file format and uses it to produce
+workspace responses. The agent's current phase and next step stay with the
+live session. The next accepted report replaces the saved report, and
+removing the registration removes it.
 
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the

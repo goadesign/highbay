@@ -160,8 +160,11 @@ func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testin
 	assert.True(t, neverReported)
 
 	previous := genhighbay.BuildTargetID(strings.Repeat("b", 32))
-	facts.LastReport = &AcceptedRoleProgress{
-		Report: role.Progress, Work: &BuildWork{TargetID: string(previous), ServiceKey: "refunds"},
+	facts.LastReport = &genhighbay.AgentReport{
+		Headline: role.Progress.Headline, ReportedAt: role.Progress.UpdatedAt, Steps: role.Progress.Steps,
+		Subject: genhighbay.NewAgentReportSubjectBuild(&genhighbay.AgentBuildReportSubject{
+			TargetID: previous, ServiceKey: new("refunds"), CurrentAssignment: false,
+		}),
 	}
 	state.workspaceTeam.ObservedWork[role.Handle] = facts
 	activity = selectWorkspaceActivity(state, "alice", false)
