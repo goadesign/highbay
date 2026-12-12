@@ -21,6 +21,7 @@ on:
           - native
           - cache
           - browser
+          - browser-cache-probe
           - opt-in
           - docker-check
           - journey
@@ -395,6 +396,108 @@ jobs:
           google-chrome --version </dev/null
           echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Run the zero-LLM UX scenarios in Chromium
+        run: |
+          go test -race -count=1 -timeout 10m -json -tags browser \
+            -run '^TestUXScenariosInBrowser$' ./internal/project </dev/null \
+              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+
+  browser-cache-probe-producer:
+    name: Browser cache probe / populate
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/measure-browser-compiler-cache' &&
+      inputs.suite == 'browser-cache-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    outputs:
+      cache-key: ${{ steps.probe-key.outputs.key }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        id: directories
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          cold: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.0.0
+      - name: Require the hosted browser
+        run: |
+          google-chrome --version </dev/null
+          echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Run all browser scenarios with empty caches
+        run: |
+          go test -race -count=1 -timeout 10m -json -tags browser \
+            -run '^TestUXScenariosInBrowser$' ./internal/project </dev/null \
+              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+      - name: Measure each archive
+        run: |
+          exec </dev/null
+          for cache_dir in "$GOCACHE" "$GOMODCACHE"; do
+            du -sb "$cache_dir"
+            archive_bytes=$(tar --posix -C "$RUNNER_TEMP" -cf - "${cache_dir##*/}" | zstd -T0 -q | wc -c)
+            printf '%s compressed bytes: %s\n' "${cache_dir##*/}" "$archive_bytes"
+          done
+      - name: Name the exact measurement cache
+        id: probe-key
+        env:
+          PROBE_GO_VERSION: ${{ steps.go.outputs.go-version }}
+          PROBE_INPUTS: ${{ hashFiles('**/go.mod', '**/go.sum', 'internal/scaffold/templates/**', 'internal/uxplayer/**', 'internal/testmodule/testmodule.go') }}
+        run: |
+          exec </dev/null
+          echo "key=highbay-browser-probe-v1-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$RUNNER_OS-$RUNNER_ARCH-$PROBE_GO_VERSION-$PROBE_INPUTS" >> "$GITHUB_OUTPUT"
+      - name: Save one measurement archive
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          key: ${{ steps.probe-key.outputs.key }}
+          path: |
+            ${{ steps.directories.outputs.build-dir }}
+            ${{ steps.directories.outputs.modules-dir }}
+
+  browser-cache-probe-consumer:
+    name: Browser cache probe / restore and run
+    needs: browser-cache-probe-producer
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/measure-browser-compiler-cache' &&
+      inputs.suite == 'browser-cache-probe'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      HIGHBAY_UX_SCENARIO_GROUP: activity-and-design
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        id: directories
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          cold: true
+      - name: Restore the exact measurement archive
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          key: ${{ needs.browser-cache-probe-producer.outputs.cache-key }}
+          fail-on-cache-miss: true
+          path: |
+            ${{ steps.directories.outputs.build-dir }}
+            ${{ steps.directories.outputs.modules-dir }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.0.0
+      - name: Require the hosted browser
+        run: |
+          google-chrome --version </dev/null
+          echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Run Activity and Design with the restored cache
         run: |
           go test -race -count=1 -timeout 10m -json -tags browser \
             -run '^TestUXScenariosInBrowser$' ./internal/project </dev/null \
