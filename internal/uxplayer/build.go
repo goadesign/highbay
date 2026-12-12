@@ -187,6 +187,26 @@ func reportTesterJoiningActivity(ctx context.Context, ws *workspace) error {
 	return ws.awaitWorkspace(ctx, ws.progressVisible)
 }
 
+// reportTesterNextActivityStep advances only the Tester while both roles work.
+func reportTesterNextActivityStep(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "test_writer" {
+			continue
+		}
+		if err := ws.progress(ctx, worker, 2); err != nil {
+			return err
+		}
+		ws.run.summary = "The Tester reported another step while the Builder kept working."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+				return role.Handle == worker.handle && role.State == "working" && role.Progress != nil &&
+					len(role.Progress.Steps) == 6 && role.Progress.Steps[2].Status == "in_progress"
+			})
+		})
+	}
+	return errors.New("no Tester is available for the Activity update fixture")
+}
+
 // reportBuilderFailure publishes a real recovery request for the new Builder row.
 func reportBuilderFailure(ctx context.Context, ws *workspace) error {
 	for _, worker := range ws.run.workers {

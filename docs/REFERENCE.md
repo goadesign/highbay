@@ -1532,8 +1532,9 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `test_repair`, `migration`, and `channel_history_incomplete`.
 
 - `activity` groups observed agent work and Highbay operations by project,
-  change, exact build target, or verification run. The most recently active
-  subject comes first, and each subject lists its selected work first. A
+  change, exact build target, or verification run, in that order. Subjects of
+  the same kind follow ID order. Each subject lists agents in team order,
+  followed by saved Design updates in queue order and Highbay operations. A
   report for an earlier target cannot appear on the current build. Passing
   results that need your review appear in `waiting`. While Highbay evaluates
   the workspace draft, `evaluating_design` appears on the active open proposal.

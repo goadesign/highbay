@@ -145,8 +145,8 @@ func acceptFixtureTests(ctx context.Context, ws *workspace) error {
 	return errors.New("the build has no scripted Tester")
 }
 
-// awaitFailedFixtureRun waits for the evaluator's saved failure. An interrupted
-// run would exercise a different product state and cannot stand in for it.
+// awaitFailedFixtureRun waits for the evaluator's saved failure and the
+// Loans Builder's request for input after the repair assignment is observed.
 func awaitFailedFixtureRun(ctx context.Context, ws *workspace) error {
 	run, err := ws.completedVerification(ctx, "")
 	if err != nil {
@@ -163,6 +163,14 @@ func awaitFailedFixtureRun(ctx context.Context, ws *workspace) error {
 	completed, ok := details.State.AsCompleted()
 	if !ok || completed.Report.Counts.Failed == 0 || completed.Report.Counts.HarnessError != 0 {
 		return errors.New("fixture verification needs a failed public assertion and a working harness")
+	}
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsAgent()
+			return ok && request.Role == "builder" && textOrEmpty(request.ServiceKey) == "loans" && request.Kind == "unknown"
+		})
+	}); err != nil {
+		return fmt.Errorf("observe the Loans Builder's request for input: %w", err)
 	}
 	ws.run.failedRun = run.RunID
 	ws.run.summary = "Verification found that the checked services still show unavailable reservations."

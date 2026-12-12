@@ -4011,14 +4011,30 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changes: [], serviceTitles: new Map(), agents: { state: {} },
     disabled: false, disconnected: false,
   }));
-  for (const order of [[roster[0], roster[2], roster[1]], [roster[2], roster[1], roster[0]]]) {
-    const activity = renderProjectActivity(order.map((role) => ({
-      actor: { type: "agent", value: { handle: role.handle, state: "working", steps: [] } },
+  for (const { states, first, order } of [
+    {
+      states: ["working", "working", "working"],
+      first: "Builder · Catalog",
+      order: ["builder-catalog", "builder-loans", "tester"],
+    },
+    {
+      states: ["working", "working", "permission"],
+      first: "Tester",
+      order: ["tester", "builder-catalog", "builder-loans"],
+    },
+    {
+      states: ["between_steps", "working", "stopped"],
+      first: "Builder · Loans",
+      order: ["builder-loans", "builder-catalog", "tester"],
+    },
+  ]) {
+    const activity = renderProjectActivity(roster.map((role, index) => ({
+      actor: { type: "agent", value: { handle: role.handle, state: states[index], steps: [] } },
     })));
-    assertAppearsBefore(activity, 'data-activity-role="builder-catalog"', 'data-activity-role="builder-loans"',
-      "a progress update must keep the Builder rows in roster order");
-    assertAppearsBefore(activity, 'data-activity-role="builder-loans"', 'data-activity-role="tester"',
-      "a progress update must keep the Tester below the Builders");
+    assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
+      "the headline names the first agent in the ordered activity");
+    assert.deepEqual(Array.from(activity.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
+      "the headline and rows prioritize attention, then live work, while keeping team order within each group");
   }
   const mixedRoster = [
     { ...roster[2], availability: "connected", terminal_managed: false },
