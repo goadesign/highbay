@@ -5850,7 +5850,7 @@ paths:
             tags:
                 - highbay
             summary: report_progress highbay
-            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.
+            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.
             operationId: highbay#report_progress
             parameters:
                 - name: report_progress_request_body
@@ -8370,6 +8370,32 @@ definitions:
             - input_summary
             - expected_outcome
             - verification_kind
+    AgentBuildReportSubject:
+        title: AgentBuildReportSubject
+        type: object
+        properties:
+            current_assignment:
+                type: boolean
+                description: Whether the report still belongs to this agent's exact current assignment.
+                example: false
+            service_key:
+                type: string
+                description: Service this Builder was assigned when it reported.
+                example: j
+                minLength: 1
+            target_id:
+                type: string
+                description: Exact build target the report describes.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: The build target and, for a Builder, the service it worked on when it reported.
+        example:
+            current_assignment: false
+            service_key: j
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - current_assignment
     AgentPolicy:
         title: AgentPolicy
         type: object
@@ -8430,6 +8456,104 @@ definitions:
             - keep_recent_turns
             - cache_after_system
             - cache_after_tools
+    AgentReport:
+        title: AgentReport
+        type: object
+        properties:
+            headline:
+                type: string
+                description: Headline the agent reported.
+                example: 3f
+                minLength: 1
+            reported_at:
+                type: string
+                description: UTC time when Highbay accepted this report.
+                example: "2001-11-20T00:00:21Z"
+                format: date-time
+            steps:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressStep'
+                description: Checklist the agent reported, in its original order.
+                example:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+            subject:
+                type: object
+                description: The project, saved request, or build assignment to which the report belongs.
+                example:
+                    type: request
+                    value: 2j2
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - project
+                        value:
+                            $ref: '#/definitions/ProjectActivitySubject'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - request
+                        value:
+                            type: string
+                            minLength: 1
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - build
+                        value:
+                            $ref: '#/definitions/AgentBuildReportSubject'
+                      required:
+                        - type
+                        - value
+        description: The last accepted report from a stopped role. It describes what the role reported at that time.
+        example:
+            headline: 3f
+            reported_at: "2001-11-20T00:00:21Z"
+            steps:
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+            subject:
+                type: request
+                value: 2j2
+        required:
+            - headline
+            - reported_at
+            - steps
+            - subject
     AgentTerminalLine:
         title: AgentTerminalLine
         type: object
@@ -18186,6 +18310,68 @@ definitions:
             - operation
             - uncommitted
             - uncommitted_count
+    CurrentAgentActivity:
+        title: CurrentAgentActivity
+        type: object
+        properties:
+            headline:
+                type: string
+                description: The latest reported or observed work description when one exists.
+                example: Deleniti repellendus.
+            status:
+                type: string
+                description: Observed status. Between steps keeps the checklist while the role waits between turns.
+                example: permission
+                enum:
+                    - starting
+                    - waiting_to_open
+                    - reading
+                    - working
+                    - between_steps
+                    - auth
+                    - permission
+                    - question
+                    - silent
+                    - error
+                    - input
+            steps:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressStep'
+                description: Ordered steps the role reported for this work. Empty until the role reports a checklist.
+                example:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+        description: A registered agent's current work, waiting state, or need for input.
+        example:
+            headline: Deleniti repellendus.
+            status: permission
+            steps:
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+                - detail: "12"
+                  status: pending
+                  title: m8
+        required:
+            - status
+            - steps
     DecisionAnswerReceipt:
         title: DecisionAnswerReceipt
         type: object
@@ -19490,6 +19676,11 @@ definitions:
         required:
             - editable_path
             - base
+    EmptyAgentReport:
+        title: EmptyAgentReport
+        type: object
+        description: Highbay has accepted no progress report for the stopped role.
+        example: {}
     ExistingService:
         title: ExistingService
         type: object
@@ -48526,6 +48717,55 @@ definitions:
         required:
             - stopped
             - message
+    StoppedAgentActivity:
+        title: StoppedAgentActivity
+        type: object
+        properties:
+            last_report:
+                type: object
+                description: The last accepted report, or an explicit result before the first report.
+                example:
+                    type: none
+                    value: {}
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - reported
+                        value:
+                            $ref: '#/definitions/AgentReport'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - none
+                        value:
+                            $ref: '#/definitions/EmptyAgentReport'
+                      required:
+                        - type
+                        - value
+            reason:
+                type: string
+                description: Whether the agent stopped before opening the current request.
+                example: stopped
+                enum:
+                    - stopped
+                    - before_open
+        description: A stopped role and the last report Highbay accepted from it, if one exists.
+        example:
+            last_report:
+                type: none
+                value: {}
+            reason: stopped
+        required:
+            - reason
+            - last_report
     StoryActor:
         title: StoryActor
         type: object
@@ -76041,40 +76281,46 @@ definitions:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                 minItems: 1
         description: Current observed activity for one subject, in an order that is independent of progress updates.
         example:
@@ -76088,40 +76334,46 @@ definitions:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: stopped
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
                 - actor:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: stopped
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
         required:
             - subject
             - work
@@ -76136,21 +76388,24 @@ definitions:
                     type: agent
                     value:
                         handle: v1
-                        headline: Accusantium explicabo adipisci.
-                        state: stopped
-                        steps:
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
-                            - detail: "12"
-                              status: pending
-                              title: m8
+                        state:
+                            type: current
+                            value:
+                                headline: Deleniti repellendus.
+                                status: permission
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
                 anyOf:
                     - type: object
                       properties:
@@ -76198,21 +76453,24 @@ definitions:
                 type: agent
                 value:
                     handle: v1
-                    headline: Accusantium explicabo adipisci.
-                    state: stopped
-                    steps:
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
-                        - detail: "12"
-                          status: pending
-                          title: m8
+                    state:
+                        type: current
+                        value:
+                            headline: Deleniti repellendus.
+                            status: permission
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
         required:
             - actor
     WorkspaceAdoption:
@@ -76277,68 +76535,74 @@ definitions:
                 description: The role's handle in the same workspace's team snapshot.
                 example: v1
                 minLength: 1
-            headline:
-                type: string
-                description: The latest reported or observed work description when one exists.
-                example: Accusantium explicabo adipisci.
             state:
-                type: string
-                description: Observed role state. Between steps keeps the current checklist while the role waits between turns.
-                example: stopped
-                enum:
-                    - starting
-                    - waiting_to_open
-                    - reading
-                    - working
-                    - between_steps
-                    - stopped
-                    - stopped_before_open
-                    - auth
-                    - permission
-                    - question
-                    - silent
-                    - error
-                    - input
-            steps:
-                type: array
-                items:
-                    $ref: '#/definitions/ProgressStep'
-                description: Ordered steps the role reported for this work. Empty until the role reports a checklist.
+                type: object
+                description: What the project server observed for this agent.
                 example:
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-                    - detail: "12"
-                      status: pending
-                      title: m8
-        description: A registered agent's observed work for the selected subject and reported checklist.
+                    type: current
+                    value:
+                        headline: Deleniti repellendus.
+                        status: permission
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - current
+                        value:
+                            $ref: '#/definitions/CurrentAgentActivity'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - stopped
+                        value:
+                            $ref: '#/definitions/StoppedAgentActivity'
+                      required:
+                        - type
+                        - value
+        description: A registered agent's current activity or stopped state for the selected subject.
         example:
             handle: v1
-            headline: Accusantium explicabo adipisci.
-            state: stopped
-            steps:
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
-                - detail: "12"
-                  status: pending
-                  title: m8
+            state:
+                type: current
+                value:
+                    headline: Deleniti repellendus.
+                    status: permission
+                    steps:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
         required:
             - handle
             - state
-            - steps
     WorkspaceAgentRequest:
         title: WorkspaceAgentRequest
         type: object
@@ -76922,40 +77186,46 @@ definitions:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: stopped
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                         - actor:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: stopped
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                     - subject:
                         type: verification
                         value:
@@ -76966,40 +77236,46 @@ definitions:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: stopped
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
                         - actor:
                             type: agent
                             value:
                                 handle: v1
-                                headline: Accusantium explicabo adipisci.
-                                state: stopped
-                                steps:
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
-                                    - detail: "12"
-                                      status: pending
-                                      title: m8
+                                state:
+                                    type: current
+                                    value:
+                                        headline: Deleniti repellendus.
+                                        status: permission
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
             adoption:
                 $ref: '#/definitions/WorkspaceAdoption'
             agreement_summaries:
@@ -77468,40 +77744,46 @@ definitions:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                 - subject:
                     type: verification
                     value:
@@ -77512,40 +77794,46 @@ definitions:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                     - actor:
                         type: agent
                         value:
                             handle: v1
-                            headline: Accusantium explicabo adipisci.
-                            state: stopped
-                            steps:
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
-                                - detail: "12"
-                                  status: pending
-                                  title: m8
+                            state:
+                                type: current
+                                value:
+                                    headline: Deleniti repellendus.
+                                    status: permission
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
             adoption:
                 baseline:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

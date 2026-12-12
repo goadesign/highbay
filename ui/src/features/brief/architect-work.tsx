@@ -1,8 +1,9 @@
 // The request and design overviews show Architect work for their own change.
 import React from "react";
+import { agentReportStep } from "../../domain/activity";
 import { agentActivityIsWorking } from "../../domain/roles";
 import type { Transport } from "../../transport";
-import type { WorkspaceAgentActivity } from "../../types";
+import type { CurrentAgentActivity } from "../../types";
 import { Button, ProgressChecklist, RoleAvatar, TerminalOutputLine } from "../../ui";
 import type { GuideStageWork } from "../../workspace-stage-activity";
 
@@ -15,8 +16,8 @@ export function ArchitectWork({ work, changeID, details, onMessage, onTerminal }
   onMessage?: { disabled: boolean; open: () => void };
   onTerminal?: { open: boolean; disabled: boolean; toggle: (trigger: HTMLButtonElement) => void };
 }) {
-  const report = work.actor.value;
-  const working = agentActivityIsWorking(report.state);
+  const report = work.state.value;
+  const working = agentActivityIsWorking(work.state);
   return (
     <section className="architect-work" aria-label="Architect activity">
       <div className="architect-work-heading">
@@ -49,18 +50,18 @@ export function ArchitectWork({ work, changeID, details, onMessage, onTerminal }
 // ArchitectWorkSummary puts this request's current step beside Design's
 // controls on a phone, where the detailed checklist follows the design.
 export function ArchitectWorkSummary({ work }: { work: GuideStageWork }) {
-  return <p className="architect-work-summary"><strong>Architect</strong><span>{architectStep(work.actor.value)}</span></p>;
+  return <p className="architect-work-summary"><strong>Architect</strong><span>{architectStep(work.state.value)}</span></p>;
 }
 
 // architectStep says what the selected report is doing from its own steps.
-function architectStep(report: WorkspaceAgentActivity): string {
-  const current = report.steps.findIndex(step => step.status === "in_progress");
-  if (current >= 0) return `${report.steps[current].title} · ${current + 1} of ${report.steps.length}`;
-  switch (report.state) {
+function architectStep(report: CurrentAgentActivity): string {
+  const step = agentReportStep(report);
+  if (step.count !== undefined && step.title !== undefined) return `${step.title} · ${step.count}`;
+  switch (report.status) {
     case "starting": return "Starting";
     case "reading": return "Reading your request";
     case "waiting_to_open": return "Your request is waiting to be opened";
     case "between_steps": return "Between steps";
-    default: return report.headline ?? "Working";
+    default: return step.title ?? "Working";
   }
 }

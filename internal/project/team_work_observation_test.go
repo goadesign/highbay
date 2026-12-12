@@ -109,7 +109,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 
 	now = now.Add(teamSilentBound)
 	assert.Equal(t, "waiting", observation.roleState(now, builder, "").State)
-	observation.recordRoleProgress(builder.Role, builder.Handle, &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(&observation, builder.Role, builder.Handle, &genhighbay.TeamRoleProgress{
 		Headline: "Checking the request", UpdatedAt: now.Format(time.RFC3339),
 	}, &work)
 	assert.Equal(t, "working", observation.roleState(now, builder, "").State)

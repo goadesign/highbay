@@ -4,12 +4,12 @@ import { backgroundActivity } from "./domain/activity";
 import type { WorkspaceAddress } from "./domain/journey";
 import { agentActivityIsWorking, workingAgentHandles } from "./domain/roles";
 import { buildStageWork } from "./features/build/build-model";
-import type { ChangeBuild, TeamRoleState, WorkspaceActivityWork, WorkspaceOverview } from "./types";
+import type { ChangeBuild, TeamRoleState, WorkspaceActivityWork, WorkspaceAgentActivity, WorkspaceOverview } from "./types";
 import type { SelectedChangeContent, VerdictRead } from "./workspace-route";
 
 export interface GuideStageWork {
   role: TeamRoleState;
-  actor: Extract<WorkspaceActivityWork["actor"], { type: "agent" }>;
+  state: Extract<WorkspaceAgentActivity["state"], { type: "current" }>;
 }
 
 // selectStageActivity gives the live Build its own current target and a request
@@ -29,6 +29,7 @@ export function selectStageActivity(
   const buildWork = buildStageWork(workspace.open_build?.target_progress, buildDetails, roles, activity);
   const change = address.kind === "change"
     ? activity.find(({ subject }) => subject.type === "change" && subject.value === address.id) : undefined;
+  const displayed = new Set<WorkspaceActivityWork["actor"]>(onBuild ? buildWork?.displayed : undefined);
   let guideWork: GuideStageWork | undefined;
   if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id &&
       selected.newerProposal === undefined && address.proposal?.saved !== true &&
@@ -37,14 +38,14 @@ export function selectStageActivity(
     const role = roles.find(({ role }) => role === "guide");
     const actor = change?.work.map(({ actor }) => actor)
       .find(item => item.type === "agent" && item.value.handle === role?.handle);
-    if (role !== undefined && actor?.type === "agent" &&
-        (agentActivityIsWorking(actor.value.state) || actor.value.state === "between_steps" ||
-          actor.value.state === "waiting_to_open")) {
-      guideWork = { role, actor };
+    if (role !== undefined && actor?.type === "agent" && actor.value.state.type === "current") {
+      const { state } = actor.value;
+      if (agentActivityIsWorking(state) || state.value.status === "between_steps" || state.value.status === "waiting_to_open") {
+        guideWork = { role, state };
+        displayed.add(actor);
+      }
     }
   }
-  const displayed = new Set<WorkspaceActivityWork["actor"]>(onBuild ? buildWork?.displayed : undefined);
-  if (guideWork !== undefined) displayed.add(guideWork.actor);
   if (!onBuild && address.kind === "change" && selected?.brief.change_id === address.id) {
     const receipt = address.proposal?.receipt;
     if (receipt?.kind === "update" &&

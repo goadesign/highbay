@@ -36,8 +36,10 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 			agent, ok := activity[0].Work[index].Actor.AsAgent()
 			require.True(t, ok)
 			assert.Equal(t, want.handle, agent.Handle)
-			require.Len(t, agent.Steps, 1)
-			assert.Equal(t, want.step, agent.Steps[0].Title)
+			current, ok := agent.State.AsCurrent()
+			require.True(t, ok)
+			require.Len(t, current.Steps, 1)
+			assert.Equal(t, want.step, current.Steps[0].Title)
 		}
 	}
 }
@@ -91,9 +93,11 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	for _, work := range activity[0].Work {
 		agent, ok := work.Actor.AsAgent()
 		require.True(t, ok)
-		assert.Equal(t, "between_steps", agent.State)
-		require.Len(t, agent.Steps, 1)
-		assert.Equal(t, "Check the saved agreement", agent.Steps[0].Title)
+		current, ok := agent.State.AsCurrent()
+		require.True(t, ok)
+		assert.Equal(t, "between_steps", current.Status)
+		require.Len(t, current.Steps, 1)
+		assert.Equal(t, "Check the saved agreement", current.Steps[0].Title)
 	}
 
 	// A newly executing assignment may not have reported a checklist yet.
@@ -105,8 +109,10 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, builder.Handle, agent.Handle)
-	assert.Equal(t, "working", agent.State)
-	assert.Empty(t, agent.Steps)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "working", current.Status)
+	assert.Empty(t, current.Steps)
 }
 
 // TestWorkspaceActivityShowsWorkingBeforeAssignmentRead keeps observed
@@ -127,8 +133,65 @@ func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
 	agent, ok := activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, worker.Handle, agent.Handle)
-	assert.Equal(t, "working", agent.State)
-	assert.Empty(t, agent.Steps)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "working", current.Status)
+	assert.Empty(t, current.Steps)
+}
+
+// TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment checks
+// that a replacement assignment preserves the past report's scope and that
+// working agents never expose the stopped record.
+func TestWorkspaceActivityKeepsTheStoppedReportOnItsOriginalAssignment(t *testing.T) {
+	t.Parallel()
+	state, target := activityBuildFixture()
+	role := state.workspaceTeam.Snapshot.Roles[0]
+	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{role}
+	facts := state.workspaceTeam.ObservedWork[role.Handle]
+	role.State, role.Availability = "ended", "stopped"
+
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	stopped, ok := agent.State.AsStopped()
+	require.True(t, ok)
+	_, neverReported := stopped.LastReport.AsNone()
+	assert.True(t, neverReported)
+
+	previous := genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	facts.LastReport = &AcceptedRoleProgress{
+		Report: role.Progress, Work: &BuildWork{TargetID: string(previous), ServiceKey: "refunds"},
+	}
+	state.workspaceTeam.ObservedWork[role.Handle] = facts
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	build, ok := activity[0].Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, target, build, "the stopped role still belongs to its current assignment")
+	agent, ok = activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	stopped, ok = agent.State.AsStopped()
+	require.True(t, ok)
+	past, ok := stopped.LastReport.AsReported()
+	require.True(t, ok)
+	subject, ok := past.Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, previous, subject.TargetID, "the saved report still points to its original build")
+	require.NotNil(t, subject.ServiceKey)
+	assert.Equal(t, "refunds", *subject.ServiceKey)
+	assert.False(t, subject.CurrentAssignment)
+
+	role.State, role.Availability = "working", "running"
+	role.Progress = nil
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	agent, ok = activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Nil(t, current.Headline)
+	assert.Empty(t, current.Steps)
 }
 
 // TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker
@@ -193,7 +256,9 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("credits"), changeID)
 	agent, ok := after.Activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
-	assert.Equal(t, "waiting_to_open", agent.State)
+	current, ok := agent.State.AsCurrent()
+	require.True(t, ok)
+	assert.Equal(t, "waiting_to_open", current.Status)
 }
 
 // TestWorkspaceActivityEvaluatesOnlyTheOpenProposal proves that the running

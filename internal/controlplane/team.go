@@ -49,10 +49,12 @@ type (
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
 		// work headline and checklist. Builder and Tester reports belong to the
-		// saved assignment that was current when they were accepted.
+		// saved assignment that was current when they were accepted. The owner
+		// sets the report's time upon acceptance. A failure leaves the prior
+		// accepted report in place.
 		RecordRoleProgress(
 			role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
-		)
+		) error
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
@@ -144,6 +146,19 @@ type (
 	ObservedWorkspaceWork struct {
 		AssignedTarget genhighbay.BuildTargetID
 		LaunchTask     ArchitectTask
+		// LastReport is the saved report for a stopped role, when it has one.
+		LastReport *AcceptedRoleProgress
+		// ReportMatchesAssignment compares the report's exact worker assignment to
+		// the observed current assignment, including repair and test report cycles.
+		ReportMatchesAssignment bool
+	}
+	// AcceptedRoleProgress binds the last accepted report to its actual work.
+	// The project owner keeps the value immutable once it accepts the report.
+	AcceptedRoleProgress struct {
+		// Report is the headline, checklist and time accepted by Highbay.
+		Report *genhighbay.TeamRoleProgress `json:"report"`
+		// Work names the exact assignment for an assigned Builder or Tester.
+		Work *BuildWork `json:"work,omitempty"`
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
 	// Its cases carry only working folders and initial service-slice bindings:

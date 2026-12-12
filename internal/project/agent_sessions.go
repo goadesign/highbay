@@ -6,16 +6,20 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 )
 
 type (
 	// managedAgentSession holds the terminal binding for a worker or the
-	// retirement of a managed session. The guide's live binding is already
+	// retirement of a managed session, and the last accepted progress report
+	// for the registration. The guide's live binding is already
 	// stored with its credential registration for the stdio relay.
 	managedAgentSession struct {
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
+		// LastReport survives terminal replacement and project server restart.
+		LastReport *controlplane.AcceptedRoleProgress `json:"last_report,omitempty"`
 	}
 	// managedTerminalBinding identifies a live session by its registered role.
 	managedTerminalBinding struct {
@@ -121,13 +125,16 @@ func (s *State) bindAgentSession(handle, terminal string) error {
 	if !registered {
 		return errors.New("cannot bind an unregistered agent")
 	}
+	session := s.sessions[handle]
+	session.Terminal, session.Retired = terminal, false
 	if agent.Role != "guide" {
-		return s.saveManagedSessionLocked(handle, managedAgentSession{Terminal: terminal})
+		return s.saveManagedSessionLocked(handle, session)
 	}
 	if err := s.setGuideTerminalLocked(handle, agent, terminal); err != nil {
 		return err
 	}
-	return s.saveManagedSessionLocked(handle, managedAgentSession{})
+	session.Terminal = ""
+	return s.saveManagedSessionLocked(handle, session)
 }
 
 // managedTerminalBindings lists the saved sessions for terminal reconciliation.
@@ -163,7 +170,9 @@ func (s *State) confirmManagedTerminalEnded(terminal string) error {
 // binding. If the second write fails, the orphan watch is still excluded and
 // the observer can retry releasing the old address.
 func (s *State) retireManagedBindingLocked(handle string, agent agentRecord) error {
-	if err := s.saveManagedSessionLocked(handle, managedAgentSession{Retired: true}); err != nil {
+	session := s.sessions[handle]
+	session.Terminal, session.Retired = "", true
+	if err := s.saveManagedSessionLocked(handle, session); err != nil {
 		return err
 	}
 	if agent.Role == "guide" {

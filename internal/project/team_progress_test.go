@@ -4,16 +4,173 @@
 package project
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestWorkspaceKeepsStoppedReportAfterServerRestart checks the browser's
+// workspace read after a terminal and the project server have both stopped.
+func TestWorkspaceKeepsStoppedReportAfterServerRestart(t *testing.T) {
+	t.Parallel()
+	for _, session := range []string{"managed terminal", "attached editor"} {
+		t.Run(session, func(t *testing.T) {
+			checkStoppedReportAfterServerRestart(t, session == "managed terminal")
+		})
+	}
+}
+
+// checkStoppedReportAfterServerRestart runs the report through each of the
+// project's two ways of registering an Architect.
+func checkStoppedReportAfterServerRestart(t *testing.T, managed bool) {
+	t.Helper()
+	server, fakes := teamServer(t)
+	if managed {
+		_, err := server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+			To: "guide", Text: "Review the delivery options.",
+		}, nil)
+		require.NoError(t, err)
+	} else {
+		attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+		require.NoError(t, err)
+		require.False(t, attached.HasTerminal)
+		guidePresentInChorus(server, server.now())
+	}
+	record, roles := server.currentTeam()
+	guide := server.guide(record, roles)
+	terminal := managedGuideAddress(server)
+	observeCore(t, server, fakes)
+	cp := progressControlPlane(t, server)
+	agent := controlplane.WithPrincipal(t.Context(), controlplane.Principal{
+		ID: record.Owner, CallerID: guide.Handle, Kind: controlplane.CallerGuide,
+	})
+	report, err := cp.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+		Stage: "designing", Headline: "Reviewing delivery options",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read the request", Status: "done"},
+			{Title: "Compare delivery options", Status: "in_progress"},
+		},
+	})
+	require.NoError(t, err)
+	require.NotEmpty(t, report.UpdatedAt)
+
+	// Block the session document's replacement without relying on OS permissions.
+	path := filepath.Join(server.state.Dir, managedSessionsName)
+	backup := path + ".before-write"
+	require.NoError(t, os.Rename(path, backup))
+	require.NoError(t, os.Mkdir(path, 0o700))
+	refused, err := cp.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+		Stage: "designing", Headline: "This report could not be saved",
+	})
+	assert.Nil(t, refused)
+	assert.EqualError(t, err, "Highbay could not save the progress report. Try again later.")
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.Rename(backup, path))
+	savedRecord, savedRoles := server.currentTeam()
+	savedGuide := server.guide(savedRecord, savedRoles)
+	require.NotNil(t, savedGuide.LastReport)
+	assert.Equal(t, report, savedGuide.LastReport.Report,
+		"a failed write must not replace the stopped report in memory")
+
+	var ended []hc.Terminal
+	if managed {
+		require.NotEmpty(t, terminal)
+		value, err := fakes.core.Kill(t.Context(), terminal)
+		require.NoError(t, err)
+		require.NoError(t, fakes.core.Remove(t.Context(), terminal))
+		ended = append(ended, value)
+
+		// An in-flight report and the terminal observer can finish in either
+		// order. Both updates belong in the same registration record.
+		terminalEnd := make(chan error, 1)
+		go func() { terminalEnd <- server.state.confirmManagedTerminalEnded(terminal) }()
+		report, err = cp.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+			Stage: "designing", Headline: "Comparing pickup windows",
+			Steps: []*genhighbay.ProgressStep{{Title: "Check closing times", Status: "in_progress"}},
+		})
+		require.NoError(t, <-terminalEnd)
+		require.NoError(t, err)
+	}
+	require.NoError(t, cp.Close())
+	require.NoError(t, server.Close())
+	require.NoError(t, server.state.RecordStoppedManagedTerminals(ended))
+
+	saved, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	reopened, err := NewServer(saved, func() {}, server.team.dependencies)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	observeCore(t, reopened, fakes)
+	require.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "guide").Availability)
+	next := progressControlPlane(t, reopened)
+	t.Cleanup(func() { assert.NoError(t, next.Close()) })
+	workspace, err := next.GetWorkspace(userContext(saved))
+	require.NoError(t, err)
+	require.Len(t, workspace.Activity, 1, "the browser can read the Architect's last report after reopening")
+	require.Len(t, workspace.Activity[0].Work, 1)
+	agentActivity, ok := workspace.Activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, guide.Handle, agentActivity.Handle)
+	stopped, ok := agentActivity.State.AsStopped()
+	require.True(t, ok)
+	lastReport, ok := stopped.LastReport.AsReported()
+	require.True(t, ok)
+	assert.Equal(t, report.Headline, lastReport.Headline)
+	assert.Equal(t, report.UpdatedAt, lastReport.ReportedAt)
+	assert.Equal(t, report.Steps, lastReport.Steps)
+	_, isProject := lastReport.Subject.AsProject()
+	assert.True(t, isProject)
+	if managed {
+		savedRecord, savedRoles := reopened.currentTeam()
+		assert.True(t, reopened.guide(savedRecord, savedRoles).ManagedStopped)
+	}
+
+	attached, err := reopened.AttachGuide(teamContext(saved), &genproject.AttachGuidePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, guide.Handle, attached.Handle)
+	guidePresentInChorus(reopened, reopened.now())
+	duringAttach, err := next.GetWorkspace(userContext(saved))
+	require.NoError(t, err)
+	assert.Empty(t, duringAttach.Activity, "the stopped report does not become live when the role attaches")
+
+	replacement, err := next.ReportProgress(agent, &genhighbay.ReportProgressPayload{
+		Stage: "designing", Headline: "Reviewing the new delivery request",
+	})
+	require.NoError(t, err)
+	reopened.team.observed.chorusRead(&genchorus.SwarmView{}, true)
+	afterReplacement, err := next.GetWorkspace(userContext(saved))
+	require.NoError(t, err)
+	require.Len(t, afterReplacement.Activity, 1)
+	replacementActor, ok := afterReplacement.Activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	replacementStopped, ok := replacementActor.State.AsStopped()
+	require.True(t, ok)
+	replacementReport, ok := replacementStopped.LastReport.AsReported()
+	require.True(t, ok)
+	assert.Equal(t, replacement.Headline, replacementReport.Headline)
+	assert.Empty(t, replacementReport.Steps)
+}
+
+// progressControlPlane binds a workspace read and report to the same project server.
+func progressControlPlane(t *testing.T, server *Server) *controlplane.ControlPlane {
+	t.Helper()
+	cp, err := newControlPlaneFixture(controlplane.Options{
+		CardsDir:     server.state.CardsDir(),
+		WorkspaceDir: server.state.Record.Directory,
+		Team:         &controlplane.TeamBinding{Owner: server.state.Record.Owner, Service: server},
+	})
+	require.NoError(t, err)
+	return cp
+}
 
 // TestTeamObservationProgressLifetime verifies that agent-reported progress
 // hides when the design role is blocked or the Builder's work is settled.
@@ -64,7 +221,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	}
 
 	nextStep := "Run refresh_story once draft compiles"
-	obs.recordRoleProgress("guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "designing",
 		Headline:  "Drafting refund flow and service boundaries",
 		NextStep:  &nextStep,
@@ -74,7 +231,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			{Title: "Write Story flows", Status: "in_progress"},
 		},
 	}, nil)
-	obs.recordRoleProgress("builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(obs, "builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "building",
 		Headline:  "Implementing orders service handlers",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -185,7 +342,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	}
 
 	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
-	obs.recordRoleProgress("guide", "guide-abc", &genhighbay.TeamRoleProgress{
+	setObservedRoleProgress(obs, "guide", "guide-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "discovering",
 		Headline:  "Mapping receipt delivery paths",
 		UpdatedAt: now.Format(time.RFC3339),
@@ -228,8 +385,8 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	billingProgress := &genhighbay.TeamRoleProgress{
 		Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
 	}
-	observed.recordRoleProgress(sibling.Role, sibling.Handle, orderProgress, &orders)
-	observed.recordRoleProgress(idle.Role, idle.Handle, billingProgress, &billing)
+	setObservedRoleProgress(&observed, sibling.Role, sibling.Handle, orderProgress, &orders)
+	setObservedRoleProgress(&observed, idle.Role, idle.Handle, billingProgress, &billing)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
@@ -256,7 +413,7 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	reassigned, _, _, newWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, genhighbay.BuildTargetID("target-2"), newWork.AssignedTarget)
 	assert.Nil(t, reassigned.Progress, "the new target must not show the previous target's checklist")
-	observed.recordRoleProgress(idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
+	setObservedRoleProgress(&observed, idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
 	observed.clearWorkerActivity(idle)
 	assert.Nil(t, observed.roleState(now, idle, "").Progress)
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
@@ -264,6 +421,14 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	observed.assignmentsRead(tasks, true)
 	_, _, _, pausedWork := observed.observeRole(now, idle, "")
 	assert.Empty(t, pausedWork.AssignedTarget, "paused work has no active target")
+}
+
+// setObservedRoleProgress gives an observation test an already-accepted report.
+func setObservedRoleProgress(
+	observation *teamObservation, role, handle string,
+	report *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
+) {
+	observation.recordRoleProgress(role, handle, &controlplane.AcceptedRoleProgress{Report: report, Work: work})
 }
 
 // TestReadWorkspaceTeamReportsPendingActivityState verifies that

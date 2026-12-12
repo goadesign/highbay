@@ -1536,8 +1536,11 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 - `activity` groups observed agent work and Highbay operations by project,
   change, exact build target, or verification run, in that order. Subjects of
   the same kind follow ID order. Each subject lists agents in team order,
-  followed by saved Design updates in queue order and Highbay operations. A
-  report for an earlier target cannot appear on the current build. Passing
+  followed by saved Design updates in queue order and Highbay operations.
+  An agent's `state` is `current` or `stopped`. A stopped state has a
+  `last_report` with `reported` or `none`. A report carries the saved
+  headline, checklist, timestamp, and its original subject. The page labels
+  a report from an earlier build assignment as past work. Passing
   results that need your review appear in `waiting`. While Highbay evaluates
   the workspace draft, `evaluating_design` appears on the active open proposal.
   A change in activity can wake the browser through `wait_for_changes`.
@@ -3996,9 +3999,10 @@ optional `detail`). **Output:** `TeamRoleProgress` with the server-recorded
 `updated_at` timestamp.
 
 Highbay derives the calling role and Chorus handle from authentication,
-validates or derives `change_id` from the caller's real work, keeps the
-checklist ephemerally in memory for the browser workspace, and clears it
-automatically once the role goes idle or its build ends.
+validates or derives `change_id` from the caller's work, and saves the last
+accepted report for this registration. A later report replaces it. If the
+write fails, callers receive a server error and can retry. The previous
+report remains available.
 
 | Refusal | When |
 | --- | --- |

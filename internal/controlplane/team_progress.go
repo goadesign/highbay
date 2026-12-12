@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"go.opentelemetry.io/otel/attribute"
@@ -16,8 +15,8 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-// ReportProgress publishes the calling agent's live work headline and ordered
-// checklist for the browser workspace. Highbay derives the calling role and
+// ReportProgress saves the calling agent's work headline and ordered checklist
+// for the browser workspace. Highbay derives the calling role and
 // handle from authentication, binds build workers to their active build's
 // changes, and rejects unknown or foreign change identifiers at entry.
 func (c *ControlPlane) ReportProgress(
@@ -35,9 +34,9 @@ func (c *ControlPlane) ReportProgress(
 		changeID *string
 	)
 	c.mu.RLock()
+	defer c.mu.RUnlock()
 	if principal.Kind == CallerBuilder || principal.Kind == CallerTestWriter {
 		open, found, err := c.cards.loadOpenBuild()
-		c.mu.RUnlock()
 		if err != nil {
 			return nil, err
 		}
@@ -76,33 +75,26 @@ func (c *ControlPlane) ReportProgress(
 			requested := strings.TrimSpace(*p.ChangeID)
 			card, cardExists, err := c.cards.load(requested)
 			if err != nil {
-				c.mu.RUnlock()
 				return nil, err
 			}
 			allowed := cardExists && card.owner == principal.ID
 			if !allowed {
 				brief, briefExists, briefErr := c.cards.loadBrief(requested)
-				c.mu.RUnlock()
 				if briefErr != nil {
 					return nil, briefErr
 				}
 				allowed = briefExists && brief.Owner == principal.ID
-			} else {
-				c.mu.RUnlock()
 			}
 			if !allowed {
 				return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", requested))
 			}
 			changeID = &requested
-		} else {
-			c.mu.RUnlock()
 		}
 	}
 	progress := &genhighbay.TeamRoleProgress{
-		ChangeID:  changeID,
-		Stage:     p.Stage,
-		Headline:  strings.TrimSpace(p.Headline),
-		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
+		ChangeID: changeID,
+		Stage:    p.Stage,
+		Headline: strings.TrimSpace(p.Headline),
 	}
 	if p.NextStep != nil {
 		next := strings.TrimSpace(*p.NextStep)
@@ -129,7 +121,13 @@ func (c *ControlPlane) ReportProgress(
 			progress.Steps = append(progress.Steps, item)
 		}
 	}
-	c.team.Service.RecordRoleProgress(string(principal.Kind), principal.CallerID, progress, work)
+	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.save_role_progress")
+	defer span.End()
+	if err := c.team.Service.RecordRoleProgress(string(principal.Kind), principal.CallerID, progress, work); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "save role progress")
+		return nil, errors.New("Highbay could not save the progress report. Try again later.")
+	}
 	return progress, nil
 }
 

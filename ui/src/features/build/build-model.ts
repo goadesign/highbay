@@ -1,4 +1,5 @@
 // Build presentation reads one accepted target and the checks recorded for it.
+import { agentReportStep } from "../../domain/activity";
 import {
   ROLE_TITLES, agentActivityIsWorking, describeRoleAttention, hasLiveManagedWork, needsYouLabel,
   roleMatchesChangeScope, workingAgentHandles,
@@ -87,12 +88,10 @@ export interface BuildStageListItem {
 
 // buildWorkerStep describes the saved current step of working agents.
 export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): BuildStageListItem["currentStep"] {
-  if (activity === undefined || !agentActivityIsWorking(activity.state)) return undefined;
-  const step = activity.steps.findIndex((item) => item.status === "in_progress");
-  return step < 0 ? { title: "Working" } : {
-    title: activity.steps[step].title,
-    count: `${step + 1} of ${activity.steps.length}`,
-  };
+  const state = activity?.state;
+  if (state?.type !== "current" || !agentActivityIsWorking(state)) return undefined;
+  const step = agentReportStep({ steps: state.value.steps });
+  return step.title === undefined ? { title: "Working" } : { title: step.title, count: step.count };
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {

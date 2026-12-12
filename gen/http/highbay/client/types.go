@@ -12818,14 +12818,57 @@ type WorkspaceActivityWorkResponseBody struct {
 type WorkspaceAgentActivityResponseBody struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
-	// Observed role state. Between steps keeps the current checklist while the
-	// role waits between turns.
-	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// What the project server observed for this agent.
+	State *AgentActivityStateResponseBody `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+}
+
+// CurrentAgentActivityResponseBody is used to define fields on response body
+// types.
+type CurrentAgentActivityResponseBody struct {
+	// Observed status. Between steps keeps the checklist while the role waits
+	// between turns.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
+// StoppedAgentActivityResponseBody is used to define fields on response body
+// types.
+type StoppedAgentActivityResponseBody struct {
+	// Whether the agent stopped before opening the current request.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// The last accepted report, or an explicit result before the first report.
+	LastReport *LastAgentReportResponseBody `form:"last_report,omitempty" json:"last_report,omitempty" xml:"last_report,omitempty"`
+}
+
+// AgentReportResponseBody is used to define fields on response body types.
+type AgentReportResponseBody struct {
+	// Headline the agent reported.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// UTC time when Highbay accepted this report.
+	ReportedAt *string `form:"reported_at,omitempty" json:"reported_at,omitempty" xml:"reported_at,omitempty"`
+	// Checklist the agent reported, in its original order.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// The project, saved request, or build assignment to which the report belongs.
+	Subject *AgentReportSubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// AgentBuildReportSubjectResponseBody is used to define fields on response
+// body types.
+type AgentBuildReportSubjectResponseBody struct {
+	// Exact build target the report describes.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Service this Builder was assigned when it reported.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Whether the report still belongs to this agent's exact current assignment.
+	CurrentAssignment *bool `form:"current_assignment,omitempty" json:"current_assignment,omitempty" xml:"current_assignment,omitempty"`
+}
+
+// EmptyAgentReportResponseBody is used to define fields on response body types.
+type EmptyAgentReportResponseBody struct {
 }
 
 // WorkspaceDesignUpdateActivityResponseBody is used to define fields on
@@ -15958,6 +16001,360 @@ func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AdoptionServiceResponseBodyKindExisting),
 			string(AdoptionServiceResponseBodyKindNewService),
+		})
+	}
+	return nil
+}
+
+// AgentActivityStateResponseBody holds exactly one of its branch values.
+type AgentActivityStateResponseBody struct {
+	kind    AgentActivityStateResponseBodyKind
+	current *CurrentAgentActivityResponseBody
+	stopped *StoppedAgentActivityResponseBody
+}
+
+// AgentActivityStateResponseBodyKind records which AgentActivityStateResponseBody branch is selected.
+type AgentActivityStateResponseBodyKind string
+
+const (
+	// AgentActivityStateResponseBodyKindCurrent identifies the current branch.
+	AgentActivityStateResponseBodyKindCurrent AgentActivityStateResponseBodyKind = "current"
+	// AgentActivityStateResponseBodyKindStopped identifies the stopped branch.
+	AgentActivityStateResponseBodyKindStopped AgentActivityStateResponseBodyKind = "stopped"
+)
+
+// Kind returns the selected branch.
+func (u AgentActivityStateResponseBody) Kind() AgentActivityStateResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentActivityStateResponseBodyCurrent constructs AgentActivityStateResponseBody with the current branch set.
+func NewAgentActivityStateResponseBodyCurrent(v *CurrentAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindCurrent,
+		current: v,
+	}
+}
+
+// AsCurrent returns the value when the current branch is selected.
+func (u AgentActivityStateResponseBody) AsCurrent() (_ *CurrentAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindCurrent {
+		return
+	}
+	return u.current, true
+}
+
+// SetCurrent selects the current branch and stores v.
+func (u *AgentActivityStateResponseBody) SetCurrent(v *CurrentAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindCurrent,
+		current: v,
+	}
+}
+
+// NewAgentActivityStateResponseBodyStopped constructs AgentActivityStateResponseBody with the stopped branch set.
+func NewAgentActivityStateResponseBodyStopped(v *StoppedAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindStopped,
+		stopped: v,
+	}
+}
+
+// AsStopped returns the value when the stopped branch is selected.
+func (u AgentActivityStateResponseBody) AsStopped() (_ *StoppedAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindStopped {
+		return
+	}
+	return u.stopped, true
+}
+
+// SetStopped selects the stopped branch and stores v.
+func (u *AgentActivityStateResponseBody) SetStopped(v *StoppedAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind:    AgentActivityStateResponseBodyKindStopped,
+		stopped: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentActivityStateResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentActivityStateResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	case AgentActivityStateResponseBodyKindCurrent:
+		if u.current == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.current, nil
+	case AgentActivityStateResponseBodyKindStopped:
+		if u.stopped == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.stopped, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentActivityStateResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentActivityStateResponseBodyKindCurrent):
+		var v *CurrentAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCurrent(v)
+	case string(AgentActivityStateResponseBodyKindStopped):
+		var v *StoppedAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetStopped(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentActivityStateResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindStopped),
+		})
+	}
+	return nil
+}
+
+// AgentReportSubjectResponseBody holds exactly one of its branch values.
+type AgentReportSubjectResponseBody struct {
+	kind    AgentReportSubjectResponseBodyKind
+	project *ProjectActivitySubjectResponseBody
+	request string
+	build   *AgentBuildReportSubjectResponseBody
+}
+
+// AgentReportSubjectResponseBodyKind records which AgentReportSubjectResponseBody branch is selected.
+type AgentReportSubjectResponseBodyKind string
+
+const (
+	// AgentReportSubjectResponseBodyKindProject identifies the project branch.
+	AgentReportSubjectResponseBodyKindProject AgentReportSubjectResponseBodyKind = "project"
+	// AgentReportSubjectResponseBodyKindRequest identifies the request branch.
+	AgentReportSubjectResponseBodyKindRequest AgentReportSubjectResponseBodyKind = "request"
+	// AgentReportSubjectResponseBodyKindBuild identifies the build branch.
+	AgentReportSubjectResponseBodyKindBuild AgentReportSubjectResponseBodyKind = "build"
+)
+
+// Kind returns the selected branch.
+func (u AgentReportSubjectResponseBody) Kind() AgentReportSubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewAgentReportSubjectResponseBodyProject constructs AgentReportSubjectResponseBody with the project branch set.
+func NewAgentReportSubjectResponseBodyProject(v *ProjectActivitySubjectResponseBody) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u AgentReportSubjectResponseBody) AsProject() (_ *ProjectActivitySubjectResponseBody, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetProject(v *ProjectActivitySubjectResponseBody) {
+	*u = AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// NewAgentReportSubjectResponseBodyRequest constructs AgentReportSubjectResponseBody with the request branch set.
+func NewAgentReportSubjectResponseBodyRequest(v string) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindRequest,
+		request: v,
+	}
+}
+
+// AsRequest returns the value when the request branch is selected.
+func (u AgentReportSubjectResponseBody) AsRequest() (_ string, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindRequest {
+		return
+	}
+	return u.request, true
+}
+
+// SetRequest selects the request branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetRequest(v string) {
+	*u = AgentReportSubjectResponseBody{
+		kind:    AgentReportSubjectResponseBodyKindRequest,
+		request: v,
+	}
+}
+
+// NewAgentReportSubjectResponseBodyBuild constructs AgentReportSubjectResponseBody with the build branch set.
+func NewAgentReportSubjectResponseBodyBuild(v *AgentBuildReportSubjectResponseBody) AgentReportSubjectResponseBody {
+	return AgentReportSubjectResponseBody{
+		kind:  AgentReportSubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// AsBuild returns the value when the build branch is selected.
+func (u AgentReportSubjectResponseBody) AsBuild() (_ *AgentBuildReportSubjectResponseBody, ok bool) {
+	if u.kind != AgentReportSubjectResponseBodyKindBuild {
+		return
+	}
+	return u.build, true
+}
+
+// SetBuild selects the build branch and stores v.
+func (u *AgentReportSubjectResponseBody) SetBuild(v *AgentBuildReportSubjectResponseBody) {
+	*u = AgentReportSubjectResponseBody{
+		kind:  AgentReportSubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u AgentReportSubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u AgentReportSubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	case AgentReportSubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+		}
+		return u.project, nil
+	case AgentReportSubjectResponseBodyKindRequest:
+		return u.request, nil
+	case AgentReportSubjectResponseBodyKindBuild:
+		if u.build == nil {
+			return nil, goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+		}
+		return u.build, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u AgentReportSubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *AgentReportSubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AgentReportSubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AgentReportSubjectResponseBodyKindProject):
+		var v *ProjectActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	case string(AgentReportSubjectResponseBodyKindRequest):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRequest(v)
+	case string(AgentReportSubjectResponseBodyKindBuild):
+		var v *AgentBuildReportSubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuild(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "AgentReportSubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(AgentReportSubjectResponseBodyKindProject),
+			string(AgentReportSubjectResponseBodyKindRequest),
+			string(AgentReportSubjectResponseBodyKindBuild),
 		})
 	}
 	return nil
@@ -19333,6 +19730,164 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateWorkResponseBodyKindIdle),
 			string(DesignUpdateWorkResponseBodyKindWaiting),
 			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+	return nil
+}
+
+// LastAgentReportResponseBody holds exactly one of its branch values.
+type LastAgentReportResponseBody struct {
+	kind     LastAgentReportResponseBodyKind
+	reported *AgentReportResponseBody
+	none     *EmptyAgentReportResponseBody
+}
+
+// LastAgentReportResponseBodyKind records which LastAgentReportResponseBody branch is selected.
+type LastAgentReportResponseBodyKind string
+
+const (
+	// LastAgentReportResponseBodyKindReported identifies the reported branch.
+	LastAgentReportResponseBodyKindReported LastAgentReportResponseBodyKind = "reported"
+	// LastAgentReportResponseBodyKindNone identifies the none branch.
+	LastAgentReportResponseBodyKindNone LastAgentReportResponseBodyKind = "none"
+)
+
+// Kind returns the selected branch.
+func (u LastAgentReportResponseBody) Kind() LastAgentReportResponseBodyKind {
+	return u.kind
+}
+
+// NewLastAgentReportResponseBodyReported constructs LastAgentReportResponseBody with the reported branch set.
+func NewLastAgentReportResponseBodyReported(v *AgentReportResponseBody) LastAgentReportResponseBody {
+	return LastAgentReportResponseBody{
+		kind:     LastAgentReportResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u LastAgentReportResponseBody) AsReported() (_ *AgentReportResponseBody, ok bool) {
+	if u.kind != LastAgentReportResponseBodyKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *LastAgentReportResponseBody) SetReported(v *AgentReportResponseBody) {
+	*u = LastAgentReportResponseBody{
+		kind:     LastAgentReportResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// NewLastAgentReportResponseBodyNone constructs LastAgentReportResponseBody with the none branch set.
+func NewLastAgentReportResponseBodyNone(v *EmptyAgentReportResponseBody) LastAgentReportResponseBody {
+	return LastAgentReportResponseBody{
+		kind: LastAgentReportResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// AsNone returns the value when the none branch is selected.
+func (u LastAgentReportResponseBody) AsNone() (_ *EmptyAgentReportResponseBody, ok bool) {
+	if u.kind != LastAgentReportResponseBodyKindNone {
+		return
+	}
+	return u.none, true
+}
+
+// SetNone selects the none branch and stores v.
+func (u *LastAgentReportResponseBody) SetNone(v *EmptyAgentReportResponseBody) {
+	*u = LastAgentReportResponseBody{
+		kind: LastAgentReportResponseBodyKindNone,
+		none: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u LastAgentReportResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u LastAgentReportResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
+		})
+	case LastAgentReportResponseBodyKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "LastAgentReportResponseBody")
+		}
+		return u.reported, nil
+	case LastAgentReportResponseBodyKindNone:
+		if u.none == nil {
+			return nil, goa.MissingFieldError("value", "LastAgentReportResponseBody")
+		}
+		return u.none, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u LastAgentReportResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *LastAgentReportResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "LastAgentReportResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(LastAgentReportResponseBodyKindReported):
+		var v *AgentReportResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
+	case string(LastAgentReportResponseBodyKindNone):
+		var v *EmptyAgentReportResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNone(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "LastAgentReportResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(LastAgentReportResponseBodyKindReported),
+			string(LastAgentReportResponseBodyKindNone),
 		})
 	}
 	return nil
@@ -57756,25 +58311,34 @@ func ValidateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
 	}
-	if body.Steps == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
-	}
 	if body.Handle != nil {
 		if utf8.RuneCountInString(*body.Handle) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "between_steps" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
-		}
-	}
-	for _, e := range body.Steps {
-		if e != nil {
-			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "current":
+				actual, _ := body.State.AsCurrent()
+				if actual != nil {
+					if err2 := validateCurrentAgentActivityResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "stopped":
+				actual, _ := body.State.AsStopped()
+				if actual != nil {
+					if err2 := validateStoppedAgentActivityResponseBody(actual, "body.state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
+
 	}
 	return
 }
@@ -57788,17 +58352,74 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 	if body.State == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
 	}
-	if body.Steps == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
-	}
 	if body.Handle != nil {
 		if utf8.RuneCountInString(*body.Handle) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "between_steps" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+
+		if err2 := body.State.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.State.Kind()) {
+			case "current":
+				actual, _ := body.State.AsCurrent()
+				if actual != nil {
+					if err2 := validateCurrentAgentActivityResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "stopped":
+				actual, _ := body.State.AsStopped()
+				if actual != nil {
+					if err2 := validateStoppedAgentActivityResponseBody(actual, path+".state.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateCurrentAgentActivityResponseBody runs the validations defined on
+// CurrentAgentActivity
+func ValidateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponseBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+		}
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateCurrentAgentActivityResponseBody checks CurrentAgentActivity and
+// reports errors using the path supplied by its caller
+func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponseBody, path string) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -57806,6 +58427,223 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateStoppedAgentActivityResponseBody runs the validations defined on
+// StoppedAgentActivity
+func ValidateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stopped", "before_open"}))
+		}
+	}
+	if body.LastReport != nil {
+
+		if err2 := body.LastReport.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LastReport.Kind()) {
+			case "reported":
+				actual, _ := body.LastReport.AsReported()
+				if actual != nil {
+					if err2 := validateAgentReportResponseBody(actual, "body.last_report.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateStoppedAgentActivityResponseBody checks StoppedAgentActivity and
+// reports errors using the path supplied by its caller
+func validateStoppedAgentActivityResponseBody(body *StoppedAgentActivityResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.LastReport == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("last_report", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stopped" || *body.Reason == "before_open") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"stopped", "before_open"}))
+		}
+	}
+	if body.LastReport != nil {
+
+		if err2 := body.LastReport.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.LastReport.Kind()) {
+			case "reported":
+				actual, _ := body.LastReport.AsReported()
+				if actual != nil {
+					if err2 := validateAgentReportResponseBody(actual, path+".last_report.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateAgentReportResponseBody runs the validations defined on AgentReport
+func ValidateAgentReportResponseBody(body *AgentReportResponseBody) (err error) {
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.ReportedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", "body"))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+	}
+	if body.ReportedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.reported_at", *body.ReportedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "request":
+				actual, _ := body.Subject.AsRequest()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				if actual != nil {
+					if err2 := validateAgentBuildReportSubjectResponseBody(actual, "body.subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateAgentReportResponseBody checks AgentReport and reports errors using
+// the path supplied by its caller
+func validateAgentReportResponseBody(body *AgentReportResponseBody, path string) (err error) {
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", path))
+	}
+	if body.ReportedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reported_at", path))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+	}
+	if body.ReportedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".reported_at", *body.ReportedAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "request":
+				actual, _ := body.Subject.AsRequest()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				if actual != nil {
+					if err2 := validateAgentBuildReportSubjectResponseBody(actual, path+".subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateAgentBuildReportSubjectResponseBody runs the validations defined on
+// AgentBuildReportSubject
+func ValidateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.CurrentAssignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_assignment", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+		}
+	}
+	return
+}
+
+// validateAgentBuildReportSubjectResponseBody checks AgentBuildReportSubject
+// and reports errors using the path supplied by its caller
+func validateAgentBuildReportSubjectResponseBody(body *AgentBuildReportSubjectResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.CurrentAssignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("current_assignment", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ServiceKey != nil {
+		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
 	return

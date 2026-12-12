@@ -46,7 +46,7 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 	var entries []activityWork
 	for _, role := range state.workspaceTeam.Snapshot.Roles {
 		facts := state.workspaceTeam.ObservedWork[role.Handle]
-		work, changeID := selectAgentActivity(role, facts.LaunchTask, briefs, updates, attention[role.Handle])
+		work, changeID := selectAgentActivity(role, facts, briefs, updates, attention[role.Handle])
 		if work == nil {
 			continue
 		}
@@ -58,13 +58,19 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 			} else {
 				// A terminal can start work before Highbay observes its assignment.
 				// Show the role's activity without assigning its work to a build.
-				workingWithoutTarget := facts.AssignedTarget == "" && role.Assignment == "unknown" &&
-					(work.State == "starting" || work.State == "working")
-				if attention[role.Handle] == "" && !workingWithoutTarget {
+				if current, ok := work.State.AsCurrent(); ok {
+					workingWithoutTarget := facts.AssignedTarget == "" && role.Assignment == "unknown" &&
+						(current.Status == "starting" || current.Status == "working")
+					if attention[role.Handle] == "" && !workingWithoutTarget {
+						continue
+					}
+					current.Headline = nil
+					current.Steps = []*genhighbay.ProgressStep{}
+				} else if attention[role.Handle] == "" {
+					// A report from a completed assignment does not create new
+					// work after the project's build has finished.
 					continue
 				}
-				work.Headline = nil
-				work.Steps = []*genhighbay.ProgressStep{}
 			}
 		} else if changeID != "" {
 			subject = genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
@@ -165,57 +171,92 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 // selectAgentActivity describes live or actionable role work without claiming that
 // an ended terminal is still applying an update or reading a request.
 func selectAgentActivity(
-	role *genhighbay.TeamRoleState, launch ArchitectTask, briefs map[string]briefRecord,
+	role *genhighbay.TeamRoleState, facts ObservedWorkspaceWork, briefs map[string]briefRecord,
 	updates map[string]*savedDesignUpdate, attention string,
 ) (*genhighbay.WorkspaceAgentActivity, string) {
+	launch := facts.LaunchTask
 	_, pending := briefs[launch.ChangeID]
 	changeID := workspaceAgentChange(role, launch, pending, updates[launch.ChangeID])
 	brief, hasBrief := briefs[changeID]
 	unopened := role.Role == "guide" && hasBrief && brief.ArchitectReadAt == nil
 	reading := role.Role == "guide" && hasBrief && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
-	kind := "working"
-	switch {
-	case role.Availability == "stopped":
+	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle}
+	if role.Availability == "stopped" {
 		worker := role.Role == "builder" || role.Role == "test_writer"
-		if attention == "" && !unopened && !worker && (role.Role != "guide" || len(updates) == 0) {
+		if facts.LastReport == nil && attention == "" && !unopened && !worker && (role.Role != "guide" || len(updates) == 0) {
 			return nil, ""
 		}
-		kind = "stopped"
+		stopped := &genhighbay.StoppedAgentActivity{Reason: "stopped", LastReport: lastAgentReport(facts)}
 		if unopened {
-			kind = "stopped_before_open"
+			stopped.Reason = "before_open"
 		}
+		if changeID == "" && facts.LastReport != nil {
+			changeID = derefString(facts.LastReport.Report.ChangeID)
+		}
+		result.State = genhighbay.NewAgentActivityStateStopped(stopped)
+		return result, changeID
+	}
+	current := &genhighbay.CurrentAgentActivity{Status: "working", Steps: []*genhighbay.ProgressStep{}}
+	switch {
 	case attention == "unknown":
-		kind = "input"
+		current.Status = "input"
 	case attention != "":
-		kind = attention
+		current.Status = attention
 	case reading && (role.State == "working" || role.State == "starting"):
-		kind = "reading"
+		current.Status = "reading"
 	case role.State == "starting":
-		kind = "starting"
+		current.Status = "starting"
 	case unopened && (role.Availability == "running" || role.Availability == "connected"):
-		kind = "waiting_to_open"
+		current.Status = "waiting_to_open"
 	case role.State == "waiting" && role.Progress != nil:
-		kind = "between_steps"
+		current.Status = "between_steps"
 	}
-	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
-	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
+	if current.Status != "error" && role.Progress != nil &&
 		(role.State == "working" || role.State == "waiting" || attention != "") {
-		result.Headline = &role.Progress.Headline
-		result.Steps = nonNilSlice(role.Progress.Steps)
+		current.Headline = &role.Progress.Headline
+		current.Steps = nonNilSlice(role.Progress.Steps)
 	}
-	if kind == "working" && result.Headline == nil {
+	if current.Status == "working" && current.Headline == nil {
 		if role.State != "working" {
 			return nil, ""
 		}
 		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
 		// A worker can begin a turn before reporting its step or assignment.
 		if headline != "" {
-			result.Headline = &headline
+			current.Headline = &headline
 		} else if role.Assignment == "no_work" {
 			return nil, ""
 		}
 	}
+	result.State = genhighbay.NewAgentActivityStateCurrent(current)
 	return result, changeID
+}
+
+// lastAgentReport labels the scope of an accepted report using its saved
+// assignment or request. Stopped roles never use it as current progress.
+func lastAgentReport(facts ObservedWorkspaceWork) genhighbay.LastAgentReport {
+	saved := facts.LastReport
+	if saved == nil {
+		return genhighbay.NewLastAgentReportNone(&genhighbay.EmptyAgentReport{})
+	}
+	report := &genhighbay.AgentReport{
+		Headline: saved.Report.Headline, ReportedAt: saved.Report.UpdatedAt, Steps: nonNilSlice(saved.Report.Steps),
+	}
+	switch {
+	case saved.Work != nil && saved.Work.TargetID != "":
+		build := &genhighbay.AgentBuildReportSubject{
+			TargetID: genhighbay.BuildTargetID(saved.Work.TargetID), CurrentAssignment: facts.ReportMatchesAssignment,
+		}
+		if saved.Work.ServiceKey != "" {
+			build.ServiceKey = &saved.Work.ServiceKey
+		}
+		report.Subject = genhighbay.NewAgentReportSubjectBuild(build)
+	case saved.Report.ChangeID != nil:
+		report.Subject = genhighbay.NewAgentReportSubjectRequest(genhighbay.AgentReportSubjectBranchRequest(*saved.Report.ChangeID))
+	default:
+		report.Subject = genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{})
+	}
+	return genhighbay.NewLastAgentReportReported(report)
 }
 
 // workspaceAgentChange associates a role's progress or its checked launch

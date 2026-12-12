@@ -36,6 +36,8 @@ type (
 		// sessions holds the project's managed-agent lifecycle record under mu.
 		sessions map[string]managedAgentSession
 		// mu serializes the running server's credential and record changes.
+		// Progress reporting takes the control plane's lock before mu.
+		// Read assignments before taking mu.
 		mu sync.Mutex
 	}
 	// Record is the durable project identity; agent credentials live in separate private files.

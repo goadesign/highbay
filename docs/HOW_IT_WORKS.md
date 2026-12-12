@@ -162,7 +162,9 @@ are doing. Open **Design** to see the Architect’s checklist while the proposal
 takes shape. **Activity** shows work happening elsewhere. It keeps your
 place as agents report progress and points to arrivals outside the visible
 rows. An agent who is waiting keeps their current checklist under **Between
-steps**. The panel links to terminals and recent posts in **Project channel**.
+steps**. When an agent stops, their last report shows the saved step and time.
+It stays available after you reopen the project. The panel links to live
+terminals and recent posts in **Project channel**.
 If the Architect stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and other
 actions that require a response.

@@ -14176,8 +14176,40 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 // type *highbay.WorkspaceAgentActivity.
 func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v *highbay.WorkspaceAgentActivity) *WorkspaceAgentActivityResponseBody {
 	res := &WorkspaceAgentActivityResponseBody{
-		Handle:   v.Handle,
-		State:    v.State,
+		Handle: v.Handle,
+	}
+	if v.State.Kind() != "" {
+		switch string(v.State.Kind()) {
+		case "current":
+			actual, _ := v.State.AsCurrent()
+			var obj *CurrentAgentActivityResponseBody
+			if actual != nil {
+				obj = marshalHighbayCurrentAgentActivityToCurrentAgentActivityResponseBody(actual)
+			}
+			u := res.State
+			u.SetCurrent((*CurrentAgentActivityResponseBody)(obj))
+			res.State = u
+		case "stopped":
+			actual, _ := v.State.AsStopped()
+			var obj *StoppedAgentActivityResponseBody
+			if actual != nil {
+				obj = marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody(actual)
+			}
+			u := res.State
+			u.SetStopped((*StoppedAgentActivityResponseBody)(obj))
+			res.State = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayCurrentAgentActivityToCurrentAgentActivityResponseBody builds
+// a value of type *CurrentAgentActivityResponseBody from a value of type
+// *highbay.CurrentAgentActivity.
+func marshalHighbayCurrentAgentActivityToCurrentAgentActivityResponseBody(v *highbay.CurrentAgentActivity) *CurrentAgentActivityResponseBody {
+	res := &CurrentAgentActivityResponseBody{
+		Status:   v.Status,
 		Headline: v.Headline,
 	}
 	if v.Steps != nil {
@@ -14192,6 +14224,113 @@ func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v 
 	} else {
 		res.Steps = []*ProgressStepResponseBody{}
 	}
+
+	return res
+}
+
+// marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody builds
+// a value of type *StoppedAgentActivityResponseBody from a value of type
+// *highbay.StoppedAgentActivity.
+func marshalHighbayStoppedAgentActivityToStoppedAgentActivityResponseBody(v *highbay.StoppedAgentActivity) *StoppedAgentActivityResponseBody {
+	res := &StoppedAgentActivityResponseBody{
+		Reason: v.Reason,
+	}
+	if v.LastReport.Kind() != "" {
+		switch string(v.LastReport.Kind()) {
+		case "reported":
+			actual, _ := v.LastReport.AsReported()
+			var obj *AgentReportResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentReportToAgentReportResponseBody(actual)
+			}
+			u := res.LastReport
+			u.SetReported((*AgentReportResponseBody)(obj))
+			res.LastReport = u
+		case "none":
+			actual, _ := v.LastReport.AsNone()
+			var obj *EmptyAgentReportResponseBody
+			if actual != nil {
+				obj = marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody(actual)
+			}
+			u := res.LastReport
+			u.SetNone((*EmptyAgentReportResponseBody)(obj))
+			res.LastReport = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayAgentReportToAgentReportResponseBody builds a value of type
+// *AgentReportResponseBody from a value of type *highbay.AgentReport.
+func marshalHighbayAgentReportToAgentReportResponseBody(v *highbay.AgentReport) *AgentReportResponseBody {
+	res := &AgentReportResponseBody{
+		Headline:   v.Headline,
+		ReportedAt: v.ReportedAt,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*ProgressStepResponseBody, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = marshalHighbayProgressStepToProgressStepResponseBody(val)
+		}
+	} else {
+		res.Steps = []*ProgressStepResponseBody{}
+	}
+	if v.Subject.Kind() != "" {
+		switch string(v.Subject.Kind()) {
+		case "project":
+			actual, _ := v.Subject.AsProject()
+			var obj *ProjectActivitySubjectResponseBody
+			if actual != nil {
+				obj = marshalHighbayProjectActivitySubjectToProjectActivitySubjectResponseBody(actual)
+			}
+			u := res.Subject
+			u.SetProject((*ProjectActivitySubjectResponseBody)(obj))
+			res.Subject = u
+		case "request":
+			actual, _ := v.Subject.AsRequest()
+			obj := string(actual)
+
+			u := res.Subject
+			u.SetRequest((string)(obj))
+			res.Subject = u
+		case "build":
+			actual, _ := v.Subject.AsBuild()
+			var obj *AgentBuildReportSubjectResponseBody
+			if actual != nil {
+				obj = marshalHighbayAgentBuildReportSubjectToAgentBuildReportSubjectResponseBody(actual)
+			}
+			u := res.Subject
+			u.SetBuild((*AgentBuildReportSubjectResponseBody)(obj))
+			res.Subject = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayAgentBuildReportSubjectToAgentBuildReportSubjectResponseBody
+// builds a value of type *AgentBuildReportSubjectResponseBody from a value of
+// type *highbay.AgentBuildReportSubject.
+func marshalHighbayAgentBuildReportSubjectToAgentBuildReportSubjectResponseBody(v *highbay.AgentBuildReportSubject) *AgentBuildReportSubjectResponseBody {
+	res := &AgentBuildReportSubjectResponseBody{
+		TargetID:          string(v.TargetID),
+		ServiceKey:        v.ServiceKey,
+		CurrentAssignment: v.CurrentAssignment,
+	}
+
+	return res
+}
+
+// marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody builds a value
+// of type *EmptyAgentReportResponseBody from a value of type
+// *highbay.EmptyAgentReport.
+func marshalHighbayEmptyAgentReportToEmptyAgentReportResponseBody(v *highbay.EmptyAgentReport) *EmptyAgentReportResponseBody {
+	res := &EmptyAgentReportResponseBody{}
 
 	return res
 }

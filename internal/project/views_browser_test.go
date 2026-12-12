@@ -552,10 +552,10 @@ func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
 		}
 	}
 	steps[0].Status = "in_progress"
-	server.RecordRoleProgress("skeptic", skeptic.Handle, &genhighbay.TeamRoleProgress{
+	require.NoError(t, server.RecordRoleProgress("skeptic", skeptic.Handle, &genhighbay.TeamRoleProgress{
 		Stage: "reviewing", Headline: "Reviewing the order design",
 		Steps: steps, UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
-	}, nil)
+	}, nil))
 	observeCore(t, server, &teamFakes{core: core})
 	work, err := vp.cp.Load().GetWorkspace(user)
 	require.NoError(t, err)

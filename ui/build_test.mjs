@@ -28,6 +28,16 @@ const standardError = {
   fault: false, temporary: false, timeout: false,
 };
 
+// agentActivityFixture gives authored UI tests a workspace activity actor.
+function agentActivityFixture(handle, status, steps = [], headline) {
+  const state = status === "stopped" || status === "stopped_before_open"
+    ? { type: "stopped", value: {
+      reason: status === "stopped_before_open" ? "before_open" : "stopped", last_report: { type: "none", value: {} },
+    } }
+    : { type: "current", value: { status, steps, headline } };
+  return { actor: { type: "agent", value: { handle, state } } };
+}
+
 // assertAppearsBefore verifies that both needles exist in haystack and that
 // first precedes second so missing needles (-1) can never silently pass.
 function assertAppearsBefore(haystack, first, second, message) {
@@ -515,7 +525,7 @@ test("Activity keeps the Tester's recovery after acceptance tests are submitted"
     setup: { progress: { state: "ready" } }, worker_blockers: [], running_attached_workers: [],
   };
   const work = [{
-    actor: { type: "agent", value: { handle: role.handle, state: "question", steps: [] } },
+    ...agentActivityFixture(role.handle, "question"),
   }];
   const subject = { type: "build", value: target.target.id };
   const workspace = {
@@ -4177,7 +4187,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     observed: [{
       subject: { type: "change", value: "chg-updating" },
-      work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped", steps: [] } } }],
+      work: [agentActivityFixture(stoppedArchitect.handle, "stopped")],
     }],
     workspace: {
       designing: [], merged: [], waiting: [],
@@ -4208,7 +4218,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
       observed: [{
         subject: { type: "change", value: followingRequest },
-        work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped_before_open", steps: [] } } }],
+        work: [agentActivityFixture(stoppedArchitect.handle, "stopped_before_open")],
       }],
       workspace: firstBuildWorkspace,
       address, changes: [{ change_id: followingRequest, summary: "Extend refund support" }],
@@ -4225,9 +4235,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
       observed: [{
         subject: { type: "change", value: change_id },
-        work: [{ actor: { type: "agent", value: {
-          handle: baseRole.handle, state: "working", headline: "Checking the pickup workflow", steps: [],
-        } } }],
+        work: [agentActivityFixture(baseRole.handle, "working", [], "Checking the pickup workflow")],
       }],
       workspace: { ...firstBuildWorkspace, team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
       address: { kind: "change", id: firstRequest },
@@ -4275,9 +4283,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       order: ["builder-loans", "builder-catalog", "tester"],
     },
   ]) {
-    const activity = renderProjectActivity(roster.map((role, index) => ({
-      actor: { type: "agent", value: { handle: role.handle, state: states[index], steps: [] } },
-    })));
+    const activity = renderProjectActivity(roster.map((role, index) =>
+      agentActivityFixture(role.handle, states[index])));
     assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
       "the headline names the first agent in the ordered activity");
     assert.deepEqual(Array.from(activity.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
@@ -4288,12 +4295,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...roster[0], state: "waiting" },
     { ...roster[1], state: "waiting" },
   ];
-  const mixedWork = mixedRoster.map((role, index) => ({
-    actor: { type: "agent", value: {
-      handle: role.handle, state: index === 0 ? "working" : "between_steps",
-      steps: [{ title: "Check the saved agreement", status: "in_progress" }],
-    } },
-  }));
+  const mixedWork = mixedRoster.map((role, index) => agentActivityFixture(
+    role.handle, index === 0 ? "working" : "between_steps",
+    [{ title: "Check the saved agreement", status: "in_progress" }],
+  ));
   const mixedActivity = renderProjectActivity(mixedWork, mixedRoster);
   assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
   assert.doesNotMatch(mixedActivity, /agents working/, "one active role is not multiplied by two retained checklists");
@@ -8700,9 +8705,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   //    stays quiet across top-bar beacon, active crew faces, and channel heartbeat footer.
   const workFor = (...agents) => rolesMod.workingAgentHandles([{
     subject: { type: "project", value: {} },
-    work: agents.map(([role, state]) => ({
-      actor: { type: "agent", value: { handle: role.handle, state, steps: role.progress?.steps ?? [] } },
-    })),
+    work: agents.map(([role, state]) => agentActivityFixture(role.handle, state, role.progress?.steps)),
   }]);
   const noWorking = workFor();
   assert.equal(rolesMod.hasLiveManagedWork([baseRole], noWorking), false,
@@ -8726,6 +8729,9 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const attachedWork = workFor([attachedRole, "working"]);
   const assignedWork = workFor([assignedBuilder, "working"]);
   const waitingWork = workFor([progressRole, "waiting_to_open"], [assignedBuilder, "between_steps"]);
+  const beforeReport = agentActivityFixture(assignedBuilder.handle, "working", [], "Running git");
+  assert.equal(buildModelMod.buildWorkerStep(beforeReport.actor.value)?.title, "Working",
+    "an observed terminal command never stands in for the Builder's report");
 
   assert.equal(rolesMod.hasLiveManagedWork([startingRole], workFor([startingRole, "starting"])), true,
     "selected managed startup pulses the Agents beacon");

@@ -1,6 +1,6 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { agentActivityTone, selectActivityRows } from "./domain/activity";
+import { agentActivityTone, agentReportStep, lastAgentReportLine, selectActivityRows } from "./domain/activity";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
@@ -126,7 +126,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
     const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
-        return [describeAgent(props, actor.role, actor.value)];
+        return [describeAgent(props, subject, actor.role, actor.value)];
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
@@ -174,7 +174,9 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
-    ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "waiting_to_open", steps: [] })
+    ? describeAgent(props, { type: "project", value: {} }, delivery.agent, {
+      handle: delivery.agent.handle, state: { type: "current", value: { status: "waiting_to_open", steps: [] } },
+    })
     : undefined;
   if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, presented: [deliveryOnly] });
 
@@ -267,7 +269,9 @@ function describeSubject(subject: ObservedActivity["subject"], changes: Workspac
 }
 
 // describeAgent renders the selected role activity and attaches controls for that role.
-function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work: WorkspaceAgentActivity): ActivityPresentation {
+function describeAgent(
+  props: WorkspaceActivityProps, subject: ObservedActivity["subject"], role: TeamRoleState, work: WorkspaceAgentActivity,
+): ActivityPresentation {
   const { workspace, delivery, agents, disabled, serviceTitles, singleServiceKey } = props;
   const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const canOpen = role.has_terminal && role.availability !== "stopped";
@@ -285,24 +289,26 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : "Restart",
     disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
-  const detail = {
+  const { state } = work;
+  const stopped = state.type === "stopped";
+  const detail = state.type === "stopped"
+    ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
+    : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
     reading: "Reading your request",
-    working: work.headline ?? "Working",
+    working: state.value.headline ?? "Working",
     between_steps: "Between steps",
-    stopped: "Isn’t running",
-    stopped_before_open: "Stopped before opening your request",
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
     silent: "Not responding",
     error: "Stopped with an error",
     input: needsYouLabel,
-  }[work.state];
-  const tone = agentActivityTone(work.state);
+  }[state.value.status];
+  const tone = agentActivityTone(state);
   const action = tone === "you" ? terminal : undefined;
-  const recovery = tone === "stopped" ? restart ?? start : work.state === "error" ? restart : undefined;
+  const recovery = state.type === "stopped" ? restart ?? start : state.value.status === "error" ? restart : undefined;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -314,9 +320,9 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     working: "Sent · Waiting to be read",
     read: undefined,
   }[delivery.phase] : undefined;
-  const doing = work.steps.findIndex((step) => step.status === "in_progress");
-  const stepNumber = doing >= 0 ? doing + 1 : work.steps.filter((step) => step.status === "done").length;
-  const count = stepNumber === 0 ? undefined : `${stepNumber} of ${work.steps.length}`;
+  const step = state.type === "current" ? agentReportStep(state.value) : undefined;
+  const lastReport = state.type === "stopped"
+    ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const recent = workspace.team.recent_messages.filter((message) =>
     message.target === workspace.team.channel && message.sender === role.handle && !message.addresses_owner);
   const messages = recent.length === 0 ? undefined : {
@@ -334,12 +340,13 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
   return {
     row: {
       title: name,
-      detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
-      tone, count, action: recovery ?? action,
+      detail: sent ?? (tone === "working" ? step?.title ?? detail : detail),
+      tone, count: step?.count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
     },
     role: {
-      handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
+      steps: stopped ? undefined : state.value.steps, messages,
       working: tone === "working",
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),
