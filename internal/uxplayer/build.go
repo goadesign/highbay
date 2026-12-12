@@ -130,9 +130,46 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 }
 
 // reportTesterBeforeBuilder gives the open Activity panel one real checklist
-// before the Builder starts a turn and appears above the Tester in team order.
+// before the Builder starts a turn.
 func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
 	return reportActivityWorkerFirst(ctx, ws, "test_writer", "The Tester reported a checklist before the Builder starts.")
+}
+
+// reportTesterWithOtherActivity gives the reader a later Activity subject while
+// the Tester is the only agent working on the active build.
+func reportTesterWithOtherActivity(ctx context.Context, ws *workspace) error {
+	if err := reportTesterBeforeBuilder(ctx, ws); err != nil {
+		return fmt.Errorf("observe the Tester's first report: %w", err)
+	}
+	if err := startArchitect(ctx, ws); err != nil {
+		return fmt.Errorf("start the Architect for the design group: %w", err)
+	}
+	if err := ws.setTerminalStatus(ws.guideHandle, "working"); err != nil {
+		return err
+	}
+	if _, err := ws.guide.ReportProgress()(ctx, &genhighbay.ReportProgressPayload{
+		ChangeID: &ws.run.changeID, Stage: "designing",
+		Headline: "Reviewing pickup questions for the next design revision.",
+		Steps:    []*genhighbay.ProgressStep{},
+	}); err != nil {
+		return fmt.Errorf("report work on the design: %w", err)
+	}
+	ws.run.summary = "The Tester is working on the build while the Architect looks at the design."
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Activity, func(group *genhighbay.WorkspaceActivity) bool {
+			change, ok := group.Subject.AsChange()
+			if !ok || string(change) != ws.run.changeID {
+				return false
+			}
+			return slices.ContainsFunc(group.Work, func(work *genhighbay.WorkspaceActivityWork) bool {
+				agent, ok := work.Actor.AsAgent()
+				return ok && agent.Handle == ws.guideHandle && agent.State == "working"
+			})
+		})
+	}); err != nil {
+		return fmt.Errorf("observe the separate design group: %w", err)
+	}
+	return nil
 }
 
 // reportBuilderBeforeTester gives Activity one Builder checklist before the
@@ -234,6 +271,30 @@ func reportBuilderJoiningActivity(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	return ws.setWorkerStatus("working")
+}
+
+// reportBuilderNeedsInput changes a working Builder's attention state while
+// the reader stays on the Tester's action in the expanded panel.
+func reportBuilderNeedsInput(ctx context.Context, ws *workspace) error {
+	if err := ws.setTerminalStatus(ws.guideHandle, "idle"); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.setTerminalStatus(worker.handle, "blocked"); err != nil {
+			return err
+		}
+		ws.run.summary = "The Builder now needs input from the person."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+				request, ok := item.Request.AsAgent()
+				return ok && request.Handle == worker.handle && request.Kind == "unknown"
+			})
+		})
+	}
+	return errors.New("no Builder is available to request input")
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.

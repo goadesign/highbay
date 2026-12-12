@@ -5,6 +5,7 @@ import { Select as Primitive } from "radix-ui";
 import { useDialogPortalContainer } from "./dialog";
 import { DockTabActive } from "./dock";
 import { Icon } from "./icon";
+import { useOpenListOrder } from "./open-list-order";
 
 const EMPTY_VALUE = "__highbay_empty__";
 
@@ -45,6 +46,8 @@ export function Select({
   const portalContainer = useDialogPortalContainer();
   const active = React.useContext(DockTabActive);
   const [open, setOpen] = React.useState(false);
+  const menuOpen = active && open;
+  const orderedOptions = useOpenListOrder(menuOpen, options, (option) => option.value);
   React.useEffect(() => {
     if (!active) setOpen(false);
   }, [active]);
@@ -53,7 +56,7 @@ export function Select({
     <Primitive.Root
       value={encodeValue(value)}
       disabled={disabled || !active}
-      open={active && open}
+      open={menuOpen}
       onOpenChange={setOpen}
       onValueChange={(next) => onValueChange(decodeValue(next))}
     >
@@ -75,6 +78,7 @@ export function Select({
       </Primitive.Trigger>
       <Primitive.Portal container={portalContainer}>
         <Primitive.Content
+          ref={attachSelectMenu}
           className="ui-select-content"
           position="popper"
           sideOffset={5}
@@ -85,7 +89,7 @@ export function Select({
           }}
         >
           <Primitive.Viewport className="ui-select-viewport">
-            {options.map((option) => (
+            {orderedOptions.map((option) => (
               <Primitive.Item
                 key={encodeValue(option.value)}
                 value={encodeValue(option.value)}
@@ -104,8 +108,40 @@ export function Select({
               </Primitive.Item>
             ))}
           </Primitive.Viewport>
+          <span className="ui-select-scroll-cue" aria-hidden="true"><Icon name="caret" /></span>
         </Primitive.Content>
       </Primitive.Portal>
     </Primitive.Root>
   );
+}
+
+// The portaled menu owns its opening height. Growing upward to fit a new
+// choice would move the rows the person is reading, so it scrolls instead.
+function attachSelectMenu(menu: HTMLDivElement | null) {
+  if (menu === null) return;
+  const rows = menu.querySelector<HTMLElement>(".ui-select-viewport");
+  if (rows === null) return;
+  const updateScrollCue = () => {
+    const overflow = rows.scrollHeight - rows.clientHeight;
+    menu.toggleAttribute("data-more-below", Math.ceil(rows.scrollTop) < overflow);
+  };
+  const frame = requestAnimationFrame(() => {
+    if (menu.clientHeight > 0) {
+      menu.style.setProperty("--select-opening-height", getComputedStyle(menu).blockSize);
+    }
+    updateScrollCue();
+  });
+  const resize = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateScrollCue);
+  resize?.observe(rows);
+  const choices = new window.MutationObserver(updateScrollCue);
+  choices.observe(rows, { childList: true, subtree: true, characterData: true });
+  rows.addEventListener("scroll", updateScrollCue, { passive: true });
+  return () => {
+    cancelAnimationFrame(frame);
+    resize?.disconnect();
+    choices.disconnect();
+    rows.removeEventListener("scroll", updateScrollCue);
+    menu.style.removeProperty("--select-opening-height");
+    menu.removeAttribute("data-more-below");
+  };
 }
