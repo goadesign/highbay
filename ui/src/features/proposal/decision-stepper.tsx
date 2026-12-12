@@ -61,15 +61,11 @@ export function EarlierDecision({ decisionKey, standing, implemented, onNavigate
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   if (standing.kind === "settled_in_predecessor") return (
-    <>
-      <p className="ui-question-current">You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} /></p>
-      {implemented === undefined ? null : (
-        <div className="workspace-actions">
-          {implemented.label === standing.option ? null : <strong>{implemented.label}</strong>}
-          <Badge variant="accent">In this draft</Badge>
-        </div>
-      )}
-    </>
+    <p className="ui-question-current">
+      You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} />.
+      {implemented !== undefined && implemented.label !== standing.option
+        ? <> This draft keeps it as <strong>{implemented.label}</strong>.</> : null}
+    </p>
   );
   return (
     <WorkspaceLink variant="accent" address={{
@@ -127,12 +123,13 @@ interface DecisionStepperProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onSkip?: () => void;
   onBack?: () => void;
+  onLeaveRemoval?: () => void;
 }
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
   snapshot, questions, questionIdentity, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
-  onDraft, onAnswer, onNavigate, onSkip, onBack,
+  onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
   const active = questions[index];
@@ -156,7 +153,9 @@ export function DecisionStepper({
         <div className="ui-question-card">
           <h2 tabIndex={-1}>{active.text}</h2>
           <EarlierDecision decisionKey={active.key} standing={earlier} implemented={implemented} onNavigate={onNavigate} />
-          {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
+          {onBack === undefined ? null : <div className="ui-question-skip">
+            <Button variant="ghost" onClick={onBack}>Back to design</Button>
+          </div>}
         </div>
       </section>
     );
@@ -178,11 +177,9 @@ export function DecisionStepper({
             <Button variant="secondary" disabled={disabled}
               onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>{decisionRemovalLabel.remove}</Button>
           </div>
-          {onBack === undefined && onSkip === undefined && reviewLater === undefined ? null : (
-            <div className="workspace-actions">
-              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
-              {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
-              {reviewLater}
+          {onLeaveRemoval === undefined && reviewLater === undefined ? null : (
+            <div className="ui-question-skip">
+              {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}
             </div>
           )}
         </div>

@@ -320,7 +320,7 @@ export function ProposalView({
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
-      reviewLater={reviewLater}
+      reviewLater={decisionKey === undefined ? reviewLater : undefined}
       onDraft={(nextDraft) => {
         if (decisionKey === activeQuestionKey && editingAnswer === undefined && activeQuestion !== undefined) {
           onDraft(nextDraft, activeQuestion.text);
@@ -331,6 +331,7 @@ export function ProposalView({
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}
       onBack={editingAnswer !== undefined ? finishEdit
         : decisionKey !== undefined && skipQuestion === undefined ? () => onDecision(undefined) : undefined}
+      onLeaveRemoval={decisionKey === undefined ? undefined : () => onNavigate(designAddress({ kind: "overview" }))}
     />
   ) : null;
   const receiptNotice = savedReceipt === null ? undefined : updateNotice;
@@ -510,7 +511,9 @@ export function ProposalView({
             onClosePreview={closePreview}
             designAddress={designAddress}
             onNavigate={onNavigate}
-            fallback={submittedRequest}
+            fallback={<div className="focused-question-request">
+              <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>Read your request</LinkButton>
+            </div>}
           />
         </StageRail>
         {modals}

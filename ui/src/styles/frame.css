@@ -646,6 +646,8 @@ button.workspace-link:disabled {
 @media (max-width: 860px) {
   .workspace-main[data-layout="split"] { grid-template-columns: minmax(0, 1fr); gap: var(--s7); }
   .workspace-main[data-layout="split"]:has([data-primary-decision="true"]) > .stage-rail { order: -1; }
+  .workspace-main[data-question]:has(.focused-question-request) { row-gap: var(--s4); }
+  .stage-rail:has(> .focused-question-request) { order: -1; }
 }
 
 @media (max-width: 720px) {

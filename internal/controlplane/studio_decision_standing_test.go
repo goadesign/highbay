@@ -119,7 +119,7 @@ const search = "?" + new URLSearchParams({ change: input.change, revision: input
 const page = await openPage(origin, { search, link: input.link });
 await until(() => page.text(".ui-question-card").includes(input.settled), "the earlier answer was not visible");
 expect(!page.$(".ui-question-card .ui-question-pick"), "the settled request offered a duplicate answer");
-expect(page.text(".ui-question-card").includes(input.currentOption) && page.text(".ui-question-card").includes("In this draft"),
+expect(page.text(".ui-question-card").includes("This draft keeps it as " + input.currentOption + "."),
   "the renamed inherited option did not show which choice this draft implements");
 page.close();
 `)
@@ -182,10 +182,74 @@ await until(() => earlier.text(".ui-question-card").includes("Keep your earlier 
 const buttons = earlier.$$(".ui-question-card button").map((item) => item.textContent.trim());
 expect(buttons.includes("Keep my choice") && buttons.includes("Let this change drop it"),
   "the removal view did not offer both responses");
-expect(buttons.includes("Back to design") && !buttons.includes("Skip for now"),
-  "the last question did not distinguish returning to Design from deferring the proposal");
+expect(buttons.filter((text) => text === "Not now" || text === "Back to design" || text === "Skip for now").join() === "Not now",
+  "the focused removal must have a single exit");
+earlier.$$(".ui-question-card button").find((item) => item.textContent.trim() === "Not now").click();
+await until(() => earlier.$(".inspect-page") && !earlier.$(".ui-question-card"), "Not now did not return to Design");
+expect(earlier.sent("POST", "/changes/" + input.earlier + "/defer").length === 0 &&
+  earlier.sent("POST", "/team/messages").length === 0,
+  "leaving the question changed the proposal or sent a message");
+earlier.$("#highbay-needs-you-toggle").click();
+const removal = await until(() => earlier.$$("#highbay-needs-you-tray a[href*='decision=']").find((item) => {
+  const params = new URL(item.href).searchParams;
+  return params.get("change") === input.earlier && params.get("revision") === input.revision && params.get("decision") === input.key;
+}), "Needs you lost the unanswered removal");
+removal.click();
+await until(() => earlier.text(".ui-question-card h2") === "Keep your earlier choice?", "the removal did not reopen");
 earlier.close();
 `)
+}
+
+// TestAppliedRemovalClearsOnlyTheAcceptedChoice checks that removing one
+// earlier choice cannot clear another choice later recorded for the same key.
+func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
+	t.Parallel()
+	const (
+		key      = "timeline-delivery"
+		applied  = "follow-up-revision"
+		previous = "Send live timeline updates to responders."
+	)
+	source := genhighbay.ChangeRevision{ChangeID: "chg-timeline", RequestRevision: "earlier-revision"}
+	revision := storedRevision{
+		card:     &genhighbay.ChangeCard{RequestRevision: "later-follow-up-revision"},
+		draftSeq: 2,
+	}
+	record := storedChangeCard{
+		card:     &genhighbay.ChangeCard{RequestRevision: applied},
+		draftSeq: 1,
+		proposed: &revision,
+		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
+			Input: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
+				DecisionKey: key,
+				Action:      "remove",
+				Previous:    &genhighbay.RecordedCommitment{Commitment: previous, Source: &source},
+			}),
+			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+				RequestRevision: applied,
+			}),
+		}}},
+	}
+	for _, test := range []struct {
+		name       string
+		source     genhighbay.ChangeRevision
+		commitment string
+		wantChoice bool
+	}{
+		{"the authorized choice is removed", source, previous, false},
+		{"another commitment survives", source, "Open the timeline on request.", true},
+		{"a choice from another revision survives", genhighbay.ChangeRevision{
+			ChangeID: source.ChangeID, RequestRevision: "newer-revision",
+		}, previous, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			choices := map[string]earlierDecision{key: {choice: &genhighbay.RecordedCommitment{
+				Commitment: test.commitment, Source: &test.source,
+			}}}
+			record.clearAcceptedRemovals(revision, choices)
+			_, kept := choices[key]
+			assert.Equal(t, test.wantChoice, kept)
+		})
+	}
 }
 
 // assertNoDuplicateDecisionRequest checks the common Needs you view while a
