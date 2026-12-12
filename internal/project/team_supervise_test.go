@@ -212,6 +212,76 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 	})
 }
 
+// TestSuperviseRemindsArchitectOfPendingDesignUpdate follows one saved update
+// through two completed turns without a claim. Only the first one can prompt
+// a reminder, and taking the update makes the next queue head eligible.
+func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, fakes := teamServer(t)
+		record, _ := server.currentTeam()
+		handle := teamName("guide", record.ID)
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: handle, Channels: []string{"#" + record.Team}}}
+		})
+		require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"}))
+		terminal, found := fakes.core.record("t1")
+		require.True(t, found)
+		reportTurn := func(number uint64, state string) {
+			terminal.Turn, terminal.Reported, terminal.Status = number, true, &hc.Status{State: state}
+			fakes.core.add(terminal)
+			synctest.Wait()
+		}
+		reportTurn(1, "working")
+		head := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
+		source := &assignmentSource{assignments: controlplane.TeamAssignments{
+			PendingDesignUpdates: map[controlplane.ArchitectTask]struct{}{head: {}},
+		}}
+		changed := supervise(t, server, source)
+		posts := fakes.chorus.posted()
+		require.Len(t, posts, 1)
+		assert.Equal(t, "@"+handle+" A Design update is ready. Call take_design_update for change `change-1`.", posts[0].Text)
+
+		reportTurn(1, "working")
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 1, "no repeat during the same working turn")
+
+		fakes.chorus.fail(errors.New("Chorus is unavailable"))
+		reportTurn(2, "done")
+		require.Len(t, fakes.chorus.posted(), 1, "failed transmission does not count as a reminder")
+		fakes.chorus.fail(nil)
+		time.Sleep(teamAssignmentInterval + teamRetryDelay)
+		synctest.Wait()
+		posts = fakes.chorus.posted()
+		require.Len(t, posts, 2, "the still-pending head needs another notice after completion")
+		assert.Equal(t, posts[0].Text, posts[1].Text)
+
+		reportTurn(2, "done")
+		reportTurn(2, "working")
+		reportTurn(3, "done")
+		for range 2 {
+			time.Sleep(teamAssignmentInterval)
+		}
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 2, "a turn ending after the reminder cannot start another automatic turn")
+
+		source.set(controlplane.TeamAssignments{}, nil)
+		signalChange(changed)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 2, "taking the current head ends its notices")
+		head.UpdateID = "next"
+		source.set(controlplane.TeamAssignments{
+			PendingDesignUpdates: map[controlplane.ArchitectTask]struct{}{head: {}},
+		}, nil)
+		signalChange(changed)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 3, "the next saved update gets its own first notice")
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 3, "the next head has not seen a new completed turn yet")
+	})
+}
+
 // TestSuperviseNotifiesArchitectOfSkepticNotes checks who receives the
 // service notice and that it identifies the Architect's next action.
 func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {

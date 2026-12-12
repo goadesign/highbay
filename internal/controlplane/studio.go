@@ -196,7 +196,7 @@ func (c *ControlPlane) saveDecisionChoices(
 		return nil, err
 	}
 	if anyQueued {
-		c.signalDesignUpdate()
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
 	return receipts, nil
 }

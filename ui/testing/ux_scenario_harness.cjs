@@ -4609,6 +4609,7 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   if (completed.timed_out || tab.decisionAnswerRequests !== sent + 2) {
     throw new Error("answer-receipt: the second pick did not join the saved receipt");
   }
+  await checkAnswerPickup(tab, viewports, themes, false);
   sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
   const url = await evaluate(tab, "location.href");
   await setViewportAndTheme(tab, phone, themes[0]);
@@ -4624,6 +4625,20 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   // The remaining desktop journey inspects the Architect's expanded checklist.
   await setQuestionActivity(tab, true, true);
   return before;
+}
+
+// checkAnswerPickup verifies the receipt names only what the saved update says
+// on the two layouts where the person can act on the pending answer.
+async function checkAnswerPickup(tab, viewports, themes, taken) {
+  const label = taken ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up";
+  for (const viewport of viewports.filter(({width}) => width === 1440 || width === 390)) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      const receipt = await until(tab, `document.querySelector(".answer-receipt-result [role=status]")?.textContent === ${JSON.stringify(label)}`);
+      if (receipt.timed_out) throw new Error(`answer-receipt: expected ${label} at ${viewport.width}px in ${theme}`);
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
 // typeAnswerDraft edits words in the open answer field without submitting them.
@@ -4852,6 +4867,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
+      await checkAnswerPickup(tab, viewports, themes, true);
       await changeTakenAnswer(tab);
       answerDetailsBefore = await elementAnchors(tab, ".walk-foot", viewports, themes);
     }

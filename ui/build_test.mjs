@@ -3706,25 +3706,30 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     },
     questionsToAnswer: new Set(["q2"]),
   };
-  const renderWaiting = (designUpdates) =>
-    renderToStaticMarkup(React.createElement(ProposalView, { ...waitingProps, designUpdates }));
-  const updatingFirst = "The Architect is updating the proposal for: First question?";
-  assert.ok(!renderWaiting([]).includes(updatingFirst), "missing attention is not evidence of work on a question");
+  const renderWaiting = (designUpdates, onOpenChannel) =>
+    renderToStaticMarkup(React.createElement(ProposalView, { ...waitingProps, designUpdates, onOpenChannel }));
+  const takenFirst = "First question? · The Architect has taken this answer";
+  const pendingFirst = "First question? · Saved · waiting for the Architect to pick it up";
+  assert.ok(!renderWaiting([]).includes(takenFirst), "missing attention is not evidence the answer was taken");
   const answer = { decision_key: "q1", answer: "Yes", seen_revision: "rev-1", selection: "selected_option" };
   const acceptedUpdate = {
     update_id: "accepted",
     status: { state: "applying" },
     input: { kind: "answer", choices: [answer] },
   };
-  assert.ok(renderWaiting([acceptedUpdate]).includes(updatingFirst), "an accepted choice names its own question");
+  assert.ok(renderWaiting([acceptedUpdate]).includes(takenFirst), "a taken choice names its own question");
   const documentUpdate = {
     ...acceptedUpdate,
     input: { kind: "document_edit", path: "docs/design.md", markdown: "Updated design." },
   };
-  assert.ok(!renderWaiting([documentUpdate]).includes(updatingFirst), "a document update alone does not cover a question");
-  const withReply = renderWaiting([{ ...documentUpdate, reply: answer, status: { state: "pending" } }]);
-  assert.ok(withReply.includes(updatingFirst), "a saved reply on a document update names its decision");
-  assert.ok(!withReply.includes("The Architect is updating the proposal for: Second question?"),
+  assert.ok(!renderWaiting([documentUpdate]).includes(takenFirst), "a document update alone does not cover a question");
+  const pendingReply = [{ ...documentUpdate, reply: answer, status: { state: "pending" } }];
+  const withReply = renderWaiting(pendingReply);
+  assert.ok(withReply.includes(pendingFirst), "a saved reply names its decision and is awaiting pickup");
+  assert.ok(!withReply.includes("Ask in Project channel"), "an active Architect gets time to take the update");
+  assert.ok(renderWaiting(pendingReply, () => {}).includes("Ask in Project channel"),
+    "a waiting Architect can be asked through Project channel");
+  assert.ok(!withReply.includes("Second question? · Saved"),
     "a saved answer does not cover any other open question");
   assert.ok(proposalHtml.includes("First question?") && !proposalHtml.includes("Second question?"),
     "The Design overview renders only the active question");

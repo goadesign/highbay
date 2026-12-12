@@ -94,8 +94,8 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		if card.owner != c.team.Owner {
 			continue
 		}
-		update := card.firstUnfinishedDesignUpdate()
-		if update == nil || update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
+		update := card.pendingDesignUpdate()
+		if update == nil {
 			continue
 		}
 		accepted, err := time.Parse(time.RFC3339Nano, update.Item.AcceptedAt)

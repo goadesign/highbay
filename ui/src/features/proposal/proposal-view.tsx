@@ -62,6 +62,7 @@ interface ProposalViewProps {
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
+  onOpenChannel?: () => void;
   onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string, draftUpdateID?: string) =>
@@ -82,7 +83,7 @@ export function ProposalView({
   changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources, architectWork, architectSummary,
   disabled, error, draft, activeNote, sendingNote, onDraft, onSendUnsentAnswer, openCurrent, onOpenAgreed,
-  agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
+  agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenChannel, onOpenUpdate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -182,20 +183,20 @@ export function ProposalView({
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
   const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
     : "Agreement opens after the design checks pass.";
-  const applyingAnswers = new Set<string>();
+  const savedAnswers = new Map<string, "pending" | "applying">();
   for (const update of designUpdates) {
     if (update.status.state !== "pending" && update.status.state !== "applying") continue;
-    for (const answer of savedUpdateAnswers(update)) applyingAnswers.add(answer.decision_key);
+    for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
   }
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
-    if (item.kind === "decision" && item.target_key !== undefined &&
-      applyingAnswers.has(item.target_key) && !receiptChoices.has(item.target_key)) {
+    const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);
+    if (item.kind === "decision" && item.target_key !== undefined && state !== undefined && !receiptChoices.has(item.target_key)) {
       const match = snapshot.decisions.find((entry) => entry.key === item.target_key);
+      const status = state === "pending" ? "Saved · waiting for the Architect to pick it up" : "The Architect has taken this answer";
       return [{
         key: `${item.kind}-${item.target_key}`,
-        text: match !== undefined
-          ? `The Architect is updating the proposal for: ${match.prompt}`
-          : "The Architect is updating the proposal for your answer.",
+        text: match === undefined ? status : `${match.prompt} · ${status}`,
+        waiting: state === "pending",
       }];
     }
     if (item.kind === "review_note") {
@@ -205,6 +206,7 @@ export function ProposalView({
         text: match !== undefined
           ? `Design review item still needs to be linked to a decision: ${match.title}`
           : "A design review item still needs to be linked to a decision.",
+        waiting: false,
       }];
     }
     return [];
@@ -291,7 +293,7 @@ export function ProposalView({
         onChange={(key) => {
           if (key === editingAnswer) finishEdit();
           else setAnswerEdit({ scope: editScope, key });
-        }} onOpenUpdate={onOpenUpdate} onNavigate={onNavigate} />
+        }} onOpenChannel={onOpenChannel} onOpenUpdate={onOpenUpdate} onNavigate={onNavigate} />
       {openEdit?.error === undefined ? null : <p className="workspace-error" role="alert">{openEdit.error}</p>}
       {laterAnswer === undefined ? null : (
         <div className="answer-receipt-confirm">
@@ -594,7 +596,7 @@ export function ProposalView({
           {questionCard === null ? undefined : receiptNotice}
           {architectPending.length > 0 ? (
             <section className="proposal-section" role="status">
-              <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Waiting on the Architect"}</h2>
+              <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Pending before agreement"}</h2>
               <Ledger label="Pending Architect updates">
                 {architectPending.map((item) => (
                   <LedgerRow key={item.key}>
@@ -602,6 +604,10 @@ export function ProposalView({
                   </LedgerRow>
                 ))}
               </Ledger>
+              {onOpenChannel !== undefined && (receiptUpdate?.status.state !== "pending" || nextQuestion !== undefined) &&
+                architectPending.some((item) => item.waiting) ? (
+                <Button variant="ghost" onClick={onOpenChannel}>Ask in Project channel</Button>
+              ) : null}
             </section>
           ) : null}
           {repairs.length > 0 ? (

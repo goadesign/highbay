@@ -171,6 +171,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   } = props;
 
   const { team, waiting } = workspace;
+  const askAboutPendingAnswer = team.roles.some((role) => role.role === "guide" && role.state === "waiting")
+    ? agents.openChannel : undefined;
   const roleAttention = serverRoleAttentionByHandle(waiting);
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
@@ -846,6 +848,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onWalk={(walkPos) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } }, selected)}
         designAddress={(designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } })}
         onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+        onOpenChannel={askAboutPendingAnswer}
         onOpenUpdate={(id) => companion.showDesignUpdates(changeID, id)}
         disabled={proposalDisabled}
         error={subjectError ?? proposalError}
@@ -941,6 +944,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         <AnswerReceipt key={receiptUpdate.update_id} changeID={address.id} update={receiptUpdate} draftActions={receiptDrafts}
           choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
           compact={false} disabled onChange={() => {}}
+          onOpenChannel={askAboutPendingAnswer}
           onOpenUpdate={(id) => companion.showDesignUpdates(address.id, id)} onNavigate={onNavigate} />
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}

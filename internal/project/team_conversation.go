@@ -135,14 +135,14 @@ func (s *Server) SendMessage(
 	}
 	broadcast := slices.Contains(mentions, "all")
 	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
-		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
+		if _, _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	}
 	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
 		slices.Contains(mentions, skeptic.Handle) {
-		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
+		if _, _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
@@ -791,31 +791,34 @@ func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []te
 
 // startDesignRole starts the managed terminal for a design role ("guide" or
 // "skeptic") when no running or attached agent can receive the request. It
-// reports whether a new or existing terminal carries firstTask. The team lock is held.
+// reports whether a new or existing terminal carries firstTask and the
+// current turn of any existing single live terminal. The team lock is held.
 func (s *Server) startDesignRole(
 	ctx context.Context, record Record, roles []teamRole, role teamRole,
 	requested *genhighbay.RoleAgentChoice, firstTask *roleTask,
-) (bool, error) {
+) (bool, architectTurn, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		return false, userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
+		return false, architectTurn{}, userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
 	terminals, err := s.listRoleTerminals(ctx, client, role.Role)
 	if err != nil {
-		return false, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
+		return false, architectTurn{}, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
 	if availability != "stopped" {
+		turn := designUpdateTurn(s.team.dependencies.Shell, slices.Values(terminals))
 		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
 			for _, terminal := range terminals {
 				if terminal.Labels[labelManaged] == "true" &&
 					parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key &&
+					(firstTask.key.Kind != controlplane.ArchitectDesignUpdate || terminal.Turn == 0) &&
 					hc.RoleRunning(terminal, s.team.dependencies.Shell) {
-					return true, nil
+					return true, turn, nil
 				}
 			}
 		}
-		return false, nil
+		return false, turn, nil
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {
@@ -823,10 +826,10 @@ func (s *Server) startDesignRole(
 	}
 	choices, err := s.resolveChoices(ctx, []teamRole{role}, explicit)
 	if err != nil {
-		return false, err
+		return false, architectTurn{}, err
 	}
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
-		return false, userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+		return false, architectTurn{}, userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
 	// A cold launch selects current saved work once. A distinct wake still
 	// posts its own notice, so the Architect can find it after the first task.
@@ -836,7 +839,7 @@ func (s *Server) startDesignRole(
 	}
 	task, err := s.firstRoleTask(ctx, role, selected)
 	if err != nil {
-		return false, err
+		return false, architectTurn{}, err
 	}
 	carriesRequestedTask := firstTask != nil && task.key == firstTask.key
 	if carriesRequestedTask {
@@ -846,9 +849,9 @@ func (s *Server) startDesignRole(
 	launch.firstTask = &task
 	choices[role.Role] = launch
 	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit); err != nil {
-		return false, err
+		return false, architectTurn{}, err
 	}
-	return carriesRequestedTask, nil
+	return carriesRequestedTask, architectTurn{}, nil
 }
 
 // chorusView returns the swarm as last read; nil before the first read.

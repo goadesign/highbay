@@ -86,6 +86,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 		if err := c.cards.save(current); err != nil {
 			return nil, err
 		}
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 		return waitingDesignUpdate(first.Item.UpdateID), nil
 	}
 	// A pending row can still have scratch from a previous process or from
@@ -101,6 +102,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 	if err := c.cards.save(current); err != nil {
 		return nil, err
 	}
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	return assignedDesignUpdate(first.Item.UpdateID, revision, directory), nil
 }
 
@@ -479,66 +481,4 @@ func assignedDesignUpdate(updateID, revision, directory string) *genhighbay.Desi
 		UpdateID: updateID, RequestRevision: revision,
 		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
 	})}
-}
-
-// signalDesignUpdate asks the server worker to deliver a newly ready edit.
-func (c *ControlPlane) signalDesignUpdate() {
-	select {
-	case c.designUpdateWake <- struct{}{}:
-	default:
-	}
-}
-
-// deliverDesignUpdates wakes the Architect for the first pending edit of each
-// change. A failed delivery leaves the item pending and schedules another pass.
-func (c *ControlPlane) deliverDesignUpdates(ctx context.Context) bool {
-	c.mu.RLock()
-	records, _, err := c.cards.scan()
-	c.mu.RUnlock()
-	if err != nil {
-		c.recordEditableDesignFailure(ctx, err)
-		return ctx.Err() == nil
-	}
-	retry := false
-	for _, record := range records {
-		first := record.firstUnfinishedDesignUpdate()
-		if first == nil || first.Notified || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
-			continue
-		}
-		if ctx.Err() != nil {
-			return false
-		}
-		if err := c.deliverDesignUpdate(ctx, record.card.ChangeID, first.Item.UpdateID); err != nil {
-			retry = true
-		}
-	}
-	return retry
-}
-
-// deliverDesignUpdate saves delivery of a pointer after the channel accepts it.
-// An Architect who claimed the row during delivery already has the work.
-func (c *ControlPlane) deliverDesignUpdate(ctx context.Context, changeID, updateID string) (retErr error) {
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.deliver_design_update")
-	defer span.End()
-	defer func() {
-		if retErr != nil && ctx.Err() == nil {
-			span.RecordError(retErr)
-			span.SetStatus(codes.Error, "deliver Design update")
-		}
-	}()
-	if err := c.team.Service.WakeDesignUpdate(ctx, changeID, updateID); err != nil {
-		return err
-	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	record, found, err := c.cards.load(changeID)
-	if err != nil || !found {
-		return err
-	}
-	first := record.firstUnfinishedDesignUpdate()
-	if first == nil || first.Item.UpdateID != updateID || first.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
-		return nil
-	}
-	first.Notified = true
-	return c.cards.save(record)
 }

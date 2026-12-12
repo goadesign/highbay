@@ -2069,6 +2069,11 @@ accepted update whose words it edited. Retrying the same save returns the
 original update. An outside editor copy keeps its own base, even if the person
 opens a fresh copy after accepting newer words.
 
+Highbay announces each pending queue head. When an Architect with a tracked
+terminal finishes a later turn and the update is still pending, Highbay sends
+one reminder. An Architect attached through Chorus alone receives the first
+notice.
+
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and exact assignment. It evaluates the result with
 `refresh_story` and publishes through `revise_change` with the assignment's

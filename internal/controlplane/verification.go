@@ -243,8 +243,8 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		}
 		c.mu.Unlock()
 	}
-	notifyBuildChanged(c.cards.buildChanged)
-	go notifyVerificationExit(c.serverCtx, c.cards.buildChanged, supervisor.Exited)
+	notifyAssignmentsChanged(c.cards.assignmentsChanged)
+	go notifyVerificationExit(c.serverCtx, c.cards.assignmentsChanged, supervisor.Exited)
 	return statusResult(req, supervisor.Accepted, inputsCurrent, nil), false, nil
 }
 
@@ -254,7 +254,7 @@ func notifyVerificationExit(ctx context.Context, changed chan<- struct{}, exited
 	select {
 	case <-ctx.Done():
 	case <-exited:
-		notifyBuildChanged(changed)
+		notifyAssignmentsChanged(changed)
 	}
 }
 
