@@ -144,13 +144,14 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
      them, including branch steps. Give each finalized option a `Commitment(...)`
      that states what the person authorizes. Keep that wording exact when only
      the implementation changes.
-     Mark the option your current draft implements with `NoStructuralChange()`,
-     declare explicit structural `Option` deltas (`AddsContainer`, `AddsCall`,
-     `AddsStream`, `AddsConfirmation`, `MovesArea`, etc.) on alternative options
-     so Highbay previews and verifies transitions mechanically, use
-     `DraftOption(label)` for an alternative that is not drawn yet or that
-     changes no structure Highbay checks, and link any resolved
-     Skeptic `needs_decision` finding with `AddressesFinding("finding_NN")`.
+     Use `NoStructuralChange()` only on the option the current draft implements,
+     including for decisions that change only policy. Give other options
+     structural deltas when their effects are modeled. Use `DraftOption(label)`
+     for other alternatives, including policy choices that change no structure
+     Highbay checks. When you apply a selected option, move
+     `NoStructuralChange()` to that option and remove it from the others.
+     Link resolved Skeptic `needs_decision` findings with
+     `AddressesFinding("finding_NN")`.
   2. **C4 System & Container Model (`diagram/model/`):** Declare explicit
      `Key("<key>")` on every `SoftwareSystem`, `Container(<svcDesign>.<Service>, ...)`,
      `Person`, and `Uses(...)` relationship, plus `Transport("grpc" | "http" | "mcp")`

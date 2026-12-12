@@ -136,7 +136,7 @@ type (
 		Description string
 		// Draft marks an early exploratory option whose structural deltas are not finalized yet.
 		Draft bool
-		// NoChange explicitly states that selecting this option makes zero C4/Area/Confirmation changes.
+		// NoChange marks the option implemented by the current draft.
 		NoChange bool
 		// Deltas lists the declared structural mutations in declaration order.
 		Deltas []OptionDeltaExpr

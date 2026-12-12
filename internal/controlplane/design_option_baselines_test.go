@@ -160,3 +160,75 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	assert.False(t, former.NoStructuralChange)
 	assert.NotEmpty(t, former.Deltas)
 }
+
+// TestAppliedPolicyOptionMovesDraftBaseline checks that applying an exploratory
+// policy choice identifies it as current without requiring structural deltas.
+func TestAppliedPolicyOptionMovesDraftBaseline(t *testing.T) {
+	t.Parallel()
+	const (
+		key      = "retention"
+		selected = "Delete expired invitations"
+		former   = "Keep invitation history"
+		seen     = "seen"
+		revised  = "revised"
+	)
+	exploratory := &genhighbay.StudioDecisionOption{Label: selected, Draft: true}
+	baseline := &genhighbay.StudioDecisionOption{
+		Label: former, Commitment: new("Keep expired invitations for staff to review."), NoStructuralChange: true,
+	}
+	finalized := &genhighbay.StudioDecisionOption{
+		Label: selected, Commitment: new("Delete each invitation when it expires."), NoStructuralChange: true,
+	}
+	alternative := &genhighbay.StudioDecisionOption{Label: former, Draft: true}
+	evaluated := func(options ...*genhighbay.StudioDecisionOption) *designeval.SystemEvaluation {
+		return &designeval.SystemEvaluation{Decisions: []*genhighbay.StudioDecision{{
+			Key: key, FlowKey: "invite", Options: options,
+		}}}
+	}
+	record := storedChangeCard{
+		card:       &genhighbay.ChangeCard{RequestRevision: seen},
+		systemEval: evaluated(exploratory, baseline),
+		designUpdates: []savedDesignUpdate{{
+			AppliedFrom: seen,
+			Item: genhighbay.DesignUpdate{
+				Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
+					Choices: []*genhighbay.DesignAnswer{{
+						DecisionKey: key, Answer: selected, Selection: "selected_option", SeenRevision: seen,
+					}},
+				}),
+				Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+					RequestRevision: revised,
+				}),
+			},
+		}},
+	}
+	mark := fmt.Sprintf("Mark %q as the option already in the draft.", selected)
+	unmark := fmt.Sprintf("Remove the draft marker from %q.", former)
+	for _, tc := range []struct {
+		name  string
+		draft *designeval.SystemEvaluation
+		want  []string
+	}{
+		{"former choice remains current", evaluated(exploratory, baseline), []string{mark, unmark}},
+		{"both choices are marked current", evaluated(finalized, baseline), []string{unmark}},
+		{"only the new choice is current", evaluated(finalized, alternative), nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			diagnostics, err := record.checkAppliedOptionBaselines(storedRevision{
+				card: &genhighbay.ChangeCard{RequestRevision: revised}, systemEval: tc.draft,
+			})
+			require.NoError(t, err)
+			if len(tc.want) == 0 {
+				assert.Empty(t, diagnostics)
+				return
+			}
+			require.Len(t, diagnostics, 1, "the saved revision should report its incorrect draft marker")
+			assert.Equal(t, designeval.CodeOptionMismatch, diagnostics[0].Code)
+			assert.Equal(t, key, diagnostics[0].TargetKey)
+			for _, correction := range tc.want {
+				assert.Contains(t, diagnostics[0].Message, correction)
+			}
+			assert.NotContains(t, diagnostics[0].Message, "structural changes")
+		})
+	}
+}

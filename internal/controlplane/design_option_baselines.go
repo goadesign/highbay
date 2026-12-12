@@ -23,8 +23,8 @@ type appliedDesignChoice struct {
 }
 
 // checkAppliedOptionBaselines checks the newest applied choice for each
-// Decision in queue order. A later edit must still describe an earlier choice
-// as current while the structural changes applied by that choice still hold.
+// Decision in queue order. A later edit keeps that choice marked as current
+// while the Decision remains and its verified structural changes still hold.
 // Commitment authorization and its verification history do not select choices.
 func (record storedChangeCard) checkAppliedOptionBaselines(
 	next storedRevision,
@@ -68,19 +68,6 @@ func (record storedChangeCard) checkAppliedOptionBaselines(
 		if selected == nil {
 			return nil, fmt.Errorf("applied Decision %q has no option %q in the design the person answered", key, choice.answer.Answer)
 		}
-		if selected.Draft || selected.NoStructuralChange || len(selected.Deltas) == 0 {
-			continue
-		}
-		baseline := seen
-		if choice.from != choice.answer.SeenRevision {
-			baseline, found, err = record.revisionAt(choice.from)
-			if err != nil {
-				return nil, err
-			}
-			if !found || baseline.systemEval == nil {
-				return nil, fmt.Errorf("read the design before applying Decision %q", key)
-			}
-		}
 		applied := next
 		if choice.result != next.card.RequestRevision {
 			applied, found, err = record.revisionAt(choice.result)
@@ -95,17 +82,33 @@ func (record storedChangeCard) checkAppliedOptionBaselines(
 		if appliedOption == nil {
 			appliedOption = selected
 		}
-		message := appliedOptionBaselineFinding(key, selected, appliedOption, findDecision(baseline.systemEval.Decisions, key), draft)
+		var before *genhighbay.StudioDecision
+		if len(selected.Deltas) > 0 {
+			baseline := seen
+			if choice.from != choice.answer.SeenRevision {
+				baseline, found, err = record.revisionAt(choice.from)
+				if err != nil {
+					return nil, err
+				}
+				if !found || baseline.systemEval == nil {
+					return nil, fmt.Errorf("read the design before applying Decision %q", key)
+				}
+			}
+			before = findDecision(baseline.systemEval.Decisions, key)
+		}
+		message := appliedOptionBaselineFinding(key, selected, appliedOption, before, draft)
 		if message == "" {
 			continue
 		}
-		expectation := optionExpectationFromItem(decision.FlowKey, selected)
-		if len(designeval.VerifyOptionTransition(key, expectation, seen.systemEval.Structural, applied.systemEval.Structural)) > 0 {
-			continue
-		}
-		if choice.result != next.card.RequestRevision &&
-			len(designeval.VerifyOptionTransition(key, expectation, seen.systemEval.Structural, next.systemEval.Structural)) > 0 {
-			continue
+		if len(selected.Deltas) > 0 {
+			expectation := optionExpectationFromItem(decision.FlowKey, selected)
+			if len(designeval.VerifyOptionTransition(key, expectation, seen.systemEval.Structural, applied.systemEval.Structural)) > 0 {
+				continue
+			}
+			if choice.result != next.card.RequestRevision &&
+				len(designeval.VerifyOptionTransition(key, expectation, seen.systemEval.Structural, next.systemEval.Structural)) > 0 {
+				continue
+			}
 		}
 		diagnostics = append(diagnostics, designeval.OptionDiagnostic{
 			Code: designeval.CodeOptionMismatch, DecisionKey: key, TargetKey: key, Message: message,
@@ -115,8 +118,8 @@ func (record storedChangeCard) checkAppliedOptionBaselines(
 }
 
 // appliedOptionBaselineFinding describes corrections to the authored Story.
-// The chosen option is current. Any earlier baseline needs real structural
-// changes described for the person to choose it again.
+// Only the chosen option marks the current draft. When the answer changed the
+// structure, the former draft option describes what would return to it.
 func appliedOptionBaselineFinding(
 	key string,
 	answered, applied *genhighbay.StudioDecisionOption,
@@ -126,6 +129,13 @@ func appliedOptionBaselineFinding(
 	var corrections, earlier []string
 	if selected == nil || selected.Draft || !selected.NoStructuralChange {
 		corrections = append(corrections, fmt.Sprintf("Mark %q as the option already in the draft.", applied.Label))
+	}
+	if draft != nil {
+		for _, option := range draft.Options {
+			if option != selected && option.NoStructuralChange {
+				corrections = append(corrections, fmt.Sprintf("Remove the draft marker from %q.", option.Label))
+			}
+		}
 	}
 	if before != nil {
 		previous := optionAcrossDecisionRevisions(before, answered)
@@ -143,7 +153,7 @@ func appliedOptionBaselineFinding(
 	if len(corrections) == 0 {
 		return ""
 	}
-	start := fmt.Sprintf("Decision %q now implements %q", key, applied.Label)
+	start := fmt.Sprintf("The applied answer to Decision %q is %q", key, applied.Label)
 	if len(earlier) > 0 {
 		start += " in place of " + strings.Join(earlier, ", ")
 	}
