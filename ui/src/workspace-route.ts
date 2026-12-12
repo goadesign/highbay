@@ -694,7 +694,12 @@ export async function readSelectedChange(
   const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
   if (issue?.kind === "network") return { kind: "network", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
-  if (!briefRead.ok) return { kind: "ok", subjectError: briefRead.message };
+  if (!briefRead.ok) {
+    const subjectError = briefRead.body?.name === "not_found"
+      ? "Highbay could not find a saved request at this link."
+      : briefRead.message;
+    return { kind: "ok", subjectError };
+  }
   if (proposal !== null && !proposal.ok) return { kind: "ok", subjectError: proposal.message };
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
