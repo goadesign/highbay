@@ -377,7 +377,7 @@ type Service interface {
 	// update_draft, refresh_story and revise_change. Otherwise call refresh_story
 	// after this update. Takes no input.
 	UpdateDraft(context.Context) (res *DraftUpdateResult, err error)
-	// Read the project team's registered roles and current herdr-core terminal,
+	// Read the project's registered agent roles and current herdr-core terminal,
 	// Chorus liveness, and unread-assignment facts. Reading creates nothing and
 	// marks no assignment read. Only the user's browser session may call it;
 	// wait_for_changes covers this snapshot.
@@ -1942,7 +1942,7 @@ type ChangeList struct {
 	Designing []*DesigningChange
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
-	// team's latest observed state change. Compare it only for equality.
+	// agents' latest observed state change. Compare it only for equality.
 	Version string
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -6459,7 +6459,7 @@ type WorkspaceOperationActivity string
 type WorkspaceOverview struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version string
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *TeamSnapshot
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -9792,7 +9792,7 @@ type jsonChangeListTransport struct {
 	Designing []*jsonDesigningChangeTransport `json:"designing"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
-	// team's latest observed state change. Compare it only for equality.
+	// agents' latest observed state change. Compare it only for equality.
 	Version *string `json:"version"`
 	// Whether approve_merge can record approvals on this server: true when the
 	// server runs Checkpoint 4 verification, as every server highbay starts does,
@@ -22354,7 +22354,7 @@ func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperatio
 type jsonWorkspaceOverviewTransport struct {
 	// Opaque current workspace version to pass to wait_for_changes.
 	Version *string `json:"version"`
-	// The project team's last observed role states and Chorus connectivity.
+	// The agents' last observed states and Chorus connectivity.
 	Team *jsonTeamSnapshotTransport `json:"team"`
 	// Current observed work and queued Design updates in project, change, build
 	// target, and verification order. Subjects of the same kind are ordered by ID.
@@ -96007,7 +96007,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
 			); err != nil {
 				return err
 			}
@@ -112927,7 +112927,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "team":
 			if err := validateTeamSnapshotJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The project team's last observed role states and Chorus connectivity.",
+				typed[key], "The agents' last observed states and Chorus connectivity.",
 			); err != nil {
 				return err
 			}

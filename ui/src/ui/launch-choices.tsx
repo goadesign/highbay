@@ -475,7 +475,7 @@ export function LaunchChoicesBox({
     }
   }
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
-  const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build team";
+  const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
   const permissionSummary = skipPermissions
     ? supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped"
     : "Permission prompts enabled";

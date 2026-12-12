@@ -100,6 +100,9 @@ func TestPlaybookKeepsProductWritingPlain(t *testing.T) {
 	assert.Contains(t, md, "ArchitectView")
 	assert.Contains(t, md, "Keep Highbay's workflow terms out of product prose.")
 	assert.Contains(t, md, "Give a review note a short title that names the consequence.")
+	assert.Contains(t, md, "Leave implementation and connection choices to the agents.")
+	assert.Contains(t, md, "Leave its source or connection to the agents when the options have the same effect for the person.")
+	assert.Contains(t, md, "implementation questions the agents can answer")
 	for _, obsolete := range []string{"pinned to the flow or step", "Decision pins", "2–4 plain sentences"} {
 		assert.NotContains(t, md, obsolete)
 	}

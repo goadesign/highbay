@@ -996,7 +996,7 @@ carries a credential, and the credential fixes the caller's kind:
 
 | Caller | Credential | What it is trusted with |
 | --- | --- | --- |
-| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the team's conversation, agent startup, and terminals |
+| The user | A browser session from the workspace | Submitting briefs, answering Decisions, agreeing changes, building, approving, diagram layouts, the live target's model, and the agents' conversation, startup, and terminals |
 | The Architect (`guide`) | Its agent credential | Writing the design and proposing and revising changes, and creating the project |
 | The Skeptic (`skeptic`) | Its agent credential | Reading the evaluated design and submitting review notes |
 | A Builder (`builder`) | Its agent credential | Code, checks, live targets and prompt drafts, and asking for verification |

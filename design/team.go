@@ -416,7 +416,7 @@ var TerminalServerFrame = Type("TerminalServerFrame", func() {
 // teamMethods exposes browser-only team management, Chorus conversation, and live terminal streaming.
 func teamMethods() {
 	Method("get_team", func() {
-		Description("Read the project team's registered roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.")
+		Description("Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.")
 		Result(TeamSnapshot)
 		HTTP(func() {
 			GET("/team")

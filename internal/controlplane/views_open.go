@@ -47,7 +47,7 @@ func (c *ControlPlane) OpenViews(ctx context.Context) (*genhighbay.OpenViewsResu
 	result.Opened = true
 	result.Message = "Opened Highbay's browser workspace in the user's default browser. " +
 		"Tell the user clearly that the Highbay page is open (it may be in a new tab or a background window), " +
-		"that the conversation with the team continues on that page, " +
+		"that the conversation with the agents continues on that page, " +
 		"and that asking you to open Highbay views opens it again."
 	return result, nil
 }
