@@ -49,7 +49,6 @@ import {
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
-  hasCurrentDesign: boolean;
   mergeNotice?: ProjectMergeNotice;
   proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
@@ -152,7 +151,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    hasCurrentDesign, mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
+    mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -250,7 +249,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
     return (
       <ProjectHome
-        hasCurrentDesign={hasCurrentDesign}
         mergeNotice={mergeNotice}
         workspace={workspace}
         adoptionFirst={adoptionLeadsHome}

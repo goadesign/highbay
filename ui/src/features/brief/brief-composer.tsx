@@ -5,7 +5,6 @@ import { attachmentError, formatBytes } from "../../domain/attachments";
 import type { BriefDraft } from "./brief-model";
 
 interface BriefComposerProps {
-  first: boolean;
   draft: BriefDraft;
   files: File[];
   saving: boolean;
@@ -24,7 +23,7 @@ interface BriefComposerProps {
 
 // BriefComposer uses the same form for the first request and a later addition or change.
 export function BriefComposer({
-  first, draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, submitLabel = "Start designing", submitHint, launchOptions, onWords, onFiles, onSubmit,
+  draft, files, saving, disabled, message, architect, strategySelector, serviceSelector, submitLabel = "Start designing", submitHint, launchOptions, onWords, onFiles, onSubmit,
 }: BriefComposerProps) {
   const field = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -46,9 +45,7 @@ export function BriefComposer({
       event.preventDefault();
       if (canSubmit) onSubmit();
     }}>
-      {first
-        ? <h1><label htmlFor={field}>What do you want to build?</label></h1>
-        : <h2><label htmlFor={field}>What do you want to add or change?</label></h2>}
+      <h1><label htmlFor={field}>What do you want to build?</label></h1>
       <div className="brief-field" onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
@@ -59,7 +56,7 @@ export function BriefComposer({
           name="brief"
           value={draft.words}
           readOnly={disallowEditing}
-          placeholder={first ? "Describe the goal and who it’s for" : "Describe what should change"}
+          placeholder="Describe the goal and who it’s for"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;

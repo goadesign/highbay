@@ -104,6 +104,13 @@
 .project-composer-card {
   display: grid;
   gap: var(--s3);
+  padding-block-start: clamp(var(--s4), 4vh, var(--s7));
+  opacity: 1;
+  transition: opacity var(--dur-medium) var(--ease-standard);
+}
+
+@starting-style {
+  .project-composer-card { opacity: 0; }
 }
 
 .project-build-heading {

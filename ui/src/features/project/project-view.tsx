@@ -115,7 +115,6 @@ export function ProjectTabsHeader({
 
 interface ProjectHomeProps {
   workspace: WorkspaceOverview;
-  hasCurrentDesign: boolean;
   mergeNotice?: ProjectMergeNotice;
   adoptionPanel?: React.ReactNode;
   adoptionFirst?: boolean;
@@ -133,27 +132,16 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   proposal: "Design",
 };
 
-// ProjectHome shows bands only when they contain real work.
+// ProjectHome keeps the request at the same position as work bands arrive below it.
 export function ProjectHome({
-  workspace, hasCurrentDesign, mergeNotice, adoptionPanel, adoptionFirst = true,
+  workspace, mergeNotice, adoptionPanel, adoptionFirst = true,
   composer, build, setAside, mergeChecks, onNavigate, onRetry,
 }: ProjectHomeProps) {
-  if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
-    workspace.unreadable.length === 0 && build === null && setAside === null &&
-    mergeChecks.length === 0 && mergeNotice === undefined && !hasCurrentDesign) {
-    return (
-      <WorkspaceStage layout="solo" view="start">
-        <div className="workspace-first">
-          {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
-          {adoptionFirst ? adoptionPanel : null}
-          {composer}
-          {adoptionFirst ? null : adoptionPanel}
-        </div>
-      </WorkspaceStage>
-    );
-  }
   return (
     <WorkspaceStage layout="project" view="project">
+      {adoptionFirst ? adoptionPanel : null}
+      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
+      {workspace.initializing_phase === undefined ? null : <p role="status">{workspace.initializing_phase}</p>}
       {mergeNotice === undefined ? null : (
         <section className="project-merge-notice" role="status" aria-label="Merge confirmation">
           <div className="project-merge-copy">
@@ -177,7 +165,6 @@ export function ProjectHome({
           </div>
         </section>
       )}
-      {adoptionFirst ? adoptionPanel : null}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
         <h2>Designing</h2>
@@ -205,8 +192,6 @@ export function ProjectHome({
         })}</ul>
       </section>}
       {build}
-      {composer === null ? null : <section className="project-composer-card">{composer}</section>}
-      {adoptionFirst ? null : adoptionPanel}
       {workspace.merged.length === 0 && mergeChecks.length === 0 ? null : <section className="project-band" aria-label="Merged">
         <h2>Merged</h2>
         {workspace.merged.length === 0 ? null : <ul className="workspace-rows">{workspace.merged.map((change) => <ProjectChangeRow key={change.change_id}
@@ -219,6 +204,7 @@ export function ProjectHome({
         </div>}
       </section>}
       {setAside}
+      {adoptionFirst ? null : adoptionPanel}
     </WorkspaceStage>
   );
 }
