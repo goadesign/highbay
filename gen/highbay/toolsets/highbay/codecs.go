@@ -21287,17 +21287,17 @@ var listChangesPayloadFields = []tools.FieldMetadata{
 var listChangesResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The project's saved Change Cards, most recently saved first (tie-broken by change_id).",
+		Description: "The project's saved Change Cards, newest original brief submission first, with ties by change_id.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes")},
 		JSONType:    "array",
-		Description: "Saved Change Cards, most recently saved first.",
+		Description: "Saved Change Cards ordered by original brief submission, newest first.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Saved Change Cards, most recently saved first.",
+		Description: "Saved Change Cards ordered by original brief submission, newest first.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("change_id")},
@@ -51933,7 +51933,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "changes":
 			if err := validateListChangesResultRootChangesJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Saved Change Cards, most recently saved first.",
+				typed[key], "Saved Change Cards ordered by original brief submission, newest first.",
 			); err != nil {
 				return err
 			}

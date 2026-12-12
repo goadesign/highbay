@@ -1179,7 +1179,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ListChangesResultTransport struct {
-		// Saved Change Cards, most recently saved first.
+		// Saved Change Cards ordered by original brief submission, newest first.
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`

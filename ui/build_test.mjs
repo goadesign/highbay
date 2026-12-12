@@ -11387,7 +11387,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal("urlRequestsNeedsYou" in journeyMod, false);
 
     // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh & concurrent Set tracking),
-    //    newest-first batch arrival selection, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
+    //    latest message from a batch in channel order, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
     const calls = [];
     let refreshCount = 0;
     let dismissStatus = 204;
@@ -11444,13 +11444,17 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const w2 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Second question?", message: msg2Ref } } };
     const w3 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Third newest question?", message: msg3Ref } } };
 
-    // Initial load seeds knownMessageKeys without popping ArrivalToast.
-    ctrl.reconcileRoles([guideRole], [w1]);
-    assert.equal(ctrl.state.arrivalToastKey, null, "initial page load must not pop arrival toast for pre-existing messages");
-
-    // When 2+ new @You messages arrive in one newest-first poll, the NEWEST wins ArrivalToast and both are recorded as known.
-    ctrl.reconcileRoles([guideRole], [w3, w2, w1]);
-    assert.equal(ctrl.state.arrivalToastKey, "#shop:3:1700000003000", "newest arrival in a multi-message poll wins arrivalToastKey");
+    const sameTimeAsThird = { request: { ...w2.request, value: {
+      ...w2.request.value, message: { ...msg2Ref, sent_at_ms: msg3Ref.sent_at_ms },
+    } } };
+    for (const waiting of [[w1, w2, w3], [w1, w3, w2], [w1, w3, sameTimeAsThird]]) {
+      // Seed existing messages silently, then read two unseen messages together.
+      ctrl.resetSession();
+      ctrl.reconcileRoles([guideRole], [w1]);
+      assert.equal(ctrl.state.arrivalToastKey, null, "initial page load must not show a notice for pre-existing messages");
+      ctrl.reconcileRoles([guideRole], waiting);
+      assert.equal(ctrl.state.arrivalToastKey, "#shop:3:1700000003000", "batched arrivals pick the latest send time and break ties by key");
+    }
 
     // Opening Tray immediately hides ArrivalToast and triggers a refresh.
     const refreshesBeforeOpen = refreshCount;
@@ -11688,7 +11692,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ctrl.close();
     flushRAF();
     phoneDraft.focus();
-    ctrl.reconcileRoles([guideRole], [w4, w3, w2, w1]);
+    ctrl.reconcileRoles([guideRole], [w1, w2, w3, w4]);
     assert.equal(ctrl.state.arrivalToastKey, null,
       "reconcileRoles suppresses ArrivalToast while a phone editable field has focus");
     dom.window.matchMedia = prevMatchMedia;

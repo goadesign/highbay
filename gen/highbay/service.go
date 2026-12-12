@@ -484,13 +484,14 @@ type Service interface {
 	// setup, open build, and team. Report unreadable Change Cards and pending
 	// briefs alongside the readable records.
 	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
-	// List the owner's saved Change Cards for this project, most recently saved
-	// first. Each card describes the revision in force, any waiting proposal, the
-	// latest verification run, the latest landing Highbay recorded, and when the
-	// card was last saved. An open build's result is available from get_build. The
-	// list also includes submitted briefs without a first proposal, whether the
-	// Architect has opened them, and whether this server can record approvals. An
-	// unreadable card fails the list. Agents use it to find a change_id.
+	// List the owner's saved Change Cards for this project, newest original brief
+	// submission first, with ties by change_id. Each card describes the revision
+	// in force, any waiting proposal, the latest verification run, the latest
+	// landing Highbay recorded, and when the card was last saved. An open build's
+	// result is available from get_build. The list also includes submitted briefs
+	// without a first proposal, whether the Architect has opened them, and whether
+	// this server can record approvals. An unreadable card or its original brief
+	// fails the list. Agents use it to find a change_id.
 	ListChanges(context.Context) (res *ChangeList, err error)
 	// Return the current workspace version when it differs from since, or after a
 	// bounded wait when it is unchanged. The version covers saved briefs and
@@ -1934,7 +1935,7 @@ type ChangeDesignAnswerPayload struct {
 
 // ChangeList is the result type of the highbay service list_changes method.
 type ChangeList struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*ChangeSummary
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChange
@@ -6427,11 +6428,11 @@ type WorkspaceOverview struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*WorkspaceActivity
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChange
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposal
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -6449,13 +6450,15 @@ type WorkspaceOverview struct {
 	CheckableMerges []*BuildTarget
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummary
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChange
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttention
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -9746,7 +9749,7 @@ func validatejsonChangeCardTransport(value *jsonChangeCardTransport) (err error)
 
 // jsonChangeListTransport stores JSON fields until they have been validated.
 type jsonChangeListTransport struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*jsonChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*jsonDesigningChangeTransport `json:"designing"`
@@ -22167,11 +22170,11 @@ type jsonWorkspaceOverviewTransport struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*jsonWorkspaceActivityTransport `json:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*jsonWorkspaceChangeTransport `json:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*jsonWorkspaceProposalTransport `json:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -22189,13 +22192,15 @@ type jsonWorkspaceOverviewTransport struct {
 	CheckableMerges []*jsonBuildTargetTransport `json:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*jsonAgreedChangeSummaryTransport `json:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*jsonMergedChangeTransport `json:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `json:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -94745,7 +94750,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 		case "changes":
 			if err := validateChangeListJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Saved Change Cards, most recently saved first.",
+				typed[key], "Saved Change Cards ordered by original brief submission, newest first.",
 			); err != nil {
 				return err
 			}
@@ -111615,7 +111620,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "designing":
 			if err := validateWorkspaceOverviewJSONValue8(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Accepted briefs and changes whose first agreement is still being designed or reviewed.",
+				typed[key], "Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.",
 			); err != nil {
 				return err
 			}
@@ -111636,7 +111641,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "merged":
 			if err := validateWorkspaceOverviewJSONValue9(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Agreed changes whose passing result is present in the project branch.",
+				typed[key], "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.",
 			); err != nil {
 				return err
 			}
@@ -111671,7 +111676,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "ready_proposals":
 			if err := validateWorkspaceOverviewJSONValue12(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Proposals available for agreement, including proposals the owner chose to review later.",
+				typed[key], "Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.",
 			); err != nil {
 				return err
 			}
@@ -111727,7 +111732,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "waiting":
 			if err := validateWorkspaceOverviewJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actual requests requiring the project owner's attention, drawn from readable project state.",
+				typed[key], "Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.",
 			); err != nil {
 				return err
 			}

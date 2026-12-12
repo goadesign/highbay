@@ -49,6 +49,10 @@ happening, whether they need to do anything, and what they can do if they want t
    newly inserted card, reserve the new card's space and reveal it after the
    movement. For reduced motion or an explicit focus action, show the card
    immediately.
+   Give live lists a stable starting order from the server. While an action
+   queue is open, append new rows below the ones the person already sees.
+   Keep row state, focus, and keyboard selection tied to the item's ID when
+   the list changes or the item changes sections.
    Popovers, action menus, pickers, and notices close at once. Only opening
    animates. A closing surface never covers or catches taps on what comes next.
 6. **Show the work, calmly — no stopwatches.** Progress is the result growing:

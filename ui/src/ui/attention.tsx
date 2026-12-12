@@ -1,5 +1,5 @@
 // Anchored Needs you tray (Radix Popover) and 7 s auto-tucking Arrival Toast.
-// Both consume GetWorkspace.Waiting directly without duplicating server rules
+// Both consume GetWorkspace.Waiting without duplicating eligibility rules
 // or pushing down the active screen (CLS = 0, DeltaX = 0).
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
@@ -14,6 +14,7 @@ import type {
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
 import { isNarrowEditableFocused } from "./motion";
+import { useOpenListOrder } from "./open-list-order";
 import { Badge, Button, LinkButton } from "./primitives";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
@@ -88,6 +89,7 @@ export function NeedsYouTray({
   const suppressCloseFocusRef = useRef(false);
   const trayContentRef = useRef<HTMLDivElement>(null);
   const reviewCount = waiting.length;
+  const orderedWaiting = useOpenListOrder(open, waiting, waitingRequestKey);
 
   function closeForAction() {
     suppressCloseFocusRef.current = true;
@@ -185,16 +187,14 @@ export function NeedsYouTray({
             ) : null}
             {reviewCount > 0 ? (
               <ul className="needs-you-tray-list">
-                {waiting.map(({ request }) => {
+                {orderedWaiting.map(item => {
+                  const { request } = item;
+                  const itemKey = waitingRequestKey(item);
                   if (request.type === "agent") {
                     const req = request.value;
                     const role = roles.find((item) => item.handle === req.handle);
                     const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
                     const ref = req.message;
-                    const itemKey = ref !== undefined
-                      ? `agent:message:${teamMessageRefKey(ref)}`
-                      : `agent:${req.kind}:${req.handle}`;
-
                     if (req.kind === "message") {
                       const loaded = ref === undefined
                         ? undefined
@@ -340,7 +340,7 @@ export function NeedsYouTray({
                         ? "Verification passed"
                         : "Ready to agree.";
                   return (
-                    <li key={waitingRequestKey(request)} className="needs-you-tray-row">
+                    <li key={itemKey} className="needs-you-tray-row">
                       <WorkspaceLink
                         address={targetAddress}
                         onNavigate={(next) => {
@@ -546,8 +546,15 @@ export function ArrivalToast({
   );
 }
 
-// waitingRequestKey distinguishes separate non-agent requests for the same change.
-function waitingRequestKey(request: Exclude<WorkspaceAttention["request"], { type: "agent" }>): string {
-  if (request.type === "design_update") return `${request.value.change_id}/design_update/${request.value.update_id}`;
-  return `${request.value.change_id}/${request.type}${request.type === "question" ? "/" + request.value.decision_key : ""}`;
+// waitingRequestKey identifies the action so updates use the same row in Needs you.
+function waitingRequestKey({ request }: WorkspaceAttention): string {
+  if (request.type === "agent") {
+    const { message, kind, handle } = request.value;
+    return message !== undefined ? `agent:message:${teamMessageRefKey(message)}` : `agent:${kind}:${handle}`;
+  }
+  const key = `${request.value.change_id}/${request.type}`;
+  if (request.type === "design_update") return `${key}/${request.value.update_id}`;
+  if (request.type === "question") return `${key}/${request.value.decision_key}`;
+  if (request.type === "verdict") return `${key}/${request.value.run_id}`;
+  return key;
 }

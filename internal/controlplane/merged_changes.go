@@ -9,6 +9,8 @@ type mergedAgreement struct {
 	revision string
 	// proof identifies the target and passed run that landed.
 	proof *buildMerge
+	// buildNumber orders landings because one build closes before the next opens.
+	buildNumber int
 }
 
 // mergedAgreements selects each change's most recent recorded landing.
@@ -16,7 +18,7 @@ func (state projectBuilds) mergedAgreements() map[string]mergedAgreement {
 	merges := make(map[string]mergedAgreement)
 	for _, build := range state.Finished {
 		if target := build.mergedTarget(); target != nil {
-			target.recordMergedAgreements(merges, build.Merge)
+			target.recordMergedAgreements(merges, build.Merge, build.Number)
 		}
 	}
 	return merges
@@ -31,7 +33,7 @@ func (state projectBuilds) observedAgreements(proof *buildMerge) map[string]merg
 	for _, target := range state.Current.Targets {
 		if target.ID == proof.TargetID {
 			merges := make(map[string]mergedAgreement, len(target.Agreements))
-			target.recordMergedAgreements(merges, proof)
+			target.recordMergedAgreements(merges, proof, state.Current.Number)
 			return merges
 		}
 	}
@@ -40,9 +42,11 @@ func (state projectBuilds) observedAgreements(proof *buildMerge) map[string]merg
 
 // recordMergedAgreements assigns the landing to the exact revisions in the
 // target. Reviewing builds in order lets a later landing replace an older one.
-func (target buildTarget) recordMergedAgreements(merges map[string]mergedAgreement, proof *buildMerge) {
+func (target buildTarget) recordMergedAgreements(merges map[string]mergedAgreement, proof *buildMerge, buildNumber int) {
 	for _, agreement := range target.Agreements {
-		merges[agreement.ChangeID] = mergedAgreement{revision: agreement.RequestRevision, proof: proof}
+		merges[agreement.ChangeID] = mergedAgreement{
+			revision: agreement.RequestRevision, proof: proof, buildNumber: buildNumber,
+		}
 	}
 }
 

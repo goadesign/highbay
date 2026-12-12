@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -121,6 +122,9 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 			addWorkspaceBuild(overview, summary, list.OpenBuild, state)
 		}
 	}
+	slices.SortFunc(overview.Designing, func(a, b *genhighbay.WorkspaceChange) int {
+		return state.briefSubmissions.compare(a.ChangeID, b.ChangeID)
+	})
 	for _, requests := range [][]*genhighbay.WorkspaceAgentRequest{state.terminalRequests, state.workspaceTeam.ChannelRequests} {
 		for _, request := range requests {
 			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{

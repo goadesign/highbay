@@ -1023,7 +1023,7 @@ type (
 	}
 	// ListChangesResult defines the JSON result for the highbay.list_changes tool.
 	ListChangesResult = struct {
-		// Saved Change Cards, most recently saved first.
+		// Saved Change Cards ordered by original brief submission, newest first.
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange

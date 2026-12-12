@@ -48,10 +48,10 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	before, err := server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	require.Len(t, before.ChannelRequests, 2)
-	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 2, SentAtMs: 1002}, before.ChannelRequests[0].Message)
-	assert.Equal(t, "Can I reuse the existing endpoint? It already verifies the account.", before.ChannelRequests[0].Summary)
-	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 1, SentAtMs: 1001}, before.ChannelRequests[1].Message)
-	assert.Equal(t, "Which amount is allowed?", before.ChannelRequests[1].Summary)
+	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 1, SentAtMs: 1001}, before.ChannelRequests[0].Message)
+	assert.Equal(t, "Which amount is allowed?", before.ChannelRequests[0].Summary)
+	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: channel, Seq: 2, SentAtMs: 1002}, before.ChannelRequests[1].Message)
+	assert.Equal(t, "Can I reuse the existing endpoint? It already verifies the account.", before.ChannelRequests[1].Summary)
 	assert.False(t, before.ChannelHistoryIncomplete)
 	require.Len(t, before.Snapshot.RecentMessages, 5)
 	assert.True(t, before.Snapshot.RecentMessages[0].AddressesOwner)
@@ -73,7 +73,7 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	after, err := server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	assert.NotEqual(t, before.Snapshot.ConversationVersion, after.Snapshot.ConversationVersion)
-	assert.Equal(t, before.ChannelRequests[1:], after.ChannelRequests)
+	assert.Equal(t, before.ChannelRequests[:1], after.ChannelRequests)
 	assert.False(t, after.ChannelHistoryIncomplete)
 }
 
@@ -104,7 +104,7 @@ func TestAgentSettlesItsOwnChannelRequest(t *testing.T) {
 	})
 	after, incomplete := channelRequests(channel, record, roles)
 	assert.False(t, incomplete)
-	assert.Equal(t, before[:1], after, "the author settles only the original post named by the reply")
+	assert.Equal(t, before[1:], after, "the author settles only the original post named by the reply")
 
 	channel.HeadSeq = 8
 	channel.Messages = append(channel.Messages, &genchorus.Message{

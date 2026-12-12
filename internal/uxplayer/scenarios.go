@@ -71,6 +71,9 @@ var scenarios = map[string][]step{
 		{name: "replacement-answer-observed", run: observeAnswer},
 		{name: "lookalike-posted", run: postLookalike},
 		{name: "queue-scale-posted", run: postQueueScaleNotices},
+		{name: "queue-follow-up-posted", run: postQueueFollowUpNotice},
+		{name: "queue-terminal-request", run: postQueueTerminalRequest},
+		{name: "queue-proposal-question", run: postQueueProposalQuestion},
 	},
 	reopenArchitectScenario: {
 		{name: "project-reopened", run: prepareReopenedArchitect},
@@ -237,6 +240,12 @@ func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 // browser proves realistic 15+ item scrolling, pinned header/footer, and viewport
 // fit inside the anchored Needs you tray across desktop and phone viewports.
 func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
+	// Leave one brief with the Architect so a blocked terminal has work to resume.
+	if _, err := ws.guide.BeginChange()(ctx, &genhighbay.BeginChangePayload{
+		Brief: "Make weekend book returns easier.",
+	}); err != nil {
+		return err
+	}
 	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
 		return err
@@ -265,6 +274,66 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 	ws.run.summary = "Inspect sixteen pending requests inside the anchored Needs you tray across desktop and phone."
 	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		return len(view.Waiting) >= len(topics)
+	})
+}
+
+// postQueueFollowUpNotice adds one question while the existing queue is open.
+func postQueueFollowUpNotice(ctx context.Context, ws *workspace) error {
+	const message = "@You Should library cards renew automatically after a move?"
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, message, true); err != nil {
+		return err
+	}
+	ws.run.summary = "A new request arrived while Reply was focused in the open queue."
+	return nil
+}
+
+// postQueueTerminalRequest blocks the Architect while the open tray has focus.
+func postQueueTerminalRequest(ctx context.Context, ws *workspace) error {
+	if err := ws.setTerminalStatus(ws.guideHandle, "blocked"); err != nil {
+		return err
+	}
+	ws.run.summary = "The Architect's terminal now needs input."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsAgent()
+			return ok && request.Handle == ws.guideHandle && request.Kind == "unknown"
+		})
+	})
+}
+
+// postQueueProposalQuestion saves a second change with one decision for the owner.
+func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
+	const summary = "Reserve seats for library events"
+	const question = "Should members be able to reserve more than one seat?"
+	brief, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
+	if err != nil {
+		return err
+	}
+	if _, err := ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
+		ChangeID: brief.ChangeID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary: summary,
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
+				Question: question, Options: []string{"One seat", "Up to two seats"},
+			}},
+			Examples: []*genhighbay.CP1AnalysisExample{{
+				Scenario:         "Reserve a free seat",
+				InputSummary:     "A library member requests one seat for an event with ten free seats.",
+				ExpectedOutcome:  "The reservation holds one seat and leaves nine available.",
+				VerificationKind: "deterministic",
+			}},
+			PreservedBehaviors: []string{},
+		},
+	}); err != nil {
+		return err
+	}
+	ws.run.summary = "The second change has a proposal question for the project owner."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+			request, ok := item.Request.AsQuestion()
+			return ok && request.ChangeID == brief.ChangeID && request.Prompt == question
+		})
 	})
 }
 
