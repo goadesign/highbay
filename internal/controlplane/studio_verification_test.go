@@ -696,6 +696,51 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{publicFinding}, triage.Findings)
 
+	// Updating dependencies advances the target of this same repair. The
+	// failed run still explains the assignment while the base is prepared
+	// and after its commit is published.
+	withDependencies := mustOpenBuildFile(t, cp)
+	dependency := withDependencies.Targets[0].buildTarget
+	dependency.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	dependency.Cause = buildTargetDependencies
+	generation := withDependencies.BaseGeneration + 1
+	withDependencies.PendingBaseGen = &pendingBaseGeneration{
+		Generation: generation, Target: &dependency, GoMod: "module example.com/shop\n",
+	}
+	withDependencies.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &withDependencies})
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	assert.ErrorContains(t, err, "Target setup has not finished")
+	assert.Nil(t, triage)
+	listed, err := cp.ListBuilderAssignments(slot2Ctx)
+	require.NoError(t, err)
+	require.Len(t, listed.Assignments, 1)
+	assert.Equal(t, []string{publicFinding}, listed.Assignments[0].Findings)
+
+	const intakeCarry = "The intake slice did not pass on the new dependency base."
+	applyCommittedBaseGeneration(&withDependencies, generation-1, generation, g0, 2,
+		map[string]transplantedSliceOutcome{"intake": {
+			branchUpdated: true, finding: intakeCarry,
+		}})
+	withDependencies.Targets = append(withDependencies.Targets, publishedBuildTarget{buildTarget: dependency, BaseCommit: g0})
+	withDependencies.TargetSetup = buildTargetSetup{State: "ready"}
+	withDependencies.TestWriter, withDependencies.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &withDependencies})
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	require.NotNil(t, triage.BaseGeneration)
+	assert.Equal(t, generation, *triage.BaseGeneration)
+	// Intake now has active work on the new base. Only triage can see the
+	// verification finding that reopened the repair.
+	_, err = testwriter.MakeCopy(t.Context(), cp.activeWorkspaceDir,
+		testwriter.BuilderSlotRole(1), testwriter.SliceBranch(withDependencies.Number, "intake"), g0)
+	require.NoError(t, err)
+	intake, err = cp.GetBuilderAssignment(WithPrincipal(t.Context(), ownerPrincipal), payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{intakeCarry}, intake.Findings)
+
 	// 6. An earlier PASSED current run must NEVER be erased by a newer failed run.
 	passedRun := verifyrun.Run{
 		Request: currentReq,

@@ -46,7 +46,7 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 	}
 	story := req.StoryContext
 	if req.RunID != material.runID || req.Owner != held.record.owner || req.ChangeID != work.ChangeID ||
-		story.TargetID != work.TargetID || story.BuildNumber != held.file.Number ||
+		!held.file.isPublishedRepairTarget(story.TargetID) || story.BuildNumber != held.file.Number ||
 		!story.BuildStartedAt.Equal(work.StartedAt) || req.Plan.RequestRevision != held.file.RequestRevision ||
 		req.AcceptedAt.Before(work.StartedAt) {
 		return builderRepairMaterial{}, errors.New("the saved verification run does not belong to this Builder repair")
@@ -63,6 +63,24 @@ func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (buil
 		}
 	}
 	return material, nil
+}
+
+// isPublishedRepairTarget checks whether a failed run's target is still in
+// this repair's published history. Advancing dependencies keeps the repair
+// open. Replacing the build inputs clears the repair run at publication.
+func (build buildFile) isPublishedRepairTarget(targetID string) bool {
+	if len(build.Targets) == 0 {
+		return targetID == ""
+	}
+	for _, published := range slices.Backward(build.Targets) {
+		if published.ID == targetID {
+			return true
+		}
+		if published.Cause != buildTargetDependencies {
+			return false
+		}
+	}
+	return false
 }
 
 // studioFailedRepairTargets classifies a failed current verification run of an

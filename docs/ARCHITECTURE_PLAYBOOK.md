@@ -627,7 +627,8 @@ A slice saves its carry findings and its latest local check failure
 separately. A passing working-tree check clears the local failure. A clean
 check that seals the slice clears its carry findings. For a verification
 repair, the control plane reads the saved failed run by `last_repaired_run_id`
-and serves Builder-safe evidence to the slices the run reopened.
+and serves Builder-safe evidence to the slices the run reopened. Advancing
+the dependency base keeps that evidence available during the repair.
 
 The server's agent record maps each role to its folder and credential file. The build file holds no credential, and neither store writes the other's data.
 
