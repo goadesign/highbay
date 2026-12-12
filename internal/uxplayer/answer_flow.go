@@ -37,13 +37,13 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 		Stage:    "designing",
 		Headline: "Checking the reservation and reminder rules before saving the design",
 		Steps: []*genhighbay.ProgressStep{
-			{Title: "Read the reservation request and confirm the current library rules", Status: "done"},
+			{Title: "Read your request and confirm the current library rules", Status: "done"},
 			{Title: "Check how holds are stored in the catalog and loans services", Status: "done"},
 			{Title: "Trace how reservations expire", Status: "in_progress"},
 			{Title: "Draft the pickup workflow", Status: "pending"},
 			{Title: "Draft the cancellation rules", Status: "pending"},
 			{Title: "Compare pickup desk and home branch options", Status: "pending"},
-			{Title: "Check the design against the brief", Status: "pending"},
+			{Title: "Check the design against your request", Status: "pending"},
 			{Title: "Save the final proposal for review", Status: "pending"},
 		},
 	})
