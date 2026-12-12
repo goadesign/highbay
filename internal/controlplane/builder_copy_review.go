@@ -24,14 +24,9 @@ type (
 		Slot     int                          `json:"slot"`
 		Service  string                       `json:"service,omitempty"`
 		Handle   string                       `json:"handle"`
-		Check    builderCopyReviewCheck       `json:"check"`
 		Evidence genhighbay.WorkingCopyReview `json:"evidence"`
 		Resumed  bool                         `json:"resumed,omitempty"`
 	}
-
-	// builderCopyReviewCheck names the Git invariant that must pass before
-	// the owner request can clear.
-	builderCopyReviewCheck string
 
 	// builderCopyDestination identifies the slot's current branch and base.
 	builderCopyDestination struct {
@@ -39,15 +34,6 @@ type (
 		branch  string
 		base    string
 	}
-)
-
-const (
-	// reviewCheckout protects uncommitted work in a different checkout.
-	reviewCheckout builderCopyReviewCheck = "checkout"
-	// reviewBaseConflict protects the copy when replay onto its base conflicts.
-	reviewBaseConflict builderCopyReviewCheck = "base_conflict"
-	// reviewSlicePaths refuses changes outside the assigned slice.
-	reviewSlicePaths builderCopyReviewCheck = "slice_paths"
 )
 
 // CheckBuildWorkingCopy rechecks the Git condition without moving the copy.
@@ -184,48 +170,31 @@ func (c *ControlPlane) refuseBuilderCheckout(
 	refusal := copyOffBranchRefusal(
 		testwriter.BuilderSlotRole(slot), build.ChangeID, destination.branch, joined, facts, operation,
 	)
-	message, err := c.recordBuilderCheckoutReview(ctx, build, slot, copy, facts, reviewCheckout)
-	if err != nil {
-		return err
-	}
-	if message != "" {
-		refusal.Message = message
-	}
-	return refusal
-}
-
-// recordBuilderCheckoutReview preserves an off-branch or conflicted copy.
-// A running Git operation or lock first needs that operation to stop.
-func (c *ControlPlane) recordBuilderCheckoutReview(
-	ctx context.Context, build buildFile, slot int, copy testwriter.WorkingCopy, facts testwriter.CopyFacts,
-	check builderCopyReviewCheck,
-) (string, error) {
-	destination, assigned := build.builderCopyDestination(slot)
-	if !assigned || build.newestAcceptedTarget() == nil || facts.Operation != "none" || facts.IndexLock != "" {
-		return "", nil
-	}
-	if check == reviewCheckout && facts.UncommittedCount == 0 {
-		return "", nil
+	// A review protects uncommitted work outside the assigned checkout.
+	// Ordinary edits on the assigned branch and running Git commands have
+	// their own retry paths and do not create an owner request.
+	if build.newestAcceptedTarget() == nil || facts.Operation != "none" || facts.IndexLock != "" ||
+		facts.UncommittedCount == 0 || (!facts.Detached && facts.Branch == destination.branch) {
+		return refusal
 	}
 	evidence, err := readBuilderCopyEvidence(ctx, copy, testwriter.BuilderSlotRole(slot), destination, facts)
 	if err != nil {
-		return "", err
+		return err
 	}
-	if check == reviewBaseConflict && len(facts.ConflictPaths) > 0 {
-		setBuilderReviewPaths(&evidence, facts.ConflictPaths)
+	saved, err := c.startBuilderCopyReview(ctx, build, slot, evidence)
+	if err != nil {
+		return err
 	}
-	saved, err := c.startBuilderCopyReview(ctx, build, slot, evidence, check)
-	if err != nil || !saved {
-		return "", err
+	if saved {
+		refusal.Message = builderCopyReviewMessage(evidence)
 	}
-	return builderCopyReviewMessage(evidence), nil
+	return refusal
 }
 
 // startBuilderCopyReview saves the observation from a blocked worker call
 // before returning the same evidence to that worker.
 func (c *ControlPlane) startBuilderCopyReview(
 	ctx context.Context, build buildFile, slot int, evidence genhighbay.WorkingCopyReview,
-	check builderCopyReviewCheck,
 ) (bool, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	target := build.newestAcceptedTarget()
@@ -235,7 +204,7 @@ func (c *ControlPlane) startBuilderCopyReview(
 	}
 	review := builderCopyReview{
 		TargetID: target.ID, Slot: slot, Service: destination.service,
-		Handle: principal.CallerID, Check: check, Evidence: evidence,
+		Handle: principal.CallerID, Evidence: evidence,
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -289,16 +258,12 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 	}
 }
 
-// observeBuilderCopyReview reads the same scope, checkout or base condition
-// the worker hit. Owned tools perform Git writes only after the next read.
+// observeBuilderCopyReview checks whether the assigned checkout can be used
+// without moving uncommitted work from a different checkout.
 func (c *ControlPlane) observeBuilderCopyReview(
 	ctx context.Context, workspace string, build buildFile, review builderCopyReview,
 ) (genhighbay.WorkingCopyReview, bool, error) {
 	role := testwriter.BuilderSlotRole(review.Slot)
-	repo, _, copyRoot, err := builderSlotCopyFolder(ctx, workspace, review.Slot)
-	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
-	}
 	copy, found, err := testwriter.OpenCopy(ctx, workspace, role)
 	if err != nil {
 		return genhighbay.WorkingCopyReview{}, false, err
@@ -318,57 +283,23 @@ func (c *ControlPlane) observeBuilderCopyReview(
 	if facts.Operation != "none" || facts.IndexLock != "" {
 		return evidence, true, nil
 	}
-	if facts.Detached {
+	if !facts.Detached && facts.Branch == destination.branch {
+		return evidence, false, nil
+	}
+	if facts.UncommittedCount > 0 {
 		return evidence, true, nil
 	}
-	onBranch := facts.Branch == destination.branch
-	if review.Check == reviewCheckout {
-		if facts.UncommittedCount > 0 {
-			return evidence, true, nil
-		}
-		if onBranch || build.StudioBuild {
-			return evidence, false, nil
-		}
-		// A legacy Builder only joins from another branch before the
-		// assignment's branch exists.
-		_, err := runGitRead(ctx, repo, "show-ref", "--verify", "--quiet", "refs/heads/"+destination.branch)
-		var missing *exec.ExitError
-		if errors.As(err, &missing) && missing.ExitCode() == 1 {
-			return evidence, false, nil
-		}
-		return evidence, true, err
+	if build.StudioBuild {
+		return evidence, false, nil
 	}
-	if !onBranch {
-		return evidence, true, nil
+	// A single-module Builder only joins from another checkout before the
+	// assignment's branch exists.
+	_, err = runGitRead(ctx, copy.Project(), "show-ref", "--verify", "--quiet", "refs/heads/"+destination.branch)
+	var missing *exec.ExitError
+	if errors.As(err, &missing) && missing.ExitCode() == 1 {
+		return evidence, false, nil
 	}
-	if review.Check == reviewBaseConflict {
-		if facts.UncommittedCount > 0 {
-			return evidence, true, nil
-		}
-		onBase, err := buildCommitInHistory(ctx, repo, destination.base, string(evidence.Commit))
-		if err != nil || onBase {
-			return evidence, !onBase, err
-		}
-	}
-	_, prefix, err := resolveStarterRepo(ctx, workspace)
-	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
-	}
-	var paths []string
-	if review.Check == reviewBaseConflict {
-		idx := activeSliceIndexForSlot(build, review.Slot)
-		oldBase := build.BaseCommits[build.Slices[idx].BaseGeneration]
-		_, paths, err = testwriter.TransplantServiceOntoBase(
-			ctx, repo, prefix, destination.service, oldBase, destination.base, string(evidence.Commit),
-		)
-	} else {
-		paths, err = builderSliceReviewPaths(ctx, repo, copyRoot, prefix, destination, evidence)
-	}
-	if err != nil {
-		return genhighbay.WorkingCopyReview{}, false, err
-	}
-	setBuilderReviewPaths(&evidence, paths)
-	return evidence, len(paths) > 0, nil
+	return evidence, true, err
 }
 
 // finishBuilderCopyReview updates the same request, or records one unread
@@ -401,16 +332,7 @@ func (c *ControlPlane) finishBuilderCopyReview(
 		review.Resumed = true
 		if build.StudioBuild {
 			idx := activeSliceIndexForSlot(build, review.Slot)
-			slice := &build.Slices[idx]
-			slice.Read = false
-			if review.Check == reviewSlicePaths {
-				slice.State = "active"
-				slice.Findings = nil
-				slice.FindingCount = 0
-			}
-			if review.Check == reviewBaseConflict {
-				slice.ConflictPaths = nil
-			}
+			build.Slices[idx].Read = false
 		}
 		build.Builder.Read = false
 	}
@@ -431,14 +353,6 @@ func readBuilderCopyEvidence(
 	if err != nil {
 		return genhighbay.WorkingCopyReview{}, err
 	}
-	return builderCopyEvidence(role, destination, facts, head), nil
-}
-
-// builderCopyEvidence presents current Git facts beside the expected
-// destination, without using those facts to infer who authored work.
-func builderCopyEvidence(
-	role testwriter.Role, destination builderCopyDestination, facts testwriter.CopyFacts, head string,
-) genhighbay.WorkingCopyReview {
 	evidence := genhighbay.WorkingCopyReview{
 		Folder: role.Folder, Commit: genhighbay.RepositoryCommit(head),
 		ExpectedBranch: destination.branch, ExpectedBase: genhighbay.RepositoryCommit(destination.base),
@@ -449,38 +363,7 @@ func builderCopyEvidence(
 	} else {
 		evidence.Checkout = genhighbay.NewWorkingCopyCheckoutOnBranch(&genhighbay.WorkingCopyBranch{Name: facts.Branch})
 	}
-	return evidence
-}
-
-// builderSliceReviewPaths applies the slice's committed and working-tree
-// path checks without generating, building or running a candidate.
-func builderSliceReviewPaths(
-	ctx context.Context, repo, copyRoot, prefix string,
-	destination builderCopyDestination, evidence genhighbay.WorkingCopyReview,
-) ([]string, error) {
-	_, committed, _, err := testwriter.CheckSliceOwnedPaths(
-		ctx, repo, prefix, destination.base, string(evidence.Commit), destination.service,
-	)
-	if err != nil {
-		return nil, err
-	}
-	dirty, err := testwriter.CheckSliceWorkingTreePaths(ctx, repo, copyRoot, prefix, destination.base, destination.service)
-	if err != nil {
-		return nil, err
-	}
-	paths := append(committed, dirty...)
-	slices.Sort(paths)
-	return slices.Compact(paths), nil
-}
-
-// setBuilderReviewPaths applies the existing five-path disclosure boundary
-// and retains the count from the full check.
-func setBuilderReviewPaths(evidence *genhighbay.WorkingCopyReview, paths []string) {
-	evidence.PathCount = len(paths)
-	evidence.Paths = make([]string, 0, min(5, len(paths)))
-	for _, path := range paths[:min(5, len(paths))] {
-		evidence.Paths = append(evidence.Paths, testwriter.CleanName(path))
-	}
+	return evidence, nil
 }
 
 // validateBuilderCopyReviews protects the stored assignment identity and the
@@ -492,11 +375,6 @@ func (build buildFile) validateBuilderCopyReviews() error {
 			review.Handle == "" || !opIDPattern.MatchString(review.TargetID) ||
 			review.Evidence.PathCount < len(review.Evidence.Paths) {
 			return errors.New("an invalid Builder working copy review is saved")
-		}
-		switch review.Check {
-		case reviewCheckout, reviewBaseConflict, reviewSlicePaths:
-		default:
-			return fmt.Errorf("unknown Builder working copy check %q", review.Check)
 		}
 		if err := genhighbay.ValidateWorkingCopyReviewValue(&review.Evidence); err != nil {
 			return fmt.Errorf("invalid saved Builder working copy evidence: %w", err)

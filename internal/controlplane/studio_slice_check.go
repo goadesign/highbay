@@ -451,20 +451,6 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			testwriter.BaseBranch(ready.build.file.Number, baseGen),
 			strings.Join(allDisallowed, ", "),
 		)
-		if len(disallowedDirty) > 0 && postHead == checkedCommit && !postFacts.Detached && postFacts.Branch == sliceBranch {
-			destination, assigned := ready.build.file.builderCopyDestination(ready.slot)
-			if assigned {
-				evidence := builderCopyEvidence(role, destination, postFacts, postHead)
-				setBuilderReviewPaths(&evidence, allDisallowed)
-				saved, err := c.startBuilderCopyReview(ctx, ready.build.file, ready.slot, evidence, reviewSlicePaths)
-				if err != nil {
-					return err
-				}
-				if saved {
-					check.Message = builderCopyReviewMessage(evidence)
-				}
-			}
-		}
 		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed), clipText(strings.TrimSpace(check.Message), 512))
 	}
 

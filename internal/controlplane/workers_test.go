@@ -539,7 +539,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	for _, tc := range []struct {
 		token, path, tool, branch, step string
 	}{
-		{token: "builder", path: "/assignments/builder/c3", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy: finish or abort it."},
+		{token: "builder", path: "/assignments/builder/c3", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy. Wait for it to finish or ask the person to review it."},
 		{token: "tests", path: "/assignments/test-writer/c3", tool: "get_test_writer_assignment", branch: "highbay/tests-3", step: "A merge is in progress in your working copy: abort it."},
 	} {
 		status, raw := httpCall(t, srv.URL, tc.token, http.MethodGet, tc.path, "")

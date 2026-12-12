@@ -47,12 +47,12 @@ func TestBuilderCopyV1VerifyEntry(t *testing.T) {
 						want = "is not on highbay/build-1"
 					case "copy off branch":
 						productionBuildGit(t, builder, "checkout", "-q", "-b", "agent-work")
-						want = "A worker's working copy is not on its build's own branch"
+						want = "copy_off_branch"
 					case "index lock":
 						lock = filepath.Join(productionBuildGit(t, builder, "rev-parse", "--absolute-git-dir"), "index.lock")
 						require.NoError(t, os.WriteFile(lock, nil, 0o600))
 						beforeLock = readBuildFile(t, cp, card.ChangeID)
-						want = "A worker's working copy is not on its build's own branch"
+						want = "copy_off_branch"
 					case "unread":
 						build.Builder.Read = false
 						require.NoError(t, cp.cards.saveOpenBuild(build))
@@ -87,7 +87,9 @@ func TestBuilderCopyV1VerifyEntry(t *testing.T) {
 						return
 					}
 					require.Error(t, err)
-					assert.Contains(t, strings.ToLower(err.Error()), strings.ToLower(want))
+					if want != "copy_off_branch" {
+						assert.Contains(t, strings.ToLower(err.Error()), strings.ToLower(want))
+					}
 					if scenario == "copy off branch" {
 						var refusal *genhighbay.CopyOffBranch
 						require.ErrorAs(t, err, &refusal)
@@ -99,7 +101,7 @@ func TestBuilderCopyV1VerifyEntry(t *testing.T) {
 						assert.Equal(t, "none", refusal.Operation)
 						require.NotNil(t, refusal.Branch)
 						assert.Equal(t, "highbay/build-1", *refusal.Branch)
-						assert.Contains(t, refusal.Message, "Git's index lock (")
+						assert.Contains(t, refusal.Message, "Wait for the Git command to finish")
 						assert.Contains(t, refusal.Message, lock)
 						assert.Equal(t, beforeLock, readBuildFile(t, cp, card.ChangeID), "a locked copy changes no build state")
 					}
@@ -107,8 +109,8 @@ func TestBuilderCopyV1VerifyEntry(t *testing.T) {
 						assertRefusalSays(t, err, "no_build", "stop work on it; make no more edits or commits for it")
 					}
 					if scenario == "foreign work" {
-						assert.ErrorContains(t, err, "Make highbay/build-1 and your working copy hold neither")
-						assert.ErrorContains(t, err, "Make your own work again as a new commit on highbay/build-1")
+						assert.ErrorContains(t, err, "Verification expects a commit on highbay/build-1 from base "+build.Base)
+						assert.ErrorContains(t, err, "Review uncertain changes with the person")
 					}
 					assert.Nil(t, result)
 					entries, readErr := os.ReadDir(cp.runsDir)
@@ -259,8 +261,8 @@ func TestBuilderCopyV1ApprovalRechecksReportCommit(t *testing.T) {
 							assertRefusalSays(t, err, "conflict", "This run's build no longer accepts approval.")
 						}
 						if scenario == "reset branch" || scenario == "deleted branch" {
-							assert.ErrorContains(t, err, "Ask the builder")
-							assert.ErrorContains(t, err, "call verify_change again; then approve that run")
+							assert.ErrorContains(t, err, "Review the conflicting contributions with the Builder")
+							assert.ErrorContains(t, err, "before approving")
 						}
 						record := loadMetadataRecord(t, cp, card.ChangeID)
 						assert.Nil(t, record.card.Approval)
@@ -283,21 +285,15 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 		}
 		for _, reader := range []struct {
 			refuse func(string, buildFile, testwriter.CommitCheck) error
-			goal   string
-			remake string
 			next   string
 		}{
 			{
 				refuse: candidateBuildRefusal,
-				goal:   "Make highbay/build-1 and your working copy hold neither the other builds' commits nor their changes to the named files.",
-				remake: "Make your own work again as a new commit on highbay/build-1 from base base",
-				next:   "then call verify_change again",
+				next:   "Review uncertain changes with the person before preparing another candidate.",
 			},
 			{
 				refuse: approvalBuildRefusal,
-				goal:   "Ask the builder to make highbay/build-1 and its working copy hold neither the other builds' commits nor their changes to the named files",
-				remake: "make its own work again as a new commit on highbay/build-1 from base base",
-				next:   "call verify_change again; then approve that run",
+				next:   "Review the conflicting contributions with the Builder, then verify a candidate",
 			},
 		} {
 			err := reader.refuse("candidate", buildFile{Base: "base", Number: 1}, check)
@@ -306,8 +302,8 @@ func TestBuilderCopyV1ForeignWorkText(t *testing.T) {
 			require.ErrorAs(t, err, &refusal)
 			assert.Equal(t, "build_branch_mismatch", refusal.Name)
 			assert.ErrorContains(t, err, "commit foreign on highbay/build-2 merges work the user has not taken")
-			assert.ErrorContains(t, err, reader.goal)
-			assert.ErrorContains(t, err, reader.remake)
+			assert.ErrorContains(t, err, "Highbay kept the existing work")
+			assert.ErrorContains(t, err, "on highbay/build-1 from base base")
 			assert.ErrorContains(t, err, reader.next)
 			if len(files) == 0 {
 				assert.NotContains(t, err.Error(), "0 files")

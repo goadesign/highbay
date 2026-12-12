@@ -646,9 +646,9 @@ its generated command, its internal generated clients or any `*_gen.go`
 file. `generate_code` only refreshes the mocks of the service's external
 clients; it never writes `eval/`, which the Tester owns.
 
-When Git state makes a Builder's copy unsafe to use, the control plane can
-save a working copy review on the exact active assignment. The Builder's
-refusal and the review show the same observed checkout, expected branch
+When a Builder has uncommitted files on a different branch or a detached
+checkout, the control plane can save a review on the active assignment.
+The Builder's refusal and the review show the same observed checkout, expected branch
 and base, and affected paths. Build and Needs you read that one saved request.
 An owner recheck reserves the Builder's copy turn and reads Git without moving
 the branch or changing files. A pass retires the request and gives the same

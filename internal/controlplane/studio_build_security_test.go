@@ -809,6 +809,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	require.NoError(t, err)
 	assert.False(t, requireCheckCompleted(t, tamperedModChk).Passed)
 	assert.Equal(t, beforePreflight, containerCount(), "tampered working-tree go.mod must fail preflight before running any container")
+	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews, "an out-of-scope path on the assigned branch remains a failed check")
 	require.NoError(t, os.WriteFile(sliceGoModPath, sliceGoModBefore, 0o600))
 
 	require.NoError(t, os.Remove(sliceGoModPath))

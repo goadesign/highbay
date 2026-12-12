@@ -385,7 +385,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				// retain the layout owner's no-common-history refusal below.
 				refusal = "build_branch_mismatch"
 				reason = "candidate commit " + candidate + " does not descend from this build's base " + repo.tests
-				step = "make your own work again from that build's base."
+				step = "Review uncertain changes with the person before preparing another candidate."
 			}
 
 			_, err = cp.VerifyChange(builder, &genhighbay.VerifyChangePayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CandidateCommit: candidate})

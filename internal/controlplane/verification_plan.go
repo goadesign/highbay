@@ -420,8 +420,8 @@ func candidateDesignRefusal(candidate string, files []string) error {
 	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s. Restore the design the user agreed to, commit it, and call verify_change again. If that design is unavailable, ask the user to build a refreshed revision", candidate, strings.Join(names, ", ")))
 }
 
-// candidateBuildRefusal gives the builder the branch and working-copy repair
-// goal, including uncommitted file changes retained by a soft reset.
+// candidateBuildRefusal tells the Builder which history verification accepts
+// and leaves existing contributions available for review.
 func candidateBuildRefusal(candidate string, build buildFile, check testwriter.CommitCheck) error {
 	base, branch := build.Base, testwriter.BuilderRole.Branch(build.Number)
 	reasons := buildCommitReasons(candidate, build, branch, check)
