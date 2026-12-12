@@ -92,7 +92,7 @@ func newRoleProgress(
 
 // reportAssignment copies the identity used to accept and compare reports
 // without binding a stored field name to the control plane's Go types.
-// Both sides use UTC so the comparison survives a JSON round trip.
+// The project writes its start time in UTC.
 func reportAssignment(work controlplane.BuildWork) savedAgentAssignment {
 	return savedAgentAssignment{
 		ChangeID: work.ChangeID, StartedAt: work.StartedAt.UTC(), TargetID: work.TargetID,
@@ -128,7 +128,7 @@ func (r *savedAgentReport) stoppedReport(current controlplane.BuildWork) *genhig
 	}
 	if work := r.Assignment; work != nil && work.TargetID != "" {
 		subject := &genhighbay.AgentBuildReportSubject{
-			TargetID: genhighbay.BuildTargetID(work.TargetID), CurrentAssignment: *work == reportAssignment(current),
+			TargetID: genhighbay.BuildTargetID(work.TargetID), CurrentAssignment: work.same(reportAssignment(current)),
 		}
 		if work.ServiceKey != "" {
 			subject.ServiceKey = new(work.ServiceKey)
@@ -140,6 +140,15 @@ func (r *savedAgentReport) stoppedReport(current controlplane.BuildWork) *genhig
 		report.Subject = genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{})
 	}
 	return report
+}
+
+// same identifies one assignment by its start instant and all other fields.
+func (a savedAgentAssignment) same(b savedAgentAssignment) bool {
+	if !a.StartedAt.Equal(b.StartedAt) {
+		return false
+	}
+	a.StartedAt, b.StartedAt = time.Time{}, time.Time{}
+	return a == b
 }
 
 // checklist gives each caller its own wire steps in the accepted order.

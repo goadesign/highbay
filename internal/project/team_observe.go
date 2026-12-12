@@ -548,7 +548,7 @@ func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *
 		}
 		return entry
 	}
-	if reportAssignment(o.currentWorkerTask(state.Role, state.Handle)) != *assignment {
+	if !assignment.same(reportAssignment(o.currentWorkerTask(state.Role, state.Handle))) {
 		return nil
 	}
 	return entry
