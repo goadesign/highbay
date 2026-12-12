@@ -568,6 +568,33 @@ page.close();
 `)
 }
 
+// TestViewsPageRecoversFromMissingDesignVersion opens an invalid saved version
+// and follows the recovery action to the current proposal.
+func TestViewsPageRecoversFromMissingDesignVersion(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	card := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
+	ps := startPageServer(t, cp)
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "summary": card.Summary}, `
+const search = "?change=" + input.change + "&revision=missing-version&version=saved";
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the missing version did not open the design recovery view");
+const failure = page.requests.find((request) => request.path.endsWith("/studio/snapshot") &&
+  new URLSearchParams(request.search).get("request_revision") === "missing-version");
+expect(failure?.status === 409 && JSON.parse(failure.answer).name === "conflict",
+  "the server did not return the declared missing-version error");
+expect(page.text("main [role=alert]") === "This link points to a design version that Highbay could not find.",
+  "the recovery view did not explain the missing design version");
+const current = page.$$("main button").find((button) => button.textContent === "Open current proposal");
+expect(current && !current.disabled, "the missing version had no recovery action");
+current.click();
+await until(() => page.text("main h1") === input.summary, "the current proposal did not open");
+page.close();
+`)
+}
+
 // TestViewsPagePolicyAllowsOnlyTheServedScript verifies that the CSP matches the one served script.
 func TestViewsPagePolicyAllowsOnlyTheServedScript(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))

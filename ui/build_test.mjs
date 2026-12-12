@@ -436,6 +436,62 @@ test("workspace route rules keep single-agreement builds on ?change=<id> and res
   assert.notEqual(walkTick0, walkOther);
 });
 
+test("workspace reads explain known recovery failures and preserve other errors", async (t) => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-route.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, URL, URLSearchParams });
+  const { readSelectedChange, readOpenBuild, readBookmarkedVerdict } = module.exports;
+  const change = { kind: "change", id: "refunds", proposal: { revision: "current", saved: true } };
+  const build = { change_id: change.id, request_revision: change.proposal.revision, target_progress: { target: { id: "target" } } };
+  const verdict = { kind: "verdict", id: change.id, runID: "latest", tab: "evidence", evidenceRunID: "earlier" };
+  const signal = new AbortController().signal;
+  const diagnostics = "Server diagnostic.";
+  const result = {
+    read_submitted_brief: {},
+    get_change: { change_id: change.id, request_revision: change.proposal.revision },
+    get_build: {
+      build: {
+        state: "started", target_progress: build.target_progress,
+        test_writer: { tests: { state: "needs_changes" } },
+      },
+    },
+    review_verification: { run_id: verdict.runID, target_id: "target", agreements: [{ change_id: change.id }] },
+    list_target_verifications: { runs: [{ run_id: verdict.evidenceRunID, target_id: "target" }] },
+  };
+  const read = {
+    design: async (request) => (await readSelectedChange(
+      change, { unreadable: [], designing: [] }, null, signal, request,
+      { editingProposal: () => false, observeUpdates: () => {} },
+    )).subjectError,
+    build: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).subjectError,
+    findings: async (request) => (await readOpenBuild(build, { targetID: "target" }, signal, request)).testFindingsError,
+    verification: async (request) => (await readBookmarkedVerdict(verdict, signal, request)).error,
+  };
+  for (const [view, operation, status, name, expected] of [
+    ["design", "get_change", 404, "not_found", "Highbay could not find a saved design for this request."],
+    ["design", "get_studio_snapshot", 404, "not_found", "Highbay could not find a saved design for this request."],
+    ["build", "get_build", 404, "not_found", "Highbay could not find the request for this build."],
+    ["findings", "get_test_findings", 404, "not_found", "These test findings are no longer available."],
+    ["findings", "get_test_findings", 409, "conflict", "These test findings are no longer available."],
+    ["verification", "list_target_verifications", 404, "not_found", "Highbay could not find the build for this verification result."],
+    ["verification", "list_target_verifications", 503, "unavailable", "Highbay could not read this build's verification history."],
+    ["verification", "review_verification", 404, "not_found", "Highbay could not find this verification result."],
+    ["design", "get_studio_snapshot", 404, "unexpected", diagnostics],
+    ["findings", "get_test_findings", 500, undefined, diagnostics],
+  ]) {
+    await t.test(view + " " + operation + " " + name, async () => {
+      const request = async (op, payload) => op === operation &&
+        (op !== "review_verification" || payload.run_id === verdict.evidenceRunID)
+        ? { ok: false, kind: "server", status, message: diagnostics, body: name === undefined ? undefined : { name } }
+        : { ok: true, result: result[op] };
+      assert.equal(await read[view](request), expected);
+    });
+  }
+});
+
 test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and requires terminal focus", () => {
   const source = fs.readFileSync(path.join(dirname, "src/ui/terminal.tsx"), "utf8");
   assert.equal(source.includes("execCommand"), false, "terminal clipboard must not bypass browser clipboard guards with execCommand");

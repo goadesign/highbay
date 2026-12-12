@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
 // earlyReviewPageFixture supplies a passed verification to the views test.
@@ -305,6 +306,32 @@ page.close();
 `)
 		})
 	}
+}
+
+// TestViewsPageExplainsMissingVerification opens a missing run and checks that
+// the verification recovery view explains the failure and offers a retry.
+func TestViewsPageExplainsMissingVerification(t *testing.T) {
+	t.Parallel()
+	ps := startPageServer(t, pageControlPlane(t, Options{}))
+	runPageScript(t, ps, map[string]any{"run": verifyrun.NewRunID()}, `
+const search = "?change=refunds&verdict=" + input.run;
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text("main h1") === "The result could not be opened",
+  "the missing run did not open the verification recovery view");
+const path = "/verifications/" + input.run + "/review";
+const failure = page.requests.find((request) => request.path.endsWith(path));
+expect(failure?.status === 404 && JSON.parse(failure.answer).name === "not_found",
+  "the server did not return the declared missing-run error");
+expect(page.text("main [role=alert]") === "Highbay could not find this verification result.",
+  "the recovery view did not explain the missing result");
+const retry = page.$$("main button").find((button) => button.textContent === "Retry");
+expect(retry && !retry.disabled, "the missing result had no recovery action");
+const reads = page.requests.filter((request) => request.path.endsWith(path)).length;
+retry.click();
+await until(() => page.requests.filter((request) => request.path.endsWith(path)).length > reads,
+  "Retry did not reopen the same result");
+page.close();
+`)
 }
 
 // TestViewsPageFailedCurrentVerificationShowsTruthfulLabels proves that a

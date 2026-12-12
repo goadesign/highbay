@@ -100,6 +100,7 @@ interface BuildViewProps {
   agreedDesign?: React.ReactNode;
   testFeedback?: React.ReactNode;
   notice?: string;
+  onRetryRead?: () => void;
   recovery?: BuildRecovery;
   controls?: BuildRunControls;
   busy: boolean;
@@ -303,7 +304,7 @@ export function BuildView({
   included, waiting, proposals, discarded, onNavigate,
   offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
-  notice, recovery, controls, busy,
+  notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
@@ -459,7 +460,12 @@ export function BuildView({
       </header>
       {notice === undefined ? null : (
         <div className="build-alerts">
-          <Alert variant="warning" role="alert"><p>{notice}</p></Alert>
+          <Alert variant="warning" role="alert">
+            <p>{notice}</p>
+            {onRetryRead === undefined ? null : (
+              <Button variant="secondary" disabled={busy} onClick={onRetryRead}>Retry reading build</Button>
+            )}
+          </Alert>
         </div>
       )}
       <div className="build-workspace">
