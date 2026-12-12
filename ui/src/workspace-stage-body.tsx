@@ -214,7 +214,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         {buildError === undefined ? null : <p role="alert">{buildError}</p>}
         {buildOutcome === undefined ? null : <p role="status">{buildOutcome}</p>}
         {missingAgreementTitle ? (
-          <Button variant="secondary" disabled={buildBusy} onClick={onRefresh}>Retry reading agreements</Button>
+          <Button variant="secondary" disabled={buildBusy} onClick={onRefresh}>Retry reading request titles</Button>
         ) : null}
         <ProjectBuildBand
           current={heading === undefined ? undefined : {

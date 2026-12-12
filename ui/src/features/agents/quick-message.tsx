@@ -296,7 +296,7 @@ export function QuickMessagePopover({
           value={words}
           readOnly={busy}
           disabled={disabled}
-          placeholder="Message the team… (Enter to send, Shift+Enter for new line)"
+          placeholder="Message the agents… (Enter to send, Shift+Enter for new line)"
           onChange={(event) => onWords(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;

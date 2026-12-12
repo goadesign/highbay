@@ -10,6 +10,14 @@ const maxTypeScriptLines = 1000;
 const colorLiteral = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i;
 const scriptColor = /^\s*(?:#[\da-f]{3,8}\s*$|(?:rgba?|hsla?|oklch)\()/i;
 const retiredWorkspaceID = /\bhighbay-checkpoint-[\w-]+/;
+const copyAttributes = new Set(["alt", "aria-description", "aria-label", "description", "label", "placeholder", "title"]);
+const retiredRequestCopy = [
+  /(?:^|\s)agreements\b(?!-)/i,
+  /\bagreement titles?\b/i,
+  /\b(?:your|new|saved|submitted|original) brief\b/i,
+  /^(?:brief|new change|all changes|change stages|plan next change|untitled change|unreadable changes)$/i,
+  /\b(?:read this change|changes? could not be read|set this change aside)\b/i,
+];
 
 // checkWorkspaceArchitecture checks source imports and styles against the browser guide.
 export function checkWorkspaceArchitecture(directory, shell) {
@@ -134,7 +142,7 @@ function checkCSS(file, source, classes, classOwners, tokensDefined, tokensUsed,
   return layeredImports;
 }
 
-// checkTypeScript verifies static class names, allowed control owners, file size, and import direction.
+// checkTypeScript verifies static copy, class names, control owners, file size, and import direction.
 function checkTypeScript(file, source, classes, docs, errors) {
   const lineCount = source.split("\n").length;
   if (lineCount > maxTypeScriptLines) {
@@ -174,6 +182,10 @@ function checkTypeScript(file, source, classes, docs, errors) {
     }
   };
   const visit = (node) => {
+    const copy = authoredCopy(node);
+    if (copy !== undefined && retiredRequestCopy.some((pattern) => pattern.test(copy))) {
+      report(node, "use \"request\" for the person's work in visible copy");
+    }
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       checkImport(node, node.moduleSpecifier.text);
@@ -267,6 +279,28 @@ function checkTypeScript(file, source, classes, docs, errors) {
     ts.forEachChild(node, visit);
   };
   visit(ast);
+}
+
+// authoredCopy reads fixed prose and template fragments, skipping contract keys
+// and JSX attributes used only for code or styling.
+function authoredCopy(node) {
+  const parent = node.parent;
+  const attribute = parent && ts.isJsxExpression(parent) ? parent.parent : parent;
+  if (attribute && ts.isJsxAttribute(attribute) && !copyAttributes.has(attribute.name.getText())) {
+    return undefined;
+  }
+  if (ts.isJsxText(node)) return node.text.replace(/\s+/g, " ").trim();
+  if (ts.isTemplateExpression(node)) {
+    return [node.head.text, ...node.templateSpans.map(({ literal }) => literal.text)]
+      .join(" ").replace(/\s+/g, " ").trim();
+  }
+  if (!ts.isStringLiteralLike(node)) return undefined;
+  if (ts.isLiteralTypeNode(parent) || ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent) ||
+    (ts.isPropertyAssignment(parent) && parent.name === node) ||
+    (ts.isElementAccessExpression(parent) && parent.argumentExpression === node)) {
+    return undefined;
+  }
+  return node.text.replace(/\s+/g, " ").trim();
 }
 
 // addClasses records the space-separated names in an authored class attribute.

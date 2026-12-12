@@ -366,14 +366,14 @@ export function NeedsYouTray({
               <div className="needs-you-tray-unreadable">
                 <p className="needs-you-tray-note">
                   {unreadable.length === 1
-                    ? "One change could not be read right now."
-                    : `${unreadable.length} changes could not be read right now.`}
+                    ? "Could not read one request."
+                    : `Could not read ${unreadable.length} requests.`}
                 </p>
                 <ul className="needs-you-tray-unreadable-list">
                   {unreadable.map((change, index) => (
                     <li key={change.change_id ?? index}>
                       {change.change_id === undefined || change.summary === undefined ? (
-                        <span>Could not read this change right now.</span>
+                        <span>Could not read this request.</span>
                       ) : (
                         <WorkspaceLink
                           address={{ kind: "change", id: change.change_id }}

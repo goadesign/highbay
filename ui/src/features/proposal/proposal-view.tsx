@@ -700,9 +700,9 @@ export function ProposalReadFallback({
       <StageLead>
         {notice !== undefined ? (
           <h1>{question?.prompt ?? (answer === "" ? "Review the new proposal" : "Your unsent answer")}</h1>
-        ) : error === null ? <p>Opening change…</p> : (
+        ) : error === null ? <p>Opening request…</p> : (
           <>
-            <h1>This change’s design could not be read.</h1>
+            <h1>Could not read the design for this request.</h1>
             <p role="alert">{error}</p>
           </>
         )}

@@ -302,7 +302,7 @@ export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] 
       <LinkButton variant="text" onClick={() => setOpen(true)}>Where the Architect looked</LinkButton>
       <ModalDialog id="workspace-private-source-reads" open={open} title="Sources the Architect read"
         onClose={() => setOpen(false)}>
-        <Ledger label="Sources read for this change">
+        <Ledger label="Sources read for this request">
           {sources.map((source, index) => (
             <LedgerRow key={index}>
               <strong>{source.label}</strong>

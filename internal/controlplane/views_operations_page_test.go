@@ -123,7 +123,7 @@ expect(examples.length === 4 && examples.some((entry) => entry.includes("An aler
 button("Support info", "#workspace-reference").click();
 await until(() => page.text("#workspace-support").includes("Read the current build."), "support did not read the operations");
 expect(page.$$("#workspace-support dt").map((entry) => entry.textContent).join("|") ===
-  "Project|Highbay version|Target branch|Changes|Active build|Roles", "support did not label its facts");
+  "Project|Highbay version|Target branch|Requests|Active build|Roles", "support did not label its facts");
 expect(page.text("#workspace-support").includes("2 of 3 services checked") && page.text("#workspace-support").includes("Builder · shipment"), "support lost the active build or role");
 let copied = "";
 Object.defineProperty(page.win.navigator, "clipboard", { configurable: true, value: { async writeText(text) { copied = text; } } });

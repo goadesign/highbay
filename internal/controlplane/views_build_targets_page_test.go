@@ -143,7 +143,7 @@ const openSetAside = async page => {
   endingConfirmations.push(aside.textContent);
 };
 page = await openPage(origin, {link: input.link + "-2"});
-await until(() => page.text('[aria-label="Active agreements"]').includes(input.laterTitle), "Project lost the second agreement");
+await until(() => page.text('[aria-label="Requests in this build"]').includes(input.laterTitle), "Project lost the second request");
 await openSetAside(page);
 page.close();
 

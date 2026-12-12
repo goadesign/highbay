@@ -124,7 +124,7 @@ export function WorkspaceBar({
             selected?.();
           }}
         >
-          <DropdownItem onSelect={() => { pendingOption.current = onNewChange; }}>New change</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = onNewChange; }}>New request</DropdownItem>
           <DropdownItem onSelect={() => { pendingOption.current = onReference; }}>Reference</DropdownItem>
           <DropdownItem onSelect={() => { pendingOption.current = onSupport; }}>Support info</DropdownItem>
         </DropdownMenu>
@@ -147,7 +147,7 @@ export function ChangeHeader({ stage, stageAddresses, build, merged = false, onN
   const stageIndex = stages.indexOf(stage);
   return (
     <div className="change-header">
-      <ol className="workspace-journey" aria-label="Change stages">
+      <ol className="workspace-journey" aria-label="Request stages">
         {stages.map((step, index) => {
           const current = step === stage;
           const buildStep = step === "Build" && !merged ? build : undefined;

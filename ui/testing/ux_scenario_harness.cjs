@@ -418,7 +418,7 @@ async function collectMetrics(tab) {
         { key: "project_name", selector: ".workspace-where > a" },
         { key: "needs_you", selector: "#highbay-needs-you-toggle" },
         { key: "agents_toggle", selector: "#highbay-agents-toggle" },
-        { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
+        { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Request stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
         { key: "design_tabs", selector: "main nav.overview-tabs" },
         { key: "build_pipeline", selector: ".build-pipeline, .build-stages, .build-list" },

@@ -635,7 +635,7 @@ export async function readBookmarkedVerdict(
   if (!origin.ok) return { ok: false, aborted: false, error: origin.message };
   const run = origin.result;
   if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id)) {
-    return { ok: false, aborted: false, error: "This result does not belong to the change in the link." };
+    return { ok: false, aborted: false, error: "This result belongs to a different request." };
   }
   const history = await request("list_target_verifications", { target_id: run.target_id }, signal);
   if (signal.aborted || (!history.ok && history.kind === "session")) return { ok: false, aborted: true };
@@ -763,7 +763,7 @@ export function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<s
     id: agreement.change_id,
     proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
   };
-  return { id, title: titles.get(id) ?? "Agreement title unavailable", address };
+  return { id, title: titles.get(id) ?? "Request title unavailable", address };
 }
 
 // hasMissingAgreementTitle reports whether any active, queued, or mergeable

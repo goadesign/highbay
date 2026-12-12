@@ -238,7 +238,7 @@ export function ProjectBuildBand({ current, waiting, preparing, onNavigate, busy
       </div>
       <div className="project-build-card">
         {current.progress === undefined ? null : <p className="project-build-progress">{current.progress}</p>}
-        <ProjectAgreementList label="Active agreements" agreements={current.agreements} onNavigate={onNavigate}
+        <ProjectAgreementList label="Requests in this build" agreements={current.agreements} onNavigate={onNavigate}
           onSetAside={busy ? undefined : setChangeToSetAside} />
       </div>
     </section>}
@@ -516,7 +516,7 @@ export function BuildView({
                 })}
               </ul>}
               {waiting.length === 0 ? null : <>
-                <ul aria-label="Waiting agreements">
+                <ul aria-label="Requests for the next build">
                   {waiting.map((item) => <li className="build-proposal-card" key={item.id} tabIndex={-1}
                     data-proposal-arrival={`agreed:${item.id}`}>
                     <h3>Agreed for the next build</h3>
@@ -680,7 +680,7 @@ export function SetAsideDialog({ selection, busy, onClose }: {
   onClose: () => void;
 }) {
   const dialog = <ModalDialog id="build-set-aside" open={selection !== undefined}
-    title={selection === undefined ? "Set this change aside?" : `Set aside “${selection.title}”?`}
+    title={selection === undefined ? "Set this request aside?" : `Set aside “${selection.title}”?`}
     onClose={onClose}
     footer={<div className="build-confirm-actions">
       <Button variant="primary" onClick={onClose}>{selection?.endsBuild ? "Cancel" : "Keep in build"}</Button>
@@ -693,9 +693,9 @@ export function SetAsideDialog({ selection, busy, onClose }: {
       <strong>{selection.title}</strong>
       {selection.endsBuild ? <p>
         This build will end. Its working copies and commits will be kept.
-        {selection.hasDependentChanges ? " You’ll review the changes that depend on it before building them again." : null}
+        {selection.hasDependentChanges ? " You’ll review the requests that depend on it before building them again." : null}
       </p>
-        : <p>The Builders will remove this from the code already written, and any dependent changes will return for agreement. Highbay will check every service, then verify the build again.</p>}
+        : <p>The Builders will remove this from the code already written, and any dependent requests will return for agreement. Highbay will check every service, then verify the build again.</p>}
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);

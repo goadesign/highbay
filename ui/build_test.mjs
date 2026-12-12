@@ -338,7 +338,11 @@ test("the workspace architecture check rejects broken imports, controls, and sty
   write("src/ui/index.ts", 'export { Button } from "./primitives";');
   write("src/styles/index.css", ".panel {}");
   write("src/features/brief/view.tsx", 'export const View = () => <section className="panel" />;');
-  write("src/features/project/view.tsx", "export const Other = () => null;");
+  write("src/features/project/view.tsx", [
+    'const payload = { "agreements": [] };',
+    'const agreements = payload["agreements"];',
+    'export const Other = () => <p data-field="agreements">Review after agreement</p>;',
+  ].join("\n"));
   const check = () => checkWorkspaceArchitecture(root, "");
   assert.doesNotThrow(check);
 
@@ -366,6 +370,11 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, 'import { ModelViewer } from "@goadesign/model-viewer";', /through src\/ui/],
     [feature, 'import { ModelViewer } from "../../model-viewer/model-viewer.js";', /through src\/ui/],
     [feature, 'const view = <div className="missing" />;', /No stylesheet declares \.missing/],
+    [feature, 'const title = `All ${count} agreements →`;', /use "request" for the person's work/],
+    [feature, 'const title = "Open build (7 agreements)";', /use "request" for the person's work/],
+    [feature, 'const view = <ul aria-label="Waiting agreements" />;', /use "request" for the person's work/],
+    [feature, 'const title = "Agreement title unavailable";', /use "request" for the person's work/],
+    [feature, 'const view = <Button>New change</Button>;', /use "request" for the person's work/],
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],

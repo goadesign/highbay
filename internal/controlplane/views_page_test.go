@@ -534,10 +534,11 @@ await control(origin, "act", { key: "damage-card" });
 await until(() => count() === "?" && page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 1,
   "the warning replaced readable requests");
 expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
-  page.text("#highbay-needs-you-tray").includes("One change could not be read right now."),
+  page.text("#highbay-needs-you-tray").includes("Could not read one request."),
   "the workspace omitted a readable proposal or the warning");
 page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
-await until(() => page.text("main h1").includes("could not be read"), "the damaged change did not open a recovery view");
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the damaged request did not open a recovery view");
 expect(page.$$("main button").some((button) => button.textContent === "Ask Architect to repair"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");

@@ -33,7 +33,7 @@ export function SupportInfo({ open, session, workspace, changes, buildStatus, tr
     ["Project", session.project_name],
     ["Highbay version", session.version],
     ["Target branch", workspace.target_branch],
-    ["Changes", active.size === 0 ? undefined : `${active.size} active · ${bands.join(", ")}`],
+    ["Requests", active.size === 0 ? undefined : `${active.size} active · ${bands.join(", ")}`],
     ["Active build", buildStatus],
     ["Roles", workspace.team.roles.map((role) => {
       const { title, statusLabel } = describeRoleChip(role, role.role, changes, roleAttention);
