@@ -261,7 +261,7 @@
 }
 
 /* Unanswered @You Stage Callout */
-/* Mention highlight and Shared Live Team Activity Card (DDD .hb-live / .hb-live-foot) */
+/* Mention highlight and shared Activity card (DDD .hb-live / .hb-live-foot) */
 .mention-tag {
   color: var(--accent);
   font-weight: 550;

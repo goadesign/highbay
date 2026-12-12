@@ -2,7 +2,8 @@
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatShortDateTime, formatVerificationEnvironment, verificationScenarioOutcomeLabel } from "../../domain/roles";
 import type {
-  AgreedChangeSummary, BuildVerificationList, VerificationReviewResult, VerificationRun, VerificationScenario,
+  AgreedChangeSummary, BuildVerificationList, ProgressStep, VerificationReviewResult, VerificationRun,
+  VerificationRunning, VerificationScenario,
 } from "../../types";
 
 export interface AgreedFlowVerification {
@@ -46,9 +47,43 @@ export function verificationHeading(run: VerificationRun): string {
   if (run.state.type === "not_completed") return "Verification did not finish";
   const { report } = run.state.value;
   if (report.passed && report.counts.required === 0) return "Existing checks passed";
-  if (report.passed) return `${report.counts.passed} ${report.counts.passed === 1 ? "test" : "tests"} passed`;
+  if (report.passed) return `${scenarioCountLabel(report.counts.passed)} passed`;
   const failures = report.counts.failed;
-  return failures > 0 ? `${failures} ${failures === 1 ? "test" : "tests"} failed` : "Verification did not pass";
+  return failures > 0 ? `${scenarioCountLabel(failures)} failed` : "Verification did not pass";
+}
+
+// The verifier's checkout and declaration are part of preparing the build and tests.
+const verificationStepByStage: Record<VerificationRunning["progress"]["value"]["stage"], 0 | 1 | 2 | 3> = {
+  checkout: 0,
+  build: 0,
+  compile: 1,
+  describe: 1,
+  suite: 2,
+  report: 3,
+};
+
+// verificationChecklist shows the recorded stage and the declared scenario total when known.
+export function verificationChecklist(progress: VerificationRunning["progress"]): {
+  steps: ProgressStep[];
+  currentLabel: string;
+} {
+  const { stage } = progress.value;
+  const current = verificationStepByStage[stage];
+  const total = progress.type === "running_scenarios" ? progress.value.scenario_total : undefined;
+  const scenarios = total === undefined ? "Run the scenarios" : total === 0 ? "Run the test suite" :
+    `Run ${scenarioCountLabel(total)}`;
+  const titles: readonly [string, string, string, string] = [
+    "Build the services", "Compile the tests", scenarios,
+    total === 0 ? "Check what the tests prove" : "Check what the scenarios prove",
+  ];
+  const detail = stage === "checkout" ? "Fetch the build files" : stage === "describe" ? "Read the scenario list" : undefined;
+  return {
+    steps: titles.map((title, index) => ({
+      title, status: index < current ? "done" : index === current ? "in_progress" : "pending",
+      detail: index === current ? detail : undefined,
+    })),
+    currentLabel: detail ?? titles[current],
+  };
 }
 
 // earlierRunBannerText explains how an earlier verification run relates to the
@@ -124,7 +159,7 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
     let group = byFlow.get(key);
     if (group === undefined) {
       group = {
-        key, flowKey: flow?.key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Tests",
+        key, flowKey: flow?.key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Scenarios",
         address: flow === undefined ? undefined : {
           kind: "change", id: run.change_id, proposal: {
             revision: run.request_revision, saved: true, design: { kind: "overview", flowKey: flow.key },
@@ -149,8 +184,8 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
 }
 
 // verificationAgreedFlows pairs every changed agreed flow from the recorded
-// Story context with its observed test outcome. It reports "Not covered by a
-// test" only when Highbay recorded the flow-to-test mapping and no test was
+// Story context with its observed outcome. It reports "Not covered by a scenario"
+// only when Highbay recorded the flow-to-test mapping and no scenario was
 // mapped to that flow.
 export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFlowVerification[] {
   const { story_context: story } = run.review;
@@ -223,7 +258,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
           title: flow.title,
           address,
           status: "uncovered",
-          summary: "Not covered by a test",
+          summary: "Not covered by a scenario",
         });
         continue;
       }
@@ -242,7 +277,7 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
         });
         continue;
       }
-      const summary = summarizeTestOutcomes(scenarios);
+      const summary = summarizeScenarioOutcomes(scenarios);
       const problem = scenarios.find(({ outcome }) => outcome === "failed") ??
         scenarios.find(({ outcome }) => outcome !== "passed");
       const explanation = problem === undefined
@@ -277,9 +312,9 @@ export function verificationEarlierFailures(
   });
 }
 
-// verificationAdditionalTests summarizes the report rows outside the agreed
-// changed flows, keeping unmapped tests separate from mapped existing flows.
-export function verificationAdditionalTests(
+// verificationAdditionalScenarios summarizes the report rows outside the agreed
+// changed flows, keeping unmapped scenarios separate from mapped existing flows.
+export function verificationAdditionalScenarios(
   changedFlowKeys: readonly string[],
   groups: readonly VerificationFlow[],
 ): AdditionalVerificationSummary[] {
@@ -290,25 +325,31 @@ export function verificationAdditionalTests(
   if (unchanged.length > 0) {
     const title = unchanged.length === 1 ? unchanged[0].title : "Existing flows";
     const scenarios = unchanged.flatMap((group) => group.scenarios.map(({ scenario }) => scenario));
-    summaries.push({ kind: "unchanged", title, ...summarizeTestOutcomes(scenarios) });
+    summaries.push({ kind: "unchanged", title, ...summarizeScenarioOutcomes(scenarios) });
   }
   if (unmapped !== undefined) {
     const scenarios = unmapped.scenarios.map(({ scenario }) => scenario);
-    summaries.push({ kind: "unmapped", title: "Other tests", ...summarizeTestOutcomes(scenarios) });
+    summaries.push({ kind: "unmapped", title: "Other scenarios", ...summarizeScenarioOutcomes(scenarios) });
   }
   return summaries;
 }
 
-// summarizeTestOutcomes preserves the recorded outcome for every reported case.
-function summarizeTestOutcomes(scenarios: readonly VerificationScenario[]): VerificationSummary {
+// summarizeScenarioOutcomes preserves the recorded outcome for every reported case.
+function summarizeScenarioOutcomes(scenarios: readonly VerificationScenario[]): VerificationSummary {
   const counts: Record<VerificationScenario["outcome"], number> = { passed: 0, failed: 0, not_run: 0, harness_error: 0 };
   for (const scenario of scenarios) counts[scenario.outcome]++;
   const status = counts.failed > 0 ? "failed" : counts.passed === scenarios.length ? "passed" : "incomplete";
-  const summary = [
+  const outcomes: readonly [number, string][] = [
     [counts.passed, "passed"],
     [counts.failed, "failed"],
     [counts.not_run, "did not run"],
     [counts.harness_error, "could not run"],
-  ].flatMap(([count, label]) => count === 0 ? [] : [`${count} ${count === 1 ? "test" : "tests"} ${label}`]).join(" · ");
+  ];
+  const summary = outcomes.flatMap(([count, label]) => count === 0 ? [] : [`${scenarioCountLabel(count)} ${label}`]).join(" · ");
   return { status, summary };
+}
+
+// scenarioCountLabel uses the same report unit while the check runs and after it settles.
+function scenarioCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "scenario" : "scenarios"}`;
 }

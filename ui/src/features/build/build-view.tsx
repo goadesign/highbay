@@ -18,7 +18,7 @@ import {
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
+  Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
   animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
@@ -610,31 +610,24 @@ export function BuildView({
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
-            <section className="build-agreement-card" aria-label="In this build">
-              <div className="build-agreement-head">
-                <h2>In this build</h2>
-                {included.length === 1 && !busy ? (
-                  <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
-                ) : null}
-              </div>
-              <div className="build-membership">
-                {included.length === 0 ? null : <ul>
-                  {included.slice(0, 3).map((item, index) => <li key={item.id}>
-                    <div>
-                      <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-                      {item.detail === undefined ? null : <small>{item.detail}</small>}
-                    </div>
-                    {busy || included.length === 1 ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
-                  </li>)}
-                </ul>}
-                {included.length <= 3 ? null : (
-                  <WorkspaceLink variant="quiet" address={{ kind: "build-requests" }} onNavigate={onNavigate}>
-                    All {included.length} requests <Icon name="arrow" />
-                  </WorkspaceLink>
-                )}
-                {included.length < 2 ? agreedDesign : null}
-              </div>
-            </section>
+            <BuildScopeCard
+              requests={included.slice(0, 3).map((item, index) => ({
+                ...item,
+                action: busy || included.length === 1 ? null :
+                  <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />,
+              }))}
+              onNavigate={onNavigate}
+              headerAction={included.length === 1 && !busy ? (
+                <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
+              ) : null}
+            >
+              {included.length <= 3 ? null : (
+                <WorkspaceLink variant="quiet" address={{ kind: "build-requests" }} onNavigate={onNavigate}>
+                  All {included.length} requests <Icon name="arrow" />
+                </WorkspaceLink>
+              )}
+              {included.length < 2 ? agreedDesign : null}
+            </BuildScopeCard>
           )}
         </div>
         <section
