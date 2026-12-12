@@ -63,6 +63,7 @@ type (
 		TotalSteps         int                            `json:"total_steps"`
 		WorkspaceSetupMS   int64                          `json:"workspace_setup_ms"`
 		JourneyMS          int64                          `json:"journey_ms"`
+		JourneyProfileMS   map[string]int64               `json:"journey_profile_ms"`
 		WakeLog            []uxWakeObservation            `json:"wake_log"`
 		DismissCheck       *uxDismissCheck                `json:"dismiss_check,omitempty"`
 		PhoneDraftCheck    *uxPhoneDraftCheck             `json:"phone_draft_check,omitempty"`
@@ -491,6 +492,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		t.Run(sc.Scenario, func(t *testing.T) {
 			t.Logf("UX timing: %s workspace switch=%s browser journey=%s",
 				sc.Scenario, time.Duration(sc.WorkspaceSetupMS)*time.Millisecond, time.Duration(sc.JourneyMS)*time.Millisecond)
+			t.Logf("UX journey profile: %s milliseconds=%v", sc.Scenario, sc.JourneyProfileMS)
 			assert.Empty(t, sc.CSPViolations, "CSP violations in %s", sc.Scenario)
 			assert.Empty(t, sc.Exceptions, "uncaught page exceptions in %s", sc.Scenario)
 			assert.Empty(t, sc.ConsoleErrors, "console errors in %s", sc.Scenario)

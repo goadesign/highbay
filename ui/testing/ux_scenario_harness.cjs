@@ -16,6 +16,48 @@ const buildHeadingCases = require("./build_heading_cases.cjs");
 const STEP_TIMEOUT_MS = 20000;
 const POLL_MS = 40;
 
+// Browser journeys run in sequence. Charge each interval to the first active
+// category so nested helpers and parallel waits cannot inflate the wall time.
+const JOURNEY_CATEGORIES = ["screenshots", "metrics", "viewports", "sweeps", "timers", "server_steps", "live_sync", "polling", "paint"];
+let activeJourney;
+
+function startJourneyProfile() {
+  const started = performance.now();
+  let accountedAt = started;
+  const running = new Map();
+  const elapsed = new Map([...JOURNEY_CATEGORIES, "other"].map(category => [category, 0]));
+  const account = (now) => {
+    const category = JOURNEY_CATEGORIES.find(name => running.get(name) > 0) ?? "other";
+    elapsed.set(category, elapsed.get(category) + now - accountedAt);
+    accountedAt = now;
+  };
+  return {
+    started,
+    async measure(category, operation) {
+      account(performance.now());
+      running.set(category, (running.get(category) ?? 0) + 1);
+      try {
+        return await operation();
+      } finally {
+        account(performance.now());
+        running.set(category, running.get(category) - 1);
+      }
+    },
+    finish(now) {
+      account(now);
+      return Object.fromEntries(Array.from(elapsed, ([category, ms]) => [category, Math.round(ms)]));
+    },
+  };
+}
+
+function profileJourneyCall(category, operation) {
+  return activeJourney === undefined ? operation() : activeJourney.measure(category, operation);
+}
+
+function profileJourneyFunction(category, operation) {
+  return (...args) => profileJourneyCall(category, () => operation(...args));
+}
+
 const DEFAULT_VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, mobile: false },
   { name: "phone", width: 390, height: 844, mobile: true },
@@ -1014,7 +1056,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   //    ArrivalToast past its 7 s auto-tuck duration (7.5 s) and confirm it stays mounted.
   await setViewportAndTheme(tab, viewports[0], themes[0]);
   await hoverArrivalToast(tab);
-  await sleep(7500);
+  await profileJourneyCall("timers", () => sleep(7500));
   const toastInspect = await evaluate(
     tab,
     `(() => {
@@ -1057,7 +1099,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   const beforeAutoTuckWakes = (beforeAutoTuckState.wake_log || []).length;
   const beforeAutoTuckSent = tab.sentMessageRequests;
   await movePointerAway(tab);
-  const autoTucked = await until(tab, "document.querySelector('#highbay-arrival-toast') === null", 9500);
+  const autoTucked = await profileJourneyCall("timers", () =>
+    until(tab, "document.querySelector('#highbay-arrival-toast') === null", 9500));
   const autoTuckKept = await evaluate(
     tab,
     `(() => {
@@ -4138,7 +4181,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     state = await uxRequest(activeOrigin, "POST", "/__ux/scenario", { name: scenarioName });
   }
   const origin = state.origin || activeOrigin;
-  const journeyStarted = performance.now();
+  const profile = startJourneyProfile();
+  activeJourney = profile;
+  const journeyStarted = profile.started;
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
 
   const tab = await openTab(dt);
@@ -4179,7 +4224,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     let tickedOverOneSecond = false;
     if (metrics.stopwatch_matches.length > 0) {
       const firstStatus = metrics.status_snapshot;
-      await sleep(1150);
+      await profileJourneyCall("timers", () => sleep(1150));
       const second = await collectMetrics(tab);
       tickedOverOneSecond = second.status_snapshot !== firstStatus;
     }
@@ -4728,13 +4773,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const allViolations = tab.allCSPViolations.slice();
 
   await closeTab(tab);
+  const journeyEnded = performance.now();
+  const journeyProfileMS = profile.finish(journeyEnded);
+  activeJourney = undefined;
 
   return {
     scenario: scenarioName,
     origin,
     total_steps: stepsReport.length,
     workspace_setup_ms: Math.round(journeyStarted - setupStarted),
-    journey_ms: Math.round(performance.now() - journeyStarted),
+    journey_ms: Math.round(journeyEnded - journeyStarted),
+    journey_profile_ms: journeyProfileMS,
     wake_log: finalState.wake_log || [],
     dismiss_check: dismissCheck,
     phone_draft_check: phoneDraftCheck,
@@ -4760,6 +4809,15 @@ async function main() {
     throw new Error("usage: node ux_scenario_harness.cjs <input.json>");
   }
   const input = JSON.parse(fs.readFileSync(inputPath, "utf8"));
+  capturePNG = profileJourneyFunction("screenshots", capturePNG);
+  collectMetrics = profileJourneyFunction("metrics", collectMetrics);
+  setViewportAndTheme = profileJourneyFunction("viewports", setViewportAndTheme);
+  measureAndCaptureViewports = profileJourneyFunction("sweeps", measureAndCaptureViewports);
+  advanceStep = profileJourneyFunction("server_steps", advanceStep);
+  waitForRenderedVersion = profileJourneyFunction("live_sync", waitForRenderedVersion);
+  until = profileJourneyFunction("polling", until);
+  sleep = profileJourneyFunction("polling", sleep);
+  waitForPaint = profileJourneyFunction("paint", waitForPaint);
   const dt = await DevTools.connect(input.devtools);
   try {
     const version = await dt.send("Browser.getVersion");
