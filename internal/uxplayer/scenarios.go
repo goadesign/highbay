@@ -38,7 +38,8 @@ var scenarios = map[string][]step{
 	},
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
-		{name: "tester-reports-first", run: reportTesterWithOtherActivity},
+		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
+		{name: "architect-reports-next", run: reportOtherDesignActivity},
 		{name: "workers-report-progress", run: reportBuilderJoiningActivity},
 		{name: "builder-needs-input", run: reportBuilderNeedsInput},
 		{name: "workers-between-turns", run: pauseWorkerTurns},

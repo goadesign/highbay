@@ -80,7 +80,7 @@ export function verdictRunKey(address: VerdictAddress): string {
 // verdictAgreementFor reads the addressed member from the originating run
 // while evidence for another attempt loads.
 export function verdictAgreementFor(address: VerdictAddress, verdict: VerdictRead | null) {
-  if (verdict?.result.run_id !== address.runID) return;
+  if (verdict?.runKey !== verdictRunKey(address)) return;
   return verdict.result.agreements.find((item) => item.change_id === address.id);
 }
 
@@ -448,7 +448,7 @@ export function workspaceStageFor(
     projectHasChanges: boolean;
   },
 ): WorkspaceStageName | undefined {
-  if (options.showBuild || options.hasRefusedStart) return "Build";
+  if (options.showBuild || options.hasRefusedStart || address.kind === "build-requests") return "Build";
   if (address.kind === "verdict") return "Validate";
   if (address.kind === "change") {
     if (address.discover === true) return "Discover";
@@ -471,6 +471,8 @@ export function stageScrollKey(
       return stage === "Discover" ? "start" : "project";
     case "build":
       return "build";
+    case "build-requests":
+      return "build-requests";
     case "project-design":
       return `project-design:${address.design.kind}:${address.design.kind === "document" ? address.design.file ?? "" : ""}`;
     case "verdict":
@@ -684,11 +686,12 @@ export async function readBookmarkedVerdict(
   current: VerdictAddress,
   signal: AbortSignal,
   request: WorkspaceRequest,
+  openBuild?: WorkspaceOverview["open_build"],
 ): Promise<{ ok: true; read: VerdictRead } | { ok: false; aborted: boolean; error?: string }> {
   const origin = await request("review_verification", { run_id: current.runID }, signal);
   if (signal.aborted || (!origin.ok && origin.kind === "session")) return { ok: false, aborted: true };
   if (!origin.ok) return { ok: false, aborted: false, error: verificationReadError(origin) };
-  const run = origin.result;
+  let run = origin.result;
   if (run.run_id !== current.runID || !run.agreements.some((agreement) => agreement.change_id === current.id)) {
     return { ok: false, aborted: false, error: "This result belongs to a different request." };
   }
@@ -705,6 +708,21 @@ export async function readBookmarkedVerdict(
         break;
     }
     return { ok: false, aborted: false, error };
+  }
+  const attempt = openBuild?.target_progress?.verification?.latest_attempt;
+  // A link to a saved approval must still open its exact record after a rerun.
+  if ((current.tab === undefined || current.tab === "overview") && attempt !== undefined &&
+      history.result.current_target_id === run.target_id && attempt.target_id === run.target_id &&
+      history.result.merged_branch?.run_id !== run.run_id && attempt.run_id !== run.run_id &&
+      run.review.approval.state !== "recorded" && run.review.approval.state !== "unverified") {
+    const latest = await request("review_verification", { run_id: attempt.run_id }, signal);
+    if (signal.aborted || (!latest.ok && latest.kind === "session")) return { ok: false, aborted: true };
+    if (!latest.ok) return { ok: false, aborted: false, error: verificationReadError(latest) };
+    if (latest.result.run_id !== attempt.run_id || latest.result.target_id !== run.target_id ||
+        !latest.result.agreements.some(item => item.change_id === current.id)) {
+      return { ok: false, aborted: false, error: "The current check belongs to a different request or build." };
+    }
+    run = latest.result;
   }
   let evidenceResult = run;
   const selectedRun = current.tab === "evidence" && current.evidenceRunID !== undefined

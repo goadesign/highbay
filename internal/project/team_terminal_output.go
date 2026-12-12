@@ -62,7 +62,10 @@ func (s *Server) ReadAgentTerminalOutput(ctx context.Context, handle string) (ge
 	if len(live) == 0 && len(terminals) > 0 {
 		return genhighbay.NewAgentTerminalOutputNoOutput("stopped"), nil
 	}
-	if len(live) != 1 {
+	if len(live) > 1 {
+		return genhighbay.NewAgentTerminalOutputNoOutput("several_terminals"), nil
+	}
+	if len(live) == 0 {
 		return genhighbay.NewAgentTerminalOutputNoOutput("no_terminal"), nil
 	}
 	before := live[0]

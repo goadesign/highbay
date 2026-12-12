@@ -64,6 +64,26 @@
   gap: 6px;
 }
 
+.proposal-header-tools { display: flex; align-items: center; gap: var(--s2); }
+
+.architect-work-summary {
+  display: none;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+
+@media (max-width: 600px) {
+  .design-studio-actions:has(.architect-work-summary) { flex: 1 1 100%; }
+  .proposal-header-tools { justify-content: space-between; min-inline-size: 0; inline-size: 100%; }
+  .proposal-header-tools > .ui-button { flex: none; }
+  .architect-work-summary { display: grid; }
+  .architect-work-summary > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
 /* Inline multi-decision stepper */
 .decision-stepper {
   display: grid;

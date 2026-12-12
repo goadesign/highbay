@@ -2,11 +2,14 @@
 import React from "react";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
+import { ArchitectWork, ArchitectWorkSummary } from "./features/brief/architect-work";
 import {
-  AgreedBuildDesign, BuildStartRefused,
+  AgreedBuildDesign, BuildRequestsView, BuildStartRefused,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
+import type { buildStageWork } from "./features/build/build-model";
+import type { GuideStageWork } from "./workspace-stage-activity";
 import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
 } from "./workspace-adoption-cards";
@@ -34,7 +37,7 @@ import { changeRevisionKey, type DesignPosition, type VerdictAddress, type Works
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import type {
-  BuildAgreement, ChangeBuild, ChangeRevision,
+  BuildAgreement, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { Outcome, Transport } from "./transport";
@@ -69,7 +72,8 @@ export interface WorkspaceStageBodyProps {
   waitingAgreements: readonly BuildAgreementRow[];
   preparingAgreements: readonly BuildAgreementRow[];
   setAsideAgreements: readonly BuildAgreementRow[];
-  buildDetails: ChangeBuild["build"] | null;
+  buildWork: ReturnType<typeof buildStageWork>;
+  guideWork?: GuideStageWork;
   buildDesign: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings: TestFindings | null;
   testFindingsError: string | undefined;
@@ -88,7 +92,7 @@ export interface WorkspaceStageBodyProps {
     payload: Operations["merge_change"]["request"],
     before: VerdictAddress,
   ) => void;
-  onCheckTargetAgain: (targetID: string, build: WorkspaceAddress, before: VerdictAddress) => void;
+  onCheckTargetAgain: (targetID: string, before: VerdictAddress) => void;
   selected: SelectedChangeContent | null;
   subjectError: string | null;
   proposalError: string | null;
@@ -153,7 +157,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const {
     mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
-    included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
+    included, waitingAgreements, preparingAgreements, setAsideAgreements, buildWork, guideWork, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
@@ -206,6 +210,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
+
+  if (address.kind === "build-requests") {
+    return <BuildRequestsView build={openBuild === undefined ? undefined : buildAddress}
+      included={included} setAside={setAsideAgreements} busy={buildBusy || missingAgreementTitle}
+      onNavigate={onNavigate} />;
+  }
 
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
@@ -302,7 +312,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         agreementRow={agreementRow}
         included={included}
         waitingAgreements={waitingAgreements}
-        buildDetails={buildDetails}
+        work={buildWork}
         buildDesign={buildDesign}
         testFindings={testFindings}
         testFindingsError={testFindingsError}
@@ -311,6 +321,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         buildBusy={buildBusy}
         disconnected={disconnected}
         agents={agents}
+        request={request}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onPauseBuild={onPauseBuild}
@@ -450,7 +461,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         pending={verdictPending || buildBusy || disabled}
         error={verdictActionError ?? buildError}
         onNavigate={onNavigate}
-        onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, buildAddress, at)}
+        onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, at)}
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
@@ -796,6 +807,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         changeID={changeID}
         revision={design.revision}
         snapshot={design.snapshot}
+        architectSummary={guideWork === undefined ? undefined : <ArchitectWorkSummary work={guideWork} />}
+        architectWork={guideWork === undefined ? undefined : (
+          <ArchitectWork work={guideWork} changeID={changeID} details={request}
+            onMessage={{ disabled: proposalDisabled, open: () => agents.openQuickMessage({ to: "guide" }) }}
+            onTerminal={guideWork.role.has_terminal ? {
+              open: agentsState.visibleTerminalHandle === guideWork.role.handle,
+              disabled: proposalDisabled,
+              toggle: (trigger) => agents.toggleTerminal(guideWork.role, trigger),
+            } : undefined} />
+        )}
         updateNotice={revisionNotice}
         receiptDrafts={receiptDrafts}
         designUpdatesAction={historyButton}
@@ -880,6 +901,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBriefStage
         brief={selected.brief}
+        architectWork={guideWork === undefined ? undefined : <ArchitectWork work={guideWork} changeID={changeID} />}
         designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
         workspaceAdoption={workspaceAdoption}
         testRepair={workspace.test_repair}

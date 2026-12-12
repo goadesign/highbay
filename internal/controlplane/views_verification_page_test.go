@@ -10,6 +10,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -167,6 +168,41 @@ const recorded = await until(() => page.$$(".verification-record").find(section 
 expect(!recorded.textContent.includes("Approved by") && !recorded.textContent.includes("uid:"),
   "the approval evidence disclosed the owner's internal identifier");
 page.close();
+`)
+}
+
+// TestViewsPageKeepsApprovedRunOpenWhenNewCheckStarts keeps the addressed
+// approval visible through a live refresh and reopening the same link.
+func TestViewsPageKeepsApprovedRunOpenWhenNewCheckStarts(t *testing.T) {
+	t.Parallel()
+	fixture := newVerificationPageFixture(t)
+	original := fixture.current
+	_, err := fixture.ApproveAndMerge(t.Context(), &genhighbay.ApproveAndMergePayload{RunID: original.RunID})
+	require.ErrorContains(t, err, "The branch moved")
+	ps := startPageServer(t, fixture)
+	ps.act("start-check", func() {
+		fixture.mu.Lock()
+		fixture.earlier = original
+		fixture.mu.Unlock()
+		_, startErr := fixture.VerifyBuildTarget(t.Context(), &genhighbay.VerifyBuildTargetPayload{
+			TargetID: original.TargetID,
+		})
+		assert.NoError(t, startErr)
+	})
+	runPageScript(t, ps, map[string]any{"change": original.ChangeID, "run": original.RunID}, `
+const search = "?change=" + input.change + "&verdict=" + input.run;
+const page = await openPage(origin, {link: input.link, search});
+await until(() => page.text("main h1") === "Approved. Merge pending.", "the current approval did not open");
+await control(origin, "act", {key: "start-check"});
+page.$("#highbay-agents-toggle").click();
+await until(() => page.text("main h1") === "Approval on record",
+  "starting a new check did not keep the addressed approval visible");
+expect(page.win.location.search === search, "the active check changed the approval address");
+const reopened = await openPage(origin, {search, storage: page.win.localStorage});
+page.close();
+await until(() => reopened.text("main h1") === "Approval on record",
+  "reopening showed the active check in place of the approval");
+reopened.close();
 `)
 }
 
@@ -350,7 +386,9 @@ expect(page.text("main").includes("1 test failed"), "the check action displaced 
 check.click();
 await until(() => page.sent("POST", "/build/target/" + input.target + "/verify").length === 1,
   "Check again did not send the current target");
-await until(() => page.text("main h1") === "Running tests against the assembled build", "the running check did not open in Build");
+await until(() => page.text("main h1") === "Checking your build" &&
+  new URLSearchParams(page.win.location.search).get("verdict") === "fresh-check",
+  "Validate did not open the exact run accepted for the current build");
 page.close();
 `)
 }

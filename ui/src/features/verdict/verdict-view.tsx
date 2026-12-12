@@ -76,7 +76,7 @@ export function VerdictView({
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const activeTab: VerdictTab = address.tab ?? "overview";
   const motionKey = activeTab + (address.evidenceRunID ?? "");
-  const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
+  const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: result.run_id };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
 
@@ -90,9 +90,11 @@ export function VerdictView({
       : undefined;
   const approvalSaved = approval.state === "recorded" || approval.state === "unverified";
   const checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0;
+  const running = result.state.type === "running" && merged === undefined ? result.state.value : undefined;
   const heading = merged !== undefined ? `Merged into ${merged.branch}`
-    : approvalSaved ? onMerge === undefined ? "Approval on record" : "Approved. Merge pending."
-    : checksOnly ? "Existing checks and tests passed" : verificationHeading(result);
+    : running !== undefined ? "Checking your build"
+      : approvalSaved ? onMerge === undefined ? "Approval on record" : "Approved. Merge pending."
+        : checksOnly ? "Existing checks and tests passed" : verificationHeading(result);
 
   const showTryTab = liveTrial !== undefined || activeTab === "try";
   const tabs: { id: VerdictTab; label: string; target: VerdictAddress }[] = [
@@ -209,6 +211,30 @@ export function VerdictView({
             onStop={liveTrial.onStop}
             onConfigure={liveTrial.onConfigure}
           />
+        )}
+      </WorkspaceStage>
+    );
+  }
+
+  if (running !== undefined) {
+    const earlier = history.runs.find(run => run.target_id === result.target_id &&
+      run.run_id !== result.run_id && run.state.type !== "running" &&
+      run.agreements.some(agreement => agreement.change_id === address.id));
+    return (
+      <WorkspaceStage layout="wide" view="verdict" motionKey={motionKey}>
+        {tabBar}
+        <section className="verification-record" aria-label="Current check">
+          <p role="status">Verification started {verificationTime(running.started_at)}.</p>
+          {result.test_source.source === "written_tests" ? <p>Checking the build against the accepted tests.</p> : null}
+        </section>
+        {earlier === undefined ? null : (
+          <section className="verification-record surface-card" aria-label="Previous run">
+            <h2>Previous run</h2>
+            <p>{verificationHeading(earlier)}</p>
+            <WorkspaceLink variant="quiet" address={{ ...evidenceAddress, evidenceRunID: earlier.run_id }} onNavigate={onNavigate}>
+              See previous evidence <Icon name="arrow" />
+            </WorkspaceLink>
+          </section>
         )}
       </WorkspaceStage>
     );

@@ -232,6 +232,8 @@ To review the real UI interactively without LLMs or Docker, run:
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
+| `TerminalOutputLine` | Show the last printable line when the person opens one working agent's detail. The line belongs to that agent's current assignment. |
+| `ProgressChecklist` | Show the steps for the person’s selected work and mark its current step. |
 | `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
 
 Run the build to enforce these boundaries and regenerate the embedded page.
