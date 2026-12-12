@@ -435,7 +435,7 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 // retires it when its Builder moves to a new service or restarts.
 func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	var observed teamObservation
-	now := time.Now()
+	now := time.Now().UTC()
 	sibling := teamRole{Role: "builder", Handle: "builder-first"}
 	idle := teamRole{Role: "builder", Handle: "builder-second"}
 	build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: now}
