@@ -57,7 +57,7 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 // restart a server that other local projects may be using.
 func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 	for _, status := range []string{
-		`{"base_url":"http://localhost:9550","version":"1.7.1"}`,
+		`{"base_url":"http://localhost:9550","version":"1.8.0"}`,
 		`{"base_url":"http://localhost:9550","version":""}`,
 	} {
 		var calls [][]string
