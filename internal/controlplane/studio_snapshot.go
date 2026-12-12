@@ -85,6 +85,7 @@ func buildStudioSnapshotFromEval(
 	skepticStatus string,
 	skepticFindings []*genhighbay.SkepticFinding,
 	decisionAnswers []*genhighbay.DecisionAnswerState,
+	appliedAnswers map[string]studioAppliedChoice,
 	fallbackDocs *genhighbay.StudioDesignDocs,
 ) *genhighbay.StudioSnapshot {
 	res := &genhighbay.StudioSnapshot{
@@ -100,7 +101,7 @@ func buildStudioSnapshotFromEval(
 		BaselineLayoutDirty: baselineDirty,
 		Areas:               []*genhighbay.StudioArea{},
 		Flows:               []*genhighbay.StudioFlow{},
-		Decisions:           []*genhighbay.StudioDecision{},
+		Decisions:           []*genhighbay.RevisionDecision{},
 		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
 		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
 		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
@@ -119,18 +120,20 @@ func buildStudioSnapshotFromEval(
 	if len(extraDiags) > 0 {
 		res.Diagnostics = append(res.Diagnostics, extraDiags...)
 	}
+	var authoredDecisions []*genhighbay.StudioDecision
 	if sysEval != nil {
 		res.ModelJSON = sysEval.ModelJSON
 		res.Areas = nonNilSlice(sysEval.Areas)
 		res.Flows = nonNilSlice(sysEval.Flows)
-		res.Decisions = nonNilSlice(sysEval.Decisions)
+		authoredDecisions = sysEval.Decisions
+		res.Decisions = studioSnapshotDecisions(authoredDecisions, appliedAnswers)
 		res.TraceTicks = nonNilSlice(sysEval.TraceTicks)
 		res.ServiceContracts = nonNilSlice(sysEval.ServiceContracts)
 		res.PulseStreams = nonNilSlice(sysEval.PulseStreams)
 		res.PulsePools = nonNilSlice(sysEval.PulsePools)
 		res.Diagnostics = append(res.Diagnostics, sysEval.Diagnostics...)
 	}
-	linkSkepticFindingsToDecisions(res.SkepticFindings, res.Decisions)
+	linkSkepticFindingsToDecisions(res.SkepticFindings, authoredDecisions)
 	if subjectKind == "proposal" && (skepticStatus == skepticStatusPending || skepticStatus == skepticStatusRunning) {
 		for _, finding := range res.SkepticFindings {
 			if openDefect(finding) {
@@ -239,7 +242,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		}
 		return buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
-			layoutStr, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
+			layoutStr, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
 		), nil
 	}
 
@@ -260,7 +263,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	if commit == "" {
 		return buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateNone, false, nil,
-			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
+			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
 		), nil
 	}
 
@@ -275,7 +278,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 		res := buildStudioSnapshotFromEval(
 			"repository_head", nil, storyRefreshStateFailed, false,
 			[]*genhighbay.StudioDesignDiagnostic{{Code: "compile_error", Message: diagMsg}},
-			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil,
+			layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, nil,
 		)
 		res.HeadCommit = &commit
 		res.HeadVerified = headVerified
@@ -331,7 +334,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 	fallbackDocs := studioDesignDocsFromAuthored(authored, sysEval)
 	res := buildStudioSnapshotFromEval(
 		"repository_head", sysEval, refreshState, false, extraDiags,
-		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, fallbackDocs,
+		layoutJSON, baselineDirty, skepticStatusDidNotRun, nil, nil, nil, fallbackDocs,
 	)
 	res.HeadCommit = &commit
 	res.HeadVerified = headVerified
@@ -444,6 +447,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		}
 	}
 
+	appliedAnswers := record.studioAppliedAnswers(targetRev)
 	decisionAnswers := targetRev.decisionAnswers
 	if subjectKind == "proposal" && isLatest {
 		decisionAnswers, err = record.proposedDecisionAnswers(targetRev)
@@ -462,6 +466,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		skepticStatus,
 		targetRev.skepticFindings,
 		decisionAnswers,
+		appliedAnswers,
 		fallbackDocs,
 	)
 	if subjectKind == "proposal" && !historical {

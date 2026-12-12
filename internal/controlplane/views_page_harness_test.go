@@ -101,12 +101,14 @@ const (
 // ui), which tests never install themselves: installing writes
 // the source tree and races other test binaries reading it. Under CI=true a
 // missing tool fails the test, because CI installs both before running the
-// pages-* root groups; name every test that calls requirePageTools
-// TestViewsPage* or TestCheckpoint* so .github/scripts/test-root.sh routes it
-// to those Node-equipped groups. Elsewhere the test is skipped with the step
-// that enables it.
+// pages root group. This helper checks that the test name routes it to that
+// group before looking for tools. Elsewhere the test is skipped with the
+// step that enables it.
 func requirePageTools(t *testing.T) string {
 	t.Helper()
+	if !strings.HasPrefix(t.Name(), "TestViewsPage") {
+		t.Fatalf("rename %s to start with TestViewsPage so CI installs its browser tools", t.Name())
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		missingPageTool(t, "node is required to exercise the views page")

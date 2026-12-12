@@ -828,8 +828,8 @@ type (
 		// Flows still present in the proposal that changed relative to its base, in
 		// Flow order. All Flows on an initial proposal and empty for repository_head.
 		ProposalFlowKeys []string
-		// All declared Decisions across Flows.
-		Decisions []*StudioDecision
+		// All Decisions across Flows and which options this revision implements.
+		Decisions []*RevisionDecision
 		// Revision-bound Decision answer records.
 		DecisionAnswers []*DecisionAnswerState
 		// Skeptic review state for this revision.
@@ -2970,6 +2970,44 @@ type (
 		ExampleIds []string
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreement
+	}
+	// RevisionDecision is a nested type used by the generated JSON contract.
+	RevisionDecision = struct {
+		// Stable Decision key.
+		Key string
+		// Owning Flow key.
+		FlowKey string
+		// Optional Step key when anchored directly to one step.
+		StepKey *string
+		// Ask what should happen in one plain question.
+		Prompt string
+		// The Architect's recommendation and tradeoff in one or two plain sentences.
+		ArchitectView *string
+		// Optional server-owned skeptic_findings[].id this Decision resolves.
+		AddressesFindingID *string
+		// Choices and their status in the displayed draft.
+		Options []*RevisionOption
+	}
+	// RevisionOption is a nested type used by the generated JSON contract.
+	RevisionOption = struct {
+		// True when this revision implements the choice. Highbay derives this from the
+		// applied answer, or a sole option with no structural change before there is
+		// an applied answer. The Architect does not set this field.
+		InDraft bool
+		// Short label that says what happens under this choice.
+		Label string
+		// Exact promise authorized by choosing this option. An option without a
+		// declared promise cannot record authorization.
+		Commitment *string
+		// Optional explanation of this choice's tradeoff in one or two plain sentences.
+		Summary *string
+		// True when DraftOption marked this choice in the Story DSL.
+		Draft bool
+		// Structural deltas previewed on Flows and C4 when focusing or hovering this
+		// option.
+		Deltas []*StudioProposedDelta
+		// True when this option keeps the current C4/Contract/Flow topology unchanged.
+		NoStructuralChange bool
 	}
 	// RunApprovalAvailable is a nested type used by the generated JSON contract.
 	RunApprovalAvailable = struct {

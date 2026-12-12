@@ -4,7 +4,7 @@
 import React, { useMemo, useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
-import type { StudioDecision, StudioFlow, StudioSnapshot } from "../../types";
+import type { StudioFlow, StudioSnapshot, RevisionDecision } from "../../types";
 import { Badge, DesignDiagram, FlowStepLane, Icon, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import { multiParticipantSequenceViews } from "./design-document";
 
@@ -44,7 +44,7 @@ export function FlowsView({
     return map;
   }, [snapshot.service_contracts]);
   const openQuestionsByFlow = useMemo(() => {
-    const byFlow = new Map<string, StudioDecision[]>();
+    const byFlow = new Map<string, RevisionDecision[]>();
     for (const decision of snapshot.decisions) {
       if (decision.flow_key === undefined || !openDecisionKeys?.has(decision.key)) continue;
       const questions = byFlow.get(decision.flow_key);

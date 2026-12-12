@@ -16924,6 +16924,62 @@ func marshalHighbayStudioProposedDeltaToStudioProposedDeltaResponseBody(v *highb
 	return res
 }
 
+// marshalHighbayRevisionDecisionToRevisionDecisionResponseBody builds a value
+// of type *RevisionDecisionResponseBody from a value of type
+// *highbay.RevisionDecision.
+func marshalHighbayRevisionDecisionToRevisionDecisionResponseBody(v *highbay.RevisionDecision) *RevisionDecisionResponseBody {
+	res := &RevisionDecisionResponseBody{
+		Key:                v.Key,
+		FlowKey:            v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	if v.Options != nil {
+		res.Options = make([]*RevisionOptionResponseBody, len(v.Options))
+		for i, val := range v.Options {
+			if val == nil {
+				res.Options[i] = nil
+				continue
+			}
+			res.Options[i] = marshalHighbayRevisionOptionToRevisionOptionResponseBody(val)
+		}
+	} else {
+		res.Options = []*RevisionOptionResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayRevisionOptionToRevisionOptionResponseBody builds a value of
+// type *RevisionOptionResponseBody from a value of type
+// *highbay.RevisionOption.
+func marshalHighbayRevisionOptionToRevisionOptionResponseBody(v *highbay.RevisionOption) *RevisionOptionResponseBody {
+	res := &RevisionOptionResponseBody{
+		InDraft:            v.InDraft,
+		Label:              v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              v.Draft,
+		NoStructuralChange: v.NoStructuralChange,
+	}
+	if v.Deltas != nil {
+		res.Deltas = make([]*StudioProposedDeltaResponseBody, len(v.Deltas))
+		for i, val := range v.Deltas {
+			if val == nil {
+				res.Deltas[i] = nil
+				continue
+			}
+			res.Deltas[i] = marshalHighbayStudioProposedDeltaToStudioProposedDeltaResponseBody(val)
+		}
+	} else {
+		res.Deltas = []*StudioProposedDeltaResponseBody{}
+	}
+
+	return res
+}
+
 // marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody builds a
 // value of type *DecisionAnswerStateResponseBody from a value of type
 // *highbay.DecisionAnswerState.

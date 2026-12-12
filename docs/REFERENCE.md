@@ -1834,6 +1834,10 @@ Decision answers:
   or `intervening_edit`. See
   [`answer_decisions`](#answer_decisions).
 
+  Studio identifies the option shown as **In this draft** from the applied
+  answer on the displayed revision. If someone selects an exploratory option,
+  keep its label when finalizing it so Studio can identify the choice.
+
 | Refusal | When |
 | --- | --- |
 | `not_found` (`404`) | No card has this `change_id`. |

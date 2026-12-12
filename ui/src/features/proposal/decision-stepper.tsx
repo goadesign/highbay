@@ -4,7 +4,7 @@ import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   DecisionAnswerState, DecisionSubmission, ChangeCard,
-  StudioDecision, StudioDecisionOption, StudioFlow, StudioSnapshot,
+  StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
   Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
@@ -17,7 +17,7 @@ export interface ProposalQuestionItem {
   readonly fromFlow: boolean;
   readonly answer?: string;
   readonly answerStatus?: DecisionAnswerState["status"];
-  readonly decision?: StudioDecision;
+  readonly decision?: RevisionDecision;
   readonly ambiguity?: NonNullable<ChangeCard["ambiguities"]>[number];
 }
 
@@ -26,11 +26,11 @@ export interface ProposalQuestionItem {
 // its newly modeled commitment and confirm it in one click.
 function confirmableDraftOption(
   item: ProposalQuestionItem | undefined,
-): StudioDecisionOption | undefined {
+): RevisionOption | undefined {
   if (item === undefined || item.decision === undefined || item.answer === undefined) return undefined;
   if (item.answerStatus !== "options_updated" && item.answerStatus !== "superseded") return undefined;
   return item.decision.options.find(
-    (opt) => opt.label === item.answer && opt.no_structural_change && !opt.draft && opt.commitment !== undefined,
+    (opt) => opt.label === item.answer && opt.in_draft && !opt.draft && opt.commitment !== undefined,
   );
 }
 
@@ -50,9 +50,9 @@ interface DecisionStepperProps {
   activeKey: string;
   draft: QuestionDraft;
   disabled: boolean;
-  previewOption: StudioDecisionOption | undefined;
+  previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
-  onPreview: (option: StudioDecisionOption, trigger: HTMLButtonElement) => void;
+  onPreview: (option: RevisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
   onSkip?: () => void;
@@ -99,7 +99,7 @@ export function DecisionStepper({
         exampleCase={flow?.examples[0]?.input}
         options={decision?.options.map((option) => ({
           label: option.label, detail: formatOptionDetail(option.summary, option.commitment),
-          inDraft: option.no_structural_change,
+          inDraft: option.in_draft,
           preview: (option.deltas?.length ?? 0) === 0 ? undefined
             : (trigger: HTMLButtonElement) => onPreview(option, trigger),
           previewOpen: previewOption === option,
@@ -125,8 +125,8 @@ export function DecisionImpactRail({
   designAddress, onNavigate, fallback,
 }: {
   snapshot: StudioSnapshot;
-  decision: StudioDecision | undefined;
-  option: StudioDecisionOption | undefined;
+  decision: RevisionDecision | undefined;
+  option: RevisionOption | undefined;
   questionFlow: StudioFlow | undefined;
   previewOpen: boolean;
   onClosePreview: () => void;

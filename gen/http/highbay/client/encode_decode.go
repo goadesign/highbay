@@ -21625,6 +21625,54 @@ func unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(v *Stu
 	return res
 }
 
+// unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision builds a
+// value of type *highbay.RevisionDecision from a value of type
+// *RevisionDecisionResponseBody.
+func unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision(v *RevisionDecisionResponseBody) *highbay.RevisionDecision {
+	res := &highbay.RevisionDecision{
+		Key:                *v.Key,
+		FlowKey:            *v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             *v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*highbay.RevisionOption, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(val)
+	}
+
+	return res
+}
+
+// unmarshalRevisionOptionResponseBodyToHighbayRevisionOption builds a value of
+// type *highbay.RevisionOption from a value of type
+// *RevisionOptionResponseBody.
+func unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(v *RevisionOptionResponseBody) *highbay.RevisionOption {
+	res := &highbay.RevisionOption{
+		InDraft:            *v.InDraft,
+		Label:              *v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              *v.Draft,
+		NoStructuralChange: *v.NoStructuralChange,
+	}
+	res.Deltas = make([]*highbay.StudioProposedDelta, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(val)
+	}
+
+	return res
+}
+
 // unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState builds
 // a value of type *highbay.DecisionAnswerState from a value of type
 // *DecisionAnswerStateResponseBody.

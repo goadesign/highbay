@@ -3651,8 +3651,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
     areas: [],
     decisions: [
-      { key: "q1", prompt: "First question?", architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true }] },
-      { key: "q2", prompt: "Second question?", architect_view: "Why 2", options: [{ label: "No", no_structural_change: true }] },
+      { key: "q1", prompt: "First question?", architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
+      { key: "q2", prompt: "Second question?", architect_view: "Why 2", options: [{ label: "No", no_structural_change: true, in_draft: true }] },
     ],
     decision_answers: [],
     changes: [],
@@ -4778,10 +4778,11 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     prompt: "How should failed payments retry?",
     architect_view: "A dedicated worker isolates retry traffic from checkout.",
     options: [
-      { label: "Inline retry", no_structural_change: true, deltas: [] },
+      { label: "Inline retry", no_structural_change: true, in_draft: true, deltas: [] },
       {
         label: "Async retry worker",
         no_structural_change: false,
+        in_draft: false,
         deltas: [
           { op: "adds_container", target: "svc-retry-worker", container_kind: "worker", summary: "Adds background retry worker" },
           { op: "adds_call", target: "svc-orders", detail: "svc-retry-worker", transport: "grpc", operation: "EnqueueRetry" },
@@ -4851,7 +4852,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
         key: "dec-window",
         prompt: "How long should retries keep trying?",
         architect_view: "24 hours covers transient processor outages.",
-        options: [{ label: "24 hours", no_structural_change: true, deltas: [] }],
+        options: [{ label: "24 hours", no_structural_change: true, in_draft: true, deltas: [] }],
       },
     ],
     decision_answers: [],
@@ -7249,7 +7250,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
         key: "decline-price",
         prompt: "What happens when a buyer declines a revised quote?",
         architect_view: "Cancel or hold the order.",
-        options: [{ label: "Cancel order", summary: "Cancels immediately.", no_structural_change: false }],
+        options: [{ label: "Cancel order", summary: "Cancels immediately.", no_structural_change: false, in_draft: false }],
       }],
       decision_answers: [],
       skeptic_findings: [{
@@ -7325,6 +7326,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
           commitment: "Declining a revised quote marks the order canceled and releases reserved stock.",
           draft: false,
           no_structural_change: true,
+          in_draft: true,
           deltas: [],
         },
         {
@@ -7332,7 +7334,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
           summary: "Keeps the order open.",
           commitment: "Declining a revised quote pauses fulfillment until support follows up.",
           draft: false,
-          no_structural_change: false,
+          no_structural_change: true,
+          in_draft: false,
           deltas: [],
         },
       ],
@@ -7381,12 +7384,18 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "reopened confirmation explains that the prior choice is modeled rather than lost");
   assert.ok(confirmHtml.includes("Declining a revised quote marks the order canceled and releases reserved stock."),
     "concrete commitment text is shown alongside summary before confirmation");
-  assert.ok(confirmHtml.includes('class="ui-question-pick"') && confirmHtml.includes("In this draft"));
+  assert.ok(confirmHtml.includes('class="ui-question-pick"'));
+  assert.equal(confirmHtml.split("In this draft").length - 1, 1,
+    "only the applied choice is in the draft when both options keep the same structure");
   assert.ok(!confirmHtml.includes('role="radio"') && !confirmHtml.includes("Confirm implementation"));
 
   const changedItem = {
     ...reopenedItem,
-    answer: "Removed choice",
+    answerStatus: "superseded",
+    decision: {
+      ...reopenedItem.decision,
+      options: reopenedItem.decision.options.map((option) => ({ ...option, in_draft: false })),
+    },
   };
   const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
@@ -7410,8 +7419,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       agreed_predecessors: [],
       defects_to_recheck: [],
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
-      decisions: [reopenedItem.decision],
-      decision_answers: [{ decision_key: "decline-price", answer: "Removed choice", status: "options_updated" }],
+      decisions: [changedItem.decision],
+      decision_answers: [{ decision_key: "decline-price", answer: changedItem.answer, status: changedItem.answerStatus }],
       skeptic_findings: [],
     },
     questions: [changedItem],
@@ -7428,6 +7437,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     previewTriggerRef: { current: null },
   }));
   assert.ok(changedHtml.includes("changed in this revision"), "changed options prompt explains revision change");
+  assert.equal(changedHtml.includes("In this draft"), false, "superseded choices have no draft badge");
   assert.equal(changedHtml.includes("Confirm implementation"), false, "changed options do not offer Confirm implementation");
 
   // buildServices + buildStageWorkers + buildBarStatus:
