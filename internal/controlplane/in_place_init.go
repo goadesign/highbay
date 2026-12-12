@@ -505,7 +505,8 @@ func (c *ControlPlane) validateInPlaceWorkspaceRecord(wf workspaceFile, liveVolI
 	}
 	if p := wf.ExistingStarter; p != nil {
 		if wf.Staging != "" || p.GitIno == 0 || !strings.HasPrefix(p.Branch, "refs/heads/") ||
-			!commitIDPattern.MatchString(p.Base) || !commitIDPattern.MatchString(p.Commit) || p.Base == p.Commit {
+			(p.Base != "" && !commitIDPattern.MatchString(p.Base)) ||
+			!commitIDPattern.MatchString(p.Commit) || p.Base == p.Commit {
 			return errors.New("workspace.json has invalid existing Git publication fields")
 		}
 	}

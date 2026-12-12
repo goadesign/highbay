@@ -92,6 +92,12 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 		return gitSnapshot{}, err
 	}
 	if !hasHead {
+		if prefix == "" {
+			snap.Baseline.Dirty, err = unbornIndexHasChanges(ctx, gitRoot, limits.GitTimeout)
+			if err != nil {
+				return gitSnapshot{}, err
+			}
+		}
 		return snap, nil
 	}
 	snap.Baseline.HasHead = true
@@ -217,6 +223,23 @@ func probeGit(ctx context.Context, physDir string, limits Limits) (gitSnapshot, 
 		snap.Entries = append(snap.Entries, e)
 	}
 	return snap, nil
+}
+
+// unbornIndexHasChanges detects staged paths before the first commit without
+// reading the working tree or treating the person's untracked notes as edits.
+func unbornIndexHasChanges(ctx context.Context, gitRoot string, timeout time.Duration) (bool, error) {
+	gitCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	out, err := gitread.Command(gitCtx, gitRoot,
+		"diff", "--cached", "--quiet", "--no-ext-diff", "--no-textconv", "--").CombinedOutput()
+	if err == nil {
+		return false, nil
+	}
+	var exit *exec.ExitError
+	if errors.As(err, &exit) && exit.ExitCode() == 1 {
+		return true, nil
+	}
+	return false, fmt.Errorf("inspect staged files before the first commit: %w (%s)", err, out)
 }
 
 // readGitBlobs reads the requested regular Git blob objects in one batched

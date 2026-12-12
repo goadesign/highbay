@@ -34,14 +34,16 @@ After installing Highbay, run [`highbay up`](REFERENCE.md#highbay-up). It
 checks dependencies, registers Highbay with installed coding agents, and
 starts the local services that handle messages and terminals.
 
-Run `highbay` in an empty folder, an existing Go or Goa repository, or an
-existing Highbay project. In an empty folder, the browser asks what you would
-like to build. Describe the outcome, who needs it, and constraints or existing
-systems the Architect should know about. You can add up to five files, each up
-to 5 MiB. Select **Start designing**.
+Run `highbay` in an empty folder, a Git repository, or an existing Highbay
+project. In a folder without source code, the browser asks what you would like
+to build. If the folder has a Git repository with no commits, Highbay adds the
+starter as the first commit on your current branch and keeps your notes.
+Commit or unstage any staged files before starting. Describe the outcome, who
+needs it, and constraints or existing systems the Architect should know
+about. You can add up to five files, each up to 5 MiB. Select **Start designing**.
 
-Highbay saves your words and files and adds the request to **Designing**. In an
-empty folder or established Highbay project, it then contacts the Architect and
+Highbay saves your words and files and adds the request to **Designing**. In a
+new or established Highbay project, it then contacts the Architect and
 starts one when needed. **Discover** opens for that request and shows when the
 Architect starts, when it waits to open your request, and the checklist steps
 it reports after opening it. **Project channel** shows the

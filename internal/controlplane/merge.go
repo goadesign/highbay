@@ -19,7 +19,6 @@ import (
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/modelsettings"
-	"github.com/goadesign/highbay/internal/procgroup"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	"go.opentelemetry.io/otel/attribute"
@@ -726,13 +725,13 @@ func checkMergeAttributes(ctx context.Context, repo, commonDir, infoPath string,
 	if path, _, _ := strings.Cut(live, "\x00"); path != "" {
 		return refuseMergeAttributes(fmt.Sprintf("the worktree or index's %q", path))
 	}
-	empty, err := runGitRead(ctx, repo, "hash-object", "-t", "tree", "--stdin")
+	empty, err := emptyGitTree(ctx, repo)
 	if err != nil {
 		return err
 	}
 	for _, commit := range commits {
 		paths, err := runMergeGit(ctx, repo, os.DevNull, "", "diff-tree", "-r", "--no-commit-id", "--no-ext-diff", "--no-textconv",
-			"--name-only", "-z", strings.TrimSuffix(string(empty), "\n"), commit, "--", attrs)
+			"--name-only", "-z", empty, commit, "--", attrs)
 		if err != nil {
 			return err
 		}
@@ -968,32 +967,6 @@ func mergeWorktreePath(repo, commonDir, path string) (bool, error) {
 	}
 	pointsIntoAdmin, err := abspath.Within(commonDir, path)
 	return !pointsIntoAdmin, err
-}
-
-// runMergeGit runs a bounded local Git command with no inherited repository
-// redirects. The actual merge uses the same ort defaults as merge-tree, so
-// branch-specific command options cannot change the tree after preflight.
-// Git still follows the project's commit signing and supplied hooks path.
-func runMergeGit(ctx context.Context, repo, hooks, branch string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", repo, "--no-optional-locks", "--no-replace-objects", "--no-lazy-fetch",
-		"-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + hooks, "-c", "core.attributesFile=" + os.DevNull}, args...)...)
-	_, env := modelsettings.Split(gitread.Environment())
-	cmd.Env = append(env, "GIT_ATTR_NOSYSTEM=1", "GIT_ATTR_SOURCE=HEAD")
-	if branch != "" {
-		cmd.Env = append(cmd.Env, "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=branch."+branch+".mergeOptions", "GIT_CONFIG_VALUE_0=")
-	}
-	stdout := &cappedBuffer{limit: gitReadMaxOutput}
-	stderr := &cappedBuffer{limit: gitReadMaxStderr}
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	runErr, stopErr := procgroup.Run(cmd, syscall.SIGTERM, time.Second, 2*time.Second)
-	if stopErr != nil {
-		stopErr = fmt.Errorf("%w: %w", errMergeGitProcessActive, stopErr)
-	}
-	if err := errors.Join(runErr, stopErr); err != nil {
-		details := strings.TrimSpace(stderr.buf.String() + "\n" + stdout.buf.String())
-		return stdout.buf.String(), fmt.Errorf("git %s failed: %w\n%s", args[0], err, details)
-	}
-	return stdout.buf.String(), nil
 }
 
 // rollbackMerge restores the original branch tip and tracked files, and

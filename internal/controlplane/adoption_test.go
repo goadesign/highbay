@@ -240,16 +240,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 		t.Run(point, func(t *testing.T) {
 			opts := inPlaceInitOptions(t)
 			opts.ObserveWorkspace = ObserveLocalWorkspace
-			opts.InitRunner = func(ctx context.Context, dir, logPath string, args ...string) error {
-				if args[0] != "git" {
-					return fakeInitRunner(ctx, dir, logPath, args...)
-				}
-				out, err := inPlaceTestGit(ctx, dir, args[1:]...).CombinedOutput()
-				if err != nil {
-					return err
-				}
-				return os.WriteFile(logPath, out, 0o600)
-			}
+			opts.InitRunner = runInitWithRealGit
 			root := opts.WorkspaceDir
 			require.NoError(t, os.Mkdir(filepath.Join(root, "docs"), 0o700))
 			require.NoError(t, os.WriteFile(filepath.Join(root, "docs", "notes.md"), []byte("Notes"), 0o600))
@@ -302,6 +293,261 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			assert.FileExists(t, filepath.Join(root, "go.mod"))
 		})
 	}
+}
+
+// TestInitOnUnbornRepository checks the first commit and the saved workspace
+// after an ordinary start or a restart partway through publishing the starter.
+func TestInitOnUnbornRepository(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		point string
+		notes bool
+	}{
+		{name: "empty"},
+		{name: "notes", notes: true},
+		{name: "after record", point: "after_wal", notes: true},
+		{name: "after ref", point: "after_unborn_ref", notes: true},
+		{name: "partial checkout", point: "after_unborn_index", notes: true},
+		{name: "after checkout", point: "after_existing_fast_forward", notes: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := inPlaceInitOptions(t)
+			opts.ObserveWorkspace = ObserveLocalWorkspace
+			opts.InitRunner = runInitWithRealGit
+			root := opts.WorkspaceDir
+			adoptionTestGit(t, root, "init", "--initial-branch=source")
+			adoptionTestGit(t, root, "remote", "add", "kept", "https://example.invalid/workspace.git")
+			if tc.notes {
+				require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("My project\n"), 0o600))
+				require.NoError(t, os.WriteFile(filepath.Join(root, "prompt.txt"), []byte("My notes\n"), 0o600))
+			}
+			hook := filepath.Join(root, ".git", "hooks", "reference-transaction")
+			require.NoError(t, os.WriteFile(hook, []byte("#!/bin/sh\nexit 98\n"), 0o700))
+			cp := newControlPlane(t, opts)
+			user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
+			view, err := cp.GetWorkspace(user)
+			require.NoError(t, err)
+			require.NotNil(t, view.Adoption)
+			assert.Equal(t, "write_request", view.Adoption.Next)
+			assert.Empty(t, view.Adoption.Repository.Findings)
+			if tc.point == "" {
+				project, err := initInPlaceForTest(cp)
+				require.NoError(t, err)
+				require.NotNil(t, project)
+			} else {
+				cp.initStepHook = func(step string) {
+					if step == tc.point {
+						if step == "after_unborn_index" {
+							adoptionTestGit(t, root, "checkout-index", "--", "go.mod")
+						}
+						panic(step)
+					}
+				}
+				require.PanicsWithValue(t, tc.point, func() {
+					_, err := initInPlaceForTest(cp)
+					assert.NoError(t, err)
+				})
+				pending, present, err := cp.readWorkspaceRecord()
+				require.NoError(t, err)
+				require.True(t, present)
+				require.NotNil(t, pending.ExistingStarter)
+				assert.Empty(t, pending.ExistingStarter.Base)
+				if tc.point == "after_unborn_ref" {
+					assert.Equal(t, pending.ExistingStarter.Commit, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+					assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+				} else if tc.point == "after_unborn_index" {
+					assert.FileExists(t, filepath.Join(root, "go.mod"))
+					assert.NoFileExists(t, filepath.Join(root, "go.sum"))
+				}
+				require.NoError(t, cp.Close())
+				cp = newControlPlane(t, opts)
+				assert.Equal(t, pending.ExistingStarter.Commit, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+			}
+			final, present, err := cp.readWorkspaceRecord()
+			require.NoError(t, err)
+			require.True(t, present)
+			assert.Nil(t, final.ExistingStarter)
+			assert.Equal(t, "source", adoptionTestGit(t, root, "branch", "--show-current"))
+			assert.Equal(t, "1", adoptionTestGit(t, root, "rev-list", "--count", "HEAD"))
+			assert.Equal(t, "https://example.invalid/workspace.git", adoptionTestGit(t, root, "remote", "get-url", "kept"))
+			assert.FileExists(t, hook)
+			assert.FileExists(t, filepath.Join(root, "go.mod"))
+			assert.Empty(t, adoptionTestGit(t, root, "status", "--porcelain", "--untracked-files=no"))
+			if tc.notes {
+				readme, err := os.ReadFile(filepath.Join(root, "README.md"))
+				require.NoError(t, err)
+				assert.Equal(t, "My project\n", string(readme))
+				prompt, err := os.ReadFile(filepath.Join(root, "prompt.txt"))
+				require.NoError(t, err)
+				assert.Equal(t, "My notes\n", string(prompt))
+				assert.ElementsMatch(t, []string{"?? README.md", "?? prompt.txt"},
+					strings.Split(adoptionTestGit(t, root, "status", "--porcelain"), "\n"))
+			}
+		})
+	}
+}
+
+// TestUnbornRepositoryStarterCollision checks that an untracked file on a
+// starter path is named and left alone before the first commit is published.
+func TestUnbornRepositoryStarterCollision(t *testing.T) {
+	t.Parallel()
+	opts := inPlaceInitOptions(t)
+	opts.ObserveWorkspace = ObserveLocalWorkspace
+	opts.InitRunner = runInitWithRealGit
+	root := opts.WorkspaceDir
+	adoptionTestGit(t, root, "init", "--initial-branch=source")
+	collision := filepath.Join(root, ".gitignore")
+	require.NoError(t, os.WriteFile(collision, []byte("My ignore rules\n"), 0o600))
+	second := filepath.Join(root, "docs", "design", "index.md")
+	require.NoError(t, os.MkdirAll(filepath.Dir(second), 0o700))
+	require.NoError(t, os.WriteFile(second, []byte("My project instructions\n"), 0o600))
+	cp := newControlPlane(t, opts)
+	_, err := initInPlaceForTest(cp)
+	require.EqualError(t, err, `The starter would replace ".gitignore", "docs/design/index.md". Move or rename the existing paths, then initialize again.`)
+	assert.True(t, isConflictError(err))
+	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+	assert.Empty(t, adoptionTestGit(t, root, "ls-files"))
+	words, err := os.ReadFile(collision)
+	require.NoError(t, err)
+	assert.Equal(t, "My ignore rules\n", string(words))
+	words, err = os.ReadFile(second)
+	require.NoError(t, err)
+	assert.Equal(t, "My project instructions\n", string(words))
+}
+
+// TestUnbornRepositoryStagingBlocksInitialization keeps the person's index
+// and shows the same recovery instruction in Discover and init_project.
+func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
+	t.Parallel()
+	opts := inPlaceInitOptions(t)
+	opts.ObserveWorkspace = ObserveLocalWorkspace
+	opts.InitRunner = runInitWithRealGit
+	root := opts.WorkspaceDir
+	adoptionTestGit(t, root, "init", "--initial-branch=source")
+	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("Ready to commit\n"), 0o600))
+	adoptionTestGit(t, root, "add", "README.md")
+	staged := adoptionTestGit(t, root, "ls-files", "--stage")
+	cp := newControlPlane(t, opts)
+	user := WithPrincipal(t.Context(), Principal{ID: opts.Team.Owner, Kind: CallerUser})
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, view.Adoption)
+	assert.Equal(t, "resolve_findings", view.Adoption.Next)
+	require.Len(t, view.Adoption.Repository.Findings, 1)
+	finding := view.Adoption.Repository.Findings[0]
+	assert.Equal(t, "blocker", finding.Severity)
+	assert.Contains(t, finding.Detail, "Commit or unstage")
+	_, err = initInPlaceForTest(cp)
+	require.ErrorContains(t, err, finding.Detail)
+	assert.Equal(t, staged, adoptionTestGit(t, root, "ls-files", "--stage"))
+	assert.NoFileExists(t, filepath.Join(root, ".git", "refs", "heads", "source"))
+	assert.NoFileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+}
+
+// TestUnbornRepositoryKeepsTheUsersFirstCommit checks recovery when someone
+// commits on the selected branch while starter publication is interrupted.
+func TestUnbornRepositoryKeepsTheUsersFirstCommit(t *testing.T) {
+	t.Parallel()
+	opts := inPlaceInitOptions(t)
+	opts.ObserveWorkspace = ObserveLocalWorkspace
+	opts.InitRunner = runInitWithRealGit
+	root := opts.WorkspaceDir
+	adoptionTestGit(t, root, "init", "--initial-branch=source")
+	cp := newControlPlane(t, opts)
+	cp.initStepHook = func(step string) {
+		if step == "after_wal" {
+			panic(step)
+		}
+	}
+	require.PanicsWithValue(t, "after_wal", func() {
+		_, err := initInPlaceForTest(cp)
+		assert.NoError(t, err)
+	})
+	require.NoError(t, cp.Close())
+	require.NoError(t, os.WriteFile(filepath.Join(root, "README.md"), []byte("First user commit\n"), 0o600))
+	adoptionTestGit(t, root, "add", "README.md")
+	adoptionTestGit(t, root, "commit", "-m", "First user commit")
+	committed := adoptionTestGit(t, root, "rev-parse", "HEAD")
+	reopened, err := newControlPlaneFixture(opts)
+	if reopened != nil {
+		t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	}
+	require.ErrorContains(t, err, "Git branch changed")
+	assert.Equal(t, committed, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+	assert.Equal(t, "First user commit", adoptionTestGit(t, root, "show", "HEAD:README.md"))
+	assert.Empty(t, adoptionTestGit(t, root, "status", "--porcelain"))
+	assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+	assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+}
+
+// TestUnbornRepositoryRefusesConcurrentGitWork puts another Git action
+// between the publisher's validation and each write that could replace it.
+func TestUnbornRepositoryRefusesConcurrentGitWork(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		point  string
+		commit bool
+		want   string
+	}{
+		{
+			name: "another first commit", point: "before_unborn_ref", commit: true,
+			want: "the Git branch changed while publishing the starter",
+		},
+		{
+			name: "newly staged files", point: "after_unborn_ref",
+			want: "the staged files changed during starter publication",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			opts := inPlaceInitOptions(t)
+			opts.ObserveWorkspace = ObserveLocalWorkspace
+			opts.InitRunner = runInitWithRealGit
+			root := opts.WorkspaceDir
+			adoptionTestGit(t, root, "init", "--initial-branch=source")
+			cp := newControlPlane(t, opts)
+			note := filepath.Join(root, "README.md")
+			var wantTip, wantIndex string
+			cp.initStepHook = func(step string) {
+				if step != tc.point {
+					return
+				}
+				require.NoError(t, os.WriteFile(note, []byte("The user's notes\n"), 0o600))
+				adoptionTestGit(t, root, "add", "README.md")
+				if tc.commit {
+					adoptionTestGit(t, root, "commit", "-m", "First user commit")
+				}
+				wantTip = adoptionTestGit(t, root, "rev-parse", "HEAD")
+				wantIndex = adoptionTestGit(t, root, "ls-files", "--stage")
+			}
+			_, err := initInPlaceForTest(cp)
+			assert.ErrorContains(t, err, tc.want)
+			assert.True(t, isConflictError(err))
+			require.NotEmpty(t, wantTip)
+			assert.Equal(t, wantTip, adoptionTestGit(t, root, "rev-parse", "HEAD"))
+			assert.Equal(t, wantIndex, adoptionTestGit(t, root, "ls-files", "--stage"))
+			words, err := os.ReadFile(note)
+			require.NoError(t, err)
+			assert.Equal(t, "The user's notes\n", string(words))
+			assert.NoFileExists(t, filepath.Join(root, "go.mod"))
+			assert.FileExists(t, filepath.Join(opts.CardsDir, workspaceRecordFile))
+		})
+	}
+}
+
+// runInitWithRealGit exercises starter staging and publication with actual
+// Git objects while the fixture supplies its build and dependency responses.
+func runInitWithRealGit(ctx context.Context, dir, logPath string, args ...string) error {
+	if args[0] != "git" {
+		return fakeInitRunner(ctx, dir, logPath, args...)
+	}
+	out, err := inPlaceTestGit(ctx, dir, args[1:]...).CombinedOutput()
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(logPath, out, 0o600)
 }
 
 // adoptionTestGit runs fixture Git with the test's fixed identity and signing.

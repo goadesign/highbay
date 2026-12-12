@@ -2441,10 +2441,16 @@ folder in place. When `module_path` is given and `dir` is omitted or empty,
 Highbay creates a child folder named for the service. A named child must match
 `^[a-zA-Z0-9][a-zA-Z0-9._-]*$` and cannot start with `.highbay`. In-place mode preserves existing unrelated files, notes (including `README.md`
 and `prompt.txt`, keeping an existing `README.md` outside the starter commit),
-and unrelated symlinks. In the clean main checkout of a documentation-only Git
-repository with an existing committed `HEAD`, in-place mode (`dir: "."`)
-preserves that history and adds the starter commit on top; otherwise it refuses
-a folder that already holds a Go or Highbay project entry (`go.mod`, `go.sum`,
+and unrelated symlinks. In a Git repository with no commits, in-place mode
+adds the starter as the first commit on the current branch and keeps the
+repository's Git settings. Keep existing notes untracked, or commit them
+before you start. Unstage any staged files you want to keep untracked. If a
+starter file would replace an existing path, Highbay reports the path before
+creating the commit. In a clean documentation-only repository with commits,
+in-place mode keeps its history and adds the starter commit on top.
+
+For other folders, in-place mode refuses a folder that already holds a Go or
+Highbay project entry (`go.mod`, `go.sum`,
 `go.work`, `go.work.sum`, any `*.go` file, `.git`, `.gitignore`, any `.highbay*`
 entry, `AGENTS_QUICKSTART.md`, `cmd`, `design`, `diagram`, `docs`, `eval`,
 `gen`, `internal` or `services`) or an entry at a path the starter generates. Every initialized project stores a
