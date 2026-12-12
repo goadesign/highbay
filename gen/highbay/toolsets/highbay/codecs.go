@@ -21866,7 +21866,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
-		Description: "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.",
+		Description: "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("approval_available")},
@@ -52768,7 +52768,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.",
+				typed[key], "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
 			); err != nil {
 				return err
 			}

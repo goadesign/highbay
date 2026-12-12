@@ -692,7 +692,7 @@ manual merge. This prevents content handling during a server merge from
 selecting those commands. Unused filter definitions, external configuration
 includes, trusted filesystem hooks and signing keep their existing behavior.
 
-The browser reads `get_workspace` for the saved changes, the team's state,
+The browser reads `get_workspace` for the saved changes, the agents' state,
 and the requests shown in **Needs you**. The control plane reads them from
 the same sources as `list_changes`. It uses the Agreement gate to decide
 whether a proposal can enter **Needs you**, using the saved evaluations and
