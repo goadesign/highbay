@@ -461,9 +461,8 @@ func MovesArea(areaKey, targetContainerKey string) {
 	})
 }
 
-// NoStructuralChange marks the option the current draft implements. Choosing
-// it requires zero C4 container, call, stream, confirmation, or area changes
-// relative to that draft.
+// NoStructuralChange explicitly marks the enclosing Decision Option as making
+// zero C4 container, call, stream, confirmation, or area-assignment changes.
 func NoStructuralChange() {
 	opt, ok := eval.Current().(*expr.OptionExpr)
 	if !ok {
