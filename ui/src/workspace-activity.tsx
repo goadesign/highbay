@@ -10,7 +10,7 @@ import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
 } from "./types";
 import {
-  ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
+  ActivityPanel, useOpenListOrder, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -70,6 +70,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   }, []);
 
   const { address, workspace, delivery, onNavigate } = props;
+  const url = workspaceURL(address);
   const targetID = workspace.open_build?.target_progress?.target.id;
   const openRunID = address.kind === "verdict" ? address.evidenceRunID ?? address.runID : undefined;
   const visible = openRunID !== undefined ? "verification:" + openRunID
@@ -164,15 +165,37 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     return presented.length === 0 ? [] : [{ id, title, presented }];
   });
   const visibleIndex = groups.findIndex((group) => group.id === visible);
+  const visibleGroup = groups[visibleIndex];
   if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
-  const selectedGroup = groups[0];
-  const visibleGroup = visibleIndex < 0 ? undefined : selectedGroup;
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
     ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "waiting_to_open", steps: [] })
     : undefined;
-  const first = selectedGroup?.presented[0] ?? deliveryOnly;
-  const workingAgents = groups.reduce((count, group) =>
+  if (deliveryOnly !== undefined) groups.push({ id: "delivery", title: undefined, presented: [deliveryOnly] });
+
+  const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
+    workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
+    visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
+  const focusHandle = props.agents.state.activityFocusHandle;
+  const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
+
+  // Keep both the subject's place and its existing rows while reading this view.
+  // Navigation gives the new view its own starting order.
+  const orderedRows = useOpenListOrder(
+    expanded,
+    expanded ? groups.flatMap(({ id, title, presented }) => presented.map(item => ({ id, title, item }))) : [],
+    ({ id, item }) => JSON.stringify([url, id, item.role.handle]),
+  );
+  const bySubject = new Map<string, (typeof groups)[number]>();
+  for (const { id, title, item } of orderedRows) {
+    const subject = bySubject.get(id);
+    if (subject === undefined) bySubject.set(id, { id, title, presented: [item] });
+    else subject.presented.push(item);
+  }
+  const shownGroups = expanded ? [...bySubject.values()] : groups;
+  const selectedGroup = shownGroups[0];
+  const first = selectedGroup?.presented[0];
+  const workingAgents = shownGroups.reduce((count, group) =>
     count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
@@ -181,19 +204,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     detail: address.kind === "project" && workingAgents > 1 && first.role.working
       ? `${workingAgents} agents working` : first.row.detail,
   };
-  const details: ActivityPanelGroup[] = groups.map((group) => ({
+  const details: ActivityPanelGroup[] = shownGroups.map((group) => ({
     id: group.id, title: group.id === visible ? undefined : group.title,
     roles: group.presented.map(({ role }) => role),
   }));
-  if (deliveryOnly !== undefined) details.push({ id: "delivery", roles: [deliveryOnly.role] });
-
-  const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
-    workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
-    visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
-  const focusHandle = props.agents.state.activityFocusHandle;
-  const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
   useLayoutEffect(() => {
-    const url = workspaceURL(address);
     if (questionVisit.current.address !== url) questionVisit.current = { address: url };
     // A refresh can temporarily remove the question without leaving the same address.
     const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;

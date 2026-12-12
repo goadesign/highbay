@@ -176,7 +176,11 @@
   z-index: 45;
   min-inline-size: var(--radix-select-trigger-width, 160px);
   max-inline-size: min(380px, calc(100vw - 16px));
-  max-block-size: min(380px, var(--radix-select-content-available-height, calc(100dvh - 24px)), var(--radix-popover-content-available-height, calc(100dvh - 24px)));
+  max-block-size: min(
+    var(--select-opening-height),
+    var(--radix-select-content-available-height, calc(100dvh - 24px)),
+    var(--radix-popover-content-available-height, calc(100dvh - 24px))
+  );
   overflow: auto;
   overscroll-behavior: contain;
   padding: 4px;
@@ -196,6 +200,32 @@
 .ui-select-viewport {
   display: grid;
   gap: 2px;
+}
+
+.ui-select-scroll-cue {
+  position: sticky;
+  inset-block-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 16px;
+  margin-block-start: -16px;
+  margin-inline-start: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--muted);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ui-select-content[data-more-below] .ui-select-scroll-cue {
+  visibility: visible;
+}
+
+.ui-select-scroll-cue .icon {
+  inline-size: 15px;
+  block-size: 15px;
 }
 
 .ui-select-item {

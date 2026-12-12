@@ -69,6 +69,31 @@ function workingRowsBelow(viewport: HTMLDivElement, footerHeight: number): HTMLE
   return overflows ? hidden : [];
 }
 
+// keepFocusedActionVisible preserves the reader's position when a new row
+// joins an earlier subject. Native scroll anchoring can leave focus offscreen.
+function keepFocusedActionVisible(
+  viewport: HTMLDivElement,
+  before: ReadonlyMap<HTMLElement, number>,
+  after: ReadonlyMap<HTMLElement, number>,
+  previousScroll: number,
+): boolean {
+  const action = document.activeElement;
+  const role = action?.closest<HTMLElement>("[data-activity-role]");
+  if (action === null || role === null || role === undefined) return false;
+  const previous = before.get(role);
+  const current = after.get(role);
+  if (previous === undefined || current === undefined || current <= previous) return false;
+  const addedAbove = Array.from(after).some(([item, top]) =>
+    top < current && item.parentElement !== role.parentElement && !before.has(item));
+  if (!addedAbove) return false;
+  const movement = current - previous;
+  const bounds = action.getBoundingClientRect();
+  const previousTop = bounds.top - viewport.getBoundingClientRect().top + viewport.scrollTop - movement - previousScroll;
+  if (previousTop < 0 || previousTop + bounds.height > viewport.clientHeight) return false;
+  viewport.scrollTop = previousScroll + movement;
+  return true;
+}
+
 // ActivityPanel keeps the same disclosure and adjacent action on desktop and
 // phone. Only the expanded list moves, so opening it never reflows the stage.
 export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandled, onToggle }: ActivityPanelProps) {
@@ -80,6 +105,7 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
   const moreWorkingButton = useRef<HTMLButtonElement>(null);
   const [moreWorking, setMoreWorking] = useState<string | null>(null);
   const rowPositions = useRef(new Map<HTMLElement, number>());
+  const scrollPosition = useRef(0);
   const shown = row !== undefined;
   const measureMoreWorking = useCallback((viewport: HTMLDivElement) => {
     const rows = workingRowsBelow(viewport, overflowFooter.current?.offsetHeight ?? 0);
@@ -122,8 +148,12 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
     for (const item of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
       after.set(item, item.offsetTop);
     }
-    if (focusHandle) finishLiveLayout(viewport);
-    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard");
+    if (focusHandle || keepFocusedActionVisible(viewport, before, after, scrollPosition.current)) {
+      finishLiveLayout(viewport);
+    } else {
+      animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard");
+    }
+    scrollPosition.current = viewport.scrollTop;
   }, [expanded, groups, focusHandle]);
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
@@ -190,7 +220,10 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
             )}
           </div>
           <div className="activity-panel-details" id={details} hidden={!expanded} ref={list}
-            onScroll={(event) => measureMoreWorking(event.currentTarget)}>
+            onScroll={(event) => {
+              scrollPosition.current = event.currentTarget.scrollTop;
+              measureMoreWorking(event.currentTarget);
+            }}>
             {groups.map((group) => (
               <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}

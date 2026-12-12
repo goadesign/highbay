@@ -13,14 +13,14 @@ import { QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
-import { ArrivalToast, Button, Dock, Icon, ModalDialog, NeedsYouTray, RoleAvatar, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
+import { ArrivalToast, Button, Dock, DockTabActive, Icon, ModalDialog, NeedsYouTray, RoleAvatar, TerminalPane, Textarea, TextInput, finishLiveLayout, useOpenListOrder } from "./ui";
 import { teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import {
   ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole,
-  serverRoleAttentionByHandle,
+  serverRoleAttentionByHandle, type RoleAttentionMap,
 } from "./domain/roles";
 import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
-import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
+import type { BrowserSession, ChangeCard, StudioSnapshot, TeamRoleState, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
@@ -191,13 +191,6 @@ export function WorkspaceOverlays({
   const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
     ? companionState.openDesignUpdates : null;
   const selectedUpdate = addressedUpdate ?? openedUpdates?.updateID;
-  const terminalRole = team.roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
-  const terminals = team.roles.filter((item) =>
-    item.has_terminal ||
-    item.state === "ended" ||
-    item.state === "error" ||
-    (item.state === "not_started" &&
-      (item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed")));
   const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
@@ -445,62 +438,18 @@ export function WorkspaceOverlays({
           {
             id: "terminals",
             label: "Terminals",
-            content:
-              terminalRole === null ? (
-                terminals.length === 0 ? (
-                  <p>Start an agent in Models to open its terminal.</p>
-                ) : (
-                  <ul className="terminal-roster">
-                    {terminals.map((item) => (
-                      <li key={item.handle}>
-                        <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
-                          <RoleAvatar role={item.role} />
-                          {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )
-              ) : (
-                <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
-                  <TerminalPane
-                    key={terminalRole.handle}
-                    role={terminalRole.role}
-                    roleState={terminalRole}
-                    working={working.has(terminalRole.handle)}
-                    roleAttention={roleAttention}
-                    changes={changes}
-                    autoFocus={agentsState.terminalAutoFocus}
-                    restartSeq={agentsState.terminalRevision}
-                    disabled={disabled}
-                    restarting={agentsState.restartRole}
-                    showPaneLabel
-                    labelledByTab={false}
-                    toolbarLeading={terminals.length > 1 ? (
-                      <ul className="terminal-switcher" aria-label="Switch terminal">
-                        {terminals.map((item) => (
-                          <li key={item.handle}>
-                            <Button
-                              variant="ghost"
-                              aria-pressed={item.handle === terminalRole.handle}
-                              onClick={() => agents.openTerminal(item)}
-                            >
-                              <RoleAvatar role={item.role} />
-                              {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : undefined}
-                    toolbarError={agentsState.terminalError}
-                    showEscapeHint
-                    onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
-                    onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
-                    onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
-                    onFocusEscape={() => document.getElementById("highbay-dock-close")?.focus()}
-                  />
-                </section>
-              ),
+            content: (
+              <WorkspaceTerminals
+                roles={team.roles}
+                roleAttention={roleAttention}
+                agents={agents}
+                working={working}
+                changes={changes}
+                disabled={disabled}
+                serviceTitles={serviceTitles}
+                singleServiceKey={singleServiceKey}
+              />
+            ),
           },
           {
             id: "models",
@@ -580,6 +529,83 @@ export function WorkspaceOverlays({
         onNavigate={onNavigate}
       />
     </>
+  );
+}
+
+// WorkspaceTerminals keeps the roster and terminal switcher in the reader's
+// order until they leave the Terminals tab.
+function WorkspaceTerminals({
+  roles, roleAttention, agents, working, changes, disabled, serviceTitles, singleServiceKey,
+}: Pick<WorkspaceOverlaysProps, "agents" | "working" | "changes" | "disabled" | "serviceTitles" | "singleServiceKey"> & {
+  roles: readonly TeamRoleState[];
+  roleAttention: RoleAttentionMap;
+}) {
+  const active = React.useContext(DockTabActive);
+  const agentsState = agents.state;
+  const terminalRole = roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
+  const eligibleTerminals = roles.filter((item) =>
+    item.has_terminal ||
+    item.state === "ended" ||
+    item.state === "error" ||
+    (item.state === "not_started" &&
+      (item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed")));
+  const terminals = useOpenListOrder(active, eligibleTerminals, (item) => item.handle);
+  if (terminalRole === null && terminals.length === 0) {
+    return <p>Start an agent in Models to open its terminal.</p>;
+  }
+  if (terminalRole === null) {
+    return (
+      <ul className="terminal-roster">
+        {terminals.map((item) => (
+          <li key={item.handle}>
+            <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
+              <RoleAvatar role={item.role} />
+              {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
+      <TerminalPane
+        key={terminalRole.handle}
+        role={terminalRole.role}
+        roleState={terminalRole}
+        working={working.has(terminalRole.handle)}
+        roleAttention={roleAttention}
+        changes={changes}
+        autoFocus={agentsState.terminalAutoFocus}
+        restartSeq={agentsState.terminalRevision}
+        disabled={disabled}
+        restarting={agentsState.restartRole}
+        showPaneLabel
+        labelledByTab={false}
+        toolbarLeading={terminals.length > 1 ? (
+          <ul className="terminal-switcher" aria-label="Switch terminal">
+            {terminals.map((item) => (
+              <li key={item.handle}>
+                <Button
+                  variant="ghost"
+                  aria-pressed={item.handle === terminalRole.handle}
+                  onClick={() => agents.openTerminal(item)}
+                >
+                  <RoleAvatar role={item.role} />
+                  {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : undefined}
+        toolbarError={agentsState.terminalError}
+        showEscapeHint
+        onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
+        onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
+        onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
+        onFocusEscape={() => document.getElementById("highbay-dock-close")?.focus()}
+      />
+    </section>
   );
 }
 

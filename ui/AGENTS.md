@@ -207,6 +207,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `FileInput`, `Textarea` | Keep native file selection and themed multiline editing. |
 | `Checkbox`, `TextInput` | Choose a labeled boolean or single-line text setting with themed controls. |
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
+| `useOpenListOrder` | Keep visible rows in place while a list is open, append new rows, and start from the current order when it opens again. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
 | `Dock`, `DockTabActive` | Open a tabbed companion view below the workspace bar and close portaled menus when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
