@@ -781,8 +781,11 @@ export async function readSelectedChange(
         subjectError = missingDesign;
         break;
       case "conflict":
-        subjectError = "This link points to a design version that Highbay could not find.";
-        break;
+        return {
+          kind: "ok",
+          selected: { ...(retain ?? { brief: briefRead.result }), card },
+          subjectError: "This link points to a design version that Highbay could not find.",
+        };
     }
     return { kind: "ok", subjectError };
   }

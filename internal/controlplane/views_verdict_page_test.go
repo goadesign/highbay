@@ -334,6 +334,37 @@ page.close();
 `)
 }
 
+// TestViewsPageReopensCurrentDesignDuringBuild recovers from a missing
+// version without leaving the request's Design stage for its open build.
+func TestViewsPageReopensCurrentDesignDuringBuild(t *testing.T) {
+	t.Parallel()
+	cp, _, agreed := agreementBeforeReviewFixture(t, pageOwner)
+	ps := startPageServer(t, failedCurrentVerificationFixture{
+		ControlPlane: cp,
+		build: buildFile{
+			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+			StartedAt: time.Now().UTC(), Number: 1,
+		},
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": agreed.ChangeID, "revision": agreed.RequestRevision, "summary": agreed.Summary,
+	}, `
+const search = "?change=" + input.change + "&revision=missing-version&version=saved";
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the missing saved version did not open the recovery view");
+const current = page.$$("main button").find((button) => button.textContent === "Open the agreed design");
+expect(current && !current.disabled, "the current design action was missing");
+current.click();
+const target = new URLSearchParams(page.win.location.search);
+expect(target.get("change") === input.change && target.get("revision") === input.revision,
+  "the recovery action opened the request without its current design version");
+await until(() => page.text("main h1") === input.summary &&
+  page.text('.workspace-journey [aria-current="step"]') === "Design", "the current design did not open");
+page.close();
+`)
+}
+
 // TestViewsPageFailedCurrentVerificationShowsTruthfulLabels proves that a
 // current failing verification surfaces "Verification failed" on Build and
 // stops earlier-run evidence from promising "Approve and merge" on Validate.

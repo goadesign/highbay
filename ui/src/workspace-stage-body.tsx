@@ -507,6 +507,12 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   const card = selected?.card;
   const successor = card?.proposed_revision;
+  const currentDesignAction = card === undefined || disabled ? undefined : {
+    label: successor !== undefined || card.status === "needs_confirmation" ? "Open the proposal" : "Open the agreed design",
+    open: () => onNavigate({
+      kind: "change", id: card.change_id, proposal: { revision: (successor ?? card).request_revision },
+    }),
+  };
   const changeUpdates = card?.design_updates;
   const receipt = address.kind === "change" ? address.proposal?.receipt : undefined;
   const receiptUpdate = receipt?.kind === "update"
@@ -825,8 +831,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
         onDraft={onDraftAnswer}
-        onOpenCurrent={revisionNotice === undefined && !disabled && (subjectError !== null || (savedCard?.proposed_revision !== undefined &&
-          requestRevision !== savedCard.proposed_revision.request_revision)) ? () => onNavigate({ kind: "change", id: changeID }) : undefined}
+        openCurrent={revisionNotice === undefined && (subjectError !== null || (successor !== undefined &&
+          requestRevision !== successor.request_revision)) ? currentDesignAction : undefined}
         onOpenAgreed={savedCard?.status === "confirmed" && requestRevision !== savedCard.request_revision ? () => onNavigate({
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
@@ -910,7 +916,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
-      onOpenCurrent={address.kind === "change" && address.proposal !== undefined ? () => onNavigate({ kind: "change", id: address.id }) : undefined}
+      openCurrent={address.kind === "change" && address.proposal !== undefined ? currentDesignAction : undefined}
       onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />
   );
 }
