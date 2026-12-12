@@ -5246,8 +5246,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
       const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
-      const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
-      const beforeTop = await evaluate(activityReader, activityTop);
+      const activityBounds = `document.querySelector(".workspace-activity-panel[data-expanded=true]")
+        ?.getBoundingClientRect().toJSON()`;
+      const activityBefore = await evaluate(activityReader, activityBounds);
+      if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-before-builders-finish.png"));
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
@@ -5255,9 +5257,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       });
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       await waitForRenderedVersion(activityReader, origin, "workers finished in the background");
-      const afterTop = await evaluate(activityReader, activityTop);
-      if (typeof beforeTop !== "number" || typeof afterTop !== "number" || Math.abs(beforeTop - afterTop) > 1) {
-        throw new Error(`build-turn-pause: the expanded Activity panel moved when workers finished: ${beforeTop} → ${afterTop}`);
+      const activityAfter = await evaluate(activityReader, activityBounds);
+      if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-after-builders-finish.png"));
+      if (!activityBefore || !activityAfter || activityAfter.height >= activityBefore.height ||
+          Math.abs(activityAfter.bottom - activityBefore.bottom) > 1) {
+        throw new Error(`build-turn-pause: Activity must shrink from the top when Builders finish:
+          ${JSON.stringify({ before: activityBefore, after: activityAfter })}`);
       }
       await closeTab(activityReader);
       const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;
