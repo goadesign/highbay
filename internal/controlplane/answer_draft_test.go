@@ -6,7 +6,6 @@ package controlplane
 import (
 	"context"
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
@@ -56,21 +55,21 @@ func TestSendTeamMessageRecordsTheUsersAnswers(t *testing.T) {
 			name:    "another option waits for the guide; an option the draft accepts does not",
 			answers: map[string]string{notice: "Nobody", payout: "  Store credit "},
 			sent: []RequestedAnswer{
-				{Question: payoutQuestion, Answer: "Store credit"},
-				{Question: noticeQuestion, Answer: "Nobody", Implemented: true},
+				{QuestionID: payout, Question: payoutQuestion, Answer: "Store credit"},
+				{QuestionID: notice, Question: noticeQuestion, Answer: "Nobody", Implemented: true},
 			},
 			draft: map[string]string{notice: "Nobody"}, pending: map[string]string{payout: "Store credit"},
 		},
 		{
 			name:    "the user's own text waits for the guide, without surrounding spaces, beside the answer recorded earlier",
 			answers: map[string]string{notice: "\tOnly the store manager\n"},
-			sent:    []RequestedAnswer{{Question: noticeQuestion, Answer: "Only the store manager"}},
+			sent:    []RequestedAnswer{{QuestionID: notice, Question: noticeQuestion, Answer: "Only the store manager"}},
 			pending: map[string]string{payout: "Store credit", notice: "Only the store manager"},
 		},
 		{
 			name:    "choosing the draft's option again takes the request back",
 			answers: map[string]string{payout: payoutDraft},
-			sent:    []RequestedAnswer{{Question: payoutQuestion, Answer: payoutDraft, Implemented: true}},
+			sent:    []RequestedAnswer{{QuestionID: payout, Question: payoutQuestion, Answer: payoutDraft, Implemented: true}},
 			draft:   map[string]string{payout: payoutDraft}, pending: map[string]string{notice: "Only the store manager"},
 		},
 	} {
@@ -244,7 +243,7 @@ func TestAnswersAreRecordedOnlyOnceTheirMessageIsPosted(t *testing.T) {
 		var revised *genhighbay.ChangeCard
 		team.send = func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error) {
 			var err error
-			revised, err = reviseAnswered(cp, card.RequestRevision, answerQuestions("Store credit"))
+			revised, err = reviseAnswered(cp, card.RequestRevision, reviseQuestionEdit(payout, answerQuestions("Store credit")[0]))
 			require.NoError(t, err)
 			return fixtureTeamMessage("posted"), nil
 		}
@@ -284,37 +283,41 @@ func TestReviseChangeImplementsTheAnswersTheUserWaitsFor(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		// questions are the refused revision's questions.
-		questions func() []*genhighbay.CP1AnalysisAmbiguity
+		// edits are the changes the refused revision attempts.
+		edits func() []*genhighbay.AmbiguityEdit
 		// names are the questions the refusal must name, with their answers.
 		names []string
 	}{
 		{
 			name: "the draft still implements the earlier option",
-			questions: func() []*genhighbay.CP1AnalysisAmbiguity {
+			edits: func() []*genhighbay.AmbiguityEdit {
 				q := implemented()
 				q[0].DraftOption = &q[0].Options[0]
-				return q
+				return []*genhighbay.AmbiguityEdit{reviseQuestionEdit(payout, q[0]), reviseQuestionEdit(notice, q[1])}
 			},
 			names: []string{`"` + payoutQuestion + `": "Store credit"`},
 		},
 		{
-			name:      "the user's own answer is offered but not what the draft implements",
-			questions: func() []*genhighbay.CP1AnalysisAmbiguity { q := implemented(); q[1].DraftOption = nil; return q },
-			names:     []string{`"` + noticeQuestion + `": "` + custom + `"`},
+			name: "the user's own answer is offered but not what the draft implements",
+			edits: func() []*genhighbay.AmbiguityEdit {
+				q := implemented()
+				q[1].DraftOption = nil
+				return []*genhighbay.AmbiguityEdit{reviseQuestionEdit(payout, q[0]), reviseQuestionEdit(notice, q[1])}
+			},
+			names: []string{`"` + noticeQuestion + `": "` + custom + `"`},
 		},
 		{
 			name: "a pending question is reworded and the other is dropped",
-			questions: func() []*genhighbay.CP1AnalysisAmbiguity {
+			edits: func() []*genhighbay.AmbiguityEdit {
 				q := implemented()
 				q[0].Question = "Where should refunds go?"
-				return q[:1]
+				return []*genhighbay.AmbiguityEdit{reviseQuestionEdit(payout, q[0]), removeQuestionEdit(notice)}
 			},
-			names: []string{`"` + payoutQuestion + `": "Store credit"`, `"` + noticeQuestion + `": "` + custom + `"`},
+			names: []string{`"` + noticeQuestion + `": "` + custom + `"`},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := reviseAnswered(cp, card.RequestRevision, tc.questions())
+			_, err := reviseAnswered(cp, card.RequestRevision, tc.edits()...)
 			assertServiceError(t, err, "unprocessable")
 			assert.ErrorContains(t, err, "invalid analysis: the user is waiting for the draft to implement these answers")
 			for _, name := range tc.names {
@@ -324,10 +327,13 @@ func TestReviseChangeImplementsTheAnswersTheUserWaitsFor(t *testing.T) {
 		})
 	}
 
-	questions := append(implemented(), &genhighbay.CP1AnalysisAmbiguity{
+	questions := implemented()
+	questions[0].Question = "Where should refunds go?"
+	newQuestion := &genhighbay.CP1AnalysisAmbiguity{
 		Question: "Is store credit refundable?", Options: []string{"Yes", "No"},
-	})
-	revised, err := reviseAnswered(cp, card.RequestRevision, questions)
+	}
+	revised, err := reviseAnswered(cp, card.RequestRevision,
+		reviseQuestionEdit(payout, questions[0]), reviseQuestionEdit(notice, questions[1]), addQuestionEdit(newQuestion))
 	require.NoError(t, err)
 	require.Len(t, revised.Ambiguities, 3)
 	added := revised.Ambiguities[2].ID
@@ -354,9 +360,9 @@ func TestReviseChangeImplementsTheAnswersTheUserWaitsFor(t *testing.T) {
 // recorded answers are ones the revision accepts. A revision made from the
 // earlier request, which keeps that question but implements the option the
 // user took back, is refused and changes nothing. A revision that rewords the
-// other question is accepted: that answer is dropped with its question, and
-// the answer to the question it kept carries over. A later revision that
-// adds an option to the kept question leaves it open.
+// other question is accepted and both answers carry over. A later revision
+// that adds an option to one
+// question leaves that question open and keeps the other answer.
 func TestARevisionKeepsTheAnswersTheUserChose(t *testing.T) {
 	t.Parallel()
 	cp, _, card := answerFixture(t)
@@ -367,7 +373,7 @@ func TestARevisionKeepsTheAnswersTheUserChose(t *testing.T) {
 	require.Equal(t, map[string]string{payout: payoutDraft, notice: "Nobody"}, chosen.DraftAnswers)
 	require.Nil(t, chosen.PendingAnswers)
 
-	_, err := reviseAnswered(cp, card.RequestRevision, answerQuestions("Store credit"))
+	_, err := reviseAnswered(cp, card.RequestRevision, reviseQuestionEdit(payout, answerQuestions("Store credit")[0]))
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, "invalid analysis: this revision keeps these questions but no longer accepts the answer the user chose on the page")
 	assert.ErrorContains(t, err, `"`+payoutQuestion+`": "`+payoutDraft+`"`)
@@ -376,23 +382,26 @@ func TestARevisionKeepsTheAnswersTheUserChose(t *testing.T) {
 
 	questions := answerQuestions(payoutDraft)
 	questions[1].Question = "Who hears about the refund?"
-	revised, err := reviseAnswered(cp, card.RequestRevision, questions)
+	revised, err := reviseAnswered(cp, card.RequestRevision, reviseQuestionEdit(notice, questions[1]))
 	require.NoError(t, err)
 	assert.Equal(t, payout, revised.Ambiguities[0].ID)
-	assert.Equal(t, "chg-ambiguity-03", revised.Ambiguities[1].ID, "a reworded question is a new question")
-	assert.Equal(t, map[string]string{payout: payoutDraft}, revised.DraftAnswers)
+	assert.Equal(t, notice, revised.Ambiguities[1].ID, "editing the question keeps its identity")
+	assert.Equal(t, map[string]string{payout: payoutDraft, notice: "Nobody"}, revised.DraftAnswers)
 	assert.Nil(t, revised.PendingAnswers)
 
 	// The kept question gains an option the user never saw. The revision
 	// still accepts their answer, so it is not refused, but the question
 	// stays open for them to decide again.
 	widened := answerQuestions(payoutDraft, "Gift card")
-	widened[1].Question = questions[1].Question
-	again, err := reviseAnswered(cp, revised.RequestRevision, widened)
+	again, err := reviseAnswered(cp, revised.RequestRevision, reviseQuestionEdit(payout, widened[0]))
 	require.NoError(t, err)
 	assert.Equal(t, payout, again.Ambiguities[0].ID)
-	assert.Nil(t, again.DraftAnswers)
+	assert.Equal(t, map[string]string{notice: "Nobody"}, again.DraftAnswers)
 	assert.Nil(t, again.PendingAnswers)
+	require.Len(t, again.EarlierAnswerReviews, 1)
+	assert.Equal(t, "new_options", again.EarlierAnswerReviews[0].Change)
+	assert.Equal(t, payout, again.EarlierAnswerReviews[0].Previous.QuestionID)
+	assert.Equal(t, payoutDraft, again.EarlierAnswerReviews[0].Previous.Answer)
 }
 
 // TestAnswersOnAConfirmedChangeCarryIntoItsProposal asks to change one answer
@@ -435,13 +444,13 @@ func TestAnswersOnAConfirmedChangeCarryIntoItsProposal(t *testing.T) {
 	takenBack := readChange(t, cp)
 	assert.Nil(t, takenBack.PendingAnswers)
 	assert.Equal(t, map[string]string{payout: payoutDraft}, takenBack.DraftAnswers, "taking a request back is recorded")
-	_, err = reviseAnswered(cp, confirmed.RequestRevision, answerQuestions("Store credit"))
+	_, err = reviseAnswered(cp, confirmed.RequestRevision, reviseQuestionEdit(payout, answerQuestions("Store credit")[0]))
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, "no longer accepts the answer the user chose on the page")
 	assert.Nil(t, readChange(t, cp).ProposedRevision, "the refused revision proposed nothing")
 
 	require.NoError(t, sendAnswers(cp, confirmed.RequestRevision, change))
-	proposed, err := reviseAnswered(cp, confirmed.RequestRevision, answerQuestions("Store credit"))
+	proposed, err := reviseAnswered(cp, confirmed.RequestRevision, reviseQuestionEdit(payout, answerQuestions("Store credit")[0]))
 	require.NoError(t, err)
 	require.NotNil(t, proposed.ProposedRevision)
 	assert.Nil(t, proposed.PendingAnswers, "the revision in force reports no answers while a proposal waits")
@@ -464,9 +473,8 @@ func TestAnswersOnAConfirmedChangeCarryIntoItsProposal(t *testing.T) {
 	assert.Nil(t, declined.DraftAnswers)
 }
 
-// TestRecordedAnswersSurviveANewControlPlane records answers, closes the
-// control plane, and checks that a new one on the same directory reports
-// them.
+// TestRecordedAnswersSurviveANewControlPlane checks that chosen answers
+// survive reopening, including after a revision rewords their question.
 func TestRecordedAnswersSurviveANewControlPlane(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -474,12 +482,122 @@ func TestRecordedAnswersSurviveANewControlPlane(t *testing.T) {
 	first := newControlPlane(t, opts)
 	card := saveProposedCardFixture(t, first, agreedOwner, "chg", "Refunds up to $50 are instant.",
 		refundAnalysis("Refunds up to $50 are instant.", answerQuestions(payoutDraft)...))
-	answers := map[string]string{card.Ambiguities[0].ID: "Store credit", card.Ambiguities[1].ID: "Nobody"}
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	answers := map[string]string{payout: "Store credit", notice: "Nobody"}
 	require.NoError(t, sendAnswers(first, card.RequestRevision, answers))
 	before := readChange(t, first)
 	require.NoError(t, first.Close())
 
-	assert.Equal(t, before, readChange(t, newControlPlane(t, opts)))
+	reopened := newControlPlane(t, opts)
+	assert.Equal(t, before, readChange(t, reopened))
+	questions := answerQuestions("Store credit")
+	questions[1].Question = "Who should hear about the refund?"
+	revised, err := reviseAnswered(reopened, card.RequestRevision,
+		reviseQuestionEdit(payout, questions[0]), reviseQuestionEdit(notice, questions[1]))
+	require.NoError(t, err)
+	require.NoError(t, reopened.Close())
+	after := readChange(t, newControlPlane(t, opts))
+	assert.Equal(t, revised.RequestRevision, after.RequestRevision)
+	assert.Equal(t, notice, after.Ambiguities[1].ID)
+	assert.Equal(t, questions[1].Question, after.Ambiguities[1].Question)
+	assert.Equal(t, answers, after.DraftAnswers)
+}
+
+// TestViewsPageAsksBeforeDroppingAChosenQuestion checks that an omitted
+// question with an earlier answer remains visible before Agreement.
+func TestViewsPageAsksBeforeDroppingAChosenQuestion(t *testing.T) {
+	t.Parallel()
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: realTempDir(t), Team: testTeamBinding()}
+	cp := newControlPlane(t, opts)
+	card := saveProposedCardFixture(t, cp, agreedOwner, "chg", "Refunds up to $50 are instant.",
+		refundAnalysis("Refunds up to $50 are instant.", answerQuestions(payoutDraft)...))
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Examples: card.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: "Nobody"},
+	})
+	require.NoError(t, err)
+	revised, err := reviseAnswered(cp, agreed.RequestRevision, removeQuestionEdit(notice))
+	require.NoError(t, err)
+	proposal := revised.ProposedRevision
+	require.NotNil(t, proposal)
+	assert.Equal(t, "Nobody", revised.Answers[notice])
+
+	workspace, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	var questions []*genhighbay.WorkspaceQuestion
+	for _, entry := range workspace.Waiting {
+		if question, ok := entry.Request.AsQuestion(); ok && question.ChangeID == card.ChangeID {
+			questions = append(questions, question)
+		}
+	}
+	if assert.Len(t, questions, 1) {
+		assert.Equal(t, notice, questions[0].DecisionKey)
+		assert.Equal(t, proposal.RequestRevision, questions[0].RequestRevision)
+	}
+	_, err = cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
+		Answers: map[string]string{payout: payoutDraft},
+	})
+	assert.ErrorContains(t, err, "earlier choice")
+
+	page := startPageServer(t, cp)
+	runPageScript(t, page, map[string]any{
+		"change": card.ChangeID, "revision": proposal.RequestRevision, "decision": notice, "prompt": noticeQuestion,
+	}, `
+const search = "?" + new URLSearchParams({
+  change: input.change, revision: input.revision, decision: input.decision,
+});
+const view = await openPage(origin, { search, link: input.link });
+const remove = await until(() => view.$$("button").find((button) =>
+  button.textContent.trim() === "Let this change drop it"), "the removed question offered no response");
+expect(view.text(".decision-stepper h2") === input.prompt, "the removed question must be the heading");
+expect(view.text(".decision-stepper").includes("You chose Nobody. This proposal drops this question."),
+  "the removal should state the earlier answer without repeating the current change title");
+expect(!view.$$("button").some((button) => ["Read agreed design", "Read your request"].includes(button.textContent.trim())),
+  "the focused removal displayed unrelated reading controls");
+remove.click();
+const request = await until(() => view.sent("POST", "/changes/" + input.change + "/decisions/answers")
+  .find((entry) => entry.status !== undefined), "the browser did not submit the response");
+expect(request.status === 200, "the server did not accept the response: " + request.answer);
+expect(request.body.request_revision === input.revision, "the response named a different proposal");
+const submission = request.body.answers[0];
+expect(submission.decision_key === input.decision && submission.answer.type === "resolve_removal" &&
+  submission.answer.value.action === "remove", "the browser sent a different response");
+view.close();
+`)
+	workspace, err = cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	for _, entry := range workspace.Waiting {
+		question, ok := entry.Request.AsQuestion()
+		assert.False(t, ok && question.DecisionKey == notice, "the answered question stayed in Needs you")
+	}
+
+	assignment, err := cp.TakeDesignUpdate(agreedGuide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	payload := answerRevision(work.RequestRevision)
+	payload.RevisionNote = "Apply the user's approval to remove the notification question."
+	payload.DesignUpdateID = &work.UpdateID
+	applied, err := cp.ReviseChange(agreedGuide, payload)
+	require.NoError(t, err)
+	require.NotNil(t, applied.ProposedRevision)
+	assert.Empty(t, applied.ProposedRevision.EarlierAnswerReviews)
+	require.NoError(t, cp.Close())
+
+	reopened := newControlPlane(t, opts)
+	current := readChange(t, reopened)
+	require.NotNil(t, current.ProposedRevision)
+	assert.Equal(t, applied.ProposedRevision.RequestRevision, current.ProposedRevision.RequestRevision)
+	assert.Empty(t, current.ProposedRevision.EarlierAnswerReviews)
+	assert.Equal(t, "Nobody", current.Answers[notice])
+	confirmed, err := reopened.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: current.ProposedRevision.RequestRevision,
+		Examples: current.ProposedRevision.Examples, Answers: map[string]string{payout: payoutDraft},
+	})
+	require.NoError(t, err)
+	assert.NotContains(t, confirmed.Answers, notice)
 }
 
 // TestNormalizedAnswer checks how the page's text is recorded for a question
@@ -502,49 +620,33 @@ func TestNormalizedAnswer(t *testing.T) {
 	}
 }
 
-// TestQuestionIDs checks the ID each question of a revision gets against the
-// questions of the revision it revises.
-func TestQuestionIDs(t *testing.T) {
+// TestQuestionEditsUseSavedIdentity covers additions and exact edit targets
+// while a confirmed revision still owns an older question.
+func TestQuestionEditsUseSavedIdentity(t *testing.T) {
 	t.Parallel()
-	prior := func(texts ...string) []*genhighbay.AmbiguityQuestion {
-		out := make([]*genhighbay.AmbiguityQuestion, len(texts))
-		for i, text := range texts {
-			out[i] = &genhighbay.AmbiguityQuestion{ID: fmt.Sprintf("chg-ambiguity-%02d", i+1), Question: text}
-		}
-		return out
-	}
-	for _, tc := range []struct {
-		name  string
-		prior []*genhighbay.AmbiguityQuestion
-		in    []string
-		want  []string
-	}{
-		{name: "a proposal numbers its questions in order", in: []string{"A?", "B?"}, want: []string{"chg-ambiguity-01", "chg-ambiguity-02"}},
-		{
-			name: "unchanged text keeps its ID wherever the question moves", prior: prior("A?", "B?"),
-			in: []string{"B?", " A? "}, want: []string{"chg-ambiguity-02", "chg-ambiguity-01"},
-		},
-		{
-			name: "new text gets the lowest number neither revision uses", prior: prior("A?", "B?"),
-			in: []string{"C?", "B?", "D?"}, want: []string{"chg-ambiguity-03", "chg-ambiguity-02", "chg-ambiguity-04"},
-		},
-		{
-			name: "a removed question's number is not reused in the same revision", prior: prior("A?", "B?"),
-			in: []string{"C?"}, want: []string{"chg-ambiguity-03"},
-		},
-		{
-			name: "questions sharing one text take its IDs in order, then new ones", prior: prior("A?", "A?"),
-			in: []string{"A?", "A?", "A?"}, want: []string{"chg-ambiguity-01", "chg-ambiguity-02", "chg-ambiguity-03"},
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			in := make([]*genhighbay.CP1AnalysisAmbiguity, len(tc.in))
-			for i, text := range tc.in {
-				in[i] = &genhighbay.CP1AnalysisAmbiguity{Question: text}
-			}
-			assert.Equal(t, tc.want, questionIDs("chg", in, tc.prior))
-		})
-	}
+	const first, retired = "chg-ambiguity-01", "chg-ambiguity-02"
+	q := &genhighbay.AmbiguityQuestion{ID: first, Question: "How are refunds handled?", Options: []string{"Card", "Cash"}}
+	prior := &genhighbay.ChangeCard{ChangeID: "chg", Ambiguities: []*genhighbay.AmbiguityQuestion{q}}
+	inForce := &genhighbay.ChangeCard{Ambiguities: []*genhighbay.AmbiguityQuestion{{ID: retired}}}
+	reworded := &genhighbay.CP1AnalysisAmbiguity{Question: "How should we send a refund?", Options: q.Options}
+	added := &genhighbay.CP1AnalysisAmbiguity{Question: q.Question, Options: q.Options}
+
+	result, err := reviseAmbiguities(prior, inForce, nil, []*genhighbay.AmbiguityEdit{
+		addQuestionEdit(added), reviseQuestionEdit(first, reworded),
+	})
+	require.NoError(t, err)
+	require.Len(t, result, 2)
+	assert.Equal(t, first, result[0].ID)
+	assert.Equal(t, reworded.Question, result[0].Question)
+	assert.Equal(t, "chg-ambiguity-03", result[1].ID)
+	assert.Equal(t, added.Question, q.Question, "the saved prior question was not edited")
+
+	_, err = reviseAmbiguities(prior, inForce, nil, []*genhighbay.AmbiguityEdit{removeQuestionEdit(retired)})
+	assert.ErrorContains(t, err, "references unknown question")
+	_, err = reviseAmbiguities(prior, inForce, nil, []*genhighbay.AmbiguityEdit{
+		removeQuestionEdit(first), reviseQuestionEdit(first, reworded),
+	})
+	assert.ErrorContains(t, err, "repeats question")
 }
 
 // answerFixture saves an unconfirmed change "chg" with the two fixture
@@ -595,17 +697,22 @@ func readChange(t *testing.T, cp *ControlPlane) *genhighbay.ChangeCard {
 	return card
 }
 
-// reviseAnswered revises "chg" from revision with the given questions,
+// reviseAnswered revises "chg" from revision with the given question edits,
 // keeping its one example.
 func reviseAnswered(
-	cp *ControlPlane, revision string, questions []*genhighbay.CP1AnalysisAmbiguity,
+	cp *ControlPlane, revision string, edits ...*genhighbay.AmbiguityEdit,
 ) (*genhighbay.ChangeCard, error) {
+	return cp.ReviseChange(agreedGuide, answerRevision(revision, edits...))
+}
+
+// answerRevision prepares a revision of "chg" using its existing example.
+func answerRevision(revision string, edits ...*genhighbay.AmbiguityEdit) *genhighbay.ReviseChangePayload {
 	kept := "check_01"
-	return cp.ReviseChange(agreedGuide, &genhighbay.ReviseChangePayload{
+	return &genhighbay.ReviseChangePayload{
 		ChangeID: "chg", RequestRevision: revision, Prompt: "Refunds up to $50 are instant.",
 		RevisionNote: "Implement the user's answers.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: "Refunds up to $50 are instant.", Ambiguities: questions,
+			Summary: "Refunds up to $50 are instant.", QuestionEdits: nonNilSlice(edits),
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -613,5 +720,5 @@ func reviseAnswered(
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 		},
-	})
+	}
 }

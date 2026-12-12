@@ -329,8 +329,8 @@ func TestProposalsAndRevisionsFinishingAfterCloseDoNotWrite(t *testing.T) {
 				ChangeID: "chg", RequestRevision: card.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 				RevisionNote: "Revise the change.",
 				Analysis: &genhighbay.CP1RevisionAnalysis{
-					Summary:     "Refunds up to $60 are instant.",
-					Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+					Summary:       "Refunds up to $60 are instant.",
+					QuestionEdits: []*genhighbay.AmbiguityEdit{},
 					Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 						PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
 						ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

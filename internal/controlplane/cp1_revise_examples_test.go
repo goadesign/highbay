@@ -91,7 +91,7 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 	}`
 	revisionJSON := `{
 		"summary": "Search products with fast filtering.",
-		"ambiguities": [],
+		"question_edits": [],
 		"examples": [
 			{"prior_id": "check_01", "scenario": "Standard search", "input_summary": "query=shoes", "expected_outcome": "List results within 50ms", "verification_kind": "deterministic"},
 			{"prior_id": "ex-search", "scenario": "Out of stock filter", "input_summary": "query=shoes&in_stock=true", "expected_outcome": "Only in-stock results", "verification_kind": "deterministic"}
@@ -160,7 +160,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		// Revision keeps check_01 and check_05, and adds a brand-new example (prior_id omitted).
 		revisionJSON := `{
 			"summary": "Revised feature.",
-			"ambiguities": [],
+			"question_edits": [],
 			"examples": [
 				{"prior_id": "check_01", "scenario": "First", "input_summary": "In1", "expected_outcome": "Out1", "verification_kind": "deterministic"},
 				{"prior_id": "check_05", "scenario": "Fifth", "input_summary": "In5", "expected_outcome": "Out5", "verification_kind": "deterministic"},
@@ -221,7 +221,7 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		// Revision removes check_01, keeps check_02, and adds a brand-new example.
 		revisionJSON := `{
 			"summary": "Revised feature.",
-			"ambiguities": [],
+			"question_edits": [],
 			"examples": [
 				{"prior_id": "check_02", "scenario": "Second", "input_summary": "In2", "expected_outcome": "Out2", "verification_kind": "deterministic"},
 				{"scenario": "Brand new", "input_summary": "InNew", "expected_outcome": "OutNew", "verification_kind": "deterministic"}
@@ -270,7 +270,7 @@ func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
 	// Silent omission of check_02: not in examples, not in removed_example_ids.
 	omissionJSON := `{
 		"summary": "Revised feature.",
-		"ambiguities": [],
+		"question_edits": [],
 		"examples": [
 			{"prior_id": "check_01", "scenario": "First", "input_summary": "In1", "expected_outcome": "Out1", "verification_kind": "deterministic"}
 		],
@@ -315,7 +315,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "unknown prior_id",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"prior_id": "check_01", "scenario": "S1", "input_summary": "I1", "expected_outcome": "O1", "verification_kind": "deterministic"},
 					{"prior_id": "check_unknown", "scenario": "S2", "input_summary": "I2", "expected_outcome": "O2", "verification_kind": "deterministic"}
@@ -329,7 +329,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "duplicate prior_id",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"prior_id": "check_01", "scenario": "S1", "input_summary": "I1", "expected_outcome": "O1", "verification_kind": "deterministic"},
 					{"prior_id": "check_01", "scenario": "S2", "input_summary": "I2", "expected_outcome": "O2", "verification_kind": "deterministic"}
@@ -343,7 +343,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "unknown removed_example_ids",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"prior_id": "check_01", "scenario": "S1", "input_summary": "I1", "expected_outcome": "O1", "verification_kind": "deterministic"}
 				],
@@ -356,7 +356,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "duplicate removed_example_ids",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"scenario": "S", "input_summary": "I", "expected_outcome": "O", "verification_kind": "deterministic"}
 				],
@@ -369,7 +369,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "ID in both prior_id and removed_example_ids",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"prior_id": "check_01", "scenario": "S1", "input_summary": "I1", "expected_outcome": "O1", "verification_kind": "deterministic"}
 				],
@@ -382,7 +382,7 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			name: "blank removed_example_ids entry",
 			reviseJSON: `{
 				"summary": "Revised.",
-				"ambiguities": [],
+				"question_edits": [],
 				"examples": [
 					{"prior_id": "check_01", "scenario": "S1", "input_summary": "I1", "expected_outcome": "O1", "verification_kind": "deterministic"}
 				],
@@ -450,7 +450,7 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	}`
 	reviseR2JSON := `{
 		"summary": "Revised feature keeping padded check_01, removing padded custom, and adding a new row.",
-		"ambiguities": [],
+		"question_edits": [],
 		"examples": [
 			{"prior_id": " check_01 ", "scenario": "First check kept", "input_summary": "In 1", "expected_outcome": "Out 1", "verification_kind": "deterministic"},
 			{"scenario": "Brand-new row", "input_summary": "In 3", "expected_outcome": "Out 3", "verification_kind": "deterministic"}
@@ -460,7 +460,7 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	}`
 	reviseR3JSON := `{
 		"summary": "Third revision removing padded check_01 and adding a new row.",
-		"ambiguities": [],
+		"question_edits": [],
 		"examples": [
 			{"prior_id": "check_02", "scenario": "Second row kept", "input_summary": "In 3", "expected_outcome": "Out 3", "verification_kind": "deterministic"},
 			{"scenario": "Row added when padded check_01 is removed", "input_summary": "In 4", "expected_outcome": "Out 4", "verification_kind": "deterministic"}
@@ -470,7 +470,7 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	}`
 	reviseR4JSON := `{
 		"summary": "Fourth revision adding a row after padded check_01 was already removed in R3.",
-		"ambiguities": [],
+		"question_edits": [],
 		"examples": [
 			{"prior_id": "check_02", "scenario": "Second row kept", "input_summary": "In 3", "expected_outcome": "Out 3", "verification_kind": "deterministic"},
 			{"prior_id": "check_03", "scenario": "Third row kept", "input_summary": "In 4", "expected_outcome": "Out 4", "verification_kind": "deterministic"},

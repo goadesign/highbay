@@ -7033,16 +7033,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -7058,16 +7050,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -7083,16 +7067,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -7106,6 +7082,34 @@ paths:
                                 draft_answers:
                                     Ipsum aliquam voluptates qui asperiores.: Repellat libero ducimus est consequatur.
                                     Nam quidem.: Et sunt et est.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -7260,6 +7264,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -7278,6 +7310,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -8780,6 +8843,37 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Ab sed et architecto voluptate alias.
                                 revision_note: Accusamus consequatur nesciunt officiis iure distinctio.
                                 skeptic_findings:
@@ -11814,7 +11908,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decisions highbay
-            description: Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.
+            description: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.
             operationId: highbay#answer_decisions
             parameters:
                 - name: change_id
@@ -11894,7 +11988,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: No Change Card or Decision exists with the given identifiers.'
+                    description: 'not_found: No Change Card, Decision, or earlier question exists with the given identifiers.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -11907,7 +12001,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'conflict: request_revision is not the change''s latest revision.'
+                    description: 'conflict: The proposal changed, the question belongs to an earlier proposal, or the response is already saved.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -13160,20 +13254,16 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    choices:
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                    kind: answer
+                                    action: keep
+                                    decision_key: 2r
+                                    kind: resolve_removal
+                                    previous:
+                                        commitment: u
+                                        option: a
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Corrupti fugit aut eos ea consectetur.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -13291,9 +13381,18 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    kind: resolve_question_answer
+                                    previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    response:
+                                        answer: "\U000BCDE3"
+                                        kind: choose
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -13511,9 +13610,20 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    choices:
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                        - answer: "\U000D860F"
+                                          decision_key: szs
+                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                          selection: custom_answer
+                                    kind: answer
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -13769,20 +13879,8 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    choices:
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                    kind: answer
+                                    kind: restore
+                                    target_revision: Dolorem dignissimos explicabo.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -13887,16 +13985,9 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    action: keep
-                                    decision_key: 2r
-                                    kind: resolve_removal
-                                    previous:
-                                        commitment: u
-                                        option: a
-                                        source:
-                                            change_id: q
-                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Corrupti fugit aut eos ea consectetur.
+                                    kind: document_edit
+                                    markdown: Pariatur optio error et iure.
+                                    path: Qui voluptates sint omnis odio itaque.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -14629,16 +14720,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14654,16 +14737,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14679,16 +14754,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -14702,6 +14769,25 @@ paths:
                                 draft_answers:
                                     Aut quod.: Sunt repudiandae aut.
                                     Est iusto est quas in laboriosam labore.: Quibusdam aut harum soluta non.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -14866,6 +14952,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -14884,6 +14998,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -16386,6 +16531,47 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Alias numquam natus quod dolores ut.
                                 revision_note: Modi labore est non consequatur.
                                 skeptic_findings:
@@ -19486,16 +19672,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19511,16 +19689,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19536,16 +19706,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -19558,6 +19720,34 @@ paths:
                                     pending_count: 2742436418641979626
                                 draft_answers:
                                     Ipsa nam et quas incidunt fugit vel.: Molestias a occaecati nihil necessitatibus.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -19722,6 +19912,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -19740,6 +19958,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -21242,6 +21491,47 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Delectus omnis culpa.
                                 revision_note: Voluptas debitis et impedit ullam eos.
                                 skeptic_findings:
@@ -24313,16 +24603,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -24338,16 +24620,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -24363,16 +24637,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -24386,6 +24652,34 @@ paths:
                                 draft_answers:
                                     Dolor inventore non voluptatem et temporibus ipsa.: Sed est occaecati corrupti totam modi sint.
                                     Ullam nesciunt blanditiis aut animi nisi.: Minus voluptatem qui at.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -24541,6 +24835,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -24559,6 +24881,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -26061,6 +26414,37 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Sapiente adipisci animi pariatur aliquid eius in.
                                 revision_note: Unde alias in est.
                                 skeptic_findings:
@@ -28051,16 +28435,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -28076,16 +28452,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -28101,16 +28469,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -28125,6 +28485,34 @@ paths:
                                     Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
                                     Aut ut et optio.: Quia hic.
                                     Quae eligendi et.: Quo cumque vero sapiente laudantium autem ex.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -28293,6 +28681,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -28311,6 +28727,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -29813,6 +30260,37 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Enim minus magni.
                                 revision_note: Rem repellendus.
                                 skeptic_findings:
@@ -31395,7 +31873,7 @@ paths:
             tags:
                 - highbay
             summary: revise_change highbay
-            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. A question whose text is unchanged keeps its ID, and a new question gets the lowest <change_id>-ambiguity-NN number neither revision uses. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question whose text is unchanged and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
+            description: 'Save the next revision of an existing Checkpoint 1 Change Card from the change''s complete feature request as it now stands, a note saying what this revision changes and why, and the guide''s analysis. Only the guide revises a change; only the user confirms or adopts a revision, with confirm_intent on the views page. The request is bound to the latest revision: the proposed revision''s request_revision when one waits, otherwise the card''s. On a card that was never confirmed, the new revision replaces it. On a confirmed card, the new revision is saved as the proposed revision beside the confirmed one, replacing any earlier proposal, and the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source until the user adopts the proposal with confirm_intent or declines it. The analysis accounts for every example of the revision it revises exactly once, keeping or editing it through prior_id or dropping it through removed_example_ids. Highbay keeps the IDs of kept examples, gives new examples the lowest check_NN ID neither card uses, adopts the evaluated draft''s design, Stories, architecture, go.mod and made-from list when story_refresh_op_id is given, without reading any file, or keeps every snapshot field of the revision it revises when it is omitted, even with zero Stories, and saves the new revision in needs_confirmation status for the user''s review. The analysis sends additions, edits, removals, and carries in question_edits. A carry names the Story Decision and the option that implements the earlier answer. The Story commitment is authorized only through Agreement. An edited question keeps its ID and position, and Highbay assigns IDs to new questions. The answers the user chose on the revised revision bind the new one, or the request is refused: it must keep each question listed in pending_answers and name the answer as its draft_option, and on every question it keeps it must still accept the answer listed in draft_answers. The user''s recorded answers, and the confirmed answers of an agreed revision, then carry over, as draft_answers, to every question that keeps its ID and whose options and draft_option still accept them; a question that gains an option other than an answer the user was waiting for stays open, so the user answers it again. The new revision has no confirmed answers, confirmed_by or approval: earlier decisions otherwise carry over only where the analysis restates them in its summary, examples or preserved behaviors. The result is the change as get_change returns it. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct. A project with a go.mod refuses an omitted op_id when the revision being revised has no design. A refresh from before the user dropped a build is refused with drafted_before_drop.'
             operationId: highbay#revise_change
             requestBody:
                 description: Request body for revise_change.
@@ -31406,21 +31884,6 @@ paths:
                             $ref: '#/components/schemas/ReviseChangePayload'
                         example:
                             analysis:
-                                ambiguities:
-                                    - draft_option: "\U00031313"
-                                      explanation: 3dy
-                                      options:
-                                        - "\U0009615B"
-                                        - "\U000A9321"
-                                        - "\U0005EFB0"
-                                      question: "\U000DCEB9"
-                                    - draft_option: "\U00031313"
-                                      explanation: 3dy
-                                      options:
-                                        - "\U0009615B"
-                                        - "\U000A9321"
-                                        - "\U0005EFB0"
-                                      question: "\U000DCEB9"
                                 examples:
                                     - expected_outcome: "\U00010DD9"
                                       input_summary: "\U00090C97"
@@ -31441,6 +31904,17 @@ paths:
                                     - "\U0003E8FB"
                                     - "\U0005BD4D"
                                     - "\U000AE368"
+                                question_edits:
+                                    - edit:
+                                        decision_key: d
+                                        kind: carry
+                                        option: "\U0003DF07"
+                                        question_id: 9yf
+                                    - edit:
+                                        decision_key: d
+                                        kind: carry
+                                        option: "\U0003DF07"
+                                        question_id: 9yf
                                 removed_example_ids:
                                     - xi
                                     - ug
@@ -31543,16 +32017,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -31568,16 +32034,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -31593,16 +32051,8 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            action: keep
-                                            decision_key: 2r
-                                            kind: resolve_removal
-                                            previous:
-                                                commitment: u
-                                                option: a
-                                                source:
-                                                    change_id: q
-                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                                summary: Corrupti fugit aut eos ea consectetur.
+                                            kind: restore
+                                            target_revision: Dolorem dignissimos explicabo.
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -31617,6 +32067,43 @@ paths:
                                     Ratione nihil ut iste soluta debitis ex.: Eum inventore esse alias laborum earum.
                                     Sed commodi porro sint.: Sit ut.
                                     Voluptatem officia.: Placeat asperiores voluptas.
+                                earlier_answer_reviews:
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - change: removed
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -31782,6 +32269,34 @@ paths:
                                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                                    earlier_answer_reviews:
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - change: removed
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -31800,6 +32315,37 @@ paths:
                                         - Rem voluptates et non facere.
                                         - At iure repellendus.
                                     prompt: Est accusantium est pariatur beatae.
+                                    question_carries:
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
+                                        - decision_key: wwg
+                                          option: "\U0007A492"
+                                          previous:
+                                            answer: 2i
+                                            question: Suscipit in.
+                                            question_id: pl3
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Voluptatum dolore aut.
                                     request_revision: Pariatur temporibus.
                                     revision_note: Praesentium sint quia vitae non.
                                     skeptic_findings:
@@ -33302,6 +33848,37 @@ paths:
                                               title: Voluptates quibusdam unde dolores est.
                                           name: Voluptatem ut sed.
                                     summary: Veniam iste ex ducimus id deserunt.
+                                question_carries:
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
+                                    - decision_key: wwg
+                                      option: "\U0007A492"
+                                      previous:
+                                        answer: 2i
+                                        question: Suscipit in.
+                                        question_id: pl3
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Voluptatum dolore aut.
                                 request_revision: Maiores quas quam voluptatem atque.
                                 revision_note: Aut dolorum laborum.
                                 skeptic_findings:
@@ -34885,7 +35462,7 @@ paths:
                                         temporary: false
                                         timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
+                    description: 'unprocessable: The request could not be accepted: change_id, request_revision, prompt or revision_note is blank, a question edit references an unknown or repeated ID, an ambiguity repeats an option, the analysis does not account for every example of the revision it revises exactly once, the analysis drops or does not implement an answer listed in pending_answers or keeps a question without accepting its answer listed in draft_answers, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing when the revision being revised has no design. The message says which; the card did not change.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -48624,6 +49201,174 @@ components:
                 - summary
                 - change_id
                 - request_revision
+        AmbiguityEdit:
+            type: object
+            properties:
+                edit:
+                    type: object
+                    description: The question to add or the saved question to change.
+                    example:
+                        decision_key: d
+                        kind: carry
+                        option: "\U0003DF07"
+                        question_id: 9yf
+                    anyOf:
+                        - type: object
+                          properties:
+                            draft_option:
+                                type: string
+                                description: The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.
+                                example: "\U000E40E0"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                            explanation:
+                                type: string
+                                description: What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.
+                                example: "848"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                maxLength: 600
+                            kind:
+                                type: string
+                                enum:
+                                    - add
+                            options:
+                                type: array
+                                items:
+                                    type: string
+                                    example: "\U000A78FD"
+                                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                description: At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.
+                                example:
+                                    - "\U000A78FD"
+                                    - "\U000E6483"
+                                minItems: 2
+                            question:
+                                type: string
+                                description: The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.
+                                example: "\U0001C0D7"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                          description: Ask a new question. Highbay assigns its ID and adds it after the existing questions.
+                          example:
+                            draft_option: "\U000E40E0"
+                            explanation: "848"
+                            options:
+                                - "\U000A78FD"
+                                - "\U000E6483"
+                            question: "\U0001C0D7"
+                          required:
+                            - question
+                            - options
+                            - kind
+                        - type: object
+                          properties:
+                            draft_option:
+                                type: string
+                                description: The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.
+                                example: "\U000FE2C1"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                            explanation:
+                                type: string
+                                description: What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.
+                                example: d61
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                maxLength: 600
+                            kind:
+                                type: string
+                                enum:
+                                    - revise
+                            options:
+                                type: array
+                                items:
+                                    type: string
+                                    example: "\U00069037"
+                                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                description: At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.
+                                example:
+                                    - "\U00069037"
+                                    - "\U0003927E"
+                                    - "\U00056814"
+                                minItems: 2
+                            question:
+                                type: string
+                                description: The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.
+                                example: "\U000C8CC8"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                            question_id:
+                                type: string
+                                description: ID of the question on the revision being edited.
+                                example: 28c
+                                minLength: 1
+                          description: Change an existing question and keep its ID and place in the proposal.
+                          example:
+                            draft_option: "\U000FE2C1"
+                            explanation: d61
+                            options:
+                                - "\U00069037"
+                                - "\U0003927E"
+                                - "\U00056814"
+                            question: "\U000C8CC8"
+                            question_id: 28c
+                          required:
+                            - question_id
+                            - question
+                            - options
+                            - kind
+                        - type: object
+                          properties:
+                            decision_key:
+                                type: string
+                                description: Stable key of the evaluated Story Decision.
+                                example: "021"
+                                minLength: 1
+                            kind:
+                                type: string
+                                enum:
+                                    - carry
+                            option:
+                                type: string
+                                description: Exact label of the Story option that carries the answer.
+                                example: "\U000C9CF8"
+                                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                            question_id:
+                                type: string
+                                description: Saved earlier question ID.
+                                example: wg
+                                minLength: 1
+                          description: Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.
+                          example:
+                            decision_key: "021"
+                            option: "\U000C9CF8"
+                            question_id: wg
+                          required:
+                            - question_id
+                            - decision_key
+                            - option
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - remove
+                            question_id:
+                                type: string
+                                description: ID of the question on the revision being edited.
+                                example: j0f
+                                minLength: 1
+                          description: Remove a question that the new proposal no longer needs to ask.
+                          example:
+                            question_id: j0f
+                          required:
+                            - question_id
+                            - kind
+            description: An addition, edit, removal, or move to a Story Decision. Changes to existing questions name their saved IDs.
+            example:
+                edit:
+                    decision_key: d
+                    kind: carry
+                    option: "\U0003DF07"
+                    question_id: 9yf
+            required:
+                - edit
         AmbiguityQuestion:
             type: object
             properties:
@@ -48676,7 +49421,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/DecisionSubmission'
-                    description: Distinct Decision answers to record atomically on request_revision.
+                    description: Distinct decisions or earlier questions answered together on request_revision.
                     example:
                         - answer:
                             type: selected_option
@@ -51588,7 +52333,7 @@ components:
             properties:
                 draft_option:
                     type: string
-                    description: 'The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question''s text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.'
+                    description: The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.
                     example: "\U00031313"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 explanation:
@@ -51611,10 +52356,10 @@ components:
                     minItems: 2
                 question:
                     type: string
-                    description: The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.
+                    description: The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.
                     example: "\U000DCEB9"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
-            description: 'One product, domain, or operational choice only the requester can make. Highbay gives it the ID <change_id>-ambiguity-NN: numbered in list order in a proposal; in a revision, a question whose text is unchanged keeps its ID and a new question gets the lowest unused number.'
+            description: One product, domain, or operational choice only the requester can make. Highbay assigns an ID when it saves the question.
             example:
                 draft_option: "\U00031313"
                 explanation: 3dy
@@ -51665,26 +52410,6 @@ components:
         CP1RevisionAnalysis:
             type: object
             properties:
-                ambiguities:
-                    type: array
-                    items:
-                        $ref: '#/components/schemas/CP1AnalysisAmbiguity'
-                    description: For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.
-                    example:
-                        - draft_option: "\U00031313"
-                          explanation: 3dy
-                          options:
-                            - "\U0009615B"
-                            - "\U000A9321"
-                            - "\U0005EFB0"
-                          question: "\U000DCEB9"
-                        - draft_option: "\U00031313"
-                          explanation: 3dy
-                          options:
-                            - "\U0009615B"
-                            - "\U000A9321"
-                            - "\U0005EFB0"
-                          question: "\U000DCEB9"
                 examples:
                     type: array
                     items:
@@ -51717,6 +52442,22 @@ components:
                         - "\U0003E8FB"
                         - "\U0005BD4D"
                         - "\U000AE368"
+                question_edits:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AmbiguityEdit'
+                    description: Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.
+                    example:
+                        - edit:
+                            decision_key: d
+                            kind: carry
+                            option: "\U0003DF07"
+                            question_id: 9yf
+                        - edit:
+                            decision_key: d
+                            kind: carry
+                            option: "\U0003DF07"
+                            question_id: 9yf
                 removed_example_ids:
                     type: array
                     items:
@@ -51733,23 +52474,8 @@ components:
                     example: ku0
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     maxLength: 280
-            description: Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. For a project without a system design, keep each question that still applies and repeat its text exactly so its answer carries over. A question in pending_answers must keep the person's exact answer in options and as draft_option. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.
+            description: Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. Send edits only for questions you change. A question that still asks for the same decision keeps its ID even if you reword it. For each answer in pending_answers, keep its question, include the exact answer in options, and set draft_option to it. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.
             example:
-                ambiguities:
-                    - draft_option: "\U00031313"
-                      explanation: 3dy
-                      options:
-                        - "\U0009615B"
-                        - "\U000A9321"
-                        - "\U0005EFB0"
-                      question: "\U000DCEB9"
-                    - draft_option: "\U00031313"
-                      explanation: 3dy
-                      options:
-                        - "\U0009615B"
-                        - "\U000A9321"
-                        - "\U0005EFB0"
-                      question: "\U000DCEB9"
                 examples:
                     - expected_outcome: "\U00010DD9"
                       input_summary: "\U00090C97"
@@ -51770,13 +52496,24 @@ components:
                     - "\U0003E8FB"
                     - "\U0005BD4D"
                     - "\U000AE368"
+                question_edits:
+                    - edit:
+                        decision_key: d
+                        kind: carry
+                        option: "\U0003DF07"
+                        question_id: 9yf
+                    - edit:
+                        decision_key: d
+                        kind: carry
+                        option: "\U0003DF07"
+                        question_id: 9yf
                 removed_example_ids:
                     - xi
                     - ug
                 summary: ku0
             required:
                 - summary
-                - ambiguities
+                - question_edits
                 - examples
                 - removed_example_ids
                 - preserved_behaviors
@@ -53355,6 +54092,39 @@ components:
                     additionalProperties:
                         type: string
                         example: Quo cumque vero sapiente laudantium autem ex.
+                earlier_answer_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierAnswerReview'
+                    description: Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.
+                    example:
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                 early_agreement_review:
                     $ref: '#/components/schemas/EarlyAgreementReview'
                 examples:
@@ -53414,6 +54184,42 @@ components:
                     example: Sit expedita commodi quaerat aperiam.
                 proposed_revision:
                     $ref: '#/components/schemas/ProposedRevision'
+                question_carries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/QuestionCarry'
+                    description: Earlier Change Card answers shown beside the Story options that carry them, in question order.
+                    example:
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                 request_revision:
                     type: string
                     description: SHA-256 digest of the canonical versioned Change Card.
@@ -55002,16 +55808,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -55027,16 +55825,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -55052,16 +55842,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -55076,6 +55858,34 @@ components:
                     Aut molestiae commodi doloribus alias omnis.: Sit sunt quis quo.
                     Aut ut et optio.: Quia hic.
                     Quae eligendi et.: Quo cumque vero sapiente laudantium autem ex.
+                earlier_answer_reviews:
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
                 early_agreement_review:
                     late_findings:
                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -55244,6 +56054,34 @@ components:
                         Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                         Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                         Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                    earlier_answer_reviews:
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                     examples:
                         - expected_outcome: A maiores impedit odio et nisi.
                           id: Beatae est quisquam sed nisi quia.
@@ -55262,6 +56100,37 @@ components:
                         - Rem voluptates et non facere.
                         - At iure repellendus.
                     prompt: Est accusantium est pariatur beatae.
+                    question_carries:
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                     request_revision: Pariatur temporibus.
                     revision_note: Praesentium sint quia vitae non.
                     skeptic_findings:
@@ -56764,6 +57633,37 @@ components:
                               title: Voluptates quibusdam unde dolores est.
                           name: Voluptatem ut sed.
                     summary: Veniam iste ex ducimus id deserunt.
+                question_carries:
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
                 request_revision: Enim minus magni.
                 revision_note: Rem repellendus.
                 skeptic_findings:
@@ -58281,6 +59181,8 @@ components:
                 - status
                 - prompt
                 - summary
+                - question_carries
+                - earlier_answer_reviews
                 - examples
                 - preserved_behaviors
                 - based_on
@@ -59428,12 +60330,12 @@ components:
             properties:
                 action:
                     type: string
-                    description: Remove the Decision, or ask the Architect to restore the accepted commitment.
+                    description: Restore the earlier choice, or allow its removal when the question is absent.
                     example: keep
                     enum:
                         - remove
                         - keep
-            description: The person's response to a proposed removal of their previously accepted choice.
+            description: The person's response to a proposal that would change or remove an earlier choice.
             example:
                 action: keep
             required:
@@ -59680,16 +60582,8 @@ components:
                     type: object
                     description: The exact request Highbay accepted from the person.
                     example:
-                        action: keep
-                        decision_key: 2r
-                        kind: resolve_removal
-                        previous:
-                            commitment: u
-                            option: a
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Corrupti fugit aut eos ea consectetur.
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                     anyOf:
                         - type: object
                           properties:
@@ -59776,7 +60670,7 @@ components:
                                     - resolve_removal
                             previous:
                                 $ref: '#/components/schemas/RecordedCommitment'
-                          description: The person's response to a proposal that drops an accepted Decision.
+                          description: The person's response to a draft that changes or drops an accepted Story commitment.
                           example:
                             action: keep
                             decision_key: q7
@@ -59791,6 +60685,73 @@ components:
                             - decision_key
                             - action
                             - previous
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - resolve_question_answer
+                            previous:
+                                $ref: '#/components/schemas/RecordedQuestionAnswer'
+                            response:
+                                type: object
+                                description: The answer the revised plan must implement, or the person's approval to remove the question.
+                                example:
+                                    answer: "\U000BCDE3"
+                                    kind: choose
+                                anyOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - keep
+                                      example: {}
+                                      required:
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - remove
+                                      example: {}
+                                      required:
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        answer:
+                                            type: string
+                                            description: The exact words of the new answer.
+                                            example: "\U000723ED"
+                                            pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - choose
+                                      description: Implement the person's new answer on the same question.
+                                      example:
+                                        answer: "\U000723ED"
+                                      required:
+                                        - answer
+                                        - kind
+                          description: The response to a proposal that changes or drops an earlier Change Card answer.
+                          example:
+                            previous:
+                                answer: 2i
+                                question: Suscipit in.
+                                question_id: pl3
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Voluptatum dolore aut.
+                            response:
+                                answer: "\U000BCDE3"
+                                kind: choose
+                          required:
+                            - previous
+                            - response
                             - kind
                         - type: object
                           properties:
@@ -60047,16 +61008,8 @@ components:
                         kind: update
                         update_id: e
                 input:
-                    action: keep
-                    decision_key: 2r
-                    kind: resolve_removal
-                    previous:
-                        commitment: u
-                        option: a
-                        source:
-                            change_id: q
-                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                        summary: Corrupti fugit aut eos ea consectetur.
+                    kind: restore
+                    target_revision: Dolorem dignissimos explicabo.
                 reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -60179,16 +61132,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60204,16 +61149,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60229,16 +61166,8 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            action: keep
-                            decision_key: 2r
-                            kind: resolve_removal
-                            previous:
-                                commitment: u
-                                option: a
-                                source:
-                                    change_id: q
-                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                summary: Corrupti fugit aut eos ea consectetur.
+                            kind: restore
+                            target_revision: Dolorem dignissimos explicabo.
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60264,16 +61193,8 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        action: keep
-                        decision_key: 2r
-                        kind: resolve_removal
-                        previous:
-                            commitment: u
-                            option: a
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Corrupti fugit aut eos ea consectetur.
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60289,16 +61210,8 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        action: keep
-                        decision_key: 2r
-                        kind: resolve_removal
-                        previous:
-                            commitment: u
-                            option: a
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Corrupti fugit aut eos ea consectetur.
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60314,16 +61227,8 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        action: keep
-                        decision_key: 2r
-                        kind: resolve_removal
-                        previous:
-                            commitment: u
-                            option: a
-                            source:
-                                change_id: q
-                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                            summary: Corrupti fugit aut eos ea consectetur.
+                        kind: restore
+                        target_revision: Dolorem dignissimos explicabo.
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60698,6 +61603,33 @@ components:
                 started_at: "2014-08-25T17:47:59Z"
             required:
                 - started_at
+        EarlierAnswerReview:
+            type: object
+            properties:
+                change:
+                    type: string
+                    description: Whether the proposal drops the question, stops accepting the answer, or offers new options.
+                    example: removed
+                    enum:
+                        - removed
+                        - changed_answer
+                        - new_options
+                previous:
+                    $ref: '#/components/schemas/RecordedQuestionAnswer'
+            description: An earlier choice that the current proposal can no longer carry forward without the person's response.
+            example:
+                change: removed
+                previous:
+                    answer: 2i
+                    question: Suscipit in.
+                    question_id: pl3
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Voluptatum dolore aut.
+            required:
+                - previous
+                - change
         EarlyAgreementReview:
             type: object
             properties:
@@ -64215,6 +65147,39 @@ components:
                     additionalProperties:
                         type: string
                         example: Magnam nobis natus.
+                earlier_answer_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierAnswerReview'
+                    description: Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.
+                    example:
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - change: removed
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                 examples:
                     type: array
                     items:
@@ -64253,6 +65218,42 @@ components:
                     type: string
                     description: The change's complete feature request as this revision states it.
                     example: Est accusantium est pariatur beatae.
+                question_carries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/QuestionCarry'
+                    description: Earlier Change Card answers shown beside the Story options that carry them, in question order.
+                    example:
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
+                        - decision_key: wwg
+                          option: "\U0007A492"
+                          previous:
+                            answer: 2i
+                            question: Suscipit in.
+                            question_id: pl3
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Voluptatum dolore aut.
                 request_revision:
                     type: string
                     description: 'SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.'
@@ -65830,6 +66831,34 @@ components:
                     Consequatur enim doloribus a debitis aut.: Nostrum ullam velit distinctio tenetur pariatur.
                     Eos unde repellat natus iusto ea temporibus.: Magnam nobis natus.
                     Sint error maxime commodi.: Veritatis qui mollitia saepe vitae beatae.
+                earlier_answer_reviews:
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - change: removed
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
                 examples:
                     - expected_outcome: A maiores impedit odio et nisi.
                       id: Beatae est quisquam sed nisi quia.
@@ -65848,6 +66877,37 @@ components:
                     - Rem voluptates et non facere.
                     - At iure repellendus.
                 prompt: Est accusantium est pariatur beatae.
+                question_carries:
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
+                    - decision_key: wwg
+                      option: "\U0007A492"
+                      previous:
+                        answer: 2i
+                        question: Suscipit in.
+                        question_id: pl3
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Voluptatum dolore aut.
                 request_revision: Pariatur temporibus.
                 revision_note: Praesentium sint quia vitae non.
                 skeptic_findings:
@@ -67353,11 +68413,44 @@ components:
             required:
                 - prompt
                 - summary
+                - question_carries
+                - earlier_answer_reviews
                 - examples
                 - preserved_behaviors
                 - based_on
                 - request_revision
                 - changed_design_files
+        QuestionCarry:
+            type: object
+            properties:
+                decision_key:
+                    type: string
+                    description: Evaluated Story Decision that now carries the answer.
+                    example: wwg
+                    minLength: 1
+                option:
+                    type: string
+                    description: Exact evaluated Story option label.
+                    example: "\U0007A492"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                previous:
+                    $ref: '#/components/schemas/RecordedQuestionAnswer'
+            description: The earlier answer and the Story option an Architect proposed to carry it. The user authorizes the Story commitment by agreeing to the proposal.
+            example:
+                decision_key: wwg
+                option: "\U0007A492"
+                previous:
+                    answer: 2i
+                    question: Suscipit in.
+                    question_id: pl3
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Voluptatum dolore aut.
+            required:
+                - previous
+                - decision_key
+                - option
         ReadCheckOutputPayload:
             type: object
             properties:
@@ -67457,6 +68550,44 @@ components:
             required:
                 - option
                 - commitment
+                - source
+                - summary
+        RecordedQuestionAnswer:
+            type: object
+            properties:
+                answer:
+                    type: string
+                    description: The option the person chose, exactly as saved.
+                    example: 2i
+                    minLength: 1
+                question:
+                    type: string
+                    description: The question the person read before answering.
+                    example: Suscipit in.
+                question_id:
+                    type: string
+                    description: Stable ID of the answered question.
+                    example: pl3
+                    minLength: 1
+                source:
+                    $ref: '#/components/schemas/ChangeRevision'
+                summary:
+                    type: string
+                    description: Name of the change where this Decision belongs.
+                    example: Voluptatum dolore aut.
+            description: The exact answer the person gave to a saved Change Card question and the revision where they gave it.
+            example:
+                answer: 2i
+                question: Suscipit in.
+                question_id: pl3
+                source:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                summary: Voluptatum dolore aut.
+            required:
+                - question_id
+                - question
+                - answer
                 - source
                 - summary
         RepairApprovalAvailable:
@@ -68411,21 +69542,6 @@ components:
             description: Request body for revise_change.
             example:
                 analysis:
-                    ambiguities:
-                        - draft_option: "\U00031313"
-                          explanation: 3dy
-                          options:
-                            - "\U0009615B"
-                            - "\U000A9321"
-                            - "\U0005EFB0"
-                          question: "\U000DCEB9"
-                        - draft_option: "\U00031313"
-                          explanation: 3dy
-                          options:
-                            - "\U0009615B"
-                            - "\U000A9321"
-                            - "\U0005EFB0"
-                          question: "\U000DCEB9"
                     examples:
                         - expected_outcome: "\U00010DD9"
                           input_summary: "\U00090C97"
@@ -68446,6 +69562,17 @@ components:
                         - "\U0003E8FB"
                         - "\U0005BD4D"
                         - "\U000AE368"
+                    question_edits:
+                        - edit:
+                            decision_key: d
+                            kind: carry
+                            option: "\U0003DF07"
+                            question_id: 9yf
+                        - edit:
+                            decision_key: d
+                            kind: carry
+                            option: "\U0003DF07"
+                            question_id: 9yf
                     removed_example_ids:
                         - xi
                         - ug
@@ -101541,6 +102668,7 @@ components:
                         - document_edit
                         - answer
                         - resolve_removal
+                        - resolve_question_answer
                         - restore
                         - undo
                 phase:

@@ -382,6 +382,8 @@ type (
 	// canonicalCardRevision is the canonical JSON structure hashed to produce
 	// RequestRevision without delimiter ambiguity.
 	canonicalCardRevision struct {
+		// QuestionCarries binds Agreement to the exact earlier answer and Story option shown.
+		QuestionCarries []*genhighbay.QuestionCarry `json:",omitempty"`
 		// ChangeID is the Change Card identifier.
 		ChangeID string `json:"change_id"`
 		// Owner is the authenticated creator principal ID.
@@ -1049,15 +1051,17 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 
 	card := &genhighbay.ChangeCard{
-		ChangeID:           p.ChangeID,
-		Status:             status,
-		Prompt:             brief.Brief,
-		Summary:            p.Analysis.Summary,
-		Ambiguities:        ambiguities,
-		Examples:           examples,
-		PreservedBehaviors: preserved,
-		Stories:            storySummaryItemsOrNil(snapshot.stories),
-		BasedOn:            revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
+		EarlierAnswerReviews: []*genhighbay.EarlierAnswerReview{},
+		QuestionCarries:      []*genhighbay.QuestionCarry{},
+		ChangeID:             p.ChangeID,
+		Status:               status,
+		Prompt:               brief.Brief,
+		Summary:              p.Analysis.Summary,
+		Ambiguities:          ambiguities,
+		Examples:             examples,
+		PreservedBehaviors:   preserved,
+		Stories:              storySummaryItemsOrNil(snapshot.stories),
+		BasedOn:              revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
 	}
 	if skepticStatus != "" {
 		s := skepticStatus
@@ -1446,6 +1450,7 @@ func computeCanonicalRevisionWithDeps(
 		confirmedBy = *card.ConfirmedBy
 	}
 	payload := canonicalCardRevision{
+		QuestionCarries:    card.QuestionCarries,
 		ChangeID:           card.ChangeID,
 		Owner:              owner,
 		Status:             card.Status,

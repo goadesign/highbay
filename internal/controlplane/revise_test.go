@@ -65,7 +65,7 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 			})
 		}
 		return &genhighbay.CP1RevisionAnalysis{
-			Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: examples,
+			Summary: summary, QuestionEdits: []*genhighbay.AmbiguityEdit{}, Examples: examples,
 			RemovedExampleIds: []string{}, PreservedBehaviors: []string{"Cross-tenant order lookups return 404 Not Found."},
 		}
 	}
@@ -83,7 +83,9 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 	assertServiceError(t, err, "conflict")
 
 	duplicate := revision("Refunds up to $100 are instant.", "check_01")
-	duplicate.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{{Question: "Does the limit include tax?", Options: []string{"with_tax", "with_tax"}}}
+	duplicate.QuestionEdits = []*genhighbay.AmbiguityEdit{addQuestionEdit(
+		&genhighbay.CP1AnalysisAmbiguity{Question: "Does the limit include tax?", Options: []string{"with_tax", "with_tax"}},
+	)}
 	dropped := revision("Refunds up to $100 are instant.")
 	dropped.Examples = []*genhighbay.CP1RevisionAnalysisExample{{
 		Scenario: "Refund at the limit", InputSummary: "Order total $100.00", ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -93,7 +95,7 @@ func TestReviseChangeOverHTTPAndMCP(t *testing.T) {
 		analysis *genhighbay.CP1RevisionAnalysis
 		want     string
 	}{
-		{"repeated option", duplicate, `invalid analysis: ambiguity "chg-tx-ambiguity-01" (ambiguities[0]) has duplicate option at options[1]`},
+		{"repeated option", duplicate, `has duplicate option at options[1]`},
 		{"current example neither kept nor dropped", dropped, `invalid analysis: prior example ID "check_01" is omitted from both examples and removed_example_ids`},
 		{"unknown prior example", revision("Refunds up to $100 are instant.", "check_01", "check_07"), `invalid analysis: examples[1].prior_id references unknown prior example ID "check_07"`},
 	} {
@@ -184,8 +186,8 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 		ChangeID: "chg", RequestRevision: approved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     "Refunds up to $60 are instant.",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary:       "Refunds up to $60 are instant.",
+			QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -209,10 +211,10 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	assert.Nil(t, stored.proposed.card.Approval, "the proposed revision carries no approval")
 
 	// R1 -> R2 -> R3, where R3 repeats R1's content exactly.
-	question := func(q string) []*genhighbay.CP1AnalysisAmbiguity {
-		return []*genhighbay.CP1AnalysisAmbiguity{{Question: q, Options: []string{"item_subtotal", "order_total"}}}
+	question := func(q string) *genhighbay.CP1AnalysisAmbiguity {
+		return &genhighbay.CP1AnalysisAmbiguity{Question: q, Options: []string{"item_subtotal", "order_total"}}
 	}
-	r1 := saveProposedCardFixture(t, cp, "alice@example.com", "rev", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant.", question("Is the limit the item subtotal or the order total?")[0]))
+	r1 := saveProposedCardFixture(t, cp, "alice@example.com", "rev", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant.", question("Is the limit the item subtotal or the order total?")))
 	r1 = attachBuildSnapshot(t, cp, "rev")
 	require.Equal(t, StatusNeedsConfirmation, r1.Status)
 	check01 := "check_01"
@@ -220,8 +222,10 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 		ChangeID: "rev", RequestRevision: r1.RequestRevision, Prompt: "Refunds up to $50 are instant; shipping is open.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     "Refunds up to $50 are instant; whether shipping counts is open.",
-			Ambiguities: question("Does shipping count toward the limit?"),
+			Summary: "Refunds up to $50 are instant; whether shipping counts is open.",
+			QuestionEdits: []*genhighbay.AmbiguityEdit{
+				reviseQuestionEdit(r1.Ambiguities[0].ID, question("Does shipping count toward the limit?")),
+			},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -232,7 +236,7 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Len(t, r2.Ambiguities, 1)
-	assert.Equal(t, "rev-ambiguity-02", r2.Ambiguities[0].ID, "a question with new text is a new question")
+	assert.Equal(t, r1.Ambiguities[0].ID, r2.Ambiguities[0].ID)
 	assert.Equal(t, "Does shipping count toward the limit?", r2.Ambiguities[0].Question)
 	assert.NotEqual(t, r1.RequestRevision, r2.RequestRevision)
 
@@ -240,8 +244,10 @@ func TestReviseChangeSavesARevisionThatOnlyItsContentDetermines(t *testing.T) {
 		ChangeID: "rev", RequestRevision: r2.RequestRevision, Prompt: r1.Prompt,
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     r1.Summary,
-			Ambiguities: question(r1.Ambiguities[0].Question),
+			Summary: r1.Summary,
+			QuestionEdits: []*genhighbay.AmbiguityEdit{
+				reviseQuestionEdit(r2.Ambiguities[0].ID, question(r1.Ambiguities[0].Question)),
+			},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &check01, Scenario: r1.Examples[0].Scenario, InputSummary: r1.Examples[0].InputSummary,
 				ExpectedOutcome: r1.Examples[0].ExpectedOutcome, VerificationKind: r1.Examples[0].VerificationKind,
@@ -279,8 +285,8 @@ func TestReviseChangeConcurrentRevisionsSaveOnlyOne(t *testing.T) {
 				ChangeID: "chg", RequestRevision: r1.RequestRevision, Prompt: "Refunds up to $100 are instant.",
 				RevisionNote: "Revise the change.",
 				Analysis: &genhighbay.CP1RevisionAnalysis{
-					Summary:     "Refunds up to $100 are instant.",
-					Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+					Summary:       "Refunds up to $100 are instant.",
+					QuestionEdits: []*genhighbay.AmbiguityEdit{},
 					Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 						PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $100.00",
 						ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -382,8 +388,8 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 		Prompt:          "Refunds up to $60 are instant.",
 		RevisionNote:    "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     "Refunds up to $60 of item subtotal are instant; larger refunds wait for a manager.",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary:       "Refunds up to $60 of item subtotal are instant; larger refunds wait for a manager.",
+			QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID:          &check01,
 				Scenario:         "Refund at the limit",
@@ -454,7 +460,7 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 		ChangeID: card.ChangeID, RequestRevision: loaded.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: analysis.Summary, Ambiguities: analysis.Ambiguities,
+			Summary: analysis.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &priorID, Scenario: example.Scenario, InputSummary: example.InputSummary,
 				ExpectedOutcome: example.ExpectedOutcome, VerificationKind: example.VerificationKind,
@@ -563,8 +569,8 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	opV2 := seedStoryRefreshForTest(t, cpMCP, "alice@example.com", storyRefreshStateSucceeded, storiesV2, "")
 	check01 := "check_01"
 	revAnalysis := &genhighbay.CP1RevisionAnalysis{
-		Summary:     "Refunds up to $50 are instant.",
-		Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+		Summary:       "Refunds up to $50 are instant.",
+		QuestionEdits: []*genhighbay.AmbiguityEdit{},
 		Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 			PriorID:          &check01,
 			Scenario:         "Refund at the limit",
@@ -671,8 +677,8 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 	aliceCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	check01 := "check_01"
 	revAnalysis := &genhighbay.CP1RevisionAnalysis{
-		Summary:     "Refunds up to $60 are instant.",
-		Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+		Summary:       "Refunds up to $60 are instant.",
+		QuestionEdits: []*genhighbay.AmbiguityEdit{},
 		Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 			PriorID:          &check01,
 			Scenario:         "Refund at the limit",
@@ -958,8 +964,8 @@ func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
 			Prompt:       "Refunds up to $60 are instant, and legal must pre-approve each refund rule.",
 			RevisionNote: note,
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary:     "Refunds up to $60 are instant; legal pre-approves refund rules.",
-				Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Summary:       "Refunds up to $60 are instant; legal pre-approves refund rules.",
+				QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 					PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
 					ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

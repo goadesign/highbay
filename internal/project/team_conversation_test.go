@@ -54,20 +54,19 @@ func TestMessageText(t *testing.T) {
 			want: "@guide-1 Support CSV output too.\n\n**Revise this Change Card** (change `refunds`, latest request revision `rev-3`): Update the draft for this request and submit a revised Change Card with revise_change.",
 		},
 		{
-			// Questions are named by their text, never by ID, and only the
-			// answers the draft lacks carry the revision instruction.
+			// Only answers the draft lacks name the question ID for revision.
 			name: "answers the draft must implement beside answers it already implements",
 			payload: genhighbay.SendTeamMessagePayload{To: "guide", Text: "Revise the draft.", Context: genhighbay.NewTeamMessageSubjectReviseAnswers(
 				&genhighbay.DraftAmbiguityAnswers{ChangeID: "refunds", RequestRevision: "rev-2", Answers: map[string]string{"q3": "Nobody", "q2": "Manager approves", "q1": "Total charged"}},
 			)},
 			answers: []controlplane.RequestedAnswer{
-				{Question: "What does the limit count?", Answer: "Total charged"},
+				{QuestionID: "q1", Question: "What does the limit count?", Answer: "Total charged"},
 				{Question: "Who approves above the limit?", Answer: "Manager approves", Implemented: true},
-				{Question: "Who is told?", Answer: "Nobody"},
+				{QuestionID: "q3", Question: "Who is told?", Answer: "Nobody"},
 			},
 			want: "@guide-1 Revise the draft.\n\n**Revise the draft to implement my answers** (change `refunds`, request revision `rev-2`):\n" +
-				"- What does the limit count? → Total charged\n- Who is told? → Nobody\n" +
-				"Repeat each of these questions' text exactly, include my exact answer in its options, set its draft_option to it," +
+				"- What does the limit count? → Total charged (question `q1`)\n- Who is told? → Nobody (question `q3`)\n" +
+				"Edit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 				" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 				" which is refused until it implements every answer above.\n\n" +
 				"The draft already implements these answers; keep accepting them:\n- Who approves above the limit? → Manager approves",

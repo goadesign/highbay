@@ -2231,6 +2231,121 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -3152,6 +3267,121 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -3760,6 +3990,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -3877,7 +4108,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -3981,6 +4212,191 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -5141,6 +5557,121 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -6062,6 +6593,121 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -6670,6 +7316,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -6787,7 +7434,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -6891,6 +7538,191 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -7431,6 +8263,121 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -8352,6 +9299,121 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -8960,6 +10022,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -9077,7 +10140,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -9181,6 +10244,191 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -13226,6 +14474,121 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -14147,6 +15510,121 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -14755,6 +16233,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -14872,7 +16351,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -14976,6 +16455,191 @@ var getChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -25296,7 +26960,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
+		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
@@ -25316,7 +26980,7 @@ var proposeChangePayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
 		JSONType:    "string",
-		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
+		Description: "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
@@ -25428,6 +27092,121 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
@@ -26351,6 +28130,121 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -26959,6 +28853,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -27076,7 +28971,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -27180,6 +29075,191 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -31718,39 +33798,238 @@ var reviseChangePayloadFields = []tools.FieldMetadata{
 		Description: "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits")},
 		JSONType:    "array",
-		Description: "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
+		Description: "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
+		Description: "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("question")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit")},
+		JSONType:    "object",
+		Description: "The question to add or the saved question to change.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"add",
+			"revise",
+			"carry",
+			"remove",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit")},
+		JSONType:    "object",
+		Description: "Ask a new question. Highbay assigns its ID and adds it after the existing questions.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
+		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("options")},
 		JSONType:    "array",
 		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("options"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("options"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("draft_option")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("draft_option")},
 		JSONType:    "string",
-		Description: "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
+		Description: "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "add",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit")},
+		JSONType:    "object",
+		Description: "Change an existing question and keep its ID and place in the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "ID of the question on the revision being edited.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("explanation")},
+		JSONType:    "string",
+		Description: "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("options")},
+		JSONType:    "array",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("options"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("draft_option")},
+		JSONType:    "string",
+		Description: "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "revise",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit")},
+		JSONType:    "object",
+		Description: "Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "carry",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved earlier question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "carry",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the evaluated Story Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "carry",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact label of the Story option that carries the answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "carry",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit")},
+		JSONType:    "object",
+		Description: "Remove a question that the new proposal no longer needs to ask.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "ID of the question on the revision being edited.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("question_edits"), tools.DynamicField{}, tools.FixedField("edit"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("analysis"), tools.FixedField("examples")},
@@ -31877,6 +34156,121 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("ambiguities"), tools.DynamicField{}, tools.FixedField("explanation")},
 		JSONType:    "string",
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
@@ -32800,6 +35194,121 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries")},
+		JSONType:    "array",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The earlier question and the person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Evaluated Story Decision that now carries the answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("question_carries"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Exact evaluated Story option label.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews")},
+		JSONType:    "array",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The question and the exact earlier answer the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_answer_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -33408,6 +35917,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			"document_edit",
 			"answer",
 			"resolve_removal",
+			"resolve_question_answer",
 			"restore",
 			"undo",
 		},
@@ -33525,7 +36035,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "The person's response to a proposal that drops an accepted Decision.",
+		Description: "The person's response to a draft that changes or drops an accepted Story commitment.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -33629,6 +36139,191 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
 				Value:         "resolve_removal",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that changes or drops an earlier Change Card answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact earlier answer the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the answered question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question the person read before answering.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the person chose, exactly as saved.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "The answer the revised plan must implement, or the person's approval to remove the question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"remove",
+			"choose",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier answer on its saved question ID.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Keep the question out of the proposal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "remove",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Implement the person's new answer on the same question.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The exact words of the new answer.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_question_answer",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "choose",
 			},
 		},
 	},
@@ -40145,6 +42840,22 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -40272,6 +42983,22 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -41021,6 +43748,22 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -41148,6 +43891,22 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -41307,6 +44066,22 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -41434,6 +44209,22 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -42301,6 +45092,22 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -42428,6 +45235,22 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -44675,6 +47498,22 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -44802,6 +47641,22 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -45992,6 +48847,22 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 			out.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	out.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	out.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -46119,6 +48990,22 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 			}
 			out.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
+	}
+	out.QuestionCarries = make([]*QuestionCarry, len(in.QuestionCarries))
+	for i, val := range in.QuestionCarries {
+		if val == nil {
+			out.QuestionCarries[i] = nil
+			continue
+		}
+		out.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	out.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(in.EarlierAnswerReviews))
+	for i, val := range in.EarlierAnswerReviews {
+		if val == nil {
+			out.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -48274,7 +51161,7 @@ func validateProposeChangePayloadCP1AnalysisAmbiguityTransportJSONValue(path str
 		case "draft_option":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The one string in options, character for character, that the draft design, Story, examples and preserved behaviors you send with this proposal already implement. Set it whenever choosing another option would require changing any of them. The user can then confirm only this option. When they choose another option or write their own answer, the page asks you to implement it: revise the change (revise_change) so the draft implements their answer, keep that question's text, include their exact answer in options, and set draft_option to it. Omit it only when every option works with the draft exactly as it stands.",
+				typed[key], "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.",
 			); err != nil {
 				return err
 			}
@@ -48295,7 +51182,7 @@ func validateProposeChangePayloadCP1AnalysisAmbiguityTransportJSONValue(path str
 		case "question":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation. In a revision, repeat a question's text exactly to keep it the same question, so the user's answers to it carry over.",
+				typed[key], "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.",
 			); err != nil {
 				return err
 			}
@@ -48511,6 +51398,13 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "earlier_answer_reviews":
+			if err := validateProposeChangeResultRootEarlierAnswerReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.",
+			); err != nil {
+				return err
+			}
 		case "early_agreement_review":
 			if err := validateProposeChangeResultEarlyAgreementReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -48564,6 +51458,13 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			if err := validateProposeChangeResultProposedRevisionTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.",
+			); err != nil {
+				return err
+			}
+		case "question_carries":
+			if err := validateProposeChangeResultProposedRevisionTransportQuestionCarriesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
 			); err != nil {
 				return err
 			}
@@ -48633,6 +51534,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"confirmed_by",
 				"design_updates",
 				"draft_answers",
+				"earlier_answer_reviews",
 				"early_agreement_review",
 				"examples",
 				"landed_approval",
@@ -48641,6 +51543,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"preserved_behaviors",
 				"prompt",
 				"proposed_revision",
+				"question_carries",
 				"request_revision",
 				"revision_note",
 				"skeptic_findings",
@@ -49486,7 +52389,7 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"document_edit", "answer", "resolve_removal", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "restore", "undo"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -49500,13 +52403,15 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 	case "answer":
 		return validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path, branch, "The ordered choices the person asked the Architect to implement together.")
 	case "resolve_removal":
-		return validateProposeChangeResultDesignUpdateEditResolveRemovalTransportJSONValue(path, branch, "The person's response to a proposal that drops an accepted Decision.")
+		return validateProposeChangeResultDesignUpdateEditResolveRemovalTransportJSONValue(path, branch, "The person's response to a draft that changes or drops an accepted Story commitment.")
+	case "resolve_question_answer":
+		return validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportJSONValue(path, branch, "The response to a proposal that changes or drops an earlier Change Card answer.")
 	case "restore":
 		return validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
 	case "undo":
 		return validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "resolve_removal", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "restore", "undo"})
 	}
 }
 
@@ -49780,6 +52685,190 @@ func validateProposeChangeResultRecordedCommitmentTransportJSONValue(path string
 				"option",
 				"source",
 				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "previous":
+			if err := validateProposeChangeResultRecordedQuestionAnswerTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact earlier answer the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "response":
+			if err := validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportResponseJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The answer the revised plan must implement, or the person's approval to remove the question.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"previous",
+				"response",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRecordedQuestionAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRecordedQuestionAnswerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The option the person chose, exactly as saved.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question the person read before answering.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable ID of the answered question.",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change and revision that recorded the choice.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the change where this Decision belongs.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"question",
+				"question_id",
+				"source",
+				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportResponseJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportResponseJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"keep", "remove", "choose"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "keep":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "remove":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "choose":
+		return validateProposeChangeResultQuestionAnswerResponseChooseTransportJSONValue(path, branch, "Implement the person's new answer on the same question.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"keep", "remove", "choose"})
+	}
+}
+
+// validateProposeChangeResultQuestionAnswerResponseChooseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultQuestionAnswerResponseChooseTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact words of the new answer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
 			})
 		}
 	}
@@ -50292,6 +53381,74 @@ func validateBooleanJSONValue(path string, value any, description string) error 
 	_, ok := value.(bool)
 	if !ok {
 		return invalidGeneratedFieldTypeError(field, "boolean", decodedJSONType(value), description)
+	}
+	return nil
+}
+
+// validateProposeChangeResultRootEarlierAnswerReviewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRootEarlierAnswerReviewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultEarlierAnswerReviewTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultEarlierAnswerReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultEarlierAnswerReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedQuestionAnswerTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question and the exact earlier answer the person can keep.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change",
+				"previous",
+			})
+		}
 	}
 	return nil
 }
@@ -50860,6 +54017,13 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 			); err != nil {
 				return err
 			}
+		case "earlier_answer_reviews":
+			if err := validateProposeChangeResultRootEarlierAnswerReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -50885,6 +54049,13 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The change's complete feature request as this revision states it.",
+			); err != nil {
+				return err
+			}
+		case "question_carries":
+			if err := validateProposeChangeResultProposedRevisionTransportQuestionCarriesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Earlier Change Card answers shown beside the Story options that carry them, in question order.",
 			); err != nil {
 				return err
 			}
@@ -50936,16 +54107,94 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 				"based_on",
 				"changed_design_files",
 				"draft_answers",
+				"earlier_answer_reviews",
 				"examples",
 				"pending_answers",
 				"preserved_behaviors",
 				"prompt",
+				"question_carries",
 				"request_revision",
 				"revision_note",
 				"skeptic_findings",
 				"skeptic_status",
 				"stories",
 				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultProposedRevisionTransportQuestionCarriesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultProposedRevisionTransportQuestionCarriesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultQuestionCarryTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultQuestionCarryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultQuestionCarryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluated Story Decision that now carries the answer.",
+			); err != nil {
+				return err
+			}
+		case "option":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact evaluated Story option label.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedQuestionAnswerTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The earlier question and the person's exact answer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"decision_key",
+				"option",
+				"previous",
 			})
 		}
 	}
@@ -51544,13 +54793,6 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "ambiguities":
-			if err := validateProposeChangePayloadCP1AnalysisTransportAmbiguitiesJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "For a project without a system design, keep and update the person's open choices under highbay://golden-path. In a system design, define each open choice as a Decision in the Story and send an empty list.",
-			); err != nil {
-				return err
-			}
 		case "examples":
 			if err := validateReviseChangePayloadCP1RevisionAnalysisTransportExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -51562,6 +54804,13 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply.",
+			); err != nil {
+				return err
+			}
+		case "question_edits":
+			if err := validateReviseChangePayloadCP1RevisionAnalysisTransportQuestionEditsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.",
 			); err != nil {
 				return err
 			}
@@ -51581,9 +54830,9 @@ func validateReviseChangePayloadCP1RevisionAnalysisTransportJSONValue(path strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"ambiguities",
 				"examples",
 				"preserved_behaviors",
+				"question_edits",
 				"removed_example_ids",
 				"summary",
 			})
@@ -51678,6 +54927,260 @@ func validateReviseChangePayloadCP1RevisionAnalysisExampleTransportJSONValue(pat
 				"prior_id",
 				"scenario",
 				"verification_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviseChangePayloadCP1RevisionAnalysisTransportQuestionEditsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadCP1RevisionAnalysisTransportQuestionEditsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateReviseChangePayloadAmbiguityEditTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateReviseChangePayloadAmbiguityEditTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadAmbiguityEditTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "edit":
+			if err := validateReviseChangePayloadAmbiguityEditTransportEditJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The question to add or the saved question to change.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"edit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviseChangePayloadAmbiguityEditTransportEditJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadAmbiguityEditTransportEditJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"add", "revise", "carry", "remove"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "add":
+		return validateProposeChangePayloadCP1AnalysisAmbiguityTransportJSONValue(path, branch, "Ask a new question. Highbay assigns its ID and adds it after the existing questions.")
+	case "revise":
+		return validateReviseChangePayloadQuestionEditReviseTransportJSONValue(path, branch, "Change an existing question and keep its ID and place in the proposal.")
+	case "carry":
+		return validateReviseChangePayloadQuestionEditCarryTransportJSONValue(path, branch, "Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.")
+	case "remove":
+		return validateReviseChangePayloadQuestionEditRemoveTransportJSONValue(path, branch, "Remove a question that the new proposal no longer needs to ask.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"add", "revise", "carry", "remove"})
+	}
+}
+
+// validateReviseChangePayloadQuestionEditReviseTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadQuestionEditReviseTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "draft_option":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.",
+			); err != nil {
+				return err
+			}
+		case "explanation":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.",
+			); err != nil {
+				return err
+			}
+		case "options":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ID of the question on the revision being edited.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"draft_option",
+				"explanation",
+				"options",
+				"question",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviseChangePayloadQuestionEditCarryTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadQuestionEditCarryTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the evaluated Story Decision.",
+			); err != nil {
+				return err
+			}
+		case "option":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact label of the Story option that carries the answer.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved earlier question ID.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"decision_key",
+				"option",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReviseChangePayloadQuestionEditRemoveTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReviseChangePayloadQuestionEditRemoveTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "ID of the question on the revision being edited.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_id",
 			})
 		}
 	}
@@ -66828,6 +70331,42 @@ func decodeAmbiguityQuestionTransportToAmbiguityQuestion(v *toolhttp.AmbiguityQu
 
 	return res
 }
+func decodeQuestionCarryTransportToQuestionCarry(v *toolhttp.QuestionCarryTransport) *QuestionCarry {
+	res := &QuestionCarry{
+		DecisionKey: *v.DecisionKey,
+		Option:      *v.Option,
+	}
+	res.Previous = decodeRecordedQuestionAnswerTransportToRecordedQuestionAnswer(v.Previous)
+
+	return res
+}
+func decodeRecordedQuestionAnswerTransportToRecordedQuestionAnswer(v *toolhttp.RecordedQuestionAnswerTransport) *RecordedQuestionAnswer {
+	res := &RecordedQuestionAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+		Summary:    *v.Summary,
+	}
+	res.Source = decodeChangeRevisionTransportToChangeRevision(v.Source)
+
+	return res
+}
+func decodeChangeRevisionTransportToChangeRevision(v *toolhttp.ChangeRevisionTransport) *ChangeRevision {
+	res := &ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+func decodeEarlierAnswerReviewTransportToEarlierAnswerReview(v *toolhttp.EarlierAnswerReviewTransport) *EarlierAnswerReview {
+	res := &EarlierAnswerReview{
+		Change: *v.Change,
+	}
+	res.Previous = decodeRecordedQuestionAnswerTransportToRecordedQuestionAnswer(v.Previous)
+
+	return res
+}
 func decodeAcceptanceExampleTransportToAcceptanceExample(v *toolhttp.AcceptanceExampleTransport) *AcceptanceExample {
 	res := &AcceptanceExample{
 		ID:               *v.ID,
@@ -66926,14 +70465,6 @@ func decodeStoryQuestionTransportToStoryQuestion(v *toolhttp.StoryQuestionTransp
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
 		res.Options[i] = val
-	}
-
-	return res
-}
-func decodeChangeRevisionTransportToChangeRevision(v *toolhttp.ChangeRevisionTransport) *ChangeRevision {
-	res := &ChangeRevision{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
@@ -67099,6 +70630,22 @@ func decodeProposedRevisionTransportToProposedRevision(v *toolhttp.ProposedRevis
 			res.Ambiguities[i] = decodeAmbiguityQuestionTransportToAmbiguityQuestion(val)
 		}
 	}
+	res.QuestionCarries = make([]*QuestionCarry, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = decodeQuestionCarryTransportToQuestionCarry(val)
+	}
+	res.EarlierAnswerReviews = make([]*EarlierAnswerReview, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
 	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
@@ -67231,6 +70778,15 @@ func decodeDesignUpdateTransportToDesignUpdate(v *toolhttp.DesignUpdateTransport
 		}
 		u := res.Input
 		u.SetResolveRemoval((*DesignUpdateEditResolveRemoval)(obj))
+		res.Input = u
+	case "resolve_question_answer":
+		actual, _ := v.Input.AsResolveQuestionAnswer()
+		var obj *DesignUpdateEditResolveQuestionAnswer
+		if actual != nil {
+			obj = decodeDesignUpdateEditResolveQuestionAnswerTransportToDesignUpdateEditResolveQuestionAnswer(actual)
+		}
+		u := res.Input
+		u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswer)(obj))
 		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
@@ -67399,6 +70955,58 @@ func decodeRecordedCommitmentTransportToRecordedCommitment(v *toolhttp.RecordedC
 
 	return res
 }
+func decodeDesignUpdateEditResolveQuestionAnswerTransportToDesignUpdateEditResolveQuestionAnswer(v *toolhttp.DesignUpdateEditResolveQuestionAnswerTransport) *DesignUpdateEditResolveQuestionAnswer {
+	res := &DesignUpdateEditResolveQuestionAnswer{}
+	res.Previous = decodeRecordedQuestionAnswerTransportToRecordedQuestionAnswer(v.Previous)
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *RetainQuestionAnswer
+		if actual != nil {
+			obj = decodeRetainQuestionAnswerTransportToRetainQuestionAnswer(actual)
+		}
+		u := res.Response
+		u.SetKeep((*RetainQuestionAnswer)(obj))
+		res.Response = u
+	case "remove":
+		actual, _ := v.Response.AsRemove()
+		var obj *DropAnsweredQuestion
+		if actual != nil {
+			obj = decodeDropAnsweredQuestionTransportToDropAnsweredQuestion(actual)
+		}
+		u := res.Response
+		u.SetRemove((*DropAnsweredQuestion)(obj))
+		res.Response = u
+	case "choose":
+		actual, _ := v.Response.AsChoose()
+		var obj *QuestionAnswerResponseChoose
+		if actual != nil {
+			obj = decodeQuestionAnswerResponseChooseTransportToQuestionAnswerResponseChoose(actual)
+		}
+		u := res.Response
+		u.SetChoose((*QuestionAnswerResponseChoose)(obj))
+		res.Response = u
+	}
+
+	return res
+}
+func decodeRetainQuestionAnswerTransportToRetainQuestionAnswer(v *toolhttp.RetainQuestionAnswerTransport) *RetainQuestionAnswer {
+	res := &RetainQuestionAnswer{}
+
+	return res
+}
+func decodeDropAnsweredQuestionTransportToDropAnsweredQuestion(v *toolhttp.DropAnsweredQuestionTransport) *DropAnsweredQuestion {
+	res := &DropAnsweredQuestion{}
+
+	return res
+}
+func decodeQuestionAnswerResponseChooseTransportToQuestionAnswerResponseChoose(v *toolhttp.QuestionAnswerResponseChooseTransport) *QuestionAnswerResponseChoose {
+	res := &QuestionAnswerResponseChoose{
+		Answer: *v.Answer,
+	}
+
+	return res
+}
 func decodeDesignUpdateEditRestoreTransportToDesignUpdateEditRestore(v *toolhttp.DesignUpdateEditRestoreTransport) *DesignUpdateEditRestore {
 	res := &DesignUpdateEditRestore{
 		TargetRevision: *v.TargetRevision,
@@ -67536,6 +71144,42 @@ func encodeAmbiguityQuestionToAmbiguityQuestionTransport(v *AmbiguityQuestion) *
 
 	return res
 }
+func encodeQuestionCarryToQuestionCarryTransport(v *QuestionCarry) *toolhttp.QuestionCarryTransport {
+	res := &toolhttp.QuestionCarryTransport{
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToRecordedQuestionAnswerTransport(v.Previous)
+
+	return res
+}
+func encodeRecordedQuestionAnswerToRecordedQuestionAnswerTransport(v *RecordedQuestionAnswer) *toolhttp.RecordedQuestionAnswerTransport {
+	res := &toolhttp.RecordedQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		Summary:    &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
+
+	return res
+}
+func encodeChangeRevisionToChangeRevisionTransport(v *ChangeRevision) *toolhttp.ChangeRevisionTransport {
+	res := &toolhttp.ChangeRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+func encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(v *EarlierAnswerReview) *toolhttp.EarlierAnswerReviewTransport {
+	res := &toolhttp.EarlierAnswerReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedQuestionAnswerToRecordedQuestionAnswerTransport(v.Previous)
+
+	return res
+}
 func encodeAcceptanceExampleToAcceptanceExampleTransport(v *AcceptanceExample) *toolhttp.AcceptanceExampleTransport {
 	res := &toolhttp.AcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -67634,14 +71278,6 @@ func encodeStoryQuestionToStoryQuestionTransport(v *StoryQuestion) *toolhttp.Sto
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
 		res.Options[i] = val
-	}
-
-	return res
-}
-func encodeChangeRevisionToChangeRevisionTransport(v *ChangeRevision) *toolhttp.ChangeRevisionTransport {
-	res := &toolhttp.ChangeRevisionTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
@@ -67813,6 +71449,22 @@ func encodeProposedRevisionToProposedRevisionTransport(v *ProposedRevision) *too
 			res.Ambiguities[i] = encodeAmbiguityQuestionToAmbiguityQuestionTransport(val)
 		}
 	}
+	res.QuestionCarries = make([]*toolhttp.QuestionCarryTransport, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = encodeQuestionCarryToQuestionCarryTransport(val)
+	}
+	res.EarlierAnswerReviews = make([]*toolhttp.EarlierAnswerReviewTransport, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
+	}
 	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
@@ -67946,6 +71598,15 @@ func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *toolhttp.Design
 		}
 		u := inputValue
 		u.SetResolveRemoval((*toolhttp.DesignUpdateEditResolveRemovalTransport)(obj))
+		inputValue = u
+	case "resolve_question_answer":
+		actual, _ := v.Input.AsResolveQuestionAnswer()
+		var obj *toolhttp.DesignUpdateEditResolveQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerTransport(actual)
+		}
+		u := inputValue
+		u.SetResolveQuestionAnswer((*toolhttp.DesignUpdateEditResolveQuestionAnswerTransport)(obj))
 		inputValue = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
@@ -68116,6 +71777,60 @@ func encodeRecordedCommitmentToRecordedCommitmentTransport(v *RecordedCommitment
 		Summary:    &v.Summary,
 	}
 	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
+
+	return res
+}
+func encodeDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerTransport(v *DesignUpdateEditResolveQuestionAnswer) *toolhttp.DesignUpdateEditResolveQuestionAnswerTransport {
+	res := &toolhttp.DesignUpdateEditResolveQuestionAnswerTransport{}
+	res.Previous = encodeRecordedQuestionAnswerToRecordedQuestionAnswerTransport(v.Previous)
+	var responseValue toolhttp.QuestionAnswerResponse
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *toolhttp.RetainQuestionAnswerTransport
+		if actual != nil {
+			obj = encodeRetainQuestionAnswerToRetainQuestionAnswerTransport(actual)
+		}
+		u := responseValue
+		u.SetKeep((*toolhttp.RetainQuestionAnswerTransport)(obj))
+		responseValue = u
+	case "remove":
+		actual, _ := v.Response.AsRemove()
+		var obj *toolhttp.DropAnsweredQuestionTransport
+		if actual != nil {
+			obj = encodeDropAnsweredQuestionToDropAnsweredQuestionTransport(actual)
+		}
+		u := responseValue
+		u.SetRemove((*toolhttp.DropAnsweredQuestionTransport)(obj))
+		responseValue = u
+	case "choose":
+		actual, _ := v.Response.AsChoose()
+		var obj *toolhttp.QuestionAnswerResponseChooseTransport
+		if actual != nil {
+			obj = encodeQuestionAnswerResponseChooseToQuestionAnswerResponseChooseTransport(actual)
+		}
+		u := responseValue
+		u.SetChoose((*toolhttp.QuestionAnswerResponseChooseTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+func encodeRetainQuestionAnswerToRetainQuestionAnswerTransport(v *RetainQuestionAnswer) *toolhttp.RetainQuestionAnswerTransport {
+	res := &toolhttp.RetainQuestionAnswerTransport{}
+
+	return res
+}
+func encodeDropAnsweredQuestionToDropAnsweredQuestionTransport(v *DropAnsweredQuestion) *toolhttp.DropAnsweredQuestionTransport {
+	res := &toolhttp.DropAnsweredQuestionTransport{}
+
+	return res
+}
+func encodeQuestionAnswerResponseChooseToQuestionAnswerResponseChooseTransport(v *QuestionAnswerResponseChoose) *toolhttp.QuestionAnswerResponseChooseTransport {
+	res := &toolhttp.QuestionAnswerResponseChooseTransport{
+		Answer: &v.Answer,
+	}
 
 	return res
 }
@@ -73797,13 +77512,13 @@ func decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(v *toolhttp.CP1Revi
 	res := &CP1RevisionAnalysis{
 		Summary: *v.Summary,
 	}
-	res.Ambiguities = make([]*CP1AnalysisAmbiguity, len(v.Ambiguities))
-	for i, val := range v.Ambiguities {
+	res.QuestionEdits = make([]*AmbiguityEdit, len(v.QuestionEdits))
+	for i, val := range v.QuestionEdits {
 		if val == nil {
-			res.Ambiguities[i] = nil
+			res.QuestionEdits[i] = nil
 			continue
 		}
-		res.Ambiguities[i] = decodeCP1AnalysisAmbiguityTransportToCP1AnalysisAmbiguity(val)
+		res.QuestionEdits[i] = decodeAmbiguityEditTransportToAmbiguityEdit(val)
 	}
 	res.Examples = make([]*CP1RevisionAnalysisExample, len(v.Examples))
 	for i, val := range v.Examples {
@@ -73824,6 +77539,79 @@ func decodeCP1RevisionAnalysisTransportToCP1RevisionAnalysis(v *toolhttp.CP1Revi
 
 	return res
 }
+func decodeAmbiguityEditTransportToAmbiguityEdit(v *toolhttp.AmbiguityEditTransport) *AmbiguityEdit {
+	res := &AmbiguityEdit{}
+	switch string(v.Edit.Kind()) {
+	case "add":
+		actual, _ := v.Edit.AsAdd()
+		var obj *CP1AnalysisAmbiguity
+		if actual != nil {
+			obj = decodeCP1AnalysisAmbiguityTransportToCP1AnalysisAmbiguity(actual)
+		}
+		u := res.Edit
+		u.SetAdd((*CP1AnalysisAmbiguity)(obj))
+		res.Edit = u
+	case "revise":
+		actual, _ := v.Edit.AsRevise()
+		var obj *QuestionEditRevise
+		if actual != nil {
+			obj = decodeQuestionEditReviseTransportToQuestionEditRevise(actual)
+		}
+		u := res.Edit
+		u.SetRevise((*QuestionEditRevise)(obj))
+		res.Edit = u
+	case "carry":
+		actual, _ := v.Edit.AsCarry()
+		var obj *QuestionEditCarry
+		if actual != nil {
+			obj = decodeQuestionEditCarryTransportToQuestionEditCarry(actual)
+		}
+		u := res.Edit
+		u.SetCarry((*QuestionEditCarry)(obj))
+		res.Edit = u
+	case "remove":
+		actual, _ := v.Edit.AsRemove()
+		var obj *QuestionEditRemove
+		if actual != nil {
+			obj = decodeQuestionEditRemoveTransportToQuestionEditRemove(actual)
+		}
+		u := res.Edit
+		u.SetRemove((*QuestionEditRemove)(obj))
+		res.Edit = u
+	}
+
+	return res
+}
+func decodeQuestionEditReviseTransportToQuestionEditRevise(v *toolhttp.QuestionEditReviseTransport) *QuestionEditRevise {
+	res := &QuestionEditRevise{
+		QuestionID:  *v.QuestionID,
+		Question:    *v.Question,
+		Explanation: v.Explanation,
+		DraftOption: v.DraftOption,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = *val
+	}
+
+	return res
+}
+func decodeQuestionEditCarryTransportToQuestionEditCarry(v *toolhttp.QuestionEditCarryTransport) *QuestionEditCarry {
+	res := &QuestionEditCarry{
+		QuestionID:  *v.QuestionID,
+		DecisionKey: *v.DecisionKey,
+		Option:      *v.Option,
+	}
+
+	return res
+}
+func decodeQuestionEditRemoveTransportToQuestionEditRemove(v *toolhttp.QuestionEditRemoveTransport) *QuestionEditRemove {
+	res := &QuestionEditRemove{
+		QuestionID: *v.QuestionID,
+	}
+
+	return res
+}
 func decodeCP1RevisionAnalysisExampleTransportToCP1RevisionAnalysisExample(v *toolhttp.CP1RevisionAnalysisExampleTransport) *CP1RevisionAnalysisExample {
 	res := &CP1RevisionAnalysisExample{
 		PriorID:          v.PriorID,
@@ -73839,13 +77627,13 @@ func encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(v *CP1RevisionAnaly
 	res := &toolhttp.CP1RevisionAnalysisTransport{
 		Summary: &v.Summary,
 	}
-	res.Ambiguities = make([]*toolhttp.CP1AnalysisAmbiguityTransport, len(v.Ambiguities))
-	for i, val := range v.Ambiguities {
+	res.QuestionEdits = make([]*toolhttp.AmbiguityEditTransport, len(v.QuestionEdits))
+	for i, val := range v.QuestionEdits {
 		if val == nil {
-			res.Ambiguities[i] = nil
+			res.QuestionEdits[i] = nil
 			continue
 		}
-		res.Ambiguities[i] = encodeCP1AnalysisAmbiguityToCP1AnalysisAmbiguityTransport(val)
+		res.QuestionEdits[i] = encodeAmbiguityEditToAmbiguityEditTransport(val)
 	}
 	res.Examples = make([]*toolhttp.CP1RevisionAnalysisExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
@@ -73866,6 +77654,83 @@ func encodeCP1RevisionAnalysisToCP1RevisionAnalysisTransport(v *CP1RevisionAnaly
 		var transformed string
 		transformed = val
 		res.PreservedBehaviors[i] = &transformed
+	}
+
+	return res
+}
+func encodeAmbiguityEditToAmbiguityEditTransport(v *AmbiguityEdit) *toolhttp.AmbiguityEditTransport {
+	res := &toolhttp.AmbiguityEditTransport{}
+	var editValue toolhttp.QuestionEdit
+	switch string(v.Edit.Kind()) {
+	case "add":
+		actual, _ := v.Edit.AsAdd()
+		var obj *toolhttp.CP1AnalysisAmbiguityTransport
+		if actual != nil {
+			obj = encodeCP1AnalysisAmbiguityToCP1AnalysisAmbiguityTransport(actual)
+		}
+		u := editValue
+		u.SetAdd((*toolhttp.CP1AnalysisAmbiguityTransport)(obj))
+		editValue = u
+	case "revise":
+		actual, _ := v.Edit.AsRevise()
+		var obj *toolhttp.QuestionEditReviseTransport
+		if actual != nil {
+			obj = encodeQuestionEditReviseToQuestionEditReviseTransport(actual)
+		}
+		u := editValue
+		u.SetRevise((*toolhttp.QuestionEditReviseTransport)(obj))
+		editValue = u
+	case "carry":
+		actual, _ := v.Edit.AsCarry()
+		var obj *toolhttp.QuestionEditCarryTransport
+		if actual != nil {
+			obj = encodeQuestionEditCarryToQuestionEditCarryTransport(actual)
+		}
+		u := editValue
+		u.SetCarry((*toolhttp.QuestionEditCarryTransport)(obj))
+		editValue = u
+	case "remove":
+		actual, _ := v.Edit.AsRemove()
+		var obj *toolhttp.QuestionEditRemoveTransport
+		if actual != nil {
+			obj = encodeQuestionEditRemoveToQuestionEditRemoveTransport(actual)
+		}
+		u := editValue
+		u.SetRemove((*toolhttp.QuestionEditRemoveTransport)(obj))
+		editValue = u
+	}
+	res.Edit = &editValue
+
+	return res
+}
+func encodeQuestionEditReviseToQuestionEditReviseTransport(v *QuestionEditRevise) *toolhttp.QuestionEditReviseTransport {
+	res := &toolhttp.QuestionEditReviseTransport{
+		QuestionID:  &v.QuestionID,
+		Question:    &v.Question,
+		Explanation: v.Explanation,
+		DraftOption: v.DraftOption,
+	}
+	res.Options = make([]*string, len(v.Options))
+	for i, val := range v.Options {
+		var transformed string
+		transformed = val
+		res.Options[i] = &transformed
+	}
+
+	return res
+}
+func encodeQuestionEditCarryToQuestionEditCarryTransport(v *QuestionEditCarry) *toolhttp.QuestionEditCarryTransport {
+	res := &toolhttp.QuestionEditCarryTransport{
+		QuestionID:  &v.QuestionID,
+		DecisionKey: &v.DecisionKey,
+		Option:      &v.Option,
+	}
+
+	return res
+}
+func encodeQuestionEditRemoveToQuestionEditRemoveTransport(v *QuestionEditRemove) *toolhttp.QuestionEditRemoveTransport {
+	res := &toolhttp.QuestionEditRemoveTransport{
+		QuestionID: &v.QuestionID,
 	}
 
 	return res

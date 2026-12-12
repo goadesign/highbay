@@ -622,7 +622,6 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	propose := func(rev string) *genhighbay.ProposedRevision {
 		t.Helper()
 		payload := revisionPayload("chg", rev, "Add the follow-up ping flow.", agreed.Examples[0].ID)
-		payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 		payload.StoryRefreshOpID = refresh.OpID
 		revised, err := cp.ReviseChange(agreedGuide, payload)
 		require.NoError(t, err)
@@ -732,23 +731,29 @@ func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary stri
 	change, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: changeID})
 	require.NoError(t, err)
 	examples := change.Examples
+	questions := change.Ambiguities
 	if change.ProposedRevision != nil && change.ProposedRevision.RequestRevision == rev {
 		examples = change.ProposedRevision.Examples
+		questions = change.ProposedRevision.Ambiguities
 	}
-	revised, err := cp.ReviseChange(agreedGuide, revisionPayload(changeID, rev, summary, examples[0].ID))
+	payload := revisionPayload(changeID, rev, summary, examples[0].ID)
+	if len(questions) == 0 {
+		payload.Analysis.QuestionEdits = append(payload.Analysis.QuestionEdits, addQuestionEdit(refundTaxQuestion()))
+	}
+	revised, err := cp.ReviseChange(agreedGuide, payload)
 	require.NoError(t, err)
 	return revised
 }
 
-// revisionPayload is a revision of changeID naming rev with summary, one open
-// question, and the example kept kept.
+// revisionPayload is a revision of changeID naming rev with summary. It
+// retains the questions and the example named by kept.
 func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChangePayload {
 	return &genhighbay.ReviseChangePayload{
 		ChangeID: changeID, RequestRevision: rev, Prompt: summary,
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     summary,
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{refundTaxQuestion()},
+			Summary:       summary,
+			QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

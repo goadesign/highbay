@@ -18,9 +18,11 @@ import (
 type (
 	// RequestedAnswer is one answer of a revise_answers request with the text
 	// of the question it answers. SendTeamMessage hands these to the team
-	// owner, in question order, so the message the guide reads names questions
-	// by their text and never by ID.
+	// owner, in question order, so the guide can edit the question that owns
+	// an answer the person is waiting to have implemented.
 	RequestedAnswer struct {
+		// QuestionID is the stable ID of the question the person answered.
+		QuestionID string
 		// Question is the question's text on the revision the user answered.
 		Question string
 		// Answer is the user's answer: one of the question's options, or the
@@ -46,9 +48,27 @@ type (
 		// waits, otherwise the card's.
 		baseRevision string
 		// answers maps the base revision's question IDs to the user's answer:
-		// one of the question's options, or the user's own text. It is never
-		// empty.
+		// one of the question's options, or the user's own text.
 		answers map[string]string
+		// earlier keeps changed or removed draft choices until the person answers
+		// again or the draft restores the original choice.
+		earlier []earlierDraftAnswer
+		// removals are completed Design updates whose consent still applies
+		// to this proposal. Declining or confirming drops these references.
+		removals []string
+	}
+
+	// earlierDraftAnswer holds the choice and the question the person answered
+	// before a later proposal changed its options or removed it.
+	earlierDraftAnswer struct {
+		// Source identifies the revision on which the person answered.
+		Source genhighbay.ChangeRevision `json:"source"`
+		// Summary is the title of that proposal.
+		Summary string `json:"summary"`
+		// Question is the saved question and its original options.
+		Question *genhighbay.AmbiguityQuestion `json:"question"`
+		// Answer is the accepted option exactly as the person chose it.
+		Answer string `json:"answer"`
 	}
 )
 
@@ -56,6 +76,8 @@ type (
 // review record, any waiting proposal, and the answers the user has chosen
 // on the latest revision. A proposal's design comparison reads its saved commits.
 func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard, out *genhighbay.ChangeCard) error {
+	out.EarlierAnswerReviews = []*genhighbay.EarlierAnswerReview{}
+	out.QuestionCarries = nonNilSlice(out.QuestionCarries)
 	out.EarlyAgreementReview = earlyAgreementReviewItem(record.earlyAgreementReview)
 	if record.skepticStatus != "" {
 		s := record.skepticStatus
@@ -67,6 +89,7 @@ func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard
 	}
 	if record.proposed == nil {
 		out.DraftAnswers, out.PendingAnswers = record.answers.views(out.Ambiguities)
+		out.EarlierAnswerReviews = record.earlierAnswerReviews()
 		return nil
 	}
 	proposal, err := c.proposedRevisionItem(ctx, record)
@@ -84,10 +107,11 @@ func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard
 // as its draft option. An answer base accepts must still be accepted when the
 // revision keeps its question, so a revision made from an earlier request
 // cannot bring back an answer the user has since replaced; the revision may
-// still reword or remove that question. The error lists every such answer in
-// question order.
+// still remove that question. The error lists every such answer in question
+// order.
 func checkRecordedAnswers(
 	base *genhighbay.ChangeCard, draft *answerDraft, next []*genhighbay.AmbiguityQuestion,
+	carries []*genhighbay.QuestionCarry,
 ) error {
 	if draft == nil {
 		return nil
@@ -98,8 +122,14 @@ func checkRecordedAnswers(
 		if !ok {
 			continue
 		}
-		kept := questionByID(next, q.ID)
 		named := fmt.Sprintf("%q: %q", q.Question, answer)
+		if carry := carriedQuestion(carries, q.ID); carry != nil {
+			if carry.Previous.Answer != answer {
+				replaced = append(replaced, named)
+			}
+			continue
+		}
+		kept := questionByID(next, q.ID)
 		switch {
 		case !acceptsAnswer(q, answer):
 			if kept == nil || kept.DraftOption == nil || *kept.DraftOption != answer {
@@ -113,7 +143,7 @@ func checkRecordedAnswers(
 	if len(waiting) > 0 {
 		problems = append(problems, "the user is waiting for the draft to implement these answers and this revision does not (question: answer): "+
 			strings.Join(waiting, "; ")+
-			"; repeat each question's text exactly, include the answer in its options and set its draft_option to it")
+			"; edit each saved question by ID, include the answer in its options and set its draft_option to it")
 	}
 	if len(replaced) > 0 {
 		problems = append(problems, "this revision keeps these questions but no longer accepts the answer the user chose on the page (question: answer): "+
@@ -136,8 +166,9 @@ func checkRecordedAnswers(
 // that answer. A question that gained other options stays open, so the user
 // decides again with them in view. It returns nil when none carries over.
 func carriedAnswers(
-	base *genhighbay.ChangeCard, draft *answerDraft, next *genhighbay.ChangeCard,
+	base *genhighbay.ChangeCard, record storedChangeCard, next *genhighbay.ChangeCard,
 ) *answerDraft {
+	draft := record.answers
 	chosen := maps.Clone(base.Answers)
 	if chosen == nil {
 		chosen = map[string]string{}
@@ -152,17 +183,227 @@ func carriedAnswers(
 			continue
 		}
 		asked := questionByID(base.Ambiguities, q.ID)
-		added := slices.ContainsFunc(q.Options, func(option string) bool {
-			return option != answer && !slices.Contains(asked.Options, option)
-		})
-		if !added || !acceptsAnswer(asked, answer) {
+		if !offersAnotherOption(asked, q, answer) || !acceptsAnswer(asked, answer) {
 			carried[q.ID] = answer
 		}
 	}
-	if len(carried) == 0 {
+	result := &answerDraft{baseRevision: next.RequestRevision, answers: carried}
+	if draft != nil {
+		for _, updateID := range draft.removals {
+			update := record.designUpdate(updateID)
+			choice, _ := update.Item.Input.AsResolveQuestionAnswer()
+			if questionByID(next.Ambiguities, choice.Previous.QuestionID) == nil {
+				result.removals = append(result.removals, updateID)
+			}
+		}
+		for _, previous := range draft.earlier {
+			id := previous.Question.ID
+			if draft.answers[id] != "" || carriedQuestion(next.QuestionCarries, id) != nil {
+				continue
+			}
+			if earlierQuestionChange(previous.Question, questionByID(next.Ambiguities, id), previous.Answer) == "" {
+				result.answers[id] = previous.Answer
+				continue
+			}
+			result.earlier = append(result.earlier, previous)
+		}
+		for _, q := range base.Ambiguities {
+			answer := draft.answers[q.ID]
+			if answer == "" || record.card.Answers[q.ID] == answer || result.answers[q.ID] != "" ||
+				carriedQuestion(next.QuestionCarries, q.ID) != nil {
+				continue
+			}
+			result.earlier = append(result.earlier, earlierDraftAnswer{
+				Source:  genhighbay.ChangeRevision{ChangeID: base.ChangeID, RequestRevision: base.RequestRevision},
+				Summary: base.Summary, Question: q, Answer: answer,
+			})
+		}
+	}
+	if len(result.answers)+len(result.earlier)+len(result.removals) == 0 {
 		return nil
 	}
-	return &answerDraft{baseRevision: next.RequestRevision, answers: carried}
+	return result
+}
+
+// earlierAnswerReviews shows what the current proposal changes about
+// earlier answers from the revision in force and from unconfirmed drafts.
+// A new answer supersedes the old one.
+func (record storedChangeCard) earlierAnswerReviews() []*genhighbay.EarlierAnswerReview {
+	result := []*genhighbay.EarlierAnswerReview{}
+	draft := record.answers
+	if draft != nil {
+		current := record.latest().card.Ambiguities
+		for _, previous := range draft.earlier {
+			change := earlierQuestionChange(previous.Question, questionByID(current, previous.Question.ID), previous.Answer)
+			result = append(result, &genhighbay.EarlierAnswerReview{
+				Change: change,
+				Previous: &genhighbay.RecordedQuestionAnswer{
+					Source: &previous.Source, Summary: previous.Summary,
+					QuestionID: previous.Question.ID, Question: previous.Question.Question, Answer: previous.Answer,
+				},
+			})
+		}
+	}
+	if record.proposed == nil {
+		return result
+	}
+	current := record.proposed.card.Ambiguities
+	agreed := record.card
+	for _, previous := range agreed.Ambiguities {
+		answer := agreed.Answers[previous.ID]
+		if answer == "" || carriedQuestion(record.proposed.card.QuestionCarries, previous.ID) != nil {
+			continue
+		}
+		if draft != nil && draft.answers[previous.ID] != "" {
+			continue
+		}
+		if slices.ContainsFunc(result, func(review *genhighbay.EarlierAnswerReview) bool {
+			return review.Previous.QuestionID == previous.ID
+		}) {
+			continue
+		}
+		change := earlierQuestionChange(previous, questionByID(current, previous.ID), answer)
+		if change == "" || change == "removed" && record.acceptedQuestionRemoval(previous.ID, agreed.RequestRevision, answer) {
+			continue
+		}
+		result = append(result, &genhighbay.EarlierAnswerReview{
+			Change: change,
+			Previous: &genhighbay.RecordedQuestionAnswer{
+				Source: &genhighbay.ChangeRevision{
+					ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+				},
+				Summary: agreed.Summary, QuestionID: previous.ID, Question: previous.Question, Answer: answer,
+			},
+		})
+	}
+	return result
+}
+
+// earlierQuestionChange identifies why the earlier answer needs a new decision.
+func earlierQuestionChange(previous, current *genhighbay.AmbiguityQuestion, answer string) string {
+	switch {
+	case current == nil:
+		return "removed"
+	case !acceptsAnswer(current, answer):
+		return "changed_answer"
+	case offersAnotherOption(previous, current, answer):
+		return "new_options"
+	default:
+		return ""
+	}
+}
+
+// earlierQuestionReview finds the active review of an earlier answer by its saved ID.
+func (record storedChangeCard) earlierQuestionReview(id string) *genhighbay.EarlierAnswerReview {
+	for _, review := range record.earlierAnswerReviews() {
+		if review.Previous.QuestionID == id {
+			return review
+		}
+	}
+	return nil
+}
+
+// prepareEarlierQuestionAnswer binds a response to the recorded answer and
+// accepts only the actions available on the question the person opened.
+func prepareEarlierQuestionAnswer(
+	card *genhighbay.ChangeCard, review *genhighbay.EarlierAnswerReview, answer genhighbay.DecisionChoice,
+) (preparedDecisionSubmission, error) {
+	question := questionByID(card.Ambiguities, review.Previous.QuestionID)
+	var response genhighbay.QuestionAnswerResponse
+	switch answer.Kind() {
+	case genhighbay.DecisionChoiceKindResolveRemoval:
+		action, _ := answer.AsResolveRemoval()
+		switch action.Action {
+		case "keep":
+			response = genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{})
+		case "remove":
+			if question != nil {
+				return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose an answer to the question still in the proposal"))
+			}
+			response = genhighbay.NewQuestionAnswerResponseRemove(&genhighbay.DropAnsweredQuestion{})
+		}
+	case genhighbay.DecisionChoiceKindSelectedOption:
+		selected, _ := answer.AsSelectedOption()
+		if question == nil || !slices.Contains(question.Options, string(selected)) {
+			return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose an option on the current question"))
+		}
+		response = genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: string(selected)})
+	case genhighbay.DecisionChoiceKindCustomAnswer:
+		words, _ := answer.AsCustomAnswer()
+		if question == nil || strings.TrimSpace(string(words)) == "" {
+			return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("give an answer to the current question"))
+		}
+		response = genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: normalizedAnswer(question, string(words))})
+	}
+	if err := response.Validate(); err != nil {
+		return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose a response shown for this question"))
+	}
+	return preparedDecisionSubmission{edit: genhighbay.NewDesignUpdateEditResolveQuestionAnswer(
+		&genhighbay.DesignUpdateEditBranchResolveQuestionAnswer{Previous: review.Previous, Response: response},
+	)}, nil
+}
+
+// earlierAnswerAgreementBlocker keeps a proposal from dropping a chosen
+// question through a confirmation that has no answer field for that question.
+func (record storedChangeCard) earlierAnswerAgreementBlocker() *genhighbay.StudioAgreementBlocker {
+	for _, review := range record.earlierAnswerReviews() {
+		if review.Change == "removed" {
+			return &genhighbay.StudioAgreementBlocker{
+				Kind: "decision", TargetKey: &review.Previous.QuestionID,
+				Message: fmt.Sprintf("decide whether to keep the earlier choice for %q before Agreement", review.Previous.Question),
+			}
+		}
+	}
+	return nil
+}
+
+// acceptedQuestionRemoval reads only the completed approvals retained by
+// this proposal. Consent to one answer does not approve dropping another.
+func (record storedChangeCard) acceptedQuestionRemoval(id, revision, answer string) bool {
+	if record.answers == nil {
+		return false
+	}
+	for _, updateID := range record.answers.removals {
+		update := record.designUpdate(updateID)
+		choice, _ := update.Item.Input.AsResolveQuestionAnswer()
+		previous := choice.Previous
+		if previous.QuestionID == id && previous.Source.RequestRevision == revision && previous.Answer == answer {
+			return true
+		}
+	}
+	return false
+}
+
+// recordAppliedQuestionAnswer makes the verified response visible on the
+// replacement proposal. The active draft retains only answers and approvals it uses.
+func recordAppliedQuestionAnswer(
+	draft *answerDraft, revision, updateID string, response *genhighbay.DesignUpdateEditBranchResolveQuestionAnswer,
+) *answerDraft {
+	if draft == nil {
+		draft = &answerDraft{baseRevision: revision, answers: map[string]string{}}
+	}
+	id := response.Previous.QuestionID
+	draft.earlier = slices.DeleteFunc(draft.earlier, func(previous earlierDraftAnswer) bool {
+		return previous.Question.ID == id
+	})
+	switch response.Response.Kind() {
+	case genhighbay.QuestionAnswerResponseKindRemove:
+		draft.removals = append(draft.removals, updateID)
+	case genhighbay.QuestionAnswerResponseKindKeep:
+		draft.answers[id] = response.Previous.Answer
+	case genhighbay.QuestionAnswerResponseKindChoose:
+		choice, _ := response.Response.AsChoose()
+		draft.answers[id] = choice.Answer
+	}
+	return draft
+}
+
+// offersAnotherOption reports whether a revision added an alternative that
+// the person did not see before choosing their answer.
+func offersAnotherOption(previous, current *genhighbay.AmbiguityQuestion, answer string) bool {
+	return slices.ContainsFunc(current.Options, func(option string) bool {
+		return option != answer && !slices.Contains(previous.Options, option)
+	})
 }
 
 // normalizedAnswer returns answer as the page's text is recorded for q: the
@@ -246,7 +487,7 @@ func (c *ControlPlane) requestedAnswers(
 		answer := normalizedAnswer(q, sent)
 		answers[q.ID] = answer
 		requested = append(requested, RequestedAnswer{
-			Question: q.Question, Answer: answer, Implemented: acceptsAnswer(q, answer),
+			QuestionID: q.ID, Question: q.Question, Answer: answer, Implemented: acceptsAnswer(q, answer),
 		})
 	}
 	return requested, answers, nil
@@ -295,6 +536,14 @@ func (c *ControlPlane) recordAnswers(
 		return nil
 	}
 	next := &answerDraft{baseRevision: latest.RequestRevision, answers: merged}
+	if prior != nil {
+		next.removals = prior.removals
+		for _, previous := range prior.earlier {
+			if merged[previous.Question.ID] == "" {
+				next.earlier = append(next.earlier, previous)
+			}
+		}
+	}
 	if next.equal(prior) {
 		return nil
 	}

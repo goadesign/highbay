@@ -154,6 +154,15 @@ func (c *ControlPlane) prepareDesignUpdate(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
 ) (map[string]string, *genhighbay.DesignUpdateObstacle, error) {
 	latest := record.latest()
+	if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
+		if record.questionAnswerResponseCurrent(response) {
+			return nil, nil, nil
+		}
+		attention := genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
+			Reason: "The proposal changed after you answered. Cancel this update and review the current proposal.",
+		})
+		return nil, &attention, nil
+	}
 	if restore, ok := update.Item.Input.AsRestore(); ok {
 		base, _ := update.Item.Base.From.AsRevision()
 		if base.RequestRevision != latest.card.RequestRevision {

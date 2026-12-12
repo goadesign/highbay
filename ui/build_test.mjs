@@ -3666,7 +3666,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   };
   const proposalBaseProps = {
     changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
     snapshot: proposalSnapshot,
     decisionKey: undefined,
     designUpdates: [],
@@ -3829,6 +3829,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     summary: "Proposal summary",
     status: "needs_confirmation",
     request_revision: "rev-1",
+    earlier_answer_reviews: [], question_carries: [],
     ambiguities: [],
   };
   const stageTeam = {
@@ -4943,6 +4944,29 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
   assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
   assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
+  const [firstQuestion] = items;
+  const changedQuestion = {
+    ...firstQuestion,
+    decision: {
+      ...firstQuestion.decision,
+      assessment: { standing: {
+        kind: "changed_commitment", option: "Keep ownership with intake",
+        commitment: "Keep routing with the intake service.",
+        source: { change_id: "chg-1", request_revision: "previous" }, summary: "Route pending work.",
+      } },
+    },
+  };
+  const changedHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
+    snapshot: snap, questions: [changedQuestion], activeKey: changedQuestion.key,
+    draft: { choice: "", words: "" }, disabled: false,
+    onPreview: () => {}, onDraft: () => {}, onAnswer: () => {}, onNavigate: () => {},
+  }));
+  assert.ok(changedHtml.includes("Keep my choice") && changedHtml.includes("Keep routing with the intake service."),
+    "a changed Story option shows the earlier promise and lets the person keep it");
+  assert.ok(changedHtml.includes(".</a> This proposal") || changedHtml.includes(".”</a> This proposal"),
+    "the next sentence starts after a space");
+  assert.ok(!changedHtml.includes(".</a>.") && !changedHtml.includes(".”</a>."),
+    "an earlier proposal title that ends in a period needs only one sentence ending");
 
   // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
   narrowViewport = true;
@@ -4968,7 +4992,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   // 5. ProposalView uses the shared overview frame with lifted DesignStudioHeader and calm Independent review modal action.
   const reviewHtml = renderToStaticMarkup(React.createElement(proposalMod.ProposalView, {
     changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", earlier_answer_reviews: [], question_carries: [], ambiguities: [] },
     snapshot: snap,
     decisionKey: undefined,
     designUpdates: [],
@@ -5533,7 +5557,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     selected: {
       brief: { change_id: "chg-orders", brief: "Add order intake.", attachments: [], submitted_at: "2026-12-09T12:00:00Z", action: "none" },
       design: {
-        revision: { change_id: "chg-orders", request_revision: "rev-1", design_kind: "system", summary: "Add orders." },
+        revision: { change_id: "chg-orders", request_revision: "rev-1", design_kind: "system", summary: "Add orders.", earlier_answer_reviews: [], question_carries: [] },
         snapshot,
       },
     },
@@ -7233,6 +7257,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       request_revision: "rev-1",
       summary: "Checkout order",
       status: "proposed",
+      earlier_answer_reviews: [], question_carries: [],
     },
     snapshot: {
       subject_kind: "proposal",
@@ -7353,7 +7378,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const confirmHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
-    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
+    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       subject_kind: "proposal",
       compared_with: "none",
@@ -7410,7 +7435,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
-    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
+    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       subject_kind: "proposal",
       compared_with: "none",
@@ -7794,7 +7819,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
   const { ProposalView } = bundleModule("src/features/proposal/proposal-view.tsx");
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
     changeID: "chg-orders",
-    revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed" },
+    revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed", earlier_answer_reviews: [], question_carries: [] },
     snapshot: {
       ...baseSnapshot,
       agreement: { state: "ready", blockers: [] },

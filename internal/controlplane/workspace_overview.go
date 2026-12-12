@@ -271,8 +271,8 @@ func (c *ControlPlane) appendProposalRequests(
 		for answer := range answersForUpdate(update) {
 			handled[answer.DecisionKey] = true
 		}
-		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
-			handled[removal.DecisionKey] = true
+		if key := earlierChoiceKey(update.Item.Input); key != "" {
+			handled[key] = true
 		}
 		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
 			if question, ok := waiting.Attention.AsOpenedQuestion(); ok {
@@ -319,6 +319,12 @@ func (c *ControlPlane) appendProposalRequests(
 		questionBlocksAgreement = true
 		if assessment.question(removal.DecisionKey) {
 			question(removal.DecisionKey, fmt.Sprintf("Keep the earlier choice or remove this Decision? %s", removal.Prompt))
+		}
+	}
+	for _, review := range record.earlierAnswerReviews() {
+		if review.Change == "removed" {
+			questionBlocksAgreement = true
+			question(review.Previous.QuestionID, "Keep the earlier choice or remove this question? "+review.Previous.Question)
 		}
 	}
 	accepted, pending := record.answers.views(card.Ambiguities)

@@ -164,7 +164,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		DesignUpdateID:   &work.UpdateID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            "Assign the submitted ticket to its queue and return a routed receipt after audit records it.",
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},

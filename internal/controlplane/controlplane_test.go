@@ -421,8 +421,8 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 			ChangeID: "chg", RequestRevision: saved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 			RevisionNote: "Revise the change.",
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary:     summary,
-				Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Summary:       summary,
+				QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 					PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
 					ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

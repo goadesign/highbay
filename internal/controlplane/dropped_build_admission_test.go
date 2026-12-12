@@ -134,7 +134,7 @@ func exerciseDroppedBuildSameRevisionRecovery(t *testing.T, existingDesign bool,
 			RevisionNote:     "Revise the change.",
 			StoryRefreshOpID: op,
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary: card.Summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Summary: card.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: examples, RemovedExampleIds: []string{}, PreservedBehaviors: card.PreservedBehaviors,
 			},
 		})

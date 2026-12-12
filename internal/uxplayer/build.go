@@ -432,7 +432,7 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
 		RevisionNote: summary, StoryRefreshOpID: draft.OpID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary: summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{}, RemovedExampleIds: []string{},
 			PreservedBehaviors: []string{"Members can still search the catalog."},
 		},

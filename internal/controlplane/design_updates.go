@@ -190,7 +190,7 @@ func (c *ControlPlane) addDesignUpdate(
 		return &saved, false, nil
 	}
 	latest := record.latest()
-	if latest.designCommit == "" {
+	if latest.designCommit == "" && item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
 		return nil, false, genhighbay.MakeConflict(errors.New("the change has no evaluated design to update"))
 	}
 	switch item.Input.Kind() {
@@ -220,6 +220,9 @@ func (c *ControlPlane) addDesignUpdate(
 		}
 		if target.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplied {
 			return nil, false, genhighbay.MakeConflict(errors.New("only an applied Design update can be undone"))
+		}
+		if target.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+			return nil, false, genhighbay.MakeUnprocessable(errors.New("revise the Change Card to revisit this earlier answer"))
 		}
 		item.Base = designRevisionBase(latest.card.RequestRevision)
 	}
@@ -392,8 +395,10 @@ func (c *ControlPlane) ChangeDesignAnswer(
 		changingReply := reply != nil && reply.DecisionKey == p.Answer.DecisionKey
 		removal, isRemoval := update.Item.Input.AsResolveRemoval()
 		changingRemoval := isRemoval && removal.DecisionKey == p.Answer.DecisionKey
+		question, isQuestion := update.Item.Input.AsResolveQuestionAnswer()
+		changingQuestion := isQuestion && question.Previous.QuestionID == p.Answer.DecisionKey
 		input, position := designAnswerPosition(update, p.Answer.DecisionKey)
-		if !changingRemoval && !changingReply && position < 0 {
+		if !changingRemoval && !changingQuestion && !changingReply && position < 0 {
 			return genhighbay.MakeNotFound(errors.New("that update does not hold this answer"))
 		}
 
@@ -417,14 +422,25 @@ func (c *ControlPlane) ChangeDesignAnswer(
 		if err != nil {
 			return err
 		}
-		answer, err := prepareDecisionSubmission(latest, assessment, p.Answer)
+		answer, err := prepareDecisionSubmission(record, latest, assessment, p.Answer)
 		if err != nil {
 			return err
 		}
-		if nextRemoval, resolved := answer.edit.AsResolveRemoval(); resolved && changingRemoval {
+		standing := assessment.standing[p.Answer.DecisionKey]
+		// An earlier choice has its own update, so replacing its response
+		// cannot change another answer saved from the same proposal.
+		singleEarlierChoice := standing.Kind() == genhighbay.DecisionStandingKindChangedCommitment &&
+			position >= 0 && len(input.Choices) == 1 && reply == nil
+		if nextRemoval, resolved := answer.edit.AsResolveRemoval(); resolved && (changingRemoval || singleEarlierChoice) {
 			update.Item.Input = genhighbay.NewDesignUpdateEditResolveRemoval(nextRemoval)
 			update.Item.Base = designRevisionBase(p.RequestRevision)
-		} else if nextChoice, answered := answer.edit.AsAnswer(); answered && !changingRemoval {
+		} else if nextQuestion, resolved := answer.edit.AsResolveQuestionAnswer(); resolved && changingQuestion {
+			update.Item.Input = genhighbay.NewDesignUpdateEditResolveQuestionAnswer(nextQuestion)
+			update.Item.Base = designRevisionBase(p.RequestRevision)
+		} else if answer.edit.Kind() == genhighbay.DesignUpdateEditKindAnswer && changingRemoval {
+			update.Item.Input = answer.edit
+			update.Item.Base = designRevisionBase(p.RequestRevision)
+		} else if nextChoice, answered := answer.edit.AsAnswer(); answered && !changingQuestion {
 			if changingReply {
 				update.Item.Reply = nextChoice.Choices[0]
 			} else {
@@ -440,31 +456,33 @@ func (c *ControlPlane) ChangeDesignAnswer(
 	})
 }
 
-// acceptRemovalResponse saves a removal response in order, reusing the saved
-// update when the person repeats the same action on the revision they read.
-func (c *ControlPlane) acceptRemovalResponse(
-	ctx context.Context, record *storedChangeCard, revision string,
-	response *genhighbay.DesignUpdateEditBranchResolveRemoval,
+// acceptEarlierChoice saves one response to a changed or removed earlier
+// choice. Repeating the exact response returns its existing queue entry.
+func (c *ControlPlane) acceptEarlierChoice(
+	ctx context.Context, record *storedChangeCard, revision string, input genhighbay.DesignUpdateEdit,
 ) (string, bool, error) {
+	key := earlierChoiceKey(input)
 	for index := len(record.designUpdates) - 1; index >= 0; index-- {
 		update := &record.designUpdates[index]
-		prior, ok := update.Item.Input.AsResolveRemoval()
-		if !ok || prior.DecisionKey != response.DecisionKey {
+		prior := update.Item.Input
+		if prior.Kind() != input.Kind() || earlierChoiceKey(prior) != key {
 			continue
 		}
 		base, _ := update.Item.Base.From.AsRevision()
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
 			genhighbay.DesignUpdateStateKindNeedsAttention:
-			if base.RequestRevision == revision && reflect.DeepEqual(prior, response) {
+			if base.RequestRevision == revision && reflect.DeepEqual(prior, input) {
 				return update.Item.UpdateID, false, nil
+			}
+			if input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+				return "", false, genhighbay.MakeConflict(errors.New("this question already has a saved response; reopen it to change your answer"))
 			}
 		}
 		break
 	}
 	update, added, err := c.addDesignUpdate(ctx, record, "answer-"+newOperationID(), genhighbay.DesignUpdate{
-		Source: "answer", Base: designRevisionBase(revision),
-		Input: genhighbay.NewDesignUpdateEditResolveRemoval(response),
+		Source: "answer", Base: designRevisionBase(revision), Input: input,
 	})
 	if err != nil {
 		return "", false, err
@@ -472,11 +490,24 @@ func (c *ControlPlane) acceptRemovalResponse(
 	return update.UpdateID, added, nil
 }
 
+// earlierChoiceKey locates the earlier question affected by a queued response.
+func earlierChoiceKey(input genhighbay.DesignUpdateEdit) string {
+	if response, ok := input.AsResolveQuestionAnswer(); ok {
+		return response.Previous.QuestionID
+	}
+	if response, ok := input.AsResolveRemoval(); ok {
+		return response.DecisionKey
+	}
+	return ""
+}
+
 // acceptDecisionUpdate returns the exact update that accepted a choice. New
 // choices share the trailing pending answer update for the same revision.
-// Each intervening document or restore still runs in order.
+// A changed earlier choice stays on its own update so the person can switch
+// between a new choice and keeping the earlier one.
 func (c *ControlPlane) acceptDecisionUpdate(
-	ctx context.Context, record *storedChangeCard, choice *genhighbay.DesignAnswer, needsUpdate bool,
+	ctx context.Context, record *storedChangeCard, choice *genhighbay.DesignAnswer,
+	needsUpdate bool, assessment revisionDecisionAssessment,
 ) (string, bool, error) {
 	revision := choice.SeenRevision
 	if first := record.firstUnfinishedDesignUpdate(); first != nil {
@@ -501,7 +532,9 @@ func (c *ControlPlane) acceptDecisionUpdate(
 		last := &record.designUpdates[count-1]
 		input, position := designAnswerPosition(last, choice.DecisionKey)
 		base, fromRevision := last.Item.Base.From.AsRevision()
-		if input != nil && fromRevision && base.RequestRevision == revision && last.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending {
+		if input != nil && fromRevision && base.RequestRevision == revision &&
+			last.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending &&
+			(position >= 0 || canGroupDecisionAnswer(choice, input.Choices, assessment)) {
 			if reply := last.Item.Reply; reply != nil && reply.DecisionKey == choice.DecisionKey {
 				last.Item.Reply = choice
 			} else if position >= 0 {
@@ -522,6 +555,18 @@ func (c *ControlPlane) acceptDecisionUpdate(
 		return "", false, err
 	}
 	return update.UpdateID, added, nil
+}
+
+// canGroupDecisionAnswer keeps each changed earlier choice separately editable.
+func canGroupDecisionAnswer(
+	choice *genhighbay.DesignAnswer, queued []*genhighbay.DesignAnswer, assessment revisionDecisionAssessment,
+) bool {
+	if assessment.standing[choice.DecisionKey].Kind() == genhighbay.DecisionStandingKindChangedCommitment {
+		return false
+	}
+	return !slices.ContainsFunc(queued, func(answer *genhighbay.DesignAnswer) bool {
+		return assessment.standing[answer.DecisionKey].Kind() == genhighbay.DecisionStandingKindChangedCommitment
+	})
 }
 
 // unfinishedDecisionAnswer finds the most recent active choice for a
@@ -652,7 +697,7 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 	if p.DesignUpdateID == nil || first.Item.UpdateID != *p.DesignUpdateID || first.AppliedFrom != p.RequestRevision {
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
 	}
-	if p.StoryRefreshOpID == nil {
+	if p.StoryRefreshOpID == nil && first.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
 		return nil, genhighbay.MakeUnprocessable(errors.New("run refresh_story against the update's completed draft before proposing the result"))
 	}
 	return first, nil
@@ -722,6 +767,80 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	return &checkedDesignUpdate{Assignment: applying, Result: applied}, nil
 }
 
+// questionAnswerResponseCurrent checks whether the exact earlier answer still
+// needs this response. A newer answer or proposal can resolve it independently.
+func (record storedChangeCard) questionAnswerResponseCurrent(input *genhighbay.DesignUpdateEditBranchResolveQuestionAnswer) bool {
+	review := record.earlierQuestionReview(input.Previous.QuestionID)
+	if review == nil || !reflect.DeepEqual(review.Previous, input.Previous) {
+		return false
+	}
+	switch input.Response.Kind() {
+	case genhighbay.QuestionAnswerResponseKindRemove:
+		return review.Change == "removed"
+	case genhighbay.QuestionAnswerResponseKindChoose:
+		return review.Change != "removed"
+	default:
+		return true
+	}
+}
+
+// checkQuestionAnswerResponse verifies the revised Change Card implements
+// the person's accepted response. A restored question keeps its saved ID.
+func (record storedChangeCard) checkQuestionAnswerResponse(
+	applying savedDesignUpdate, revised *genhighbay.ChangeCard,
+) (*checkedDesignUpdate, error) {
+	choice, _ := applying.Item.Input.AsResolveQuestionAnswer()
+	previous := choice.Previous
+	current := questionByID(revised.Ambiguities, previous.QuestionID)
+	switch choice.Response.Kind() {
+	case genhighbay.QuestionAnswerResponseKindRemove:
+		if current != nil || carriedQuestion(revised.QuestionCarries, previous.QuestionID) != nil {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("remove question %q before recording this update", previous.QuestionID))
+		}
+	case genhighbay.QuestionAnswerResponseKindKeep:
+		if carry := carriedQuestion(revised.QuestionCarries, previous.QuestionID); carry != nil {
+			if !reflect.DeepEqual(carry.Previous, previous) {
+				return nil, genhighbay.MakeConflict(errors.New("the Story does not carry the exact earlier answer"))
+			}
+			break
+		}
+		if current == nil {
+			current = record.questionBeforeReview(previous)
+			if current == nil {
+				return nil, genhighbay.MakeConflict(errors.New("the earlier question is unavailable; reopen the current proposal"))
+			}
+			revised.Ambiguities = append(revised.Ambiguities, current)
+		}
+		if !acceptsAnswer(current, previous.Answer) {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("restore the earlier answer for question %q before recording this update", previous.QuestionID))
+		}
+	case genhighbay.QuestionAnswerResponseKindChoose:
+		newChoice, _ := choice.Response.AsChoose()
+		if current == nil || !acceptsAnswer(current, newChoice.Answer) {
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("implement the accepted answer for question %q before recording this update", previous.QuestionID))
+		}
+	}
+	return &checkedDesignUpdate{
+		Assignment: applying, Result: genhighbay.DesignUpdateStateBranchApplied{Changes: []*genhighbay.StudioChange{}},
+	}, nil
+}
+
+// questionBeforeReview reads the saved options needed to restore a choice
+// from either the revision in force or an answered draft.
+func (record storedChangeCard) questionBeforeReview(previous *genhighbay.RecordedQuestionAnswer) *genhighbay.AmbiguityQuestion {
+	if record.card.RequestRevision == previous.Source.RequestRevision {
+		return questionByID(record.card.Ambiguities, previous.QuestionID)
+	}
+	if record.answers != nil {
+		for _, removed := range record.answers.earlier {
+			if removed.Source == *previous.Source && removed.Question.ID == previous.QuestionID {
+				return removed.Question
+			}
+		}
+	}
+	return nil
+}
+
 // designUpdateView reports the change's saved queue and the two current counts.
 func (record storedChangeCard) designUpdateView() *genhighbay.DesignUpdates {
 	result := &genhighbay.DesignUpdates{Items: make([]*genhighbay.DesignUpdate, 0, len(record.designUpdates))}
@@ -770,6 +889,16 @@ func validateSavedDesignUpdates(file cardFile) error {
 			if previous == nil || previous.Source == nil || previous.Source.ChangeID == "" ||
 				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) || previous.Commitment == "" {
 				return errors.New("a saved removal response does not name the earlier accepted commitment")
+			}
+		}
+		if response, ok := update.Item.Input.AsResolveQuestionAnswer(); ok {
+			previous := response.Previous
+			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision ||
+				previous == nil || previous.Source == nil || previous.Source.ChangeID != file.Card.ChangeID ||
+				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) ||
+				previous.QuestionID == "" || previous.Question == "" || previous.Answer == "" ||
+				response.Response.Validate() != nil {
+				return errors.New("a saved question response does not identify the earlier answer or its revision")
 			}
 		}
 	}

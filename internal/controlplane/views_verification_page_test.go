@@ -42,7 +42,6 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, agreed.Examples)
 	payload := revisionPayload(agreed.ChangeID, agreed.RequestRevision, "Record the delivery location", agreed.Examples[0].ID)
-	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 	revised, err := fixture.ReviseChange(guide, payload)
 	require.NoError(t, err)
 	require.NotNil(t, revised.ProposedRevision)

@@ -27,8 +27,8 @@ const (
 	studioOwner = "responder@example.com"
 )
 
-// TestStoryRefreshReportsChangedCommitment compares an evaluated option with
-// the accepted promise before the Architect saves the next revision.
+// TestStoryRefreshReportsChangedCommitment checks that refresh and Design
+// identify the changed promise and let the person restore it.
 func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	t.Parallel()
 	const (
@@ -165,6 +165,59 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 	reopened := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
 	assert.Empty(t, reopened.Diagnostics)
 	assert.Equal(t, decisionStatusOptionsUpdated, findAnswerByKey(reopened.DecisionAnswers, decisionKey).Status)
+
+	// The earlier promise can be kept without selecting or typing the
+	// changed option that now has the same label.
+	receipt, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: changed.ChangeID, RequestRevision: changed.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decisionKey,
+			Answer: genhighbay.NewDecisionChoiceResolveRemoval(&genhighbay.DecisionChoiceBranchResolveRemoval{
+				Action: "keep",
+			}),
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, receipt.Receipts, 1)
+	queued, ok := receipt.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	changeSaved := func(answer genhighbay.DecisionChoice) *genhighbay.DesignUpdate {
+		t.Helper()
+		update, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
+			ChangeID: changed.ChangeID, RequestRevision: changed.RequestRevision, UpdateID: queued.UpdateID,
+			Answer: &genhighbay.DecisionSubmission{DecisionKey: decisionKey, Answer: answer},
+		})
+		require.NoError(t, err)
+		assert.Equal(t, queued.UpdateID, update.UpdateID)
+		return update
+	}
+	replaced := changeSaved(genhighbay.NewDecisionChoiceSelectedOption(selected))
+	newChoice, ok := replaced.Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, newChoice.Choices, 1)
+	assert.Equal(t, selected, newChoice.Choices[0].Answer)
+	retainedUpdate := changeSaved(genhighbay.NewDecisionChoiceResolveRemoval(
+		&genhighbay.DecisionChoiceBranchResolveRemoval{Action: "keep"},
+	))
+	oldChoice, ok := retainedUpdate.Input.AsResolveRemoval()
+	require.True(t, ok)
+	assert.Equal(t, original, oldChoice.Previous.Commitment)
+	assignment, err = cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: changed.ChangeID})
+	require.NoError(t, err)
+	work, ok = assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, work.UpdateID)
+	keptOp := seedDraft("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", original)
+	keptChoice := revise(changed, keptOp, "Restore the earlier audit commitment", &work.UpdateID)
+	afterKeep := readDecisionSnapshot(t, cp, user, keptChoice.ChangeID, keptChoice.RequestRevision)
+	keptAnswer := findAnswerByKey(afterKeep.DecisionAnswers, decisionKey)
+	require.NotNil(t, keptAnswer)
+	assert.Equal(t, new(original), keptAnswer.Commitment)
+	assert.Equal(t, decisionStatusConfirmed, keptAnswer.Status)
+	assert.NotContains(t, decisionBlockerKeys(afterKeep.Agreement), decisionKey)
+
+	widenedOp = seedDraft("cccccccccccccccccccccccccccccccc", widened)
+	changed = revise(keptChoice, widenedOp, "Propose wider audit access again", nil)
 	answer(changed)
 	accepted := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
 	assert.Equal(t, new(widened), findAnswerByKey(accepted.DecisionAnswers, decisionKey).Commitment)
@@ -1799,8 +1852,8 @@ func TestStudioProposalAndRevisionRejectAnalysisAmbiguities(t *testing.T) {
 		StoryRefreshOpID: &op2,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary: "Revised summary",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{
-				{Question: "Should retries also email ops?", Options: []string{"Yes", "No"}},
+			QuestionEdits: []*genhighbay.AmbiguityEdit{
+				addQuestionEdit(&genhighbay.CP1AnalysisAmbiguity{Question: "Should retries also email ops?", Options: []string{"Yes", "No"}}),
 			},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
@@ -1809,5 +1862,5 @@ func TestStudioProposalAndRevisionRejectAnalysisAmbiguities(t *testing.T) {
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
-	assert.Contains(t, err.Error(), "ambiguities: in a system design")
+	assert.Contains(t, err.Error(), "question_edits: in a system design")
 }

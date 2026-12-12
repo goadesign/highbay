@@ -43,8 +43,17 @@ export function savedReceiptChoices(
     if (input.kind === "resolve_removal" && base.from.kind === "revision") {
       choices.set(input.decision_key, {
         key: input.decision_key, seenRevision: base.from.request_revision, updateID: update.update_id, removal: true,
-        question: snapshot?.decision_removals.find((item) => item.decision_key === input.decision_key)?.prompt,
+        question: snapshot?.decisions.find((item) => item.key === input.decision_key)?.prompt
+          ?? snapshot?.decision_removals.find((item) => item.decision_key === input.decision_key)?.prompt,
         answer: decisionRemovalLabel[input.action],
+      });
+    }
+    if (input.kind === "resolve_question_answer" && base.from.kind === "revision") {
+      const { previous, response } = input;
+      choices.set(previous.question_id, {
+        key: previous.question_id, seenRevision: base.from.request_revision, updateID: update.update_id,
+        removal: true, question: previous.question,
+        answer: response.kind === "choose" ? response.answer : decisionRemovalLabel[response.kind],
       });
     }
     for (const choice of savedUpdateAnswers(update)) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);

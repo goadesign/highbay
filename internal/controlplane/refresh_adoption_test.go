@@ -227,7 +227,7 @@ func TestNoOpRevisionCannotOverwriteAConcurrentModuleRefresh(t *testing.T) {
 		return &genhighbay.ReviseChangePayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt, RevisionNote: "Revise the change.", StoryRefreshOpID: op,
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary: card.Summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, RemovedExampleIds: []string{},
+				Summary: card.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{}, RemovedExampleIds: []string{},
 				PreservedBehaviors: card.PreservedBehaviors,
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 					PriorID: &prior.ID, Scenario: prior.Scenario, InputSummary: prior.InputSummary,

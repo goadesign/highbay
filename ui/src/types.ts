@@ -270,6 +270,7 @@ export interface ChangeCard {
   confirmed_by?: string;
   design_updates?: DesignUpdates;
   draft_answers?: Record<string, string>;
+  earlier_answer_reviews: EarlierAnswerReview[];
   early_agreement_review?: EarlyAgreementReview;
   examples: AcceptanceExample[];
   landed_approval?: PromotionApproval;
@@ -278,6 +279,7 @@ export interface ChangeCard {
   preserved_behaviors: string[];
   prompt: string;
   proposed_revision?: ProposedRevision;
+  question_carries: QuestionCarry[];
   request_revision: string;
   revision_note?: string;
   skeptic_findings?: SkepticFinding[];
@@ -398,7 +400,7 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
@@ -415,6 +417,11 @@ export interface DraftAmbiguityAnswers {
   answers: Record<string, string>;
   change_id: string;
   request_revision: string;
+}
+
+export interface EarlierAnswerReview {
+  change: "removed" | "changed_answer" | "new_options";
+  previous: RecordedQuestionAnswer;
 }
 
 export interface EarlyAgreementReview {
@@ -645,16 +652,24 @@ export interface ProposedRevision {
   based_on: ChangeRevision[];
   changed_design_files: string[];
   draft_answers?: Record<string, string>;
+  earlier_answer_reviews: EarlierAnswerReview[];
   examples: AcceptanceExample[];
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
+  question_carries: QuestionCarry[];
   request_revision: string;
   revision_note?: string;
   skeptic_findings?: SkepticFinding[];
   skeptic_status?: "pending" | "running" | "reviewed" | "same_model_family" | "waived_while_running" | "did_not_run";
   stories?: StorySummary[];
   summary: string;
+}
+
+export interface QuestionCarry {
+  decision_key: string;
+  option: string;
+  previous: RecordedQuestionAnswer;
 }
 
 export interface ReadCheckOutputPayload {
@@ -665,6 +680,14 @@ export interface ReadCheckOutputPayload {
 export interface RecordedCommitment {
   commitment: string;
   option: string;
+  source: ChangeRevision;
+  summary: string;
+}
+
+export interface RecordedQuestionAnswer {
+  answer: string;
+  question: string;
+  question_id: string;
   source: ChangeRevision;
   summary: string;
 }
@@ -1734,7 +1757,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "document_edit" | "answer" | "resolve_removal" | "restore" | "undo";
+  kind: "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "restore" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -4555,6 +4578,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "status",
       "prompt",
       "summary",
+      "question_carries",
+      "earlier_answer_reviews",
       "examples",
       "preserved_behaviors",
       "based_on",
@@ -4597,6 +4622,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "earlier_answer_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierAnswerReview"
+        }
+      },
       "early_agreement_review": {
         "$ref": "#/$defs/EarlyAgreementReview"
       },
@@ -4629,6 +4660,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "proposed_revision": {
         "$ref": "#/$defs/ProposedRevision"
+      },
+      "question_carries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QuestionCarry"
+        }
       },
       "request_revision": {
         "type": "string"
@@ -5472,6 +5509,80 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
+              "previous",
+              "response",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "resolve_question_answer"
+                ]
+              },
+              "previous": {
+                "$ref": "#/$defs/RecordedQuestionAnswer"
+              },
+              "response": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "keep"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "remove"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "answer",
+                      "kind"
+                    ],
+                    "properties": {
+                      "answer": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "choose"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
               "target_revision",
               "kind"
             ],
@@ -5764,6 +5875,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "EarlierAnswerReview": {
+    "type": "object",
+    "required": [
+      "previous",
+      "change"
+    ],
+    "properties": {
+      "change": {
+        "type": "string",
+        "enum": [
+          "removed",
+          "changed_answer",
+          "new_options"
+        ]
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedQuestionAnswer"
       }
     },
     "additionalProperties": false
@@ -7020,6 +7152,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "prompt",
       "summary",
+      "question_carries",
+      "earlier_answer_reviews",
       "examples",
       "preserved_behaviors",
       "based_on",
@@ -7051,6 +7185,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "type": "string"
         }
       },
+      "earlier_answer_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierAnswerReview"
+        }
+      },
       "examples": {
         "type": "array",
         "items": {
@@ -7071,6 +7211,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "prompt": {
         "type": "string"
+      },
+      "question_carries": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/QuestionCarry"
+        }
       },
       "request_revision": {
         "type": "string"
@@ -7107,6 +7253,26 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "QuestionCarry": {
+    "type": "object",
+    "required": [
+      "previous",
+      "decision_key",
+      "option"
+    ],
+    "properties": {
+      "decision_key": {
+        "type": "string"
+      },
+      "option": {
+        "type": "string"
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedQuestionAnswer"
+      }
+    },
+    "additionalProperties": false
+  },
   "ReadCheckOutputPayload": {
     "type": "object",
     "properties": {
@@ -7132,6 +7298,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "option": {
+        "type": "string"
+      },
+      "source": {
+        "$ref": "#/$defs/ChangeRevision"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RecordedQuestionAnswer": {
+    "type": "object",
+    "required": [
+      "question_id",
+      "question",
+      "answer",
+      "source",
+      "summary"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "question": {
+        "type": "string"
+      },
+      "question_id": {
         "type": "string"
       },
       "source": {
@@ -13089,6 +13283,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "document_edit",
           "answer",
           "resolve_removal",
+          "resolve_question_answer",
           "restore",
           "undo"
         ]

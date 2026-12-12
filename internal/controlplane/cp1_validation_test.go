@@ -133,7 +133,7 @@ func TestValidateAmbiguitiesKeepsTheDraftOption(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := validateAmbiguities("chg", []*genhighbay.CP1AnalysisAmbiguity{{Question: "Who accepts offers?", Options: options, DraftOption: tc.draft}}, nil)
+			got, err := validateAmbiguities("chg", []*genhighbay.CP1AnalysisAmbiguity{{Question: "Who accepts offers?", Options: options, DraftOption: tc.draft}})
 			if tc.want != "" {
 				require.Error(t, err)
 				assert.Equal(t, tc.want, err.Error())
@@ -273,8 +273,8 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	}
 	revisionAnalysis := func(priorID string) map[string]any {
 		return map[string]any{
-			"summary":     "Refunds up to $60 are instant.",
-			"ambiguities": []any{},
+			"summary":        "Refunds up to $60 are instant.",
+			"question_edits": []any{},
 			"examples": []map[string]any{{
 				"prior_id": priorID, "scenario": "Refund at limit", "input_summary": "$60", "expected_outcome": "Instant", "verification_kind": "deterministic",
 			}},
@@ -402,13 +402,13 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 			PreservedBehaviors: []string{text("Cross-tenant order lookups return 404 Not Found.")},
 		}
 	}
-	revision := func(text func(string) string) *genhighbay.CP1RevisionAnalysis {
+	revision := func(questionID string, text func(string) string) *genhighbay.CP1RevisionAnalysis {
 		return &genhighbay.CP1RevisionAnalysis{
 			Summary: text("Refunds up to $50 are instant."),
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
+			QuestionEdits: []*genhighbay.AmbiguityEdit{reviseQuestionEdit(questionID, &genhighbay.CP1AnalysisAmbiguity{
 				Question: text("Is $50.00 itself instant?"),
 				Options:  []string{"instant", text("manager")},
-			}},
+			})},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &check01, Scenario: text("Refund at the limit"), InputSummary: text("Order total $50.00"),
 				ExpectedOutcome: text("Instant store credit"), VerificationKind: "deterministic",
@@ -493,8 +493,14 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 	)
 	fields := []textField{
 		{"summary", func(a *genhighbay.CP1Analysis, v string) { a.Summary = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Summary = v }},
-		{"question", func(a *genhighbay.CP1Analysis, v string) { a.Ambiguities[0].Question = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Ambiguities[0].Question = v }},
-		{"options", func(a *genhighbay.CP1Analysis, v string) { a.Ambiguities[0].Options[1] = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Ambiguities[0].Options[1] = v }},
+		{"question", func(a *genhighbay.CP1Analysis, v string) { a.Ambiguities[0].Question = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) {
+			edit, _ := a.QuestionEdits[0].Edit.AsRevise()
+			edit.Question = v
+		}},
+		{"options", func(a *genhighbay.CP1Analysis, v string) { a.Ambiguities[0].Options[1] = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) {
+			edit, _ := a.QuestionEdits[0].Edit.AsRevise()
+			edit.Options[1] = v
+		}},
 		{"scenario", func(a *genhighbay.CP1Analysis, v string) { a.Examples[0].Scenario = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Examples[0].Scenario = v }},
 		{"input_summary", func(a *genhighbay.CP1Analysis, v string) { a.Examples[0].InputSummary = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Examples[0].InputSummary = v }},
 		{"expected_outcome", func(a *genhighbay.CP1Analysis, v string) { a.Examples[0].ExpectedOutcome = v }, func(a *genhighbay.CP1RevisionAnalysis, v string) { a.Examples[0].ExpectedOutcome = v }},
@@ -529,7 +535,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 		assert.False(t, ok, "propose_change accepted a blank %s", field.name)
 		assert.Contains(t, msg, field.name)
 
-		revised := revision(asSent)
+		revised := revision(current.Ambiguities[0].ID, asSent)
 		field.revise(revised, placeholder)
 		revise := &genhighbay.ReviseChangePayload{
 			ChangeID: "chg-revise", RequestRevision: current.RequestRevision,
@@ -606,7 +612,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 
 				revise := &genhighbay.ReviseChangePayload{
 					ChangeID: changeID, RequestRevision: proposed.RequestRevision,
-					Prompt: "Refunds up to $50 are instant, tax included.", RevisionNote: "Revise the change.", Analysis: revision(tc.text),
+					Prompt: "Refunds up to $50 are instant, tax included.", RevisionNote: "Revise the change.", Analysis: revision(proposed.Ambiguities[0].ID, tc.text),
 				}
 				ok, msg = send(t, entry, revise, reviseArgs(t, revise))
 				require.True(t, ok, msg)
