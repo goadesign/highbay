@@ -130,7 +130,7 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 }
 
 // reportTesterBeforeBuilder gives the open Activity panel one real checklist
-// before the Builder starts a turn and appears above the Tester in team order.
+// before the Builder starts a turn and reports newer work.
 func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
 	return reportActivityWorkerFirst(ctx, ws, "test_writer", "The Tester reported a checklist before the Builder starts.")
 }
@@ -171,20 +171,28 @@ func reportActivityWorkerFirst(ctx context.Context, ws *workspace, first, summar
 	})
 }
 
-// reportTesterJoiningActivity reports the new checklist beneath the Builder.
+// reportTesterJoiningActivity gives the Tester a checklist while idle and
+// advances the Builder before the Tester starts, keeping the Builder first.
 func reportTesterJoiningActivity(ctx context.Context, ws *workspace) error {
+	// The roster has the Tester last. Record its report before the Builder's.
+	for _, worker := range slices.Backward(ws.run.workers) {
+		done := 1
+		if worker.role == "builder" {
+			done = 2
+		}
+		if err := ws.progress(ctx, worker, done); err != nil {
+			return err
+		}
+	}
 	if err := ws.setWorkerStatus("working"); err != nil {
 		return err
 	}
-	for _, worker := range ws.run.workers {
-		if worker.role == "test_writer" {
-			if err := ws.progress(ctx, worker, 1); err != nil {
-				return err
-			}
-		}
-	}
 	ws.run.summary = "The Tester starts below the Builder's checklist."
-	return ws.awaitWorkspace(ctx, ws.progressVisible)
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return ws.progressVisible(view) && slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Role == "test_writer" && role.State == "working"
+		})
+	})
 }
 
 // reportBuilderFailure publishes a real recovery request for the new Builder row.
@@ -210,10 +218,19 @@ func reportBuilderFailure(ctx context.Context, ws *workspace) error {
 // reportBuilderJoiningActivity publishes the Builder checklist in the
 // expanded panel while the Tester's checklist remains visible.
 func reportBuilderJoiningActivity(ctx context.Context, ws *workspace) error {
-	if err := reportWorkerProgress(ctx, ws); err != nil {
-		return err
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.setTerminalStatus(worker.handle, "working"); err != nil {
+			return err
+		}
+		if err := ws.progress(ctx, worker, 1); err != nil {
+			return err
+		}
 	}
-	return ws.setWorkerStatus("working")
+	ws.run.summary = "The Builder and Tester have reported six-step checklists."
+	return ws.awaitWorkspace(ctx, ws.progressVisible)
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.

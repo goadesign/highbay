@@ -1,9 +1,10 @@
 // The shell renders the workspace's selected activity without moving the stage.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { agentActivityTone, selectActivityRows } from "./domain/activity";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
-  agentActivityIsWorking, canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
+  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
 } from "./domain/roles";
 import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
@@ -112,14 +113,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     }
   }, [observed, openedResult, openRunID]);
 
-  const roles = new Map(workspace.team.roles.map((role) => [role.handle, role]));
-  const groups = observed.flatMap(({ subject, work }) => {
+  const groups = selectActivityRows(observed, workspace.team.roles).flatMap(({ subject, rows }) => {
     const { id, title } = describeSubject(subject, props.changes);
     if (subject.type === "verification" && openRunID === subject.value.run_id) return [];
-    const presented = work.flatMap(({ actor }) => {
+    const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
-        const role = roles.get(actor.value.handle);
-        return role === undefined ? [] : [describeAgent(props, role, actor.value)];
+        return [describeAgent(props, actor.role, actor.value)];
       }
       if (actor.type === "design_update" && subject.type === "change") {
         const { update_id, request_revision, kind, phase, has_answers } = actor.value;
@@ -163,8 +162,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     });
     return presented.length === 0 ? [] : [{ id, title, presented }];
   });
-  const visibleGroup = groups.find((group) => group.id === visible);
-  const selectedGroup = visibleGroup ?? groups[0];
+  const visibleIndex = groups.findIndex((group) => group.id === visible);
+  if (visibleIndex > 0) groups.unshift(...groups.splice(visibleIndex, 1));
+  const selectedGroup = groups[0];
+  const visibleGroup = visibleIndex < 0 ? undefined : selectedGroup;
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
     ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "waiting_to_open", steps: [] })
@@ -179,18 +180,10 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     detail: address.kind === "project" && workingAgents > 1 && first.role.working
       ? `${workingAgents} agents working` : first.row.detail,
   };
-  // Recent work supplies the summary. Saved operations and the team's order
-  // keep the expanded checklists from changing places as progress arrives.
-  const rosterOrder = new Map(workspace.team.roles.map((role, index) => [role.handle, index]));
   const details: ActivityPanelGroup[] = groups.map((group) => ({
     id: group.id, title: group.id === visible ? undefined : group.title,
-    roles: group.presented.map(({ role }) => role).sort((a, b) =>
-      (rosterOrder.get(a.handle) ?? -1) - (rosterOrder.get(b.handle) ?? -1)),
+    roles: group.presented.map(({ role }) => role),
   }));
-  if (visibleGroup !== undefined) {
-    const index = details.findIndex((group) => group.id === visibleGroup.id);
-    details.unshift(...details.splice(index, 1));
-  }
   if (deliveryOnly !== undefined) details.push({ id: "delivery", roles: [deliveryOnly.role] });
 
   const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
@@ -275,20 +268,9 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     error: "Stopped with an error",
     input: "Needs your attention",
   }[work.state];
-  let tone: ActivityPanelRow["tone"] = agentActivityIsWorking(work.state) ? "working" : "queued";
-  let action: ActivityPanelAction | undefined;
-  let recovery: (ActivityPanelAction & { id: string }) | undefined;
-  switch (work.state) {
-    case "starting": case "waiting_to_open": case "reading": case "working": case "between_steps": break;
-    case "stopped": case "stopped_before_open":
-      tone = "stopped";
-      recovery = restart ?? start;
-      break;
-    default:
-      tone = "you";
-      recovery = work.state === "error" ? restart : undefined;
-      action = terminal;
-  }
+  const tone = agentActivityTone(work.state);
+  const action = tone === "you" ? terminal : undefined;
+  const recovery = tone === "stopped" ? restart ?? start : work.state === "error" ? restart : undefined;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
