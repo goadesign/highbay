@@ -706,9 +706,13 @@ export function BuildView({
               {review.path_count === 1 ? (
                 <p>Highbay found 1 unexpected file and kept it{review.paths.length === 1 ? <>. <code>{review.paths[0]}</code>.</> : "."}</p>
               ) : review.path_count > 1 ? (
-                <p>Highbay found {unexpectedCopyFiles(review.path_count)} and kept them.
-                  {review.path_count > review.paths.length ? ` Showing ${review.paths.length}.` : ""}
-                </p>
+                <>
+                  <p>Highbay found {unexpectedCopyFiles(review.path_count)} and kept them.</p>
+                  <ul className="build-conflicts" aria-label="Unexpected files">
+                    {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
+                    {review.path_count > review.paths.length ? <li>and {review.path_count - review.paths.length} more</li> : null}
+                  </ul>
+                </>
               ) : <p>The Builder’s copy still needs your attention.</p>}
               <p>
                 {review.path_count > 0 && role?.has_terminal && workerActions !== undefined ? "If the files are yours, open the terminal and save them outside this copy. " : ""}
@@ -732,9 +736,6 @@ export function BuildView({
                   </Button>
                 )}
               </div>
-              {review.path_count > 1 ? <ul className="build-conflicts" aria-label="Unexpected files">
-                {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
-              </ul> : null}
             </Alert>
           ))}
           {recovery === undefined ? null : (

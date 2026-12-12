@@ -4252,10 +4252,13 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
   }
   const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
     const review = document.querySelector("[data-copy-review]");
+    const files = review?.querySelector('[aria-label="Unexpected files"]');
+    const action = review?.querySelector("[data-copy-review-check]");
     return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
       review.textContent.includes("${remaining} unexpected files") &&
-      review.querySelectorAll('[aria-label="Unexpected files"] li').length === 5 &&
-      !review.querySelector("[data-copy-review-check]").disabled;
+      files?.querySelectorAll("li code").length === 5 &&
+      files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
+      !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
   })()`;
   const checked = await until(tab, expected);
   if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
@@ -5394,10 +5397,34 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
       await openBuilderCopyReview(tab, captureDir, scenarioName, viewports, themes);
+      const phone = viewports.find(viewport => viewport.name === "phone");
+      const phoneReader = await openTab(dt);
+      try {
+        await setViewportAndTheme(phoneReader, phone, primaryTheme);
+        await navigate(phoneReader, origin + "/views");
+        await waitForRenderedVersion(phoneReader, origin, "open the phone from the project home");
+        await openBuilderCopyReview(phoneReader, "", scenarioName, [phone], [primaryTheme]);
+        const visible = await until(phoneReader, `(() => {
+          const button = document.querySelector("[data-copy-review-check]");
+          if (button === null || document.activeElement !== button) return false;
+          const rect = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        })()`);
+        if (visible.timed_out) throw new Error("The phone review opened with its check outside the viewport");
+        if (captureDir) {
+          await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
+        }
+      } finally {
+        await closeTab(phoneReader);
+        await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      }
     }
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-more-work") {
       const checking = captureDir ? path.join(captureDir, scenarioName, "copy-review-checking-desktop-light.png") : undefined;
       await recheckBuilderCopy(tab, origin, 15, checking);
+      // The action follows its updated evidence. Keep measuring the stable
+      // Build anchors and layout shift across the explicit owner check.
+      if (beforeSnapshot.anchors.primary_action?.text === "Check the copy again") delete beforeSnapshot.anchors.primary_action;
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-desktop-light.png"));
       }
