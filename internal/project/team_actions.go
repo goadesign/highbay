@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -185,12 +186,26 @@ func (s *Server) RecordRoleActivity(
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
-// RecordRoleProgress publishes a checklist for the browser workspace. A
-// Builder or Tester can pause between turns without losing the checklist.
+// RecordRoleProgress saves a registration's latest checklist before making it
+// visible to the browser. Terminal retirement keeps the saved report.
 func (s *Server) RecordRoleProgress(
 	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
-) {
-	s.team.observed.recordRoleProgress(role, callerID, progress, work)
+) error {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	if _, registered := s.state.Record.Agents[callerID]; !registered {
+		return errors.New("the reporting agent's registration ended")
+	}
+	session := s.state.sessions[callerID]
+	accepted := cloneTeamRoleProgress(progress)
+	accepted.UpdatedAt = s.now().UTC().Format(time.RFC3339)
+	session.LastReport = &controlplane.AcceptedRoleProgress{Report: accepted, Work: work}
+	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
+		return err
+	}
+	progress.UpdatedAt = accepted.UpdatedAt
+	s.team.observed.recordRoleProgress(role, callerID, session.LastReport)
+	return nil
 }
 
 // EnsureTeam is the existing management view of saved team metadata. It
@@ -426,6 +441,7 @@ func (s *Server) currentTeam() (Record, []teamRole) {
 	for i, role := range roles {
 		roles[i].ManagedStopped = s.state.sessions[role.Handle].Retired
 		roles[i].HasManagedBinding = s.state.managedTerminalLocked(role.Handle, record.Agents[role.Handle]) != ""
+		roles[i].LastReport = s.state.sessions[role.Handle].LastReport
 	}
 	return record, roles
 }

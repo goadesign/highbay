@@ -141,6 +141,8 @@ type (
 		ManagedStopped bool
 		// HasManagedBinding reports whether Highbay still owns a saved terminal address.
 		HasManagedBinding bool
+		// LastReport is the immutable report saved with this registration.
+		LastReport *controlplane.AcceptedRoleProgress
 	}
 )
 

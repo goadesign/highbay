@@ -44,7 +44,7 @@ type (
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
 		// progress keeps the most recent agent-reported live checklist per registered role.
-		progress map[string]*roleProgress
+		progress map[string]*controlplane.AcceptedRoleProgress
 		// notified records each [owedNoticeKey, Generation] pair still present in
 		// assignments.Unread that Highbay has already announced in Chorus during
 		// this server run.
@@ -73,11 +73,6 @@ type (
 		// previous is the last accepted step in the same build or guide turn.
 		// Accepted steps have no previous pointer.
 		previous *roleActivity
-	}
-	// roleProgress binds the checklist to the assignment accepted by the control plane.
-	roleProgress struct {
-		progress *genhighbay.TeamRoleProgress
-		work     *controlplane.BuildWork
 	}
 )
 
@@ -329,7 +324,12 @@ func (o *teamObservation) observeRole(
 			state.ServiceKey = &serviceKey
 		}
 	}
-	work.AssignedTarget = genhighbay.BuildTargetID(o.currentWorkerTask(role.Role, role.Handle).TargetID)
+	assigned := o.currentWorkerTask(role.Role, role.Handle)
+	work.AssignedTarget = genhighbay.BuildTargetID(assigned.TargetID)
+	if state.Availability == "stopped" && role.LastReport != nil {
+		work.LastReport = role.LastReport
+		work.ReportMatchesAssignment = role.LastReport.Work != nil && assigned == *role.LastReport.Work
+	}
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
@@ -408,10 +408,10 @@ func (o *teamObservation) observeRole(
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
 	if progress != nil && (state.State == "working" ||
-		((state.State == "waiting" || state.State == "needs_you") && progress.work != nil)) {
-		state.Progress = cloneTeamRoleProgress(progress.progress)
-		if state.Progress.ChangeID == nil && progress.work != nil {
-			state.Progress.ChangeID = new(progress.work.ChangeID)
+		((state.State == "waiting" || state.State == "needs_you") && progress.Work != nil)) {
+		state.Progress = cloneTeamRoleProgress(progress.Report)
+		if state.Progress.ChangeID == nil && progress.Work != nil {
+			state.Progress.ChangeID = new(progress.Work.ChangeID)
 		}
 	}
 	if state.State == "working" {
@@ -521,28 +521,23 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 
 // recordRoleProgress stores the calling agent's checklist for the browser.
 // The control plane supplies the exact work it observed when accepting it.
-func (o *teamObservation) recordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
-) {
+func (o *teamObservation) recordRoleProgress(role, callerID string, report *controlplane.AcceptedRoleProgress) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if progress == nil {
+	if report == nil {
 		delete(o.progress, key)
 		return
 	}
 	if o.progress == nil {
-		o.progress = make(map[string]*roleProgress)
+		o.progress = make(map[string]*controlplane.AcceptedRoleProgress)
 	}
-	o.progress[key] = &roleProgress{
-		progress: cloneTeamRoleProgress(progress),
-		work:     work,
-	}
+	o.progress[key] = report
 }
 
 // currentRoleProgress selects the role's own checklist for the observed work.
 // The caller holds the observation's read lock.
-func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
+func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *controlplane.AcceptedRoleProgress {
 	entry := o.progress[activityKey(state.Role, state.Handle)]
 	if entry == nil {
 		entry = o.progress[state.Role]
@@ -550,13 +545,13 @@ func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *
 	if entry == nil {
 		return nil
 	}
-	if entry.work == nil {
+	if entry.Work == nil {
 		if workerRole(state.Role) && o.assignmentsKnown {
 			return nil
 		}
 		return entry
 	}
-	if o.currentWorkerTask(state.Role, state.Handle) != *entry.work {
+	if o.currentWorkerTask(state.Role, state.Handle) != *entry.Work {
 		return nil
 	}
 	return entry

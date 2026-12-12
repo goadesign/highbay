@@ -1,6 +1,8 @@
 // The workspace uses the same ordered subject rows for its headline and lists.
-import { agentActivityIsWorking } from "./roles";
-import type { TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity } from "../types";
+import { agentActivityIsWorking, formatShortDateTime, type ChangeTitle } from "./roles";
+import type {
+  CurrentAgentActivity, StoppedAgentActivity, TeamRoleState, WorkspaceActivity, WorkspaceActivityWork, WorkspaceAgentActivity,
+} from "../types";
 
 type ActivityActor = WorkspaceActivityWork["actor"];
 type ActivityRow = (Extract<ActivityActor, { type: "agent" }> & { role: TeamRoleState }) |
@@ -43,12 +45,57 @@ export function selectActivityRows(
 
 // agentActivityTone classifies the observed state for ordering and presentation.
 export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" {
+  if (state.type === "stopped") return "stopped";
   if (agentActivityIsWorking(state)) return "working";
-  switch (state) {
+  switch (state.value.status) {
     case "waiting_to_open": case "between_steps": return "queued";
-    case "stopped": case "stopped_before_open": return "stopped";
     default: return "you";
   }
+}
+
+// agentReportStep describes the same checklist position in a live or saved report.
+export function agentReportStep({ steps, headline }: Pick<CurrentAgentActivity, "steps" | "headline">) {
+  const current = steps.findIndex(step => step.status === "in_progress");
+  const position = current >= 0 ? current + 1 : steps.filter(step => step.status === "done").length;
+  return {
+    title: current >= 0 ? steps[current].title : headline,
+    count: position === 0 ? undefined : `${position} of ${steps.length}`,
+  };
+}
+
+// lastAgentReportLine names earlier work when the saved subject differs from
+// the place the reader opened. Its timestamp never changes as the page waits.
+export function lastAgentReportLine(
+  last: StoppedAgentActivity["last_report"], scope: WorkspaceActivity["subject"],
+  changes: readonly ChangeTitle[] = [], services?: ReadonlyMap<string, string>,
+): string | undefined {
+  if (last.type === "none") return undefined;
+  const report = last.value;
+  const subject = report.subject;
+  let where = "";
+  switch (subject.type) {
+    case "project":
+      if (scope.type !== "project") where = " for the project";
+      break;
+    case "request":
+      if (scope.type !== "change" || scope.value !== subject.value) {
+        const request = changes.find(change => change.change_id === subject.value);
+        where = request === undefined ? " for an earlier request" : ` for ${request.summary}`;
+      }
+      break;
+    case "build": {
+      const build = subject.value;
+      if (scope.type !== "build" || scope.value !== build.target_id || !build.current_assignment) {
+        const service = build.service_key === undefined ? undefined : services?.get(build.service_key);
+        const assignment = build.current_assignment ? "the build" : "an earlier build assignment";
+        where = service === undefined ? ` for ${assignment}` : ` for ${service} in ${assignment}`;
+      }
+      break;
+    }
+  }
+  const step = agentReportStep(report);
+  const count = step.count === undefined ? "" : ` (${step.count})`;
+  return `Stopped · Last report ${formatShortDateTime(report.reported_at)}${where} · ${step.title ?? report.headline}${count}`;
 }
 
 // rowPriority leaves queued updates and finished work available after live work.

@@ -3,7 +3,7 @@
 // tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
-import { agentActivityTone } from "../../domain/activity";
+import { agentActivityTone, lastAgentReportLine } from "../../domain/activity";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { Transport } from "../../transport";
 import {
@@ -309,6 +309,7 @@ export function BuildDetailPane({
       {service.activity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={service.activity} actions={workerActions}
           label="Builder checklist" offline={offline} busy={busy} request={request}
+          targetID={targetID} serviceTitles={serviceTitles}
           assignment={targetID === undefined ? undefined : {
             type: "builder", value: { target_id: targetID, service_key: service.id },
           }} />
@@ -362,6 +363,7 @@ export function BuildDetailPane({
       {testerActivity === undefined ? null : (
         <BuildWorkerProgress role={role} activity={testerActivity} actions={workerActions}
           label="Tester checklist" offline={offline} busy={busy} request={request}
+          targetID={targetID} serviceTitles={serviceTitles}
           assignment={targetID === undefined ? undefined : { type: "tester", value: targetID }} />
       )}
     </>;
@@ -473,7 +475,7 @@ export function BuildDetailPane({
 }
 
 // BuildWorkerProgress keeps the selected report and terminal with its own agent.
-function BuildWorkerProgress({ role, activity, actions, label, offline, busy, request, assignment }: {
+function BuildWorkerProgress({ role, activity, actions, label, offline, busy, request, assignment, targetID, serviceTitles }: {
   role?: TeamRoleState;
   activity: WorkspaceAgentActivity;
   actions?: BuildWorkerActions;
@@ -482,11 +484,17 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
   busy: boolean;
   request?: Transport;
   assignment?: GetAgentTerminalOutputRequest["assignment"];
+  targetID?: string;
+  serviceTitles?: ReadonlyMap<string, string>;
 }) {
   const restart = role !== undefined && canRestartErroredRole(role);
-  const working = agentActivityIsWorking(activity.state);
-  const needsTerminal = !restart && agentActivityTone(activity.state) === "you";
+  const { state } = activity;
+  const working = agentActivityIsWorking(state);
+  const needsTerminal = !restart && agentActivityTone(state) === "you";
   const disabled = offline || busy;
+  const lastReport = state.type === "stopped" ? lastAgentReportLine(state.value.last_report,
+    targetID === undefined ? { type: "project", value: {} } : { type: "build", value: targetID },
+    [], serviceTitles) : undefined;
   return <>
     {role === undefined || actions === undefined ? null : (
       <div className="workspace-actions">
@@ -497,8 +505,9 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
         ) : null}
       </div>
     )}
-    <ProgressChecklist label={label} steps={activity.steps} animate={!offline && working} />
-    {!role?.has_terminal || actions === undefined ? null : (
+    {lastReport === undefined ? null : <p className="build-detail-note">{lastReport}</p>}
+    {state.type === "current" ? <ProgressChecklist label={label} steps={state.value.steps} animate={!offline && working} /> : null}
+    {state.type === "stopped" || !role?.has_terminal || actions === undefined ? null : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}
           onClick={(event) => actions.terminal(role, event.currentTarget)}>

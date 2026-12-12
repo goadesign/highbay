@@ -4809,6 +4809,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (savedBrief.timed_out) {
       throw new Error("The reopened project lost the saved brief");
     }
+    const disclosure = ".workspace-activity-panel .activity-panel-header button[aria-expanded]";
+    const reportControl = await until(tab, `document.querySelector(${JSON.stringify(disclosure)}) !== null`);
+    if (reportControl.timed_out) throw new Error("The reopened project lost the stopped Architect's Activity");
+    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
+    const report = await until(tab, `Array.from(document.querySelectorAll(".activity-panel-role")).some(role =>
+      role.getClientRects().length > 0 && /Stopped · Last report.+Compare expiry options \\(2 of 2\\)/s.test(role.innerText) &&
+      !role.hasAttribute("data-activity-working") && !role.querySelector(".activity-panel-checklist") &&
+      !Array.from(role.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal"))`);
+    if (report.timed_out) throw new Error("The stopped Architect must show the saved step and count as past work, without a terminal");
+    await measureAndCaptureViewports(tab, captureDir, scenarioName, "stopped-report", viewports, themes);
+    await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click()`);
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 

@@ -623,8 +623,9 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 // RecordRoleProgress stores the latest reported progress on the matching fixture role.
 func (f *teamServiceFixture) RecordRoleProgress(
 	role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
-) {
+) error {
 	f.mu.Lock()
+	progress.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	cb := f.recordProgress
 	for i, state := range f.snapshot.Roles {
 		if state.Role == role && (callerID == "" || state.Handle == "" || state.Handle == callerID || role != "builder") {
@@ -640,6 +641,7 @@ func (f *teamServiceFixture) RecordRoleProgress(
 	if cb != nil {
 		cb(role, callerID, progress, work)
 	}
+	return nil
 }
 
 // Supervise is a bounded stand-in that ends when its owner does.

@@ -49,7 +49,8 @@ func foregroundChorusWatch(foreground *hc.Foreground) bool {
 // applyUnreportedWork supplements missing terminal status using work accepted
 // by Highbay and the observed assignment. It cannot date a state transition.
 func applyUnreportedWork(
-	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity, progress *roleProgress, watching bool,
+	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity,
+	progress *controlplane.AcceptedRoleProgress, watching bool,
 ) {
 	if step != nil && step.pending {
 		state.State, state.Attention = "working", "none"
@@ -67,12 +68,12 @@ func applyUnreportedWork(
 
 // hasRecentRoleWork uses only work observed by Highbay. A Chorus watcher or
 // presence refresh is not work evidence.
-func hasRecentRoleWork(now time.Time, step *roleActivity, progress *roleProgress) bool {
+func hasRecentRoleWork(now time.Time, step *roleActivity, progress *controlplane.AcceptedRoleProgress) bool {
 	if step != nil && (step.pending || now.Sub(step.finishedAt) < teamSilentBound) {
 		return true
 	}
 	if progress != nil {
-		updatedAt, err := time.Parse(time.RFC3339, progress.progress.UpdatedAt)
+		updatedAt, err := time.Parse(time.RFC3339, progress.Report.UpdatedAt)
 		return err == nil && now.Sub(updatedAt) < teamSilentBound
 	}
 	return false

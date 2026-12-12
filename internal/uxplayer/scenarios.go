@@ -131,10 +131,20 @@ func prepareReopenedArchitect(ctx context.Context, ws *workspace) error {
 	if err := startArchitect(ctx, ws); err != nil {
 		return err
 	}
-	if _, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
+	submitted, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
 		SubmissionKey: "3145a02a-86aa-4e4c-a6f5-1b0d0a4f04dd",
 		Brief:         reopenedBrief,
 		Attachments:   []*genhighbay.TeamMessageAttachment{},
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := ws.guide.ReportProgress()(ctx, &genhighbay.ReportProgressPayload{
+		ChangeID: &submitted.ChangeID, Stage: "discovering", Headline: "Reviewing reservation expiry",
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read the reservation policy", Status: "done"},
+			{Title: "Compare expiry options", Status: "in_progress"},
+		},
 	}); err != nil {
 		return err
 	}

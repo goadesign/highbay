@@ -169,7 +169,11 @@ func reportOtherDesignActivity(ctx context.Context, ws *workspace) error {
 			}
 			return slices.ContainsFunc(group.Work, func(work *genhighbay.WorkspaceActivityWork) bool {
 				agent, ok := work.Actor.AsAgent()
-				return ok && agent.Handle == ws.guideHandle && agent.State == "working"
+				if !ok || agent.Handle != ws.guideHandle {
+					return false
+				}
+				current, ok := agent.State.AsCurrent()
+				return ok && current.Status == "working"
 			})
 		})
 	}); err != nil {
