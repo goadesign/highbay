@@ -242,7 +242,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	// refuse with assignment_unread.
 	_, err = cp.builderCopyReadyForSlot(builder, project, "generate_code", 0)
 	assertRefused(t, err, "assignment_unread")
-	assert.EqualError(t, err, "Slice shop on change c1 has not been read yet: call get_builder_assignment for c1 before generate_code.")
+	assert.EqualError(t, err, "You have not read slice shop on change c1. Call get_builder_assignment without arguments before generate_code.")
 	_, err = cp.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{ChangeID: "c1", RequestRevision: c1.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 	assertRefused(t, err, "assignment_unread")
 	assert.EqualError(t, err, "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment for c1.")

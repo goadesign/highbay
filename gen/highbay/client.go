@@ -450,7 +450,7 @@ func (c *Client) GetLiveTarget(ctx context.Context) (res *LiveTargetStatus, err 
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 //   - "no_test_layout" (type *goa.ServiceError): Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.
 //   - "not_implemented" (type *goa.ServiceError): This server has no verification configuration, so it cannot run Checkpoint 4 verifications.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "build_branch_mismatch" (type *goa.ServiceError): The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.
@@ -594,7 +594,7 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 // GenerateCode may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
@@ -614,7 +614,7 @@ func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res 
 // CheckProject may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.
@@ -637,7 +637,7 @@ func (c *Client) CheckProject(ctx context.Context) (res *CheckProjectResult, err
 // UpdateDependencies may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.

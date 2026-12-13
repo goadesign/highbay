@@ -715,8 +715,8 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	}
 	if !sl.Read && sl.PendingBaseGen == nil {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Slice %s on change %s has not been read yet: call get_builder_assignment for %s before %s.",
-			sl.ServiceKey, saved.ChangeID, saved.ChangeID, operation,
+			"You have not read slice %s on change %s. Call get_builder_assignment without arguments before %s.",
+			sl.ServiceKey, saved.ChangeID, operation,
 		))
 	}
 
@@ -741,8 +741,8 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 	if hasCopy {
 		if !copyBranchExists(work, repo, sliceBranch) {
 			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Slice %s on change %s started after your last read: call get_builder_assignment for %s.",
-				sl.ServiceKey, saved.ChangeID, saved.ChangeID,
+				"Slice %s on change %s started after your last read. Call get_builder_assignment without arguments.",
+				sl.ServiceKey, saved.ChangeID,
 			))
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {

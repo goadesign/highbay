@@ -644,8 +644,8 @@ func (c *ControlPlane) builderCopyReady(
 	}
 	if !saved.Builder.Read {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_builder_assignment for %s.",
-			saved.ChangeID, saved.ChangeID,
+			"Change %s's build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.",
+			saved.ChangeID,
 		))
 	}
 
@@ -669,8 +669,8 @@ func (c *ControlPlane) builderCopyReady(
 		ownBranch := testwriter.BuilderRole.Branch(saved.Number)
 		if !copyBranchExists(work, repo, ownBranch) {
 			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Change %s's build started after your last read: stop your current work, then call get_builder_assignment for %s.",
-				saved.ChangeID, saved.ChangeID,
+				"Change %s's build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.",
+				saved.ChangeID,
 			))
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {

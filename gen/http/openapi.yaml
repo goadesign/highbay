@@ -2804,7 +2804,7 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+                        assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
@@ -7825,7 +7825,7 @@ paths:
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+                        assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
@@ -7974,7 +7974,7 @@ paths:
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+                        assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
@@ -8135,7 +8135,7 @@ paths:
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+                        assignment_unread: A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
