@@ -20047,6 +20047,30 @@ func ValidateGetTestWriterAssignmentResultTestWriterReportedTransport(value *Get
 	return err
 }
 
+// GetTestWriterAssignmentResultTestWriterWaitingTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterWaitingTransport struct {
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterWaitingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterWaitingTransport(value *GetTestWriterAssignmentResultTestWriterWaitingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "owner" || *value.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"owner", "target_setup"}))
+		}
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultTestsAcceptedTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -20205,8 +20229,8 @@ func ValidateGetTestWriterAssignmentResultTestsReportedTransport(value *GetTestW
 type GetTestWriterAssignmentResultTransport struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work *GetTestWriterAssignmentResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -20276,6 +20300,13 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 				actual, _ := value.Work.AsReplaced()
 				if actual != nil {
 					if err2 := ValidateGetTestWriterAssignmentResultTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterWaitingTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -28208,6 +28239,30 @@ func ValidateReportTestsFinishedResultTestWriterReportedTransport(value *ReportT
 	return err
 }
 
+// ReportTestsFinishedResultTestWriterWaitingTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterWaitingTransport struct {
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready.
+	Reason *string `json:"reason"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterWaitingTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterWaitingTransport(value *ReportTestsFinishedResultTestWriterWaitingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "owner" || *value.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"owner", "target_setup"}))
+		}
+	}
+	return err
+}
+
 // ReportTestsFinishedResultTestsAcceptedTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -28366,8 +28421,8 @@ func ValidateReportTestsFinishedResultTestsReportedTransport(value *ReportTestsF
 type ReportTestsFinishedResultTransport struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work *ReportTestsFinishedResultTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -28437,6 +28492,13 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 				actual, _ := value.Work.AsReplaced()
 				if actual != nil {
 					if err2 := ValidateReportTestsFinishedResultTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterWaitingTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -41412,6 +41474,7 @@ type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
 	CouldNotRun *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport
 	Dropped     *GetTestWriterAssignmentResultTestWriterDroppedTransport
 	Replaced    *GetTestWriterAssignmentResultTestWriterReplacedTransport
+	Waiting     *GetTestWriterAssignmentResultTestWriterWaitingTransport
 	NoWork      *GetTestWriterAssignmentResultTestWriterNoWorkTransport
 }
 
@@ -41426,6 +41489,7 @@ const (
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun GetTestWriterAssignmentResultTestWriterWorkTransportKind = "could_not_run"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "dropped"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "replaced"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "waiting"
 	GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork      GetTestWriterAssignmentResultTestWriterWorkTransportKind = "no_work"
 )
 
@@ -41567,6 +41631,25 @@ func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetReplaced(value
 	u.Replaced = value
 }
 
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportWaiting creates GetTestWriterAssignmentResultTestWriterWorkTransport with its waiting branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportWaiting(value *GetTestWriterAssignmentResultTestWriterWaitingTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsWaiting() (_ *GetTestWriterAssignmentResultTestWriterWaitingTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetWaiting(value *GetTestWriterAssignmentResultTestWriterWaitingTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting
+	u.Waiting = value
+}
+
 // NewGetTestWriterAssignmentResultTestWriterWorkTransportNoWork creates GetTestWriterAssignmentResultTestWriterWorkTransport with its no_work branch selected.
 func NewGetTestWriterAssignmentResultTestWriterWorkTransportNoWork(value *GetTestWriterAssignmentResultTestWriterNoWorkTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
 	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork, NoWork: value}
@@ -41624,6 +41707,11 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
 		}
 		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork:
 		if u.NoWork == nil {
 			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
@@ -41632,7 +41720,7 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "GetTestWriterAssignmentResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -41657,6 +41745,8 @@ func (u GetTestWriterAssignmentResultTestWriterWorkTransport) MarshalJSON() ([]b
 		value = u.Dropped
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindWaiting:
+		value = u.Waiting
 	case GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork:
 		value = u.NoWork
 	default:
@@ -44253,6 +44343,7 @@ type ReportTestsFinishedResultTestWriterWorkTransport struct {
 	CouldNotRun *ReportTestsFinishedResultTestWriterCouldNotRunTransport
 	Dropped     *ReportTestsFinishedResultTestWriterDroppedTransport
 	Replaced    *ReportTestsFinishedResultTestWriterReplacedTransport
+	Waiting     *ReportTestsFinishedResultTestWriterWaitingTransport
 	NoWork      *ReportTestsFinishedResultTestWriterNoWorkTransport
 }
 
@@ -44267,6 +44358,7 @@ const (
 	ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun ReportTestsFinishedResultTestWriterWorkTransportKind = "could_not_run"
 	ReportTestsFinishedResultTestWriterWorkTransportKindDropped     ReportTestsFinishedResultTestWriterWorkTransportKind = "dropped"
 	ReportTestsFinishedResultTestWriterWorkTransportKindReplaced    ReportTestsFinishedResultTestWriterWorkTransportKind = "replaced"
+	ReportTestsFinishedResultTestWriterWorkTransportKindWaiting     ReportTestsFinishedResultTestWriterWorkTransportKind = "waiting"
 	ReportTestsFinishedResultTestWriterWorkTransportKindNoWork      ReportTestsFinishedResultTestWriterWorkTransportKind = "no_work"
 )
 
@@ -44408,6 +44500,25 @@ func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetReplaced(value *Re
 	u.Replaced = value
 }
 
+// NewReportTestsFinishedResultTestWriterWorkTransportWaiting creates ReportTestsFinishedResultTestWriterWorkTransport with its waiting branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportWaiting(value *ReportTestsFinishedResultTestWriterWaitingTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsWaiting() (_ *ReportTestsFinishedResultTestWriterWaitingTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetWaiting(value *ReportTestsFinishedResultTestWriterWaitingTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindWaiting
+	u.Waiting = value
+}
+
 // NewReportTestsFinishedResultTestWriterWorkTransportNoWork creates ReportTestsFinishedResultTestWriterWorkTransport with its no_work branch selected.
 func NewReportTestsFinishedResultTestWriterWorkTransportNoWork(value *ReportTestsFinishedResultTestWriterNoWorkTransport) ReportTestsFinishedResultTestWriterWorkTransport {
 	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindNoWork, NoWork: value}
@@ -44465,6 +44576,11 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
 		}
 		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
 	case ReportTestsFinishedResultTestWriterWorkTransportKindNoWork:
 		if u.NoWork == nil {
 			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
@@ -44473,7 +44589,7 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "ReportTestsFinishedResultTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindWaiting), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -44498,6 +44614,8 @@ func (u ReportTestsFinishedResultTestWriterWorkTransport) MarshalJSON() ([]byte,
 		value = u.Dropped
 	case ReportTestsFinishedResultTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
+	case ReportTestsFinishedResultTestWriterWorkTransportKindWaiting:
+		value = u.Waiting
 	case ReportTestsFinishedResultTestWriterWorkTransportKindNoWork:
 		value = u.NoWork
 	default:
@@ -49171,6 +49289,15 @@ func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome
 			u := workValue
 			u.SetReplaced((*GetTestWriterAssignmentResultTestWriterReplacedTransport)(obj))
 			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *GetTestWriterAssignmentResultTestWriterWaitingTransport
+			if actual != nil {
+				obj = encodeTestWriterWaitingToGetTestWriterAssignmentResultTestWriterWaitingTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*GetTestWriterAssignmentResultTestWriterWaitingTransport)(obj))
+			workValue = u
 		case "no_work":
 			actual, _ := in.Work.AsNoWork()
 			var obj *GetTestWriterAssignmentResultTestWriterNoWorkTransport
@@ -50272,6 +50399,15 @@ func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([
 			}
 			u := workValue
 			u.SetReplaced((*ReportTestsFinishedResultTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *ReportTestsFinishedResultTestWriterWaitingTransport
+			if actual != nil {
+				obj = encodeTestWriterWaitingToReportTestsFinishedResultTestWriterWaitingTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*ReportTestsFinishedResultTestWriterWaitingTransport)(obj))
 			workValue = u
 		case "no_work":
 			actual, _ := in.Work.AsNoWork()
@@ -67786,6 +67922,22 @@ func encodeTestWriterReportedToReportTestsFinishedResultTestWriterReportedTransp
 	}
 	whileWaiting := ReportTestsFinishedResultWaitingInstructionTransport(v.WhileWaiting)
 	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterWaitingToGetTestWriterAssignmentResultTestWriterWaitingTransport(v *highbay.TestWriterWaiting) *GetTestWriterAssignmentResultTestWriterWaitingTransport {
+	res := &GetTestWriterAssignmentResultTestWriterWaitingTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeTestWriterWaitingToReportTestsFinishedResultTestWriterWaitingTransport(v *highbay.TestWriterWaiting) *ReportTestsFinishedResultTestWriterWaitingTransport {
+	res := &ReportTestsFinishedResultTestWriterWaitingTransport{
+		Reason: &v.Reason,
+	}
 
 	return res
 }

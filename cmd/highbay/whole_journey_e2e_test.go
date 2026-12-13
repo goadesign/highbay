@@ -596,8 +596,7 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 	for role, client := range map[string]*genmcphighbay.Client{"guide": j.guide, "builder": j.builder} {
 		raw := trustedSuiteCall(t, ctx, client, "get_build", journeyChangeArgs(j.changeID))
 		assert.NotContains(t, string(raw), "README.md", "the %s's build holds no finding text", role)
-		refused := journeyRefusal(t, ctx, client, "get_test_writer_assignment",
-			journeyChangeArgs(j.changeID))
+		refused := journeyRefusal(t, ctx, client, "get_test_writer_assignment", []byte(`{}`))
 		assert.Contains(t, refused, "caller may not call get_test_writer_assignment", "the %s", role)
 		_, err := client.ToolsCall(ctx, &genmcphighbay.ToolsCallPayload{
 			Name: "get_test_findings", Arguments: journeyChangeArgs(j.changeID),
@@ -763,6 +762,11 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.Equal(t, accepted.Commit, j.testsBranch(t, 1))
 	assert.Equal(t, j.testsCommit, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", accepted.Commit+"^")),
 		"the new tests follow the earlier ones on the tests branch")
+	acceptedOutcome := j.testWriterOutcome(t, ctx)
+	acceptedWork, ok := acceptedOutcome.Work.AsAccepted()
+	require.True(t, ok, "the test writer reads its changed tests accepted, got %q", acceptedOutcome.Work.Kind())
+	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
+	assert.Equal(t, 4, acceptedWork.Report)
 
 	assert.Empty(t, j.builderWork(t, ctx), "accepting new tests leaves verification with the server")
 
