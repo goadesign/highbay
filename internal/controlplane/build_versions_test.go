@@ -50,18 +50,12 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 			}
 			return err
 		}},
-		{name: "builder list", run: func() error {
-			_, err := cp.ListBuilderAssignments(builder)
-			return err
-		}},
-		// The test writer has no non-marking read to list with: its one work
-		// read marks the assignment read, as "writer full read" below proves.
 		{name: "builder full read", changed: true, run: func() error {
-			_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+			_, err := getBuilderMaterial(cp, builder)
 			return err
 		}},
 		{name: "builder reread", run: func() error {
-			_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+			_, err := getBuilderMaterial(cp, builder)
 			return err
 		}},
 		{name: "writer full read", changed: true, run: func() error {

@@ -615,49 +615,15 @@ type (
 	}
 	// GetBuilderAssignmentPayload defines the JSON payload for the highbay.get_builder_assignment tool.
 	GetBuilderAssignmentPayload = struct {
-		// Change Card identifier from list_builder_assignments.
-		ChangeID string
 	}
 	// GetBuilderAssignmentResult defines the JSON result for the highbay.get_builder_assignment tool.
 	GetBuilderAssignmentResult = struct {
-		// Change Card to build; get_change takes it.
-		ChangeID string
-		// Change Card revision to build; verify_change takes it.
-		RequestRevision string
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; verify_change refuses this earlier
-		// revision, and the assignment stays as it is until the user builds again.
-		InForce bool
-		// True once you read this assignment in full with get_builder_assignment.
-		Read bool
-		// Where the test writer's tests for this build stand: not_used when no test
-		// writer is used because the project has stored verification settings;
-		// otherwise accepted, with the commit and time, when the build records
-		// accepted tests, and not_yet_accepted when it records none.
-		WrittenTests AcceptedTestSnapshot
-		// Absolute path of the folder to build in: the project's folder inside your
-		// working copy, on the build's branch. Run git and go there, never in the
-		// project folder.
-		WorkingFolder string
-		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a System Studio build; modify only non-generated files under
-		// services/<service_key>/ outside design/.
-		ServiceKey *string
-		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-		// working_folder when building a service slice.
-		SliceBranch *string
-		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-		// this assignment is bound to.
-		BaseGeneration *int
-		// Assembled candidate commit on highbay/build-<n> once every service slice in
-		// the build is checked; pass this commit to verify_change.
-		AssembledCommit *string
-		// Open check, ownership, rebase, or verification repair findings on this slice
-		// assignment.
-		Findings []string
+		// The Builder's current assignment, repair, verification readiness, or waiting
+		// outcome.
+		Work BuilderWork
+		// Valid next operations for an actionable outcome. Empty while the Builder
+		// waits.
+		NextActions []BuilderNextAction
 	}
 	// GetChangePayload defines the JSON payload for the highbay.get_change tool.
 	GetChangePayload = struct {
@@ -1050,14 +1016,6 @@ type (
 		// repository (40 or 64 lowercase hex characters); start_live_target and
 		// verify_change take this commit ID.
 		Commit string
-	}
-	// ListBuilderAssignmentsPayload defines the JSON payload for the highbay.list_builder_assignments tool.
-	ListBuilderAssignmentsPayload = struct {
-	}
-	// ListBuilderAssignmentsResult defines the JSON result for the highbay.list_builder_assignments tool.
-	ListBuilderAssignmentsResult = struct {
-		// The open build's assignment while it needs this role; empty otherwise.
-		Assignments []*BuilderAssignment
 	}
 	// ListChangesPayload defines the JSON payload for the highbay.list_changes tool.
 	ListChangesPayload = struct {
@@ -1692,7 +1650,7 @@ type (
 	}
 	// StartLiveTargetPayload defines the JSON payload for the highbay.start_live_target tool.
 	StartLiveTargetPayload = struct {
-		// Owned, confirmed change from list_builder_assignments.
+		// Owned, confirmed change from get_builder_assignment.
 		ChangeID string
 		// Full commit ID to build, in the candidate repository's object format.
 		CandidateCommit string
@@ -1830,21 +1788,6 @@ type (
 		// Where the verification tests came from: evaluator when using the operator's
 		// stored evaluator, or written_tests with their commit and a notice.
 		TestSource VerificationTestSource
-	}
-	// WaitForBuilderAssignmentPayload defines the JSON payload for the highbay.wait_for_builder_assignment tool.
-	WaitForBuilderAssignmentPayload = struct {
-		// version returned by your last wait_for_builder_assignment call. Omit it on
-		// the first call.
-		SinceVersion *string
-	}
-	// WaitForBuilderAssignmentResult defines the JSON result for the highbay.wait_for_builder_assignment tool.
-	WaitForBuilderAssignmentResult = struct {
-		// The open build's assignment while it needs this role, exactly as
-		// list_builder_assignments returns it; empty otherwise.
-		Assignments []*BuilderAssignment
-		// Opaque value naming this list. Pass it as since_version to wait until the
-		// list differs; compare it only for equality.
-		Version string
 	}
 	// WithdrawQuestionPayload defines the JSON payload for the highbay.withdraw_question tool.
 	WithdrawQuestionPayload = struct {
@@ -2176,6 +2119,22 @@ type (
 		// The observed condition that prevents this worker from continuing.
 		Blocker BuildWorkerBlock
 	}
+	// BuilderAgreement is a nested type used by the generated JSON contract.
+	BuilderAgreement = struct {
+		// Change Card whose agreement the build includes.
+		ChangeID string
+		// Exact agreed revision passed with change_id to get_studio_snapshot.
+		RequestRevision string
+		// Authorized commitments in Flows that involve this service.
+		Commitments []*BuilderCommitment
+		// Count of other authorized commitments in the saved design.
+		OtherCommitments int
+	}
+	// BuilderAssigned is a nested type used by the generated JSON contract.
+	BuilderAssigned = struct {
+		// Material for the current Builder assignment.
+		Assignment *BuilderAssignment
+	}
 	// BuilderAssignment is a nested type used by the generated JSON contract.
 	BuilderAssignment = struct {
 		// Change Card to build; get_change takes it.
@@ -2200,22 +2159,52 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder string
+		// The Git branch checked out for the assignment.
+		Branch string
+		// Commit on which Highbay based the assigned branch.
+		BaseCommit string
+		// Exact agreements in the active build target, including commitments involving
+		// the assigned Studio service.
+		Agreements []*BuilderAgreement
+		// Confirmed answers saved with this build.
+		Answers []*ConfirmedAnswer
+		// Acceptance examples saved with this build.
+		Examples []*AcceptanceExample
+		// Behaviors the agreed build must preserve.
+		PreservedBehaviors []string
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
 		ServiceKey *string
-		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-		// working_folder when building a service slice.
-		SliceBranch *string
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int
-		// Assembled candidate commit on highbay/build-<n> once every service slice in
-		// the build is checked; pass this commit to verify_change.
-		AssembledCommit *string
 		// Open check, ownership, rebase, or verification repair findings on this slice
 		// assignment.
 		Findings []string
+	}
+	// BuilderCommitment is a nested type used by the generated JSON contract.
+	BuilderCommitment = struct {
+		// Stable key of the Decision in the saved agreement.
+		DecisionKey string
+		// Stable key of the Flow that owns the Decision.
+		FlowKey string
+		// Label of the authorized option in this design.
+		Option string
+		// Exact promise that implementing the option must preserve.
+		Commitment string
+	}
+	// BuilderDropped is a nested type used by the generated JSON contract.
+	BuilderDropped = struct {
+		// Change Card of the dropped build.
+		ChangeID string
+		// Agreed revision of the dropped build.
+		RequestRevision string
+	}
+	// BuilderNextAction is a nested type used by the generated JSON contract.
+	BuilderNextAction = string
+	// BuilderNoWork is a nested type used by the generated JSON contract.
+	BuilderNoWork = struct {
 	}
 	// BuilderProgress is a nested type used by the generated JSON contract.
 	BuilderProgress = struct {
@@ -2236,6 +2225,22 @@ type (
 		LastCheckPassed *bool
 		// When that check_project completed; absent with last_check_passed.
 		LastCheckAt *string
+	}
+	// BuilderRepair is a nested type used by the generated JSON contract.
+	BuilderRepair = struct {
+		// Material for the repair, including the Builder-safe verification findings.
+		Assignment *BuilderAssignment
+	}
+	// BuilderReplaced is a nested type used by the generated JSON contract.
+	BuilderReplaced = struct {
+		// Change Card of the replaced build.
+		ChangeID string
+		// Agreed revision of the replaced build.
+		RequestRevision string
+		// Change Card of the build that replaced the earlier assignment.
+		ReplacementChangeID string
+		// Agreed revision of the replacement build.
+		ReplacementRequestRevision string
 	}
 	// BuilderSliceProgress is a nested type used by the generated JSON contract.
 	BuilderSliceProgress = struct {
@@ -2282,6 +2287,27 @@ type (
 		SuiteFailed bool
 		// Every declared scenario in declaration order.
 		Scenarios []*VerificationScenario
+	}
+	// BuilderVerifyNow is a nested type used by the generated JSON contract.
+	BuilderVerifyNow = struct {
+		// Checked working folder and exact legacy build inputs.
+		Assignment *BuilderAssignment
+	}
+	// BuilderWaiting is a nested type used by the generated JSON contract.
+	BuilderWaiting = struct {
+		// Change Card of the open build.
+		ChangeID string
+		// Agreed revision the build is using.
+		RequestRevision string
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready. For the Builder, owner also covers a failure to start automatic
+		// verification that the person must resolve. sibling_slices means other
+		// service slices still need to pass their checks. accepted_tests means Highbay
+		// still needs to accept the written tests. verification means Highbay owns
+		// starting or running verification. review means the person can review the
+		// passing result.
+		Reason string
 	}
 	// C4Container is a nested type used by the generated JSON contract.
 	C4Container = struct {
@@ -2955,12 +2981,17 @@ type (
 		// At most 16 KiB: the modules tested, the first failure and the end of its
 		// output, and how to read the rest.
 		Message string
+		// Operations that can advance this check's result. Empty when Highbay owns
+		// what happens next.
+		NextActions []BuilderNextAction
 	}
 	// ProjectCheckRunning is a nested type used by the generated JSON contract.
 	ProjectCheckRunning = struct {
 		// Guidance explaining that the check is still running on the server and that
 		// calling check_project again waits on the same operation.
 		Message string
+		// The operation that waits for this same check to finish.
+		NextActions []BuilderNextAction
 	}
 	// ProjectSubject is a nested type used by the generated JSON contract.
 	ProjectSubject = struct {

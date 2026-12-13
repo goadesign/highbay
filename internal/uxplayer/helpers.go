@@ -88,7 +88,7 @@ func fixtureCheck(in io.Reader, out io.Writer) error {
 		}})
 	case "check_project":
 		return json.NewEncoder(out).Encode(map[string]any{"check": &genhighbay.ProjectCheckCompleted{
-			Passed: true, Message: message,
+			Passed: true, Message: message, NextActions: []genhighbay.BuilderNextAction{},
 		}})
 	default:
 		return fmt.Errorf("the preview does not script check %q", spec.Tool)

@@ -118,7 +118,7 @@ func TestBuildTargetStartWorkersAcceptsWorkAndResumesCleanly(t *testing.T) {
 
 	// While StartBuildWorkers is still running (preparing/start_workers),
 	// GetBuilderAssignment must accept work rather than returning no_build.
-	assign, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, assign.Read)
 	releaseOnce()

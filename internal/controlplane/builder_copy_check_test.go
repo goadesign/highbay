@@ -499,14 +499,14 @@ func TestBuilderCheckRecordBelongsToItsBuild(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 
-	cp.recordBuilderCheck(t.Context(), open.StartedAt.Add(-time.Second), true)
-	cp.recordBuilderCheck(t.Context(), time.Time{}, true)
+	cp.recordBuilderCheck(t.Context(), open.StartedAt.Add(-time.Second), &genhighbay.ProjectCheckCompleted{Passed: true})
+	cp.recordBuilderCheck(t.Context(), time.Time{}, &genhighbay.ProjectCheckCompleted{Passed: true})
 	unchanged, _, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	assert.Nil(t, unchanged.Builder.LastCheckPassed)
 	assert.Nil(t, unchanged.Builder.LastCheckAt)
 
-	cp.recordBuilderCheck(t.Context(), open.StartedAt, false)
+	cp.recordBuilderCheck(t.Context(), open.StartedAt, &genhighbay.ProjectCheckCompleted{})
 	recorded, _, err := cp.cards.loadOpenBuild()
 	require.NoError(t, err)
 	require.NotNil(t, recorded.Builder.LastCheckPassed)
@@ -686,8 +686,7 @@ func builderCheckCopyFixture(t *testing.T, prefix string) (
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
-	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignment, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	return project, cp, card, assignment
 }

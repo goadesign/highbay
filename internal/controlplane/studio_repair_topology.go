@@ -178,26 +178,32 @@ func studioScenarioServices(
 			continue
 		}
 		flow := flowsByKey[sc.Key]
-		if flow == nil || len(flow.Steps) == 0 {
+		if flow == nil {
 			continue
 		}
-		seeds := make(map[string]bool)
-		conclusive := true
-		for _, step := range flow.Steps {
-			if !resolveStudioStepSeeds(step, eval, topo, sliceServices, seeds) {
-				conclusive = false
-				break
-			}
-		}
-		if !conclusive || len(seeds) == 0 {
-			continue
-		}
-		svcs := expandTransitiveSliceServices(seeds, topo.serviceDeps, sliceServices)
+		svcs := studioFlowServices(flow, eval, topo, sliceServices)
 		if len(svcs) > 0 {
 			out[sc.Scenario] = svcs
 		}
 	}
 	return out
+}
+
+// studioFlowServices derives the services a Flow invokes or reaches through
+// downstream calls. An unresolved step cannot establish service scope.
+func studioFlowServices(
+	flow *genhighbay.StudioFlow,
+	eval *designeval.SystemEvaluation,
+	topo *studioServiceTopology,
+	services map[string]bool,
+) map[string]bool {
+	seeds := make(map[string]bool)
+	for _, step := range flow.Steps {
+		if !resolveStudioStepSeeds(step, eval, topo, services, seeds) {
+			return nil
+		}
+	}
+	return expandTransitiveSliceServices(seeds, topo.serviceDeps, services)
 }
 
 // resolveStudioStepSeeds records every service key owned or reached by one

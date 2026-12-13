@@ -104,7 +104,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		return errNoTargetTransition
 	}
 	next := saved.PendingTargets[0]
-	revision, err := c.agreementRevision(next.Agreements[len(next.Agreements)-1])
+	_, revision, err := c.agreementRevision(next.Agreements[len(next.Agreements)-1])
 	var changesFlows bool
 	if err == nil && !c.storedEvaluator() {
 		changesFlows, err = c.agreementsChangeFinishedFlows(next.Agreements)
@@ -330,21 +330,23 @@ func (c *ControlPlane) holdTargetCopies(ctx context.Context) (func(), error) {
 
 // agreementRevision loads the saved revision, including a superseded
 // agreement already accepted into a target. The caller holds the card lock.
-func (c *ControlPlane) agreementRevision(agreement buildAgreement) (storedRevision, error) {
+func (c *ControlPlane) agreementRevision(agreement buildAgreement) (storedChangeCard, storedRevision, error) {
 	record, found, err := c.cards.load(agreement.ChangeID)
 	if err != nil {
-		return storedRevision{}, err
+		return storedChangeCard{}, storedRevision{}, err
 	}
 	if found {
 		revision, exists, err := record.revisionAt(agreement.RequestRevision)
 		if err != nil {
-			return storedRevision{}, err
+			return storedChangeCard{}, storedRevision{}, err
 		}
 		if exists && revision.card.Status == StatusConfirmed {
-			return revision, nil
+			return record, revision, nil
 		}
 	}
-	return storedRevision{}, fmt.Errorf("accepted change %q has no agreement at revision %q", agreement.ChangeID, agreement.RequestRevision)
+	return storedChangeCard{}, storedRevision{}, fmt.Errorf(
+		"accepted change %q has no agreement at revision %q", agreement.ChangeID, agreement.RequestRevision,
+	)
 }
 
 // saveGeneratedTarget stores the generated commit before its ref is visible.

@@ -58,7 +58,7 @@ func TestStudioDropWhileResolvingDependencies(t *testing.T) {
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err)
-	assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignment, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	livePath := filepath.Join(assignment.WorkingFolder, "go.mod")
 	before, err := os.ReadFile(livePath)

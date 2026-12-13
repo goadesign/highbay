@@ -416,7 +416,7 @@ var DraftOverrideResult = Type("DraftOverrideResult", func() {
 // StartLiveTargetPayload names the candidate commit a CP3 live target runs.
 var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
 	Description("Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.")
-	Attribute("change_id", String, "Owned, confirmed change from list_builder_assignments.", func() { MinLength(1) })
+	Attribute("change_id", String, "Owned, confirmed change from get_builder_assignment.", func() { MinLength(1) })
 	Attribute("candidate_commit", String, "Full commit ID to build, in the candidate repository's object format.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 		Example("4f0b3c1d2e5a6978877665544332211009988776")
@@ -944,7 +944,7 @@ var _ = Service("highbay", func() {
 		Result(LiveTargetRecord)
 		Error("live_target_unavailable", ErrorResult, "This server has no verification configuration, so it cannot build or run a live target.")
 		Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
-		Tool("start_live_target", "Start a live target for change_id from list_builder_assignments and candidate_commit so draft_override can try prompt text. The change must be owned and confirmed. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it.")
+		Tool("start_live_target", "Start a live target for your confirmed change_id at candidate_commit so draft_override can try prompt text. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it.")
 		HTTP(func() {
 			POST("/live-target")
 			Response("not_found", StatusNotFound)
@@ -999,12 +999,12 @@ var _ = Service("highbay", func() {
 		Error("tests_not_accepted", ErrorResult, "Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.")
 		Error("no_test_layout", ErrorResult, "Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.")
 		Error("not_implemented", ErrorResult, "This server has no verification configuration, so it cannot run Checkpoint 4 verifications.")
-		Error("assignment_unread", ErrorResult, "A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.")
+		Error("assignment_unread", ErrorResult, "A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.")
 		Error("copy_off_branch", CopyOffBranch, "Git state prevents using the Builder's copy. The message gives the condition and who can act.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("build_branch_mismatch", ErrorResult, "The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.")
 		Error("design_changed_outside", ErrorResult, "A design file at the candidate's merge base with the project's commit is not a version the revision was made from: it was changed outside Highbay. The message names the file and the commit. When the change is uncommitted, the user commits the design change in the project folder, then asks the guide to call update_draft, refresh_story and revise_change.")
-		Tool("verify_change", "Start CP4 verification of the current candidate commit for the agreed revision. On a Studio build with Builder slices, pass assembled_commit from get_builder_assignment after all slices pass their checks. If the project uses written tests, Highbay must first accept the Tester’s report. Read the returned run_id with get_verification.")
+		Tool("verify_change", "Start verification of candidate_commit for the agreed revision. A Builder uses the checked commit when its assignment or check names verify_change. Highbay starts Studio verification once the slices pass and the tests are ready. For an explicit Studio verification request, use assembled_commit from get_build. Highbay must first accept any written tests. Read the returned run_id with get_verification.")
 		HTTP(func() {
 			POST("/changes/{change_id}/verifications")
 			Response(StatusOK)
@@ -1230,7 +1230,7 @@ var _ = Service("highbay", func() {
 func builderCopyRefusals() {
 	Error("working_copy_busy", ErrorResult, "The Builder's copy is in use or awaits review by the project owner. The message gives the next action.")
 	Error("no_build", ErrorResult, "No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
-	Error("assignment_unread", ErrorResult, "A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.")
+	Error("assignment_unread", ErrorResult, "A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.")
 	Error("copy_off_branch", CopyOffBranch, "Git state prevents using the Builder's copy. The message gives the condition and who can act.")
 	Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 }

@@ -9,14 +9,16 @@ var ProjectCheckCompleted = Type("ProjectCheckCompleted", func() {
 	Description("Finished verdict once every checked Go module compiled and ran its tests.")
 	Attribute("passed", Boolean, "True when go test ./... exited 0 in every checked module.")
 	Attribute("message", String, "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.")
-	Required("passed", "message")
+	Attribute("next_actions", ArrayOfRequired(BuilderNextAction), "Operations that can advance this check's result. Empty when Highbay owns what happens next.")
+	Required("passed", "message", "next_actions")
 })
 
 // ProjectCheckRunning reports an in-flight project check continuing on the server.
 var ProjectCheckRunning = Type("ProjectCheckRunning", func() {
 	Description("Progress notice returned when a server-owned check_project run outlasts one bounded wait.")
 	Attribute("message", String, "Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.")
-	Required("message")
+	Attribute("next_actions", ArrayOfRequired(BuilderNextAction), "The operation that waits for this same check to finish.")
+	Required("message", "next_actions")
 })
 
 // CheckProjectResult reports one check_project operation.

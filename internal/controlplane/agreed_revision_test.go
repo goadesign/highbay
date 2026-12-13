@@ -647,7 +647,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	inForce := func() map[string]bool {
 		t.Helper()
 		build := mustStartedBuild(t, cp, agreedUser, "chg")
-		builder, err := cp.GetBuilderAssignment(agreedBuilder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+		builder, err := getBuilderMaterial(cp, agreedBuilder)
 		require.NoError(t, err)
 		tests, err := getTestWriterMaterial(cp, agreedTestWriter)
 		require.NoError(t, err)

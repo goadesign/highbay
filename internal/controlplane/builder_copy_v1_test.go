@@ -174,7 +174,7 @@ func TestBuilderCopyV1HoldsTurnThroughPreflight(t *testing.T) {
 				t.Fatal("verification did not reach the Git preflight boundary")
 			}
 			assert.Len(t, cp.builderCopyTurn, 1)
-			_, err = cp.GetBuilderAssignment(ctx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+			_, err = getBuilderMaterial(cp, ctx)
 			assertRefusalSays(t, err, "working_copy_busy", "call get_builder_assignment again")
 			require.NoError(t, gate.release())
 			select {

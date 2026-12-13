@@ -106,6 +106,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 	runningOutcome := requireCheckRunning(t, running)
 	require.NotEmpty(t, running.OpID)
 	assert.Contains(t, runningOutcome.Message, running.OpID)
+	assert.Equal(t, []genhighbay.BuilderNextAction{"check_project"}, runningOutcome.NextActions)
 
 	// Reattaching while still running and releasing Docker delivers the exact completed check.
 	cp.checkWait = 10 * time.Second
@@ -119,6 +120,7 @@ func TestCheckProjectReturnsRunningWhenSlowAndDeliversOnce(t *testing.T) {
 			assert.True(t, ok, "expected completed outcome, got %q", res.Outcome.Kind())
 			if ok {
 				assert.True(t, completed.Passed)
+				assert.Empty(t, completed.NextActions, "the Builder waits for the tests to be accepted")
 			}
 			completedCh <- res.OpID
 		} else {

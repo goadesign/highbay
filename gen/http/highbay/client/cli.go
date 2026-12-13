@@ -2436,51 +2436,6 @@ func BuildGetTestFindingsPayload(highbayGetTestFindingsChangeID *string) (*highb
 	return v, nil
 }
 
-// BuildWaitForBuilderAssignmentPayload builds the payload for the highbay
-// wait_for_builder_assignment endpoint from CLI flags.
-func BuildWaitForBuilderAssignmentPayload(highbayWaitForBuilderAssignmentSinceVersion *string) (*highbay.WaitForBuilderAssignmentPayload, error) {
-	var err error
-	var sinceVersion *string
-	{
-		if highbayWaitForBuilderAssignmentSinceVersion != nil {
-			sinceVersion = highbayWaitForBuilderAssignmentSinceVersion
-			if utf8.RuneCountInString(*highbayWaitForBuilderAssignmentSinceVersion) > 128 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("since_version", *highbayWaitForBuilderAssignmentSinceVersion, utf8.RuneCountInString(*highbayWaitForBuilderAssignmentSinceVersion), 128, false))
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	v := &highbay.WaitForBuilderAssignmentPayload{}
-	v.SinceVersion = sinceVersion
-
-	return v, nil
-}
-
-// BuildGetBuilderAssignmentPayload builds the payload for the highbay
-// get_builder_assignment endpoint from CLI flags.
-func BuildGetBuilderAssignmentPayload(highbayGetBuilderAssignmentChangeID *string) (*highbay.GetBuilderAssignmentPayload, error) {
-	var err error
-	var changeID string
-	{
-		if highbayGetBuilderAssignmentChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --change-id")
-		}
-		changeID = *highbayGetBuilderAssignmentChangeID
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.GetBuilderAssignmentPayload{}
-	v.ChangeID = changeID
-
-	return v, nil
-}
-
 // BuildReportTestsFinishedPayload builds the payload for the highbay
 // report_tests_finished endpoint from CLI flags.
 func BuildReportTestsFinishedPayload(highbayReportTestsFinishedBody *string, highbayReportTestsFinishedChangeID *string) (*highbay.ReportTestsFinishedPayload, error) {

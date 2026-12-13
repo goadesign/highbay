@@ -11130,213 +11130,13 @@ func DecodeGetTestFindingsResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
-// BuildListBuilderAssignmentsRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service "list_builder_assignments"
-// endpoint
-func (c *Client) BuildListBuilderAssignmentsRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListBuilderAssignmentsHighbayPath()}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-	}
-	req, err := http.NewRequest("GET", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "list_builder_assignments", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// DecodeListBuilderAssignmentsResponse returns a decoder for responses
-// returned by the highbay list_builder_assignments endpoint. restoreBody
-// controls whether the response body should be restored after having been read.
-// DecodeListBuilderAssignmentsResponse may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeListBuilderAssignmentsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "list_builder_assignments", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "list_builder_assignments", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body ListBuilderAssignmentsResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "list_builder_assignments", err)
-			}
-			err = ValidateListBuilderAssignmentsResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "list_builder_assignments", err)
-			}
-			res := NewListBuilderAssignmentsBuilderAssignmentListOK(&body)
-			return res, nil
-		case http.StatusForbidden:
-			var (
-				body ListBuilderAssignmentsForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "list_builder_assignments", err)
-			}
-			err = ValidateListBuilderAssignmentsForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "list_builder_assignments", err)
-			}
-			return nil, NewListBuilderAssignmentsForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "list_builder_assignments", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "list_builder_assignments", resp.StatusCode, string(body))
-		}
-	}
-}
-
-// BuildWaitForBuilderAssignmentRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service
-// "wait_for_builder_assignment" endpoint
-func (c *Client) BuildWaitForBuilderAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WaitForBuilderAssignmentHighbayPath()}
-	if prefix := path.Join("/", c.BasePath); prefix != "/" {
-		u.Path = prefix + u.Path
-	}
-	req, err := http.NewRequest("GET", u.String(), nil)
-	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "wait_for_builder_assignment", u.String(), err)
-	}
-	if ctx != nil {
-		req = req.WithContext(ctx)
-	}
-
-	return req, nil
-}
-
-// EncodeWaitForBuilderAssignmentRequest returns an encoder for requests sent
-// to the highbay wait_for_builder_assignment server.
-func EncodeWaitForBuilderAssignmentRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.WaitForBuilderAssignmentPayload)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "wait_for_builder_assignment", "*highbay.WaitForBuilderAssignmentPayload", v)
-		}
-		values := req.URL.Query()
-		if p.SinceVersion != nil {
-			values.Add("since_version", *p.SinceVersion)
-		}
-		req.URL.RawQuery = values.Encode()
-		return nil
-	}
-}
-
-// DecodeWaitForBuilderAssignmentResponse returns a decoder for responses
-// returned by the highbay wait_for_builder_assignment endpoint. restoreBody
-// controls whether the response body should be restored after having been read.
-// DecodeWaitForBuilderAssignmentResponse may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
-//   - error: internal error
-func DecodeWaitForBuilderAssignmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
-	return func(resp *http.Response) (result any, decodeErr error) {
-		responseBody := resp.Body
-		if restoreBody {
-			b, readErr := io.ReadAll(responseBody)
-			closeErr := responseBody.Close()
-			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "wait_for_builder_assignment", err)
-			}
-			resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			defer func() {
-				resp.Body = io.NopCloser(bytes.NewBuffer(b))
-			}()
-		} else {
-			defer func() {
-				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "wait_for_builder_assignment", err))
-				}
-			}()
-		}
-		switch resp.StatusCode {
-		case http.StatusOK:
-			var (
-				body WaitForBuilderAssignmentResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "wait_for_builder_assignment", err)
-			}
-			err = ValidateWaitForBuilderAssignmentResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "wait_for_builder_assignment", err)
-			}
-			res := NewWaitForBuilderAssignmentBuilderAssignmentWaitOK(&body)
-			return res, nil
-		case http.StatusForbidden:
-			var (
-				body WaitForBuilderAssignmentForbiddenResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "wait_for_builder_assignment", err)
-			}
-			err = ValidateWaitForBuilderAssignmentForbiddenResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "wait_for_builder_assignment", err)
-			}
-			return nil, NewWaitForBuilderAssignmentForbidden(&body)
-		default:
-			body, err := io.ReadAll(resp.Body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "wait_for_builder_assignment", err)
-			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "wait_for_builder_assignment", resp.StatusCode, string(body))
-		}
-	}
-}
-
 // BuildGetBuilderAssignmentRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "get_builder_assignment"
 // endpoint
 func (c *Client) BuildGetBuilderAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
-	var (
-		changeID string
-	)
-	{
-		p, ok := v.(*highbay.GetBuilderAssignmentPayload)
-		if !ok {
-			return nil, goahttp.ErrInvalidType("highbay", "get_builder_assignment", "*highbay.GetBuilderAssignmentPayload", v)
-		}
-		changeID = p.ChangeID
-	}
-
-	rawPath := fmt.Sprintf("/assignments/builder/%v", url.PathEscape(fmt.Sprint(changeID)))
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBuilderAssignmentHighbayPath(changeID), RawPath: rawPath}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBuilderAssignmentHighbayPath()}
 	if prefix := path.Join("/", c.BasePath); prefix != "/" {
 		u.Path = prefix + u.Path
-		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
 	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
@@ -11353,11 +11153,9 @@ func (c *Client) BuildGetBuilderAssignmentRequest(ctx context.Context, v any) (*
 // by the highbay get_builder_assignment endpoint. restoreBody controls whether
 // the response body should be restored after having been read.
 // DecodeGetBuilderAssignmentResponse may return the following errors:
-//   - "no_build" (type *goa.ServiceError): http.StatusConflict
 //   - "working_copy_busy" (type *goa.ServiceError): http.StatusConflict
 //   - "working_folder_missing" (type *goa.ServiceError): http.StatusConflict
 //   - "copy_off_branch" (type *highbay.CopyOffBranch): http.StatusConflict
-//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetBuilderAssignmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -11394,25 +11192,11 @@ func DecodeGetBuilderAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "get_builder_assignment", err)
 			}
-			res := NewGetBuilderAssignmentBuilderAssignmentOK(&body)
+			res := NewGetBuilderAssignmentBuilderAssignmentOutcomeOK(&body)
 			return res, nil
 		case http.StatusConflict:
 			en := resp.Header.Get("goa-error")
 			switch en {
-			case "no_build":
-				var (
-					body GetBuilderAssignmentNoBuildResponseBody
-					err  error
-				)
-				err = decoder(resp).Decode(&body)
-				if err != nil {
-					return nil, goahttp.ErrDecodingError("highbay", "get_builder_assignment", err)
-				}
-				err = ValidateGetBuilderAssignmentNoBuildResponseBody(&body)
-				if err != nil {
-					return nil, goahttp.ErrValidationError("highbay", "get_builder_assignment", err)
-				}
-				return nil, NewGetBuilderAssignmentNoBuild(&body)
 			case "working_copy_busy":
 				var (
 					body GetBuilderAssignmentWorkingCopyBusyResponseBody
@@ -11462,20 +11246,6 @@ func DecodeGetBuilderAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 				}
 				return nil, goahttp.ErrInvalidResponse("highbay", "get_builder_assignment", resp.StatusCode, string(body))
 			}
-		case http.StatusNotFound:
-			var (
-				body GetBuilderAssignmentNotFoundResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "get_builder_assignment", err)
-			}
-			err = ValidateGetBuilderAssignmentNotFoundResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "get_builder_assignment", err)
-			}
-			return nil, NewGetBuilderAssignmentNotFound(&body)
 		case http.StatusForbidden:
 			var (
 				body GetBuilderAssignmentForbiddenResponseBody
@@ -18967,6 +18737,10 @@ func unmarshalProjectCheckCompletedResponseBodyToHighbayProjectCheckCompleted(v 
 		Passed:  *v.Passed,
 		Message: *v.Message,
 	}
+	res.NextActions = make([]highbay.BuilderNextAction, len(v.NextActions))
+	for i, val := range v.NextActions {
+		res.NextActions[i] = highbay.BuilderNextAction(*val)
+	}
 
 	return res
 }
@@ -18977,6 +18751,10 @@ func unmarshalProjectCheckCompletedResponseBodyToHighbayProjectCheckCompleted(v 
 func unmarshalProjectCheckRunningResponseBodyToHighbayProjectCheckRunning(v *ProjectCheckRunningResponseBody) *highbay.ProjectCheckRunning {
 	res := &highbay.ProjectCheckRunning{
 		Message: *v.Message,
+	}
+	res.NextActions = make([]highbay.BuilderNextAction, len(v.NextActions))
+	for i, val := range v.NextActions {
+		res.NextActions[i] = highbay.BuilderNextAction(*val)
 	}
 
 	return res
@@ -22109,6 +21887,16 @@ func unmarshalBuildDroppedResponseBodyToHighbayBuildDropped(v *BuildDroppedRespo
 	return res
 }
 
+// unmarshalBuilderAssignedResponseBodyToHighbayBuilderAssigned builds a value
+// of type *highbay.BuilderAssigned from a value of type
+// *BuilderAssignedResponseBody.
+func unmarshalBuilderAssignedResponseBodyToHighbayBuilderAssigned(v *BuilderAssignedResponseBody) *highbay.BuilderAssigned {
+	res := &highbay.BuilderAssigned{}
+	res.Assignment = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v.Assignment)
+
+	return res
+}
+
 // unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment builds a
 // value of type *highbay.BuilderAssignment from a value of type
 // *BuilderAssignmentResponseBody.
@@ -22119,10 +21907,10 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 		InForce:         *v.InForce,
 		Read:            *v.Read,
 		WorkingFolder:   *v.WorkingFolder,
+		Branch:          *v.Branch,
+		BaseCommit:      *v.BaseCommit,
 		ServiceKey:      v.ServiceKey,
-		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,
-		AssembledCommit: v.AssembledCommit,
 	}
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
@@ -22153,6 +21941,34 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 		u.SetAccepted((*highbay.TestsAccepted)(obj))
 		res.WrittenTests = u
 	}
+	res.Agreements = make([]*highbay.BuilderAgreement, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = unmarshalBuilderAgreementResponseBodyToHighbayBuilderAgreement(val)
+	}
+	res.Answers = make([]*highbay.ConfirmedAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = unmarshalConfirmedAnswerResponseBodyToHighbayConfirmedAnswer(val)
+	}
+	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = *val
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -22168,6 +21984,107 @@ func unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v *Builder
 // *TestsNotYetAcceptedResponseBody.
 func unmarshalTestsNotYetAcceptedResponseBodyToHighbayTestsNotYetAccepted(v *TestsNotYetAcceptedResponseBody) *highbay.TestsNotYetAccepted {
 	res := &highbay.TestsNotYetAccepted{}
+
+	return res
+}
+
+// unmarshalBuilderAgreementResponseBodyToHighbayBuilderAgreement builds a
+// value of type *highbay.BuilderAgreement from a value of type
+// *BuilderAgreementResponseBody.
+func unmarshalBuilderAgreementResponseBodyToHighbayBuilderAgreement(v *BuilderAgreementResponseBody) *highbay.BuilderAgreement {
+	res := &highbay.BuilderAgreement{
+		ChangeID:         *v.ChangeID,
+		RequestRevision:  *v.RequestRevision,
+		OtherCommitments: *v.OtherCommitments,
+	}
+	res.Commitments = make([]*highbay.BuilderCommitment, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = unmarshalBuilderCommitmentResponseBodyToHighbayBuilderCommitment(val)
+	}
+
+	return res
+}
+
+// unmarshalBuilderCommitmentResponseBodyToHighbayBuilderCommitment builds a
+// value of type *highbay.BuilderCommitment from a value of type
+// *BuilderCommitmentResponseBody.
+func unmarshalBuilderCommitmentResponseBodyToHighbayBuilderCommitment(v *BuilderCommitmentResponseBody) *highbay.BuilderCommitment {
+	res := &highbay.BuilderCommitment{
+		DecisionKey: *v.DecisionKey,
+		FlowKey:     *v.FlowKey,
+		Option:      *v.Option,
+		Commitment:  *v.Commitment,
+	}
+
+	return res
+}
+
+// unmarshalBuilderRepairResponseBodyToHighbayBuilderRepair builds a value of
+// type *highbay.BuilderRepair from a value of type *BuilderRepairResponseBody.
+func unmarshalBuilderRepairResponseBodyToHighbayBuilderRepair(v *BuilderRepairResponseBody) *highbay.BuilderRepair {
+	res := &highbay.BuilderRepair{}
+	res.Assignment = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v.Assignment)
+
+	return res
+}
+
+// unmarshalBuilderVerifyNowResponseBodyToHighbayBuilderVerifyNow builds a
+// value of type *highbay.BuilderVerifyNow from a value of type
+// *BuilderVerifyNowResponseBody.
+func unmarshalBuilderVerifyNowResponseBodyToHighbayBuilderVerifyNow(v *BuilderVerifyNowResponseBody) *highbay.BuilderVerifyNow {
+	res := &highbay.BuilderVerifyNow{}
+	res.Assignment = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(v.Assignment)
+
+	return res
+}
+
+// unmarshalBuilderWaitingResponseBodyToHighbayBuilderWaiting builds a value of
+// type *highbay.BuilderWaiting from a value of type
+// *BuilderWaitingResponseBody.
+func unmarshalBuilderWaitingResponseBodyToHighbayBuilderWaiting(v *BuilderWaitingResponseBody) *highbay.BuilderWaiting {
+	res := &highbay.BuilderWaiting{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Reason:          *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalBuilderDroppedResponseBodyToHighbayBuilderDropped builds a value of
+// type *highbay.BuilderDropped from a value of type
+// *BuilderDroppedResponseBody.
+func unmarshalBuilderDroppedResponseBodyToHighbayBuilderDropped(v *BuilderDroppedResponseBody) *highbay.BuilderDropped {
+	res := &highbay.BuilderDropped{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalBuilderReplacedResponseBodyToHighbayBuilderReplaced builds a value
+// of type *highbay.BuilderReplaced from a value of type
+// *BuilderReplacedResponseBody.
+func unmarshalBuilderReplacedResponseBodyToHighbayBuilderReplaced(v *BuilderReplacedResponseBody) *highbay.BuilderReplaced {
+	res := &highbay.BuilderReplaced{
+		ChangeID:                   *v.ChangeID,
+		RequestRevision:            *v.RequestRevision,
+		ReplacementChangeID:        *v.ReplacementChangeID,
+		ReplacementRequestRevision: *v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalBuilderNoWorkResponseBodyToHighbayBuilderNoWork builds a value of
+// type *highbay.BuilderNoWork from a value of type *BuilderNoWorkResponseBody.
+func unmarshalBuilderNoWorkResponseBodyToHighbayBuilderNoWork(v *BuilderNoWorkResponseBody) *highbay.BuilderNoWork {
+	res := &highbay.BuilderNoWork{}
 
 	return res
 }

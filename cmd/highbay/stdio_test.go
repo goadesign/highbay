@@ -476,8 +476,9 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		worker, err := newStdioSession(runtime, filepath.Join(builder, "sub"), "", io.Discard)
 		require.NoError(t, err)
 		require.Equal(t, controlplane.CallerBuilder, worker.role)
-		reply := runStdioFrames(t, worker, stdioCall(3, "list_builder_assignments"))["3"]
+		reply := runStdioFrames(t, worker, stdioRequest(3, "tools/list", "", mcpruntime.ProtocolVersion))["3"]
 		require.Nil(t, reply.Error, string(reply.Result))
+		assert.Contains(t, toolNames(t, reply.Result), "get_builder_assignment")
 	}
 
 	// A test writer's copy left from an earlier build has no registered agent
@@ -532,7 +533,7 @@ func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
 		require.NoError(t, err)
 		reply := runStdioFrames(t, session, discover)["1"]
 		require.Nil(t, reply.Error)
-		assert.Contains(t, toolNames(t, reply.Result), "list_builder_assignments")
+		assert.Contains(t, toolNames(t, reply.Result), "get_builder_assignment")
 	})
 
 	for _, test := range []struct {
@@ -588,7 +589,7 @@ func TestStdioParallelBuildersUseTheirOwnWorktreeRoot(t *testing.T) {
 			require.NoError(t, err)
 			reply := runStdioFrames(t, session, stdioRequest(1, "tools/list", "", mcpruntime.ProtocolVersion))["1"]
 			require.Nil(t, reply.Error, string(reply.Result))
-			assert.Contains(t, toolNames(t, reply.Result), "list_builder_assignments")
+			assert.Contains(t, toolNames(t, reply.Result), "get_builder_assignment")
 			relay := session.currentRelay()
 			require.NotNil(t, relay)
 			request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
@@ -659,8 +660,8 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	for _, worker := range []struct {
 		name, folder, assignment, denied string
 	}{
-		{"builder", builder, "list_builder_assignments", "get_test_writer_assignment"},
-		{"tester", tester, "get_test_writer_assignment", "list_builder_assignments"},
+		{"builder", builder, "get_builder_assignment", "get_test_writer_assignment"},
+		{"tester", tester, "get_test_writer_assignment", "get_builder_assignment"},
 	} {
 		for _, protocol := range []struct {
 			version, handshake string
@@ -676,14 +677,18 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 				assert.Contains(t, string(handshake.Result), "running-highbay")
 				assert.Contains(t, string(handshake.Result), protocol.version)
 
-				results := runStdioFrames(t, session,
+				requests := []string{
 					stdioRequest(2, "tools/list", "", protocol.version),
 					stdioRequest(3, "resources/list", "", protocol.version),
-					stdioRequest(4, "tools/call", `"name":"`+worker.assignment+`","arguments":{}`, protocol.version),
 					stdioRequest(5, "resources/read", `"uri":"highbay://golden-path"`, protocol.version),
 					stdioRequest(6, "tools/call", `"name":"`+worker.denied+`","arguments":{}`, protocol.version),
-				)
-				for _, id := range []string{"2", "3", "4", "5"} {
+				}
+				if worker.name == "tester" {
+					requests = append(requests, stdioRequest(4, "tools/call",
+						`"name":"`+worker.assignment+`","arguments":{}`, protocol.version))
+				}
+				results := runStdioFrames(t, session, requests...)
+				for _, id := range []string{"2", "3", "5"} {
 					require.Nil(t, results[id].Error, id)
 				}
 				tools := toolNames(t, results["2"].Result)
@@ -695,9 +700,8 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 				if worker.name == "tester" {
 					// The tester's one work read returns its outcome; with no
 					// build started it waits, then reports no work yet.
+					require.Nil(t, results["4"].Error)
 					assert.Contains(t, string(results["4"].Result), `"state":"no_work"`)
-				} else {
-					assert.Contains(t, string(results["4"].Result), "assignments")
 				}
 				assert.Contains(t, string(results["5"].Result), "# Golden Path")
 				assert.Contains(t, string(results["6"].Result), `"isError":true`)

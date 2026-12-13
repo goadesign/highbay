@@ -41,66 +41,61 @@ type builderReadyCopy struct {
 	sliceServiceKey string
 }
 
-// GetBuilderAssignment returns the builder's assignment for the caller's
-// change, joins the builder's working copy (.highbay-build) to the build's
-// branch under the builder copy turn, and records that the builder read it.
-func (c *ControlPlane) GetBuilderAssignment(
-	ctx context.Context,
-	p *genhighbay.GetBuilderAssignmentPayload,
-) (*genhighbay.BuilderAssignment, error) {
+// readBuilderAssignment joins the current work's branch and records delivery
+// only if the authenticated Builder is still assigned to the captured target.
+func (c *ControlPlane) readBuilderAssignment(
+	ctx context.Context, expected buildFile,
+) (builderAssignmentRead, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
-		return nil, errors.New("authenticated principal is required")
+		return builderAssignmentRead{}, errors.New("authenticated principal is required")
 	}
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_builder_assignment", trace.WithAttributes(
-		attribute.String("highbay.change_id", p.ChangeID),
+		attribute.String("highbay.change_id", expected.ChangeID),
 	))
 	defer span.End()
 
-	c.mu.RLock()
-	owned, err := c.workerOwnedBuild(principal, p.ChangeID)
-	c.mu.RUnlock()
-	if err != nil {
-		return nil, recordBuildError(span, err, "load build")
-	}
-	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
-	if owned.file.StudioBuild {
-		return c.getStudioBuilderAssignment(ctx, span, principal, p.ChangeID)
+	span.SetAttributes(attribute.String("highbay.request_revision", expected.RequestRevision))
+	if expected.StudioBuild {
+		return c.getStudioBuilderAssignment(ctx, span, principal, expected)
 	}
 
 	select {
 	case c.builderCopyTurn <- struct{}{}:
 	default:
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+		return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
 			"Highbay is starting a build in your working folder; call get_builder_assignment again.",
 		)), "acquire builder copy turn")
 	}
 	defer func() { <-c.builderCopyTurn }()
 
 	c.mu.RLock()
-	owned, err = c.workerOwnedBuild(principal, p.ChangeID)
+	owned, err := c.workerOwnedBuild(principal, expected.ChangeID)
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, recordBuildError(span, err, "load build")
+		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
+	}
+	if !sameBuilderTarget(owned.file, expected) {
+		return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "load build")
 	}
 	if refusal := owned.file.builderCopyReviewRefusal(0); refusal != nil {
-		return nil, recordBuildError(span, refusal, "await working copy review")
+		return builderAssignmentRead{}, recordBuildError(span, refusal, "await working copy review")
 	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	repo, folder, copyRoot, err := builderCopyFolder(work, c.activeWorkspaceDir)
 	if err != nil {
-		return nil, recordBuildError(span, err, "read builder folder")
+		return builderAssignmentRead{}, recordBuildError(span, err, "read builder folder")
 	}
 	wc, hasCopy, err := testwriter.OpenCopy(work, c.activeWorkspaceDir, testwriter.BuilderRole)
 	if err != nil {
-		return nil, recordBuildError(span, err, "open builder copy")
+		return builderAssignmentRead{}, recordBuildError(span, err, "open builder copy")
 	}
 	if !hasCopy && c.buildCopyFactory == nil {
-		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+		return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 			"The builder's folder %s is missing: ask the user to build this change again on the views page.",
 			shquote.Quote(folder),
 		)), "open builder copy")
@@ -110,54 +105,61 @@ func (c *ControlPlane) GetBuilderAssignment(
 			work, testwriter.BuilderRole, owned.file.Number, owned.file.Base, owned.file.ChangeID,
 		)
 		if joinErr != nil {
-			return nil, recordBuildError(span, joinErr, "join builder copy")
+			return builderAssignmentRead{}, recordBuildError(span, joinErr, "join builder copy")
 		}
 		switch {
 		case outcome == testwriter.ChangedDuringJoin:
-			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
+			return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
 				"Files in your working folder changed while Highbay moved it to change %s; nothing was lost. Call get_builder_assignment again.",
 				owned.file.ChangeID,
 			)), "join builder copy")
 		case outcome == testwriter.Refused || facts.IndexLock != "":
 			joined := copyBranchExists(work, repo, testwriter.BuilderRole.Branch(owned.file.Number))
 			refusal := c.refuseBuilderCheckout(work, owned.file, 0, wc, joined, facts, "get_builder_assignment")
-			return nil, recordBuildError(span, refusal, "join builder copy")
+			return builderAssignmentRead{}, recordBuildError(span, refusal, "join builder copy")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
-			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+			return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 				"The builder's folder %s is missing: ask the user to build this change again on the views page.",
 				shquote.Quote(folder),
 			)), "check builder folder")
 		}
 	}
 	if err := validateBuilderFolder(folder, copyRoot); err != nil {
-		return nil, recordBuildError(span, err, "read builder folder")
+		return builderAssignmentRead{}, recordBuildError(span, err, "read builder folder")
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, p.ChangeID)
+	held, err := c.workerOwnedBuild(principal, expected.ChangeID)
 	if err != nil {
 		c.mu.Unlock()
-		return nil, recordBuildError(span, err, "load build")
+		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
 	}
-	if !held.file.StartedAt.Equal(owned.file.StartedAt) {
+	if !sameBuilderTarget(held.file, owned.file) {
 		c.mu.Unlock()
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Highbay is starting a build in your working folder; call get_builder_assignment again.",
-		)), "load build")
+		return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "load build")
 	}
-	changed := held.file.consumeBuilderCopyResume(owned.file, 0) || !held.file.Builder.Read
+	agreements, err := c.builderAgreements(held, "")
+	if err != nil {
+		c.mu.Unlock()
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder agreements")
+	}
+	changed := held.file.consumeBuilderCopyResume(owned.file, 0) ||
+		!held.file.Builder.Read || held.file.Builder.LegacyHandle != principal.CallerID
 	held.file.Builder.Read = true
+	held.file.Builder.LegacyHandle = principal.CallerID
 	if changed {
 		if err := c.cards.saveOpenBuild(held.file); err != nil {
 			c.mu.Unlock()
-			return nil, recordBuildError(span, err, "save build")
+			return builderAssignmentRead{}, recordBuildError(span, err, "save build")
 		}
 		span.AddEvent("assignment read for the first time")
 	}
 	c.mu.Unlock()
 	c.clearUnconsumedCheck(0)
-	return builderAssignmentResult(held, folder), nil
+	assignment := builderAssignmentResult(held, folder)
+	assignment.Agreements = agreements
+	return builderAssignmentRead{assignment: assignment}, nil
 }
 
 // readTestWriterAssignment returns the test writer's assignment for one
@@ -614,11 +616,11 @@ func (c *ControlPlane) builderCopyReady(
 		c.mu.RUnlock()
 		return builderReadyCopy{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, saved.ChangeID))
 	}
-	if saved.Paused {
+	switch saved.workerWaitReason() {
+	case workerWaitOwner:
 		c.mu.RUnlock()
 		return builderReadyCopy{}, pausedBuildWork()
-	}
-	if !saved.targetSetupAcceptsWork() {
+	case workerWaitTargetSetup:
 		c.mu.RUnlock()
 		return builderReadyCopy{}, preparingBuildWork()
 	}
@@ -642,8 +644,8 @@ func (c *ControlPlane) builderCopyReady(
 	}
 	if !saved.Builder.Read {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_builder_assignment for %s.",
-			saved.ChangeID, saved.ChangeID,
+			"Change %s's build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.",
+			saved.ChangeID,
 		))
 	}
 
@@ -667,8 +669,8 @@ func (c *ControlPlane) builderCopyReady(
 		ownBranch := testwriter.BuilderRole.Branch(saved.Number)
 		if !copyBranchExists(work, repo, ownBranch) {
 			return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Change %s's build started after your last read: stop your current work, then call get_builder_assignment for %s.",
-				saved.ChangeID, saved.ChangeID,
+				"Change %s's build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.",
+				saved.ChangeID,
 			))
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
