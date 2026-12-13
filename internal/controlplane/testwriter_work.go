@@ -219,11 +219,9 @@ func (c *ControlPlane) deriveTestWriterWork(principal Principal) (testWriterWork
 		if hasFinished && finished.state == testsAccepted && !finished.read {
 			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: finished}, nil
 		}
-		if hasFinished && hasProvenance &&
-			buildDropped(provenance, buildFile{ChangeID: finished.changeID, StartedAt: finished.startedAt}) &&
-			!finished.concluded() {
-			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindDropped, cycle: finished}, nil
-		}
+		// A started current build supersedes a finished cycle's dropped
+		// outcome, even when this build has no test writer: dropped
+		// describes a build that is not the open one.
 		return noWork, nil
 	}
 	if hasFinished {
