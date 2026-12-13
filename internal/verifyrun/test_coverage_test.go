@@ -16,7 +16,8 @@ import (
 )
 
 // TestCoverageSnapshotPersistence distinguishes old absence from recorded
-// empty statements and rejects malformed or foreign stored references.
+// empty statements, rejects malformed stored references at decode, and
+// rejects foreign stored references at acceptance (StoryContext.check).
 func TestCoverageSnapshotPersistence(t *testing.T) {
 	record := &TestCoverageSnapshot{Report: 2,
 		Answers: []*genhighbay.ConfirmedAnswer{{ID: "tax", Question: "Is tax included?", Answer: "No"}},
@@ -39,19 +40,24 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 		{name: "null snapshot", raw: strings.Replace(string(raw), `"test_coverage":`+string(recordRaw), `"test_coverage":null`, 1)},
 		{name: "unknown field", raw: strings.Replace(string(raw), `"report":2`, `"report":2,"invented":true`, 1)},
 		{name: "null rows", raw: strings.Replace(string(raw), `"coverage_statements":[]`, `"coverage_statements":null`, 1)},
-		{name: "unknown question", raw: strings.Replace(string(raw), `"coverage_statements":[]`, `"coverage_statements":[{"scenario":"refund","question_ids":["other"],"example_ids":[],"explanation":"Exercises a refund."}]`, 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var bad StoryContext
 			assert.Error(t, json.Unmarshal([]byte(tc.raw), &bad))
 		})
 	}
+	// A foreign question reference is well-shaped stored evidence: decoding
+	// accepts it and acceptance (check) refuses it.
+	unknownQuestion := strings.Replace(string(raw), `"coverage_statements":[]`, `"coverage_statements":[{"scenario":"refund","question_ids":["other"],"example_ids":[],"explanation":"Exercises a refund."}]`, 1)
+	var badQuestion StoryContext
+	require.NoError(t, json.Unmarshal([]byte(unknownQuestion), &badQuestion))
+	assert.Error(t, badQuestion.check())
 	req := Request{RunID: NewRunID(), Owner: "fixture-user", AcceptedAt: time.Now().UTC(),
 		Plan: evaluatorPlan, StoryContext: context}
 	requestRaw, err := json.Marshal(req)
 	require.NoError(t, err)
 	_, err = decodeRequest(req.RunID, requestRaw)
-	assert.ErrorContains(t, err, "only written-test runs")
+	assert.NoError(t, err, "reading checks shape and identity only; the written-test rule is acceptance policy")
 	supervisor, err := Start(t.TempDir(), req, nil, nil, t.TempDir())
 	assert.Zero(t, supervisor)
 	assert.ErrorContains(t, err, "only written-test runs")
@@ -124,5 +130,6 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 	crossFlowRaw, err := json.Marshal(badCrossCtx)
 	require.NoError(t, err)
 	var badCrossFlow StoryContext
-	assert.ErrorContains(t, json.Unmarshal(crossFlowRaw, &badCrossFlow), `example "only_b" outside`)
+	require.NoError(t, json.Unmarshal(crossFlowRaw, &badCrossFlow), "decoding accepts the well-shaped record")
+	assert.ErrorContains(t, badCrossFlow.check(), `example "only_b" outside`)
 }
