@@ -256,6 +256,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"change_design_answer":           {CallerUser},
 		"export_agreed_design_view":      {CallerUser},
 		"submit_design_review":           {CallerSkeptic},
+		"get_skeptic_assignment":         {CallerSkeptic},
 		"record_dissent_response":        {CallerGuide},
 		"save_diagram_layout":            {CallerUser},
 		"write_baseline_layout":          {CallerUser},

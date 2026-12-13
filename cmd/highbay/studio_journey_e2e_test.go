@@ -250,10 +250,11 @@ func (j *wholeJourney) reviewStudioJourney(t *testing.T, revision string) {
 		ChangeID: j.changeID, ReviewedRevision: revision, Findings: []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
-	result, err := genhighbay.DecodeSubmitDesignReviewResult(
+	outcome, err := genhighbay.DecodeSkepticAssignmentOutcome(
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), skeptic, "submit_design_review", args))
 	require.NoError(t, err)
-	require.Equal(t, "reviewed", result.SkepticStatus)
+	_, noWork := outcome.Work.AsNoWork()
+	require.True(t, noWork, "the submitted empty review completes the owed work")
 }
 
 // checkStudioJourneySlices binds each client to its own Builder and performs
