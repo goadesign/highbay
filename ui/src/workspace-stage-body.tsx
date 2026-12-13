@@ -180,7 +180,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
   const adoptionLeadsHome = activeRepair !== undefined || workspaceMigration !== undefined ||
     (workspaceAdoption !== undefined &&
-      (workspaceAdoption.next === "resolve_findings" || workspaceAdoption.next === "fix_tests"));
+      (workspaceAdoption.next_action === "resolve_findings" || workspaceAdoption.next_action === "fix_tests"));
   const renderAdoptionPanel = (primaryBaselineAction: boolean, options?: AdoptionCardsOptions, showMigration = true) => {
     const migrationForCard = showMigration ? workspaceMigration : undefined;
     if (!showAdoptionPanel && activeRepair === undefined && migrationForCard === undefined) return undefined;

@@ -164,7 +164,7 @@ func (c *ControlPlane) repositoryBriefAdoption(
 		return nil, err
 	}
 	adoption := workspaceAdoption(insp, target, saved, c.activeAdoptionBaseline)
-	if adoption.Next == "run_baseline" {
+	if adoption.NextAction == "run_baseline" {
 		if c.checker == nil || c.checkWorkDir == "" {
 			return nil, genhighbay.MakeNotImplemented(errors.New("the project server has no configured check runner"))
 		}
@@ -184,7 +184,7 @@ func (c *ControlPlane) repositoryBriefAdoption(
 // adoptionAllowsBriefStart reports whether repository observations permit
 // accepting a request now, even if its baseline has not passed.
 func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAdoption) bool {
-	switch adoption.Next {
+	switch adoption.NextAction {
 	case "run_baseline":
 		return c.checker != nil && c.checkWorkDir != "" &&
 			(adoption.Baseline == nil || adoption.Baseline.State != "running")
@@ -212,7 +212,7 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if adoption == nil || adoption.Next == "write_request" {
+	if adoption == nil || adoption.NextAction == "write_request" {
 		if !read && (delivery == nil || delivery.State == "retry") {
 			return "retry"
 		}
@@ -230,7 +230,7 @@ func (c *ControlPlane) briefNextAction(
 		}
 		return "none"
 	}
-	if !read && delivery.State == "retry" && adoption.Next == "send_request" {
+	if !read && delivery.State == "retry" && adoption.NextAction == "send_request" {
 		return "retry"
 	}
 	return "none"
@@ -254,28 +254,36 @@ func validateRepositoryService(insp repoclass.Inspection, service *genhighbay.Ad
 	return nil
 }
 
-// requireBriefAdoption checks the readiness of a specific request. A passing
-// workspace baseline does not authorize an unselected service.
+// requireBriefAdoption checks the readiness of a specific request through
+// the same derivation that reports its next action, so a refusal always names
+// the step the brief result already showed. A passing workspace baseline does
+// not authorize an unselected service or a changed commit.
 func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdoption) error {
 	if briefNeedsMigration(brief) {
 		return migrationHoldsFeature()
 	}
-	if !adoptionReady(adoption) {
-		return adoptionNotReady()
+	var scope *genhighbay.RepositoryScope
+	if brief.Delivery != nil {
+		scope = brief.Delivery.briefRepositoryScope.result()
 	}
-	if adoption == nil || adoption.Repository.Commit == nil {
+	outcome := briefSetupAction(adoption, scope)
+	if outcome == nil {
 		return nil
 	}
-	if brief.Delivery != nil && brief.Delivery.Commit != *adoption.Repository.Commit {
+	switch outcome.Action.Kind() {
+	case genhighbay.BriefNextActionKindRestartForCurrentCommit:
 		return genhighbay.MakeUnprocessable(errors.New("the repository commit changed; reopen this request in Discover and start design for the new commit"))
-	}
-	if (brief.Delivery == nil || brief.Delivery.Service == nil) &&
-		slices.ContainsFunc(adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
-			return f.Code == string(repoclass.FindingNoServingEntrypoint)
-		}) {
+	case genhighbay.BriefNextActionKindChooseService:
 		return repositoryServiceRequired()
+	case genhighbay.BriefNextActionKindWorkspace:
+		workspace, _ := outcome.Action.AsWorkspace()
+		if workspace.Action == "write_request" || workspace.Action == "send_request" {
+			return nil
+		}
+		return adoptionNotReady()
+	default:
+		return nil
 	}
-	return nil
 }
 
 // repositoryServiceRequired sends the owner to the saved request's service choice.
@@ -427,7 +435,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		otel.Handle(err)
 		return false
 	}
-	if adoption.Next != "send_request" {
+	if adoption.NextAction != "send_request" {
 		return false
 	}
 	for _, brief := range queued {

@@ -2146,6 +2146,9 @@ type BeginChangeResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next for this new change's repository setup and the exact step,
+	// derived from the adoption before any scope is saved.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
 // GetBriefResponseBody is the type of the "highbay" service "get_brief"
@@ -2160,6 +2163,11 @@ type GetBriefResponseBody struct {
 	// Current repository facts and the permitted next step during first-use
 	// repository setup.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next for this brief's repository setup and the exact step, derived
+	// from the adoption and the saved repository scope. Present exactly when
+	// adoption is present (the Architect's read); the Skeptic's read carries
+	// neither.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *RepositoryScopeResponseBody `form:"repository_scope,omitempty" json:"repository_scope,omitempty" xml:"repository_scope,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
@@ -2182,6 +2190,9 @@ type BeginMigrationChangeResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *WorkspaceAdoptionResponseBody `form:"adoption,omitempty" json:"adoption,omitempty" xml:"adoption,omitempty"`
+	// Who acts next for this new change's repository setup and the exact step,
+	// derived from the adoption before any scope is saved.
+	NextAction *BriefNextActionOutcomeResponseBody `form:"next_action,omitempty" json:"next_action,omitempty" xml:"next_action,omitempty"`
 }
 
 // SkipLegacyCleanupResponseBody is the type of the "highbay" service
@@ -13571,8 +13582,9 @@ type WorkspaceAdoptionResponseBody struct {
 	Repository *RepositoryInspectionResponseBody `form:"repository" json:"repository" xml:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BaselineCheckResponseBody `form:"baseline,omitempty" json:"baseline,omitempty" xml:"baseline,omitempty"`
-	// What the owner can do from the current workspace and saved evidence.
-	Next string `form:"next" json:"next" xml:"next"`
+	// The one next step for this workspace, derived by the server from the
+	// inspection and baseline.
+	NextAction string `form:"next_action" json:"next_action" xml:"next_action"`
 }
 
 // RepositoryInspectionResponseBody is used to define fields on response body
@@ -13900,6 +13912,50 @@ type SubmittedBriefResponseBody struct {
 
 // UnsubmittedBriefResponseBody is used to define fields on response body types.
 type UnsubmittedBriefResponseBody struct {
+}
+
+// BriefNextActionOutcomeResponseBody is used to define fields on response body
+// types.
+type BriefNextActionOutcomeResponseBody struct {
+	// Who must act next: the person, or the Architect.
+	Actor string `form:"actor" json:"actor" xml:"actor"`
+	// The single setup step that applies to this brief, derived by the server from
+	// the workspace adoption and the brief's saved scope. Exactly one variant is
+	// active.
+	Action BriefNextActionResponseBody `form:"action" json:"action" xml:"action"`
+}
+
+// RestartForCurrentCommitResponseBody is used to define fields on response
+// body types.
+type RestartForCurrentCommitResponseBody struct {
+	// Commit stored with the saved request.
+	SavedCommit string `form:"saved_commit" json:"saved_commit" xml:"saved_commit"`
+	// Commit currently inspected in the bound workspace.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
+// ChooseServiceResponseBody is used to define fields on response body types.
+type ChooseServiceResponseBody struct {
+	// Commit currently inspected in the bound workspace.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
+// ContinueDesignResponseBody is used to define fields on response body types.
+type ContinueDesignResponseBody struct {
+	// Commit the saved request and the inspected workspace agree on.
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+}
+
+// InitializeProjectResponseBody is used to define fields on response body
+// types.
+type InitializeProjectResponseBody struct {
+}
+
+// BriefWorkspaceActionResponseBody is used to define fields on response body
+// types.
+type BriefWorkspaceActionResponseBody struct {
+	// The workspace next step from the brief's adoption.
+	Action string `form:"action" json:"action" xml:"action"`
 }
 
 // ArchitectBriefFileResponseBody is used to define fields on response body
@@ -17301,6 +17357,287 @@ func (u *AgreementPlacementRequestBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(AgreementPlacementRequestBodyKindWaiting),
 			string(AgreementPlacementRequestBodyKindCurrentTarget),
+		})
+	}
+	return nil
+}
+
+// BriefNextActionResponseBody holds exactly one of its branch values.
+type BriefNextActionResponseBody struct {
+	kind                    BriefNextActionResponseBodyKind
+	restartForCurrentCommit *RestartForCurrentCommitResponseBody
+	chooseService           *ChooseServiceResponseBody
+	continueDesign          *ContinueDesignResponseBody
+	initializeProject       *InitializeProjectResponseBody
+	workspace               *BriefWorkspaceActionResponseBody
+}
+
+// BriefNextActionResponseBodyKind records which BriefNextActionResponseBody branch is selected.
+type BriefNextActionResponseBodyKind string
+
+const (
+	// BriefNextActionResponseBodyKindRestartForCurrentCommit identifies the restart_for_current_commit branch.
+	BriefNextActionResponseBodyKindRestartForCurrentCommit BriefNextActionResponseBodyKind = "restart_for_current_commit"
+	// BriefNextActionResponseBodyKindChooseService identifies the choose_service branch.
+	BriefNextActionResponseBodyKindChooseService BriefNextActionResponseBodyKind = "choose_service"
+	// BriefNextActionResponseBodyKindContinueDesign identifies the continue_design branch.
+	BriefNextActionResponseBodyKindContinueDesign BriefNextActionResponseBodyKind = "continue_design"
+	// BriefNextActionResponseBodyKindInitializeProject identifies the initialize_project branch.
+	BriefNextActionResponseBodyKindInitializeProject BriefNextActionResponseBodyKind = "initialize_project"
+	// BriefNextActionResponseBodyKindWorkspace identifies the workspace branch.
+	BriefNextActionResponseBodyKindWorkspace BriefNextActionResponseBodyKind = "workspace"
+)
+
+// Kind returns the selected branch.
+func (u BriefNextActionResponseBody) Kind() BriefNextActionResponseBodyKind {
+	return u.kind
+}
+
+// NewBriefNextActionResponseBodyRestartForCurrentCommit constructs BriefNextActionResponseBody with the restart_for_current_commit branch set.
+func NewBriefNextActionResponseBodyRestartForCurrentCommit(v *RestartForCurrentCommitResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:                    BriefNextActionResponseBodyKindRestartForCurrentCommit,
+		restartForCurrentCommit: v,
+	}
+}
+
+// AsRestartForCurrentCommit returns the value when the restart_for_current_commit branch is selected.
+func (u BriefNextActionResponseBody) AsRestartForCurrentCommit() (_ *RestartForCurrentCommitResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindRestartForCurrentCommit {
+		return
+	}
+	return u.restartForCurrentCommit, true
+}
+
+// SetRestartForCurrentCommit selects the restart_for_current_commit branch and stores v.
+func (u *BriefNextActionResponseBody) SetRestartForCurrentCommit(v *RestartForCurrentCommitResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:                    BriefNextActionResponseBodyKindRestartForCurrentCommit,
+		restartForCurrentCommit: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyChooseService constructs BriefNextActionResponseBody with the choose_service branch set.
+func NewBriefNextActionResponseBodyChooseService(v *ChooseServiceResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:          BriefNextActionResponseBodyKindChooseService,
+		chooseService: v,
+	}
+}
+
+// AsChooseService returns the value when the choose_service branch is selected.
+func (u BriefNextActionResponseBody) AsChooseService() (_ *ChooseServiceResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindChooseService {
+		return
+	}
+	return u.chooseService, true
+}
+
+// SetChooseService selects the choose_service branch and stores v.
+func (u *BriefNextActionResponseBody) SetChooseService(v *ChooseServiceResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:          BriefNextActionResponseBodyKindChooseService,
+		chooseService: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyContinueDesign constructs BriefNextActionResponseBody with the continue_design branch set.
+func NewBriefNextActionResponseBodyContinueDesign(v *ContinueDesignResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:           BriefNextActionResponseBodyKindContinueDesign,
+		continueDesign: v,
+	}
+}
+
+// AsContinueDesign returns the value when the continue_design branch is selected.
+func (u BriefNextActionResponseBody) AsContinueDesign() (_ *ContinueDesignResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindContinueDesign {
+		return
+	}
+	return u.continueDesign, true
+}
+
+// SetContinueDesign selects the continue_design branch and stores v.
+func (u *BriefNextActionResponseBody) SetContinueDesign(v *ContinueDesignResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:           BriefNextActionResponseBodyKindContinueDesign,
+		continueDesign: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyInitializeProject constructs BriefNextActionResponseBody with the initialize_project branch set.
+func NewBriefNextActionResponseBodyInitializeProject(v *InitializeProjectResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:              BriefNextActionResponseBodyKindInitializeProject,
+		initializeProject: v,
+	}
+}
+
+// AsInitializeProject returns the value when the initialize_project branch is selected.
+func (u BriefNextActionResponseBody) AsInitializeProject() (_ *InitializeProjectResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindInitializeProject {
+		return
+	}
+	return u.initializeProject, true
+}
+
+// SetInitializeProject selects the initialize_project branch and stores v.
+func (u *BriefNextActionResponseBody) SetInitializeProject(v *InitializeProjectResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:              BriefNextActionResponseBodyKindInitializeProject,
+		initializeProject: v,
+	}
+}
+
+// NewBriefNextActionResponseBodyWorkspace constructs BriefNextActionResponseBody with the workspace branch set.
+func NewBriefNextActionResponseBodyWorkspace(v *BriefWorkspaceActionResponseBody) BriefNextActionResponseBody {
+	return BriefNextActionResponseBody{
+		kind:      BriefNextActionResponseBodyKindWorkspace,
+		workspace: v,
+	}
+}
+
+// AsWorkspace returns the value when the workspace branch is selected.
+func (u BriefNextActionResponseBody) AsWorkspace() (_ *BriefWorkspaceActionResponseBody, ok bool) {
+	if u.kind != BriefNextActionResponseBodyKindWorkspace {
+		return
+	}
+	return u.workspace, true
+}
+
+// SetWorkspace selects the workspace branch and stores v.
+func (u *BriefNextActionResponseBody) SetWorkspace(v *BriefWorkspaceActionResponseBody) {
+	*u = BriefNextActionResponseBody{
+		kind:      BriefNextActionResponseBodyKindWorkspace,
+		workspace: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefNextActionResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefNextActionResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefNextActionResponseBodyKindRestartForCurrentCommit),
+			string(BriefNextActionResponseBodyKindChooseService),
+			string(BriefNextActionResponseBodyKindContinueDesign),
+			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindWorkspace),
+		})
+	case BriefNextActionResponseBodyKindRestartForCurrentCommit:
+		if u.restartForCurrentCommit == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.restartForCurrentCommit, nil
+	case BriefNextActionResponseBodyKindChooseService:
+		if u.chooseService == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.chooseService, nil
+	case BriefNextActionResponseBodyKindContinueDesign:
+		if u.continueDesign == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.continueDesign, nil
+	case BriefNextActionResponseBodyKindInitializeProject:
+		if u.initializeProject == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.initializeProject, nil
+	case BriefNextActionResponseBodyKindWorkspace:
+		if u.workspace == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextActionResponseBody")
+		}
+		return u.workspace, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefNextActionResponseBodyKindRestartForCurrentCommit),
+			string(BriefNextActionResponseBodyKindChooseService),
+			string(BriefNextActionResponseBodyKindContinueDesign),
+			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindWorkspace),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefNextActionResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefNextActionResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefNextActionResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefNextActionResponseBodyKindRestartForCurrentCommit):
+		var v *RestartForCurrentCommitResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestartForCurrentCommit(v)
+	case string(BriefNextActionResponseBodyKindChooseService):
+		var v *ChooseServiceResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChooseService(v)
+	case string(BriefNextActionResponseBodyKindContinueDesign):
+		var v *ContinueDesignResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetContinueDesign(v)
+	case string(BriefNextActionResponseBodyKindInitializeProject):
+		var v *InitializeProjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetInitializeProject(v)
+	case string(BriefNextActionResponseBodyKindWorkspace):
+		var v *BriefWorkspaceActionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkspace(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefNextActionResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefNextActionResponseBodyKindRestartForCurrentCommit),
+			string(BriefNextActionResponseBodyKindChooseService),
+			string(BriefNextActionResponseBodyKindContinueDesign),
+			string(BriefNextActionResponseBodyKindInitializeProject),
+			string(BriefNextActionResponseBodyKindWorkspace),
 		})
 	}
 	return nil
@@ -28775,6 +29112,9 @@ func NewBeginChangeResponseBody(res *highbay.BegunChange) *BeginChangeResponseBo
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
 	}
+	if res.NextAction != nil {
+		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
+	}
 	return body
 }
 
@@ -28799,6 +29139,9 @@ func NewGetBriefResponseBody(res *highbay.ArchitectBrief) *GetBriefResponseBody 
 	}
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
+	if res.NextAction != nil {
+		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
 	}
 	if res.RepositoryScope != nil {
 		body.RepositoryScope = marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(res.RepositoryScope)
@@ -28829,6 +29172,9 @@ func NewBeginMigrationChangeResponseBody(res *highbay.BegunChange) *BeginMigrati
 	}
 	if res.Adoption != nil {
 		body.Adoption = marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(res.Adoption)
+	}
+	if res.NextAction != nil {
+		body.NextAction = marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(res.NextAction)
 	}
 	return body
 }

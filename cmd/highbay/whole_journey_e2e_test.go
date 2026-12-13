@@ -373,7 +373,7 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 	ws, err := j.user.GetWorkspace(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, ws.Adoption, "an unestablished committed Go repo opens in Discover adoption")
-	require.Equal(t, "run_baseline", ws.Adoption.Next)
+	require.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), ws.Adoption.NextAction)
 	require.NotNil(t, ws.Adoption.Repository.Commit)
 	require.Equal(t, genhighbay.RepositoryCommit(j.projectCommit), *ws.Adoption.Repository.Commit)
 	started, err := j.user.RunBaselineCheck(ctx, &genhighbay.RunBaselineCheckPayload{
@@ -391,7 +391,7 @@ func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
 			}
 			require.Equal(t, "passed", ws.Adoption.Baseline.State,
 				"baseline check %s ended in %s: %s", started.OpID, ws.Adoption.Baseline.State, msg)
-			require.Equal(t, "send_request", ws.Adoption.Next)
+			require.Equal(t, genhighbay.WorkspaceNextAction("send_request"), ws.Adoption.NextAction)
 			return
 		}
 		_, err = j.user.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: ws.Version})

@@ -1431,7 +1431,10 @@ the cause.
 
 `POST /changes/begin` or MCP tool `begin_change`, the Architect. Save the
 user's words when they request a new change in a coding session. Returns a
-server-issued `change_id` and, during first-use repository setup, `adoption`.
+server-issued `change_id` and, during first-use repository setup, `adoption`
+and `next_action`: who acts next for this change's setup and the exact step
+(for example, initialize the project, restart for the current commit, or
+choose a service), derived by the server from the adoption.
 The same words in the same authenticated session reuse that ID while the brief
 has no proposal.
 
@@ -1439,8 +1442,10 @@ has no proposal.
 
 `POST /changes/briefs/{change_id}/open` or MCP tool `get_brief`. The project's
 Architect and Skeptic can read the person's original words and local attachment
-paths. During first-use repository setup, the Architect also receives `adoption`
-and the request's `repository_scope`. The browser records delivery when the
+paths. During first-use repository setup, the Architect also receives `adoption`,
+`next_action` (who acts next for this request's setup and the exact step,
+including both commits when the saved commit is stale), and the request's
+`repository_scope`. The browser records delivery when the
 Architect first opens the brief once repository setup permits design work for
 that request. The Architect also receives any saved outcome report. The Skeptic
 reviews the original request and attachments without advancing that delivery
@@ -1561,7 +1566,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 - Before the project has a published starter or a saved evaluated design,
   `adoption` reports the observed repository classification (`new`, `not_go`,
   `scan_incomplete`, `go`, `goa_off_path`, or `goa_golden_path`), readiness
-  findings, latest baseline check, and the next available setup step (`next`).
+  findings, latest baseline check, and the next available setup step
+  (`next_action`).
 - When the owner has a saved baseline repair record, `test_repair` reports its
   `TestRepair` state, server-computed `worker_action` (`none`, `resume`, or
   `retry`), candidate evidence (`changed_files`, `candidate_check`, and

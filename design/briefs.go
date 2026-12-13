@@ -114,6 +114,7 @@ var ArchitectBrief = Type("ArchitectBrief", func() {
 	Attribute("brief", String, "The person's submitted words.")
 	Attribute("attachments", ArrayOf(ArchitectBriefFile), "The local files submitted with the brief, in attachment order.")
 	Attribute("adoption", WorkspaceAdoption, "Current repository facts and the permitted next step during first-use repository setup.")
+	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.")
 	Attribute("repository_scope", RepositoryScope, "The repository commit and any service the owner selected for this request.")
 	Attribute("outcomes", BriefOutcomes, "The saved design direction, returned to the Architect after they report it.")
 	Required("change_id", "brief", "attachments")
@@ -124,6 +125,7 @@ var BegunChange = Type("BegunChange", func() {
 	Description("The saved change and the current repository setup required before design can start.")
 	Attribute("change_id", String, "Server-issued identity to name in propose_change.")
 	Attribute("adoption", WorkspaceAdoption, "Current setup and next action for a first-use repository.")
+	Attribute("next_action", BriefNextActionOutcome, "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.")
 	Required("change_id")
 })
 

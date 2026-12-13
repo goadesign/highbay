@@ -819,7 +819,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   const commitB = "2222222222222222222222222222222222222222";
   const blankNew = {
     repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] },
-    next: "write_request",
+    next_action: "write_request",
   };
   assert.equal(isUnblockedNewWorkspace(undefined), true);
   assert.equal(isUnblockedNewWorkspace(blankNew), true);
@@ -834,7 +834,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       main_packages: [],
       findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Not a Go repo." }],
     },
-    next: "resolve_findings",
+    next_action: "resolve_findings",
   };
   assert.equal(isUnblockedNewWorkspace(nonGo), false);
   assert.equal(isUnsupportedRepository(nonGo), true);
@@ -851,7 +851,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
       main_packages: ["cmd/api", "cmd/worker"],
       findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No server found", detail: "Choose a service." }],
     },
-    next: "run_baseline",
+    next_action: "run_baseline",
   };
   assert.equal(needsServiceChoice(ambiguousGo), true);
   assert.equal(canStartRepositoryBrief(ambiguousGo), true);
@@ -887,7 +887,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
-      next: "fix_tests",
+      next_action: "fix_tests",
       baseline: { op_id: "op2", commit: commitA, module_path: "example.com/shop", state: "tests_failed" },
     }).badgeLabel,
     "Tests failed",
@@ -895,7 +895,7 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(
     baselineSummary({
       ...ambiguousGo,
-      next: "run_baseline",
+      next_action: "run_baseline",
       baseline: { op_id: "op3", commit: commitA, module_path: "example.com/shop", state: "setup_failed" },
     }).badgeLabel,
     "Setup failed",
@@ -916,21 +916,21 @@ test("existing-repository adoption helpers preserve cold start, resolve per-requ
   assert.equal(
     deliveryRowLabel(
       { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "queued" } },
-      { ...ambiguousGo, next: "fix_tests" },
+      { ...ambiguousGo, next_action: "fix_tests" },
     ),
     "Fix baseline tests",
   );
   assert.equal(
     deliveryRowLabel(
       { state: "brief_saved", action: "none", delivery: { commit: commitA, state: "sent" } },
-      { ...ambiguousGo, next: "send_request" },
+      { ...ambiguousGo, next_action: "send_request" },
     ),
     "Sent to Architect",
   );
   assert.equal(
     deliveryRowLabel(
       { state: "brief_saved", action: "retry", delivery: { commit: commitA, state: "retry" } },
-      { ...ambiguousGo, next: "send_request" },
+      { ...ambiguousGo, next_action: "send_request" },
     ),
     "Needs retry",
   );
@@ -979,7 +979,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       findings: [],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "passed" },
-    next: "send_request",
+    next_action: "send_request",
   };
   const idleTeam = {
     team: "orders",
@@ -1095,7 +1095,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   // Stale commit: action is "start" -> shows Start designing for the new commit even when previously read.
   const staleHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
-    adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, commit: commitB }, next: "run_baseline" },
+    adoption: { ...passingAdoption, repository: { ...passingAdoption.repository, commit: commitB }, next_action: "run_baseline" },
     brief: {
       change_id: "chg-stale",
       brief: "Add refund webhooks.",
@@ -1131,7 +1131,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         main_packages: [],
         findings: [{ code: "missing_go_mod", severity: "blocker", title: "No Go module", detail: "Highbay supports Go backends." }],
       },
-      next: "resolve_findings",
+      next_action: "resolve_findings",
     },
     disabled: false,
     startingBaseline: false,
@@ -1160,7 +1160,7 @@ test("Discover views derive manual actions strictly from server brief.action and
           { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module." },
         ],
       },
-      next: "run_baseline",
+      next_action: "run_baseline",
     },
     disabled: false,
     startingBaseline: false,
@@ -1201,7 +1201,7 @@ test("Discover views derive manual actions strictly from server brief.action and
         findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
       },
       baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
-      next: "wait_for_baseline",
+      next_action: "wait_for_baseline",
     },
     disabled: false,
     startingBaseline: false,
@@ -1232,7 +1232,7 @@ test("Discover views derive manual actions strictly from server brief.action and
       findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick a package or add a service." }],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: commitA, module_path: "example.com/orders", state: "running" },
-    next: "wait_for_baseline",
+    next_action: "wait_for_baseline",
   };
   const stageProps = {
     projectName: "orders",
@@ -1375,7 +1375,7 @@ test("Discover views derive manual actions strictly from server brief.action and
 
   const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
     ...stageProps,
-    workspace: { ...stageProps.workspace, adoption: { ...stageAdoption, next: "resolve_findings" } },
+    workspace: { ...stageProps.workspace, adoption: { ...stageAdoption, next_action: "resolve_findings" } },
     selected: {
       brief: {
         change_id: "chg-unscoped",
@@ -1447,7 +1447,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       findings: [],
     },
     baseline: { op_id: "0123456789abcdef0123456789abcdef", commit: baseCommit, module_path: "example.com/orders", state: "tests_failed" },
-    next: "fix_tests",
+    next_action: "fix_tests",
   };
   const pureProdCandidate = {
     commit: candCommitA,
@@ -2019,10 +2019,10 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   const storyRunID = "66666666666666666666666666666666";
 
   // Strategy selector is shown only for existing Go repos outside Golden Path.
-  assert.equal(needsAdoptionStrategy({ repository: { class: "go", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), true);
-  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_off_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), true);
-  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_golden_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), false);
-  assert.equal(needsAdoptionStrategy({ repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] }, next: "write_request" }), false);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "go", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next_action: "run_baseline" }), true);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_off_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next_action: "run_baseline" }), true);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_golden_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next_action: "run_baseline" }), false);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] }, next_action: "write_request" }), false);
 
   const strategyHtml = renderToStaticMarkup(React.createElement(StrategyChoiceSection, {
     value: "migrate_first",
@@ -2478,7 +2478,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         main_packages: ["cmd/legacy"],
         findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
       },
-      next: "send_request",
+      next_action: "send_request",
     },
   });
   assert.equal(staleAdoptionReadyElement.props.savedStrategySelector, undefined);
@@ -2541,7 +2541,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         main_packages: ["cmd/orders"],
         findings: [],
       },
-      next: "send_request",
+      next_action: "send_request",
     },
   });
   assert.equal(restartNoServiceElement.props.startSavedLabel, "Restart migration");
@@ -2579,7 +2579,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       main_packages: ["cmd/orders"],
       findings: [],
     },
-    next: "fix_tests",
+    next_action: "fix_tests",
   };
   assert.equal(
     deliveryRowLabel(
@@ -2625,7 +2625,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
         main_packages: ["cmd/legacy"],
         findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
       },
-      next: "send_request",
+      next_action: "send_request",
     },
   });
   assert.equal(restartWithServiceElement.props.savedStrategySelector, undefined);
@@ -2769,7 +2769,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
           main_packages: ["cmd/orders"],
           findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "Choose existing process", detail: "Pick one." }],
         },
-        next: "send_request",
+        next_action: "send_request",
       },
       migration: {
         feature_change_id: "chg-feature",

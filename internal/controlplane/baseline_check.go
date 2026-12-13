@@ -68,7 +68,7 @@ func (c *ControlPlane) runBaselineCheck(
 			return state.Baseline, nil
 		}
 	}
-	if state.Next != "run_baseline" {
+	if state.NextAction != "run_baseline" {
 		return nil, genhighbay.MakeUnprocessable(errors.New("resolve the repository setup shown in Discover before running the baseline check"))
 	}
 	if c.activeAdoptionBaseline != "" {

@@ -143,6 +143,9 @@ type (
 		ChangeID string
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoption
+		// Who acts next for this new change's repository setup and the exact step,
+		// derived from the adoption before any scope is saved.
+		NextAction *BriefNextActionOutcome
 	}
 	// BeginMigrationChangePayload defines the JSON payload for the highbay.begin_migration_change tool.
 	BeginMigrationChangePayload = struct {
@@ -155,6 +158,9 @@ type (
 		ChangeID string
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoption
+		// Who acts next for this new change's repository setup and the exact step,
+		// derived from the adoption before any scope is saved.
+		NextAction *BriefNextActionOutcome
 	}
 	// CheckLegacyCleanupPayload defines the JSON payload for the highbay.check_legacy_cleanup tool.
 	CheckLegacyCleanupPayload = struct {
@@ -534,6 +540,11 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoption
+		// Who acts next for this brief's repository setup and the exact step, derived
+		// from the adoption and the saved repository scope. Present exactly when
+		// adoption is present (the Architect's read); the Skeptic's read carries
+		// neither.
+		NextAction *BriefNextActionOutcome
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScope
 		// The saved design direction, returned to the Architect after they report it.
@@ -1977,6 +1988,15 @@ type (
 		// is a source read to report.
 		SourceReads []*BriefSourceRead
 	}
+	// BriefNextActionOutcome is a nested type used by the generated JSON contract.
+	BriefNextActionOutcome = struct {
+		// Who must act next: the person, or the Architect.
+		Actor string
+		// The single setup step that applies to this brief, derived by the server from
+		// the workspace adoption and the brief's saved scope. Exactly one variant is
+		// active.
+		Action BriefNextAction
+	}
 	// BriefOutcomes is a nested type used by the generated JSON contract.
 	BriefOutcomes = struct {
 		// Version to use when replacing this direction.
@@ -1994,6 +2014,11 @@ type (
 		ReadAt *string
 		// The information from this source that matters to this change.
 		Observed string
+	}
+	// BriefWorkspaceAction is a nested type used by the generated JSON contract.
+	BriefWorkspaceAction = struct {
+		// The workspace next step from the brief's adoption.
+		Action WorkspaceNextAction
 	}
 	// BuildAgreement is a nested type used by the generated JSON contract.
 	BuildAgreement = struct {
@@ -2403,6 +2428,11 @@ type (
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt string
 	}
+	// ChooseService is a nested type used by the generated JSON contract.
+	ChooseService = struct {
+		// Commit currently inspected in the bound workspace.
+		Commit RepositoryCommit
+	}
 	// ConfirmedAnswer is a nested type used by the generated JSON contract.
 	ConfirmedAnswer = struct {
 		// Question identifier on the Change Card.
@@ -2411,6 +2441,11 @@ type (
 		Question string
 		// The option the user confirmed, exactly as confirmed.
 		Answer string
+	}
+	// ContinueDesign is a nested type used by the generated JSON contract.
+	ContinueDesign = struct {
+		// Commit the saved request and the inspected workspace agree on.
+		Commit RepositoryCommit
 	}
 	// DecisionAnswerState is a nested type used by the generated JSON contract.
 	DecisionAnswerState = struct {
@@ -2701,6 +2736,9 @@ type (
 	ExistingService = struct {
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
+	}
+	// InitializeProject is a nested type used by the generated JSON contract.
+	InitializeProject = struct {
 	}
 	// LegacyCleanupCandidate is a nested type used by the generated JSON contract.
 	LegacyCleanupCandidate = struct {
@@ -3164,6 +3202,13 @@ type (
 		ExampleIds []string
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreement
+	}
+	// RestartForCurrentCommit is a nested type used by the generated JSON contract.
+	RestartForCurrentCommit = struct {
+		// Commit stored with the saved request.
+		SavedCommit RepositoryCommit
+		// Commit currently inspected in the bound workspace.
+		Commit RepositoryCommit
 	}
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
 	RetainQuestionAnswer = struct {
@@ -4451,7 +4496,10 @@ type (
 		Repository *RepositoryInspection
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheck
-		// What the owner can do from the current workspace and saved evidence.
-		Next string
+		// The one next step for this workspace, derived by the server from the
+		// inspection and baseline.
+		NextAction WorkspaceNextAction
 	}
+	// WorkspaceNextAction is a nested type used by the generated JSON contract.
+	WorkspaceNextAction = string
 )

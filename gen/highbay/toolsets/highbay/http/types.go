@@ -155,6 +155,9 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+		// Who acts next for this new change's repository setup and the exact step,
+		// derived from the adoption before any scope is saved.
+		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	}
 	// BeginMigrationChangePayloadTransport is the internal JSON transport type for BeginMigrationChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -173,6 +176,9 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+		// Who acts next for this new change's repository setup and the exact step,
+		// derived from the adoption before any scope is saved.
+		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	}
 	// CheckLegacyCleanupPayloadTransport is the internal JSON transport type for CheckLegacyCleanupPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -612,6 +618,11 @@ type (
 		// Current repository facts and the permitted next step during first-use
 		// repository setup.
 		Adoption *WorkspaceAdoptionTransport `json:"adoption,omitempty"`
+		// Who acts next for this brief's repository setup and the exact step, derived
+		// from the adoption and the saved repository scope. Present exactly when
+		// adoption is present (the Architect's read); the Skeptic's read carries
+		// neither.
+		NextAction *BriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 		// The repository commit and any service the owner selected for this request.
 		RepositoryScope *RepositoryScopeTransport `json:"repository_scope,omitempty"`
 		// The saved design direction, returned to the Architect after they report it.
@@ -2313,6 +2324,18 @@ type (
 		// is a source read to report.
 		SourceReads []*BriefSourceReadTransport `json:"source_reads,omitempty"`
 	}
+	// BriefNextActionOutcomeTransport is the internal JSON transport type for BriefNextActionOutcomeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefNextActionOutcomeTransport struct {
+		// Who must act next: the person, or the Architect.
+		Actor *string `json:"actor"`
+		// The single setup step that applies to this brief, derived by the server from
+		// the workspace adoption and the brief's saved scope. Exactly one variant is
+		// active.
+		Action *BriefNextAction `json:"action"`
+	}
 	// BriefOutcomesTransport is the internal JSON transport type for BriefOutcomesTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2336,6 +2359,14 @@ type (
 		ReadAt *string `json:"read_at,omitempty"`
 		// The information from this source that matters to this change.
 		Observed *string `json:"observed"`
+	}
+	// BriefWorkspaceActionTransport is the internal JSON transport type for BriefWorkspaceActionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BriefWorkspaceActionTransport struct {
+		// The workspace next step from the brief's adoption.
+		Action *WorkspaceNextActionTransport `json:"action"`
 	}
 	// BuildAgreementTransport is the internal JSON transport type for BuildAgreementTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2838,6 +2869,14 @@ type (
 		// When the Change Card was last saved. It is not part of request_revision.
 		SavedAt *string `json:"saved_at"`
 	}
+	// ChooseServiceTransport is the internal JSON transport type for ChooseServiceTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ChooseServiceTransport struct {
+		// Commit currently inspected in the bound workspace.
+		Commit *RepositoryCommitTransport `json:"commit"`
+	}
 	// ConfirmedAnswerTransport is the internal JSON transport type for ConfirmedAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2849,6 +2888,14 @@ type (
 		Question *string `json:"question"`
 		// The option the user confirmed, exactly as confirmed.
 		Answer *string `json:"answer"`
+	}
+	// ContinueDesignTransport is the internal JSON transport type for ContinueDesignTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ContinueDesignTransport struct {
+		// Commit the saved request and the inspected workspace agree on.
+		Commit *RepositoryCommitTransport `json:"commit"`
 	}
 	// DecisionAnswerStateTransport is the internal JSON transport type for DecisionAnswerStateTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3253,6 +3300,12 @@ type (
 	ExistingServiceTransport struct {
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir *string `json:"package_dir"`
+	}
+	// InitializeProjectTransport is the internal JSON transport type for InitializeProjectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	InitializeProjectTransport struct {
 	}
 	// LegacyCleanupCandidateTransport is the internal JSON transport type for LegacyCleanupCandidateTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3848,6 +3901,16 @@ type (
 		ExampleIds []*string `json:"example_ids,omitempty"`
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreementTransport `json:"touching_agreements"`
+	}
+	// RestartForCurrentCommitTransport is the internal JSON transport type for RestartForCurrentCommitTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RestartForCurrentCommitTransport struct {
+		// Commit stored with the saved request.
+		SavedCommit *RepositoryCommitTransport `json:"saved_commit"`
+		// Commit currently inspected in the bound workspace.
+		Commit *RepositoryCommitTransport `json:"commit"`
 	}
 	// RetainQuestionAnswerTransport is the internal JSON transport type for RetainQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5429,7 +5492,13 @@ type (
 		Repository *RepositoryInspectionTransport `json:"repository"`
 		// Latest baseline attempt, which can describe an earlier commit.
 		Baseline *BaselineCheckTransport `json:"baseline,omitempty"`
-		// What the owner can do from the current workspace and saved evidence.
-		Next *string `json:"next"`
+		// The one next step for this workspace, derived by the server from the
+		// inspection and baseline.
+		NextAction *WorkspaceNextActionTransport `json:"next_action"`
 	}
+	// WorkspaceNextActionTransport is the internal JSON transport type for WorkspaceNextActionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkspaceNextActionTransport string
 )
