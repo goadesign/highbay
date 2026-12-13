@@ -249,7 +249,7 @@ var PersonQuestionRequest = Type("PersonQuestionRequest", func() {
 // AskPersonPayload is one agent's question to the project owner.
 var AskPersonPayload = Type("AskPersonPayload", func() {
 	Description("One question an agent asks the project owner, with any background it needs. Highbay saves both parts, posts the context (when any) and then the question to Project channel, and shows only the question in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.")
-	Attribute("question", String, "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.", func() {
+	Attribute("question", String, "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.", func() {
 		MinLength(1)
 		MaxLength(300)
 		Pattern(nonBlank)

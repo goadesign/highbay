@@ -5482,7 +5482,7 @@ var askPersonPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.",
+		Description: "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("context")},
@@ -72036,7 +72036,7 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 		case "question":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.",
+				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
 			); err != nil {
 				return err
 			}

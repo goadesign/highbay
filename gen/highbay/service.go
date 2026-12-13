@@ -1176,7 +1176,7 @@ type ArchitecturePreviewResult struct {
 type AskPersonPayload struct {
 	// The question the person must answer, in Markdown, with no background before
 	// it: Needs you shows exactly this text. One short decision, at most 300
-	// characters; for example: "Should all three branches use one pickup window?"
+	// characters; for example: "Should expired drafts be archived or deleted?"
 	// Background belongs in context.
 	Question string
 	// Background the person needs before the question, in Markdown, posted before
@@ -8873,7 +8873,7 @@ func validatejsonArchitecturePreviewResultTransport(value *jsonArchitecturePrevi
 type jsonAskPersonPayloadTransport struct {
 	// The question the person must answer, in Markdown, with no background before
 	// it: Needs you shows exactly this text. One short decision, at most 300
-	// characters; for example: "Should all three branches use one pickup window?"
+	// characters; for example: "Should expired drafts be archived or deleted?"
 	// Background belongs in context.
 	Question *string `json:"question"`
 	// Background the person needs before the question, in Markdown, posted before
@@ -110575,7 +110575,7 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 		case "question":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.",
+				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
 			); err != nil {
 				return err
 			}

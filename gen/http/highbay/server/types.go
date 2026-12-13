@@ -335,7 +335,7 @@ type ReportProgressRequestBody struct {
 type AskPersonRequestBody struct {
 	// The question the person must answer, in Markdown, with no background before
 	// it: Needs you shows exactly this text. One short decision, at most 300
-	// characters; for example: "Should all three branches use one pickup window?"
+	// characters; for example: "Should expired drafts be archived or deleted?"
 	// Background belongs in context.
 	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	// Background the person needs before the question, in Markdown, posted before

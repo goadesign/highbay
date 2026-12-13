@@ -49468,7 +49468,7 @@ components:
                     maxLength: 3698
                 question:
                     type: string
-                    description: 'The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: "Should all three branches use one pickup window?" Background belongs in context.'
+                    description: 'The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: "Should expired drafts be archived or deleted?" Background belongs in context.'
                     example: rh
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     minLength: 1
