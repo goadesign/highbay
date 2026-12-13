@@ -815,17 +815,21 @@ func (record storedChangeCard) checkQuestionAnswerResponse(
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("restore the earlier answer for question %q before recording this update", previous.QuestionID))
 		}
 	case genhighbay.QuestionAnswerResponseKindChoose:
+		newChoice, _ := choice.Response.AsChoose()
 		if carry := carriedQuestion(revised.QuestionCarries, previous.QuestionID); carry != nil {
 			// The chosen answer reaches the Story through this carry, whose
 			// option was verified against the refreshed evaluation when the
 			// carries were built. The carry must still attribute the exact
-			// earlier answer the person reviewed.
+			// earlier answer the person reviewed, and its option must be
+			// labelled with the exact answer the person chose.
 			if !reflect.DeepEqual(carry.Previous, previous) {
 				return nil, genhighbay.MakeConflict(errors.New("the Story does not carry the exact earlier answer being replaced"))
 			}
+			if carry.Option != newChoice.Answer {
+				return nil, genhighbay.MakeUnprocessable(fmt.Errorf("carry question %q with the Decision option labelled %q, the answer the person chose", previous.QuestionID, newChoice.Answer))
+			}
 			break
 		}
-		newChoice, _ := choice.Response.AsChoose()
 		if current == nil || !acceptsAnswer(current, newChoice.Answer) {
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("implement the accepted answer for question %q before recording this update", previous.QuestionID))
 		}

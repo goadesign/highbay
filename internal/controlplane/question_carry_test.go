@@ -175,7 +175,7 @@ func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) 
 
 	const (
 		payoutDecision = "payment_method"
-		giftCardOption = "Refund as a gift card"
+		giftCardOption = "Gift card"
 	)
 	widened := answerQuestions(payoutDraft, "Gift card")
 	offer, err = reviseAnswered(cp, revised.RequestRevision, reviseQuestionEdit(payout, widened[0]))
@@ -233,6 +233,12 @@ func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) 
 	assertServiceError(t, err, "unprocessable")
 	assert.ErrorContains(t, err, "implements the chosen answer")
 
+	// Carrying a different valid option than the one the person chose is
+	// refused too: the carry's option must be labelled with the chosen words.
+	_, err = revise(carryQuestionEdit(payout, payoutDecision, "Refund the original payment method"), removeQuestionEdit(notice))
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "the answer the person chose")
+
 	updated, err := revise(carryQuestionEdit(payout, payoutDecision, giftCardOption), removeQuestionEdit(notice))
 	require.NoError(t, err)
 	next := updated.ProposedRevision
@@ -255,6 +261,97 @@ func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) 
 			}
 		}
 	}
+}
+
+// TestChooseCarryAttributesTheArchivedDraftAnswer saves one new option as a
+// draft answer, widens the question again, and has the person choose the
+// second new option. The carry into the refreshed design must attribute the
+// archived Gift card draft answer the person reviewed, not the confirmed
+// original answer behind it.
+func TestChooseCarryAttributesTheArchivedDraftAnswer(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Examples: card.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: "Nobody"},
+	})
+	require.NoError(t, err)
+
+	widened := answerQuestions("Gift card", "Gift card")
+	offer, err := reviseAnswered(cp, agreed.RequestRevision, reviseQuestionEdit(payout, widened[0]))
+	require.NoError(t, err)
+	first := offer.ProposedRevision
+	require.NotNil(t, first)
+	require.NoError(t, sendAnswers(cp, first.RequestRevision, map[string]string{payout: "Gift card"}))
+
+	widened = answerQuestions("Gift card", "Gift card", "Bank transfer")
+	offer, err = reviseAnswered(cp, first.RequestRevision, reviseQuestionEdit(payout, widened[0]))
+	require.NoError(t, err)
+	proposal := offer.ProposedRevision
+	require.NotNil(t, proposal)
+	var archived *genhighbay.RecordedQuestionAnswer
+	for _, review := range proposal.EarlierAnswerReviews {
+		if review.Previous.QuestionID == payout {
+			archived = review.Previous
+		}
+	}
+	require.NotNil(t, archived)
+	assert.Equal(t, "Gift card", archived.Answer)
+	assert.Equal(t, first.RequestRevision, archived.Source.RequestRevision)
+
+	receipt, err := cp.AnswerDecisions(agreedUser, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: payout,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption("Bank transfer")),
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, receipt.Receipts, 1)
+	queued, ok := receipt.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+
+	assignment, err := cp.TakeDesignUpdate(agreedGuide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, work.UpdateID)
+	assert.Equal(t, "revise_change", work.ApplyWith)
+
+	const bankTransferOption = "Bank transfer"
+	evaluation := baseStudioSystemEval()
+	evaluation.ModelJSON = ""
+	decision := evaluation.Decisions[0]
+	decision.Key, decision.Prompt = "payment_method", payoutQuestion
+	decision.Options = []*genhighbay.StudioDecisionOption{
+		{
+			Label: "Refund the original payment method", Commitment: new("Send an instant refund to the original payment method."),
+			NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+		},
+		{
+			Label: bankTransferOption, Commitment: new("Send the refund by bank transfer."),
+			NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+		},
+	}
+	op := seedStudioRefreshOp(t, cp, agreedOwner, "44444444444444444444444444444444", "choose-two-choices", evaluation)
+	updated, err := cp.ReviseChange(agreedGuide, func() *genhighbay.ReviseChangePayload {
+		p := answerRevision(proposal.RequestRevision,
+			carryQuestionEdit(payout, "payment_method", bankTransferOption), removeQuestionEdit(notice))
+		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
+		return p
+	}())
+	require.NoError(t, err)
+	next := updated.ProposedRevision
+	require.NotNil(t, next)
+	for _, review := range next.EarlierAnswerReviews {
+		assert.NotEqual(t, payout, review.Previous.QuestionID, "the payout review clears once the chosen answer is carried")
+	}
+	require.Len(t, next.QuestionCarries, 1)
+	carry := next.QuestionCarries[0]
+	assert.Equal(t, "Gift card", carry.Previous.Answer, "the carry attributes the archived draft answer")
+	assert.Equal(t, first.RequestRevision, carry.Previous.Source.RequestRevision)
+	assert.Equal(t, bankTransferOption, carry.Option)
 }
 
 // carryQuestionEdit names the Story option that now implements an earlier answer.
