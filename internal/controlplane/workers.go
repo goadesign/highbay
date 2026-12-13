@@ -41,6 +41,14 @@ type builderReadyCopy struct {
 	sliceServiceKey string
 }
 
+// testWriterAssignmentRead pairs a saved cycle's outcome with its material.
+type testWriterAssignmentRead struct {
+	// work reflects the persisted cycle after the copy is joined and any preparation is saved.
+	work testWriterWorkSnapshot
+	// assignment carries the working copy and agreed design for assigned work and findings.
+	assignment *genhighbay.TestWriterAssignment
+}
+
 // readBuilderAssignment joins the current work's branch and records delivery
 // only if the authenticated Builder is still assigned to the captured target.
 func (c *ControlPlane) readBuilderAssignment(
@@ -162,15 +170,13 @@ func (c *ControlPlane) readBuilderAssignment(
 	return builderAssignmentRead{assignment: assignment}, nil
 }
 
-// readTestWriterAssignment returns the test writer's assignment for one
-// change in full: it joins the test writer's working copy (.highbay-tests)
-// to the build's branch under the working-copy turn, records that the test
-// writer read it, and on a marking read prepares the required tests'
-// generated folder for the build's Story. The work read calls it only for
-// the assigned and findings outcomes, which carry the assignment.
+// readTestWriterAssignment joins the captured cycle's working copy, records
+// its read, and prepares required tests on first read. It derives the returned
+// outcome and any assignment material from the resulting saved cycle.
 func (c *ControlPlane) readTestWriterAssignment(
-	ctx context.Context, changeID string,
-) (*genhighbay.TestWriterAssignment, error) {
+	ctx context.Context, expected testerCycleSnapshot,
+) (*testWriterAssignmentRead, error) {
+	changeID := expected.changeID
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -218,6 +224,11 @@ func (c *ControlPlane) readTestWriterAssignment(
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
 	}
+	if !owned.file.StartedAt.Equal(expected.startedAt) || owned.file.RequestRevision != expected.revision {
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+			"Highbay changed your test work; call get_test_writer_assignment again.",
+		)), "load build")
+	}
 	if owned.file.Roles != buildRolesBuilderAndTestWriter && owned.file.Roles != buildRolesTestWriterOnly {
 		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
 			"this build does not assign a test writer",
@@ -230,9 +241,12 @@ func (c *ControlPlane) readTestWriterAssignment(
 		), "read assignment")
 	}
 	span.SetAttributes(attribute.String("highbay.request_revision", owned.file.RequestRevision))
+	outcome := cycleFromBuild(owned.file).work(owned.file.workerWaitReason())
+	if !outcome.carriesAssignment() {
+		return &testWriterAssignmentRead{work: outcome}, nil
+	}
 
-	// Read the immutable design before preparing the test copy. If preparation
-	// is interrupted, the reply can still include the design and saved verdict.
+	// Read the immutable design for the copy this cycle is about to join.
 	authored, err := c.cards.readAuthoredDesign(work, owned.file.DesignCommit)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read agreed design")
@@ -319,6 +333,11 @@ func (c *ControlPlane) readTestWriterAssignment(
 				"the user builds this change again on the views page", held.file.ChangeID,
 		), "read assignment")
 	}
+	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
+	if !outcome.carriesAssignment() {
+		c.mu.Unlock()
+		return &testWriterAssignmentRead{work: outcome}, nil
+	}
 	marking := !held.file.TestWriter.Read
 	shouldPrepare := (marking || carried) && held.file.TestWriter.State == testsAssigned
 	held.file.TestWriter.Read = true
@@ -360,6 +379,11 @@ func (c *ControlPlane) readTestWriterAssignment(
 		}
 	}
 
+	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
+	if !outcome.carriesAssignment() {
+		return &testWriterAssignmentRead{work: outcome}, nil
+	}
+
 	required, err := requiredStoryTests(held.file.Stories, held.file.Answers, held.file.Examples, held.file.StudioBuild)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
@@ -369,7 +393,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 	if progress.Tests.Kind() == genhighbay.WrittenTestProgressKindNeedsChanges {
 		findings = slices.Clone(held.file.TestWriter.Findings)
 	}
-	return &genhighbay.TestWriterAssignment{
+	assignment := &genhighbay.TestWriterAssignment{
 		ChangeID:           held.file.ChangeID,
 		RequestRevision:    held.file.RequestRevision,
 		InForce:            held.inForce,
@@ -383,7 +407,8 @@ func (c *ControlPlane) readTestWriterAssignment(
 		Examples:           held.file.Examples,
 		PreservedBehaviors: held.file.PreservedBehaviors,
 		CoverageStatements: cloneCoverageStatements(held.file.TestWriter.CoverageStatements),
-	}, nil
+	}
+	return &testWriterAssignmentRead{work: outcome, assignment: assignment}, nil
 }
 
 // ReportTestsFinished records that the test writer finished its tests for the

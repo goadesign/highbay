@@ -1070,6 +1070,7 @@ all act for that owner.
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | | HTTP |
 | [`get_builder_assignment`](#get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
+| [`get_skeptic_assignment`](#get_skeptic_assignment) | | | ✓ | | | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
 | [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
 | [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
@@ -2125,19 +2126,45 @@ Architect takes the restore, Highbay holds it in `needs_attention` with a
 `cannot_apply` reason before preparing any files. The owner can cancel the
 held restore and request it again against the newer revision.
 
+#### `get_skeptic_assignment`
+
+`GET /assignments/skeptic` or the MCP tool of the same name. **Input:** none.
+Highbay derives the Skeptic's owed work from the authenticated session, so the
+Skeptic never names a change. **Output:** `SkepticAssignmentOutcome`: `work`,
+whose variant says what is owed, and `next_actions`, the calls that are valid
+next. Follow `next_actions` in each result. Owed outcomes also carry
+`remaining_owed`: how many other owed reviews, defect rechecks, and
+early-agreement reviews wait behind this one across the project (zero when it
+is the only owed work). Undelivered answers to this Skeptic's `ask_person`
+questions ride in `answers` on every outcome, oldest first and empty when none
+await delivery.
+
+| Outcome (`work`) | What it means |
+| --- | --- |
+| `review_owed` | A complete proposal revision awaits review: `change_id`, the exact `reviewed_revision` to inspect and submit against, and `original_brief` (a `saved_brief` to open with `get_brief`, or the request recorded on the card to read with `get_change`). |
+| `recheck_owed` | Defects from the Skeptic's latest submitted review (`based_on`) were repaired into `reviewed_revision`: each ID in `defect_ids` needs exactly one passed or failed recheck in the submission, with any new findings from the same inspection. |
+| `early_agreement_owed` | A waived proposal was agreed before its review finished: inspect `proposal_revision` and submit its review with empty rechecks. |
+| `no_work` | No review is owed right now. `next_actions` is empty: wait for the next assignment notice in Project channel instead of calling again. |
+
+`submit_design_review` returns this same outcome envelope, derived from the
+saved state after the submission (or unchanged on an exact replay), so the
+Skeptic follows its `next_actions` and does the next owed review or recheck at
+once instead of waiting for a new notice.
+
 #### `submit_design_review`
 
 `POST /changes/{change_id}/design-review` or the MCP tool of the same name.
 The Skeptic sends the `change_id` and exact `reviewed_revision` it inspected.
-The results include the current revision, review status and saved notes.
+The result is the next work outcome described above.
 
 - Each new finding in `findings` names its `target_key`, `kind`, `title` and
   `skeptic_view`. The server assigns its ID and preserves the original
   observation.
 - Each item in `rechecks` gives a `finding_id`, `outcome` (`passed` or
-  `failed`) and an `observation`. Return one item for each ID in the
-  proposal snapshot's `defects_to_recheck`. Use an empty array when no
-  defects were assigned for recheck.
+  `failed`) and an `observation`. For a `recheck_owed` outcome, return exactly
+  one item for each ID in `defect_ids`. For a `review_owed` or
+  `early_agreement_owed` outcome, review the full proposal with an empty
+  `rechecks` array.
 
 | Finding kind | Who acts |
 | --- | --- |
@@ -2147,20 +2174,19 @@ The results include the current revision, review status and saved notes.
 | `needs_decision` | The Architect links a Decision with `AddressesFinding("<id>")`. The person answers it before Agreement. |
 
 A complete draft can start a full review. When a revised draft changes authored
-design files and has open defects, the same Skeptic gets a focused assignment.
-That includes changes confined to `docs/design/`. Retrying the same review
-returns the saved findings and rechecks. A stale recheck returns `conflict`
-(`409`). An unknown target, missing recheck, or unexpected recheck returns
-`unprocessable` (`422`).
+design files and has open defects, the Skeptic owes a `recheck_owed` outcome
+for it. That includes changes confined to `docs/design/`. Retrying the same
+review returns the saved result with the current work outcome. A stale recheck
+returns `conflict` (`409`). An unknown target, missing recheck, or unexpected
+recheck returns `unprocessable` (`422`).
 
 A report on a proposal accepted before review finished is saved with that
-agreement, even when another proposal is waiting. Read
-`early_agreement_review.proposal_revision` from the Change Card and submit
-that revision with empty `rechecks`. The verdict for that
-agreement's build shows the outcome of the late review. A report with zero
-findings still records completion. Retrying the same late report returns the
-saved evidence. A different report on the already completed review returns
-`conflict` (`409`).
+agreement, even when another proposal is waiting. An `early_agreement_owed`
+outcome names that waived `proposal_revision`; submit that revision with empty
+`rechecks`. The verdict for that agreement's build shows the outcome of the
+late review. A report with zero findings still records completion. Retrying
+the same late report returns the saved evidence. A different report on the
+already completed review returns `conflict` (`409`).
 When another draft was agreed instead, Highbay carries a delayed report on
 the earlier draft into the next proposal.
 
@@ -3625,7 +3651,7 @@ the problems were found while writing the required tests, before any report).
 `conflict` (`409`) in any other state, naming it; `not_found` when there is no
 usable build.
 
-<a id="list_builder_assignments-and-get_builder_assignment"></a>
+<a id="get_builder_assignment"></a>
 
 ### `get_builder_assignment`
 
