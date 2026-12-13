@@ -3780,10 +3780,11 @@ managed clients. Attached sessions also follow the Chorus join result.
 
 Highbay shows **Idle** (`waiting`) when the terminal reports a completed turn.
 It can also show **Idle** when the terminal is visibly waiting in a foreground
-Chorus watch. A watch in the background can coexist with **Working**. An
-explicit sign-in request, permission prompt, or question can need attention at
-any time. A generic Architect error needs attention when the Architect still
-owes design work.
+Chorus watch. A watch in the background can coexist with **Working**. For a
+session that reports no terminal status, Highbay also uses recent work and an
+active watch to distinguish activity from a wait. An explicit sign-in request,
+permission prompt, or question can need attention at any time. A generic
+Architect error needs attention when the Architect still owes design work.
 
 Assignments and terminal activity can change at different times. Highbay reads
 assignments after terminal or swarm changes and every 30 seconds otherwise.

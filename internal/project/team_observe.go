@@ -364,7 +364,7 @@ func (o *teamObservation) observeRole(
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
 		foregroundWait := watching && foregroundChorusWatch(terminal.Foreground)
 		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
-			applyUnreportedWork(now, state, step, progress, foregroundWait)
+			applyUnreportedWork(now, state, step, progress, watching)
 		}
 		// A foreground watcher can keep the turn open while the agent waits.
 		if state.State == "working" && foregroundWait && (step == nil || !step.pending) &&
