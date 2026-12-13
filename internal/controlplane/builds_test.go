@@ -414,6 +414,9 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
+	// The other owner's read returns the waiting no-work outcome; keep
+	// its bound short, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := asCaller("alice@example.com", CallerUser)
 	older := buildableChange(t, cp, "older")
 	newer := buildableChange(t, cp, "newer")

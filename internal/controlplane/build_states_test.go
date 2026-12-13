@@ -198,8 +198,12 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 	for _, fields := range saved {
 		t.Run(fields["state"].(string), func(t *testing.T) {
 			stored := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: t.TempDir()}})
+			// The stored-evaluator reads return the waiting no-work
+			// outcome; keep its bound short, above first derivation.
+			stored.assignmentWait, stored.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			require.True(t, stored.storedEvaluator())
 			without := newBuildControlPlane(t, Options{})
+			without.assignmentWait, without.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			for _, cp := range []*ControlPlane{stored, without} {
 				card := buildableChange(t, cp, "chg")
 				saveAssignedBuildFixture(t, cp, card)

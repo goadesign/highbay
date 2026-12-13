@@ -119,6 +119,9 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 	t.Parallel()
 	_, project, cp := reviewProject(t, Options{})
+	// Reads of the dropped build's later outcomes wait out the bound;
+	// keep it short, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := asCaller("alice@example.com", CallerUser)
 	builder := asCaller("alice@example.com", CallerBuilder)
 	writer := asCaller("alice@example.com", CallerTestWriter)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -24,6 +25,9 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 				Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
 			}
 			cp := newBuildControlPlane(t, opts)
+			// Several reads here return the waiting no-work outcome; keep
+			// its bound short, above any plausible first-derivation time.
+			cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			card := buildableChange(t, cp, "chg")
 			saved := fixtureOpenBuild(t, cp, card, roles)
 			require.NoError(t, cp.cards.saveOpenBuild(saved))

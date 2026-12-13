@@ -1208,6 +1208,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 			Timeout:   time.Hour,
 		},
 	})
+	// The no-work and repeated dropped reads in this test wait out the
+	// bound; keep it short, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	commit := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", "HEAD")
 	suiteCommit := commit
 	user := asCaller("alice@example.com", CallerUser)

@@ -900,7 +900,10 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	// The specification-only build started after the small build was
 	// dropped, so it supersedes that build's dropped cycle even though it
 	// has no test writer: dropped describes a build that is not open.
+	// The no-work read waits out the bound; keep it short for this read.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	twList, err = getTestWriterOutcome(cp, testsCtx)
+	cp.assignmentWait, cp.assignmentPoll = 0, 0
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, twList.Work.Kind())
 	builder, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: spec.ChangeID})
