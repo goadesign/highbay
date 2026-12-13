@@ -25,6 +25,28 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 	return eligibleBuildRuns(saved, runs), nil
 }
 
+// errBuildRunsUnreadable is the sanitized failure build-history reads
+// return when damaged saved runs hold the build: a damaged run of this
+// build newer than its newest readable run (or any damaged run of the
+// build when nothing readable remains). Decisions fed by these reads —
+// the build's disposition, Builder work, the target pause, taking — must
+// refuse rather than treat possibly-passed evidence as unfinished.
+// Listings degrade per change (see readProjectChanges) instead of
+// failing the whole list on this error.
+var errBuildRunsUnreadable = errors.New("saved verification records could not be read")
+
+// buildRunsHeld reports whether any damaged run of the build holds it:
+// damage newer than the newest readable run (runs arrive newest first),
+// or any damage when no readable run remains.
+func buildRunsHeld(runs []verifyrun.Run, damaged []verifyrun.DamagedRun) bool {
+	for _, d := range damaged {
+		if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
+			return true
+		}
+	}
+	return false
+}
+
 // readBuildRuns reads one numbered build's history, newest first. It records
 // failures on a span and omits private evaluator directory paths from errors.
 func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
@@ -41,10 +63,29 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read build verification runs")
 		span.End()
-		return nil, errors.New("saved verification records could not be read")
+		return nil, errBuildRunsUnreadable
 	}
-	// Damaged runs are never eligible below; with no readable eligible run
-	// the build still cannot be taken, without hiding the readable history.
+	if buildRunsHeld(runs, damaged) {
+		// The damaged record may hide this build's pass: refuse here so
+		// no caller silently replaces the build, drops it, or sends the
+		// Builder back to work. The cause stays on the span.
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_build_runs",
+			trace.WithAttributes(attribute.String("highbay.change_id", saved.ChangeID)),
+		)
+		for _, d := range damaged {
+			if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
+				span.RecordError(d.Err)
+				break
+			}
+		}
+		span.SetStatus(codes.Error, "read build verification runs")
+		span.End()
+		return nil, errBuildRunsUnreadable
+	}
+	// Older damaged runs are contained: newer readable evidence governs,
+	// and the damage is recorded on the span without hiding the history.
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
 	return runs, nil
 }

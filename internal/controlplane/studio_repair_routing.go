@@ -465,9 +465,29 @@ func (c *ControlPlane) readStudioVerificationRuns(
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "read Studio verification runs")
 		span.End()
-		return nil, errors.New("saved verification records could not be read")
+		return nil, errBuildRunsUnreadable
 	}
-	// A damaged run is never selected for repair below; readable runs proceed.
+	if buildRunsHeld(runs, damaged) {
+		// A damaged run newer than this change's newest readable run
+		// may hide the evidence repair and assignment decisions read:
+		// refuse rather than silently treating the build as unfinished.
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_studio_failed_runs",
+			trace.WithAttributes(attribute.String("highbay.change_id", changeID)),
+		)
+		for _, d := range damaged {
+			if len(runs) == 0 || d.HoldsOver(runs[0].Request.AcceptedAt, runs[0].Request.RunID) {
+				span.RecordError(d.Err)
+				break
+			}
+		}
+		span.SetStatus(codes.Error, "read Studio verification runs")
+		span.End()
+		return nil, errBuildRunsUnreadable
+	}
+	// Older damaged runs are contained: a damaged run is never selected
+	// for repair below; readable runs proceed.
 	c.recordDamagedRuns(ctx, "highbay.controlplane.read_studio_failed_runs", changeID, damaged)
 	return runs, nil
 }

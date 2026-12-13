@@ -155,6 +155,27 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	assert.Contains(t, cause, "does not match directory", "the span keeps why the record could not be read")
 }
 
+// TestListChangesDegradesHeldBuildDamagePerChange checks that damage
+// holding a real open build — the build's only run unreadable at its
+// state read — degrades that change in the list (marked, no latest run,
+// no rendered build) instead of refusing the whole listing, while the
+// single-change readers refuse on the same damage.
+func TestListChangesDegradesHeldBuildDamagePerChange(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	require.NoError(t, os.WriteFile(filepath.Join(f.cfg.RunsDir, f.req.RunID, "result.json"), []byte("{"), 0o600))
+
+	list, err := f.cp.ListChanges(asCaller("alice@example.com", CallerUser))
+	require.NoError(t, err, "held build damage degrades this change instead of refusing the whole list")
+	require.Len(t, list.Changes, 1)
+	assert.Equal(t, f.card.ChangeID, list.Changes[0].ChangeID)
+	assert.True(t, list.Changes[0].VerificationUnreadable)
+	assert.Nil(t, list.Changes[0].LatestVerification)
+
+	_, err = f.cp.GetBuild(asCaller("alice@example.com", CallerUser), &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
+	assert.Error(t, err, "the single-change build read refuses on the same held damage")
+}
+
 // TestListVerificationsMarksUnreadableRuns checks that list_verifications
 // lists the readable runs of a change beside the IDs of its damaged runs in
 // unreadable_run_ids, and reports an empty (non-nil) list when complete.

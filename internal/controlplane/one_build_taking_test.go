@@ -94,6 +94,16 @@ func TestOneBuildDoesNotTreatUnreadableEvidenceAsUnfinished(t *testing.T) {
 	got, err := cp.newestPassedBuild(t.Context(), "alice@example.com", saved)
 	assert.Error(t, err)
 	assert.Nil(t, got)
+
+	// The listing still answers: this change is marked verification_
+	// unreadable with no latest run instead of refusing the whole list,
+	// while the single-change readers above refuse.
+	list, err := cp.ListChanges(asCaller("alice@example.com", CallerUser))
+	require.NoError(t, err)
+	require.Len(t, list.Changes, 1)
+	assert.Equal(t, card.ChangeID, list.Changes[0].ChangeID)
+	assert.True(t, list.Changes[0].VerificationUnreadable)
+	assert.Nil(t, list.Changes[0].LatestVerification)
 }
 
 // TestOneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears uses real Git

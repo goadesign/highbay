@@ -106,20 +106,20 @@ func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	newest := slices.MinFunc(requests, newestFirst)
 	for _, d := range damaged {
 		if d.Owner == owner && d.TargetID == targetID &&
-			d.holdsOver(newest.AcceptedAt, newest.RunID) {
+			d.HoldsOver(newest.AcceptedAt, newest.RunID) {
 			return Request{}, false, d.Err
 		}
 	}
 	return newest, true, nil
 }
 
-// holdsOver reports whether this damaged run is newer than a readable run
+// HoldsOver reports whether this damaged run is newer than a readable run
 // accepted at newestAccepted with run ID newestRunID (ties break by run ID
 // the same way listings order: the smaller run ID is newer). It is the one
-// hold predicate LatestByChange and LatestTargetRequest apply. Running
-// verification again clears a hold because the new readable run becomes
-// the newest.
-func (d DamagedRun) holdsOver(newestAccepted time.Time, newestRunID string) bool {
+// hold predicate LatestByChange, LatestTargetRequest, and build-history
+// reads apply. Running verification again clears a hold because the new
+// readable run becomes the newest.
+func (d DamagedRun) HoldsOver(newestAccepted time.Time, newestRunID string) bool {
 	if d.AcceptedAt.After(newestAccepted) {
 		return true
 	}
@@ -159,7 +159,7 @@ func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 			continue
 		}
 		current, ok := newest[d.ChangeID]
-		if !ok || d.holdsOver(current.AcceptedAt, current.RunID) {
+		if !ok || d.HoldsOver(current.AcceptedAt, current.RunID) {
 			held[d.ChangeID] = true
 			holding = append(holding, d)
 		}

@@ -121,6 +121,13 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
+	if c.recordedApprovalRunUnreadable(record, saved, runs) {
+		// The run behind this build's recorded approval cannot be read
+		// and no readable passed run of its target remains: rendering
+		// the build without that evidence would silently un-approve it.
+		// GetChange still answers with the approval marked unverified.
+		return nil, errBuildRunsUnreadable
+	}
 	if _, notStarted := result.Build.AsNotStarted(); notStarted {
 		landing := state.mergedAgreements()[p.ChangeID].change(record)
 		if landing != nil && landing.RequestRevision == record.agreedRevision() {
@@ -138,6 +145,36 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		}
 	}
 	return result, nil
+}
+
+// recordedApprovalRunUnreadable reports whether the card's recorded
+// approval belongs to this build's target, its run cannot be read, and no
+// readable passed run of that target remains in the build history. An
+// approval from an earlier build, or one superseded by a readable pass, is
+// the card readers' unverified-approval concern, not a build-refusal.
+func (c *ControlPlane) recordedApprovalRunUnreadable(
+	record storedChangeCard, saved buildFile, runs []verifyrun.Run,
+) bool {
+	approval := record.card.Approval
+	if approval == nil || c.runsDir == "" {
+		return false
+	}
+	if !slices.ContainsFunc(saved.Targets, func(target publishedBuildTarget) bool {
+		return target.ID == string(approval.TargetID)
+	}) {
+		return false
+	}
+	for _, run := range runs {
+		if run.Request.RunID == approval.RunID {
+			return false
+		}
+		if run.Request.StoryContext.TargetID == string(approval.TargetID) &&
+			run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+			return false
+		}
+	}
+	_, _, err := verifyrun.Read(c.runsDir, approval.RunID)
+	return err != nil
 }
 
 // GetTestFindings returns, for the owner's page, the text of the findings of

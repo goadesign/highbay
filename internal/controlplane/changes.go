@@ -314,6 +314,20 @@ func (c *ControlPlane) readProjectChanges(
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
 		build, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+		if err != nil && errors.Is(err, errBuildRunsUnreadable) {
+			// This change's build history is held by a damaged run newer
+			// than its newest readable run: the change stays listed with
+			// verification_unreadable (from LatestByChange above) and no
+			// rendered build, instead of refusing the whole list. The
+			// single-change readers still refuse on this error.
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read builds")
+			build = &genhighbay.ChangeBuild{
+				ChangeID: record.card.ChangeID, DraftedBeforeDrop: draftedBeforeDrop(record, provenance),
+				Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
+			}
+			runs, err = nil, nil
+		}
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")

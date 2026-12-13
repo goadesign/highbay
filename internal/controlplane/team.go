@@ -957,10 +957,13 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		// A historical pass may be merged after agreement or test inputs change.
 		// Merge completion belongs to the build, independently of current work.
 		state, err := c.startedBuild(ctx, c.team.Owner, build)
-		if err != nil {
+		if err != nil && !errors.Is(err, errBuildRunsUnreadable) {
 			return TeamAssignments{}, err
 		}
-		result.Merged = state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
+		// Held damage makes the disposition unreadable here, but
+		// assignments are delivered from the readable runs above: the
+		// build simply is not reported merged on this read.
+		result.Merged = err == nil && state.Taking.Kind() == genhighbay.BuildDispositionKindMerged
 		if result.Merged {
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false
