@@ -51,6 +51,11 @@ type echoStream struct {
 	response *model.Response
 }
 
+// starterProcesses is the starter team's process reader. The test runs no
+// agent terminals, so no process snapshot exists and the team judges role
+// state from terminal facts alone.
+type starterProcesses struct{}
+
 // published is the Highbay version the starter's go.mod pins; it exists on the
 // module proxy. It matches the internal tests' fixture of the same name.
 const published = testmodule.StudioHighbayVersion
@@ -316,6 +321,7 @@ func starterTeam(t *testing.T, dir string) *project.Server {
 		AgentCommand: func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
 			return nil, errors.New("the starter integration test starts no agent")
 		},
+		Processes: starterProcesses{},
 	})
 	require.NoError(t, err)
 	return server
@@ -352,6 +358,11 @@ func starterGit(t *testing.T, dir string, args ...string) string {
 	out, err := cmd.CombinedOutput()
 	require.NoError(t, err, "git %v: %s", args, out)
 	return strings.TrimSpace(string(out))
+}
+
+// Snapshot always fails: the starter test reads no real OS process table.
+func (starterProcesses) Snapshot(context.Context) (map[int]project.ProcessInfo, error) {
+	return nil, errors.New("the starter integration test reads no process table")
 }
 
 // Complete is not used; the starter's planner streams.
