@@ -166,9 +166,9 @@ func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
 		"state": "accepted", "commit": strings.Repeat("c", 40), "checked_at": "2026-11-13T10:30:00+01:00",
 	}))
-	full, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+	outcome, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
-	accepted, ok := full.Progress.Tests.AsAccepted()
+	accepted, ok := outcome.Work.AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, "2026-11-13T09:30:00Z", accepted.CheckedAt, "returned in UTC")
 	var file map[string]any

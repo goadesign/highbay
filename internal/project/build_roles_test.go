@@ -257,7 +257,10 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 				operation == "service_key" || operation == "slice_branch" || operation == "base_generation" || operation == "assembled_commit") {
 				continue
 			}
-			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" || operation == "example_ids" || operation == "required_tests" || operation == "since_version") {
+			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" ||
+				operation == "example_ids" || operation == "required_tests" || operation == "since_version" ||
+				operation == "next_actions" || operation == "while_waiting" || operation == "finish_turn" ||
+				operation == "read_again" || operation == "could_not_run" || operation == "no_work") {
 				continue
 			}
 			assert.Contains(t, genhighbay.MethodNames, operation)

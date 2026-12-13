@@ -24365,7 +24365,7 @@ var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -33507,7 +33507,7 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},

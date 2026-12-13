@@ -897,9 +897,12 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
 	require.True(t, ok)
 	assert.Empty(t, folders.TestWriterFolder)
+	// The specification-only build needs no test writer, but it does not
+	// supersede the small build's dropped cycle: dropped repeats until a
+	// new build with a test writer supersedes it.
 	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, twList.Work.Kind())
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, twList.Work.Kind())
 	builder, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: spec.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind())

@@ -52,10 +52,6 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 			_, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "x"})
 			assertRefused(t, err, "not_found")
 		}},
-		{name: "test writer read", run: func(t *testing.T) {
-			_, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
-			assertRefused(t, err, "not_found")
-		}},
 		{name: "test report", run: func(t *testing.T) {
 			_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{ChangeID: "x", RequestRevision: x.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			assertRefused(t, err, "not_found")
@@ -85,6 +81,15 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 			assert.Equal(t, before, readBuildFile(t, cp, "y"))
 		})
 	}
+	// The payloadless work read cannot name the old build: it returns this
+	// test writer principal's work on the current open build (y) and records
+	// that read on y, so it runs after the byte-identical checks above.
+	outcome, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
+	assigned, ok := outcome.Work.AsAssigned()
+	require.True(t, ok)
+	assert.Equal(t, "y", assigned.Assignment.ChangeID)
 	oldRead, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, oldRead.Build.Kind())
