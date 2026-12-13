@@ -85,7 +85,7 @@ func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []Da
 // exact target without opening any report or worker result. A damaged record
 // fails the read only while it holds the target: its identity names this
 // owner and target and it is newer than the newest readable request for the
-// target (see DamagedRun.HoldsOver). Damage naming another owner or target, damage
+// target (see the hold predicate). Damage naming another owner or target, damage
 // older than a readable run, and a record that is not valid JSON never fail
 // the read — approval proceeds on the readable evidence.
 func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
@@ -106,22 +106,20 @@ func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	newest := slices.MinFunc(requests, newestFirst)
 	for _, d := range damaged {
 		if d.Owner == owner && d.TargetID == targetID &&
-			d.HoldsOver(newest.AcceptedAt, newest.RunID) {
+			d.holdsOver(newest.AcceptedAt, newest.RunID) {
 			return Request{}, false, d.Err
 		}
 	}
 	return newest, true, nil
 }
 
-// HoldsOver reports whether this damaged run is newer than a readable run
+// holdsOver reports whether this damaged run is newer than a readable run
 // accepted at newestAccepted with run ID newestRunID (ties break by run ID
 // the same way listings order: the smaller run ID is newer). It is the one
-// hold predicate LatestByChange and LatestTargetRequest apply, exported so
-// callers holding only damaged records and readable runs (the build-history
-// approval flag) derive the same hold instead of re-checking times
-// themselves. Running verification again clears a hold because the new
-// readable run becomes the newest.
-func (d DamagedRun) HoldsOver(newestAccepted time.Time, newestRunID string) bool {
+// hold predicate LatestByChange and LatestTargetRequest apply. Running
+// verification again clears a hold because the new readable run becomes
+// the newest.
+func (d DamagedRun) holdsOver(newestAccepted time.Time, newestRunID string) bool {
 	if d.AcceptedAt.After(newestAccepted) {
 		return true
 	}
@@ -135,7 +133,7 @@ func (d DamagedRun) HoldsOver(newestAccepted time.Time, newestRunID string) bool
 // without request.json behave as in List. A change is left out of the map and
 // reported in damaged only while a damaged run holds it: the damage names
 // the change and is newer than the change's newest readable run (see
-// DamagedRun.HoldsOver), so which run is newest cannot be trusted. Running
+// the hold predicate), so which run is newest cannot be trusted. Running
 // verification again clears the hold. The returned damaged slice holds
 // exactly those holding records (plus newest runs whose state cannot be
 // read); older or unattributable damage is not reported here. Only the
@@ -161,7 +159,7 @@ func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 			continue
 		}
 		current, ok := newest[d.ChangeID]
-		if !ok || d.HoldsOver(current.AcceptedAt, current.RunID) {
+		if !ok || d.holdsOver(current.AcceptedAt, current.RunID) {
 			held[d.ChangeID] = true
 			holding = append(holding, d)
 		}
