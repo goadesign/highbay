@@ -187,35 +187,25 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.Equal(t, revised.RequestRevision, applied.RequestRevision)
 	require.Zero(t, saved.DesignUpdates.PendingCount)
 
-	// The exploratory answer had no promise. The new proposal asks the person
-	// to confirm the option and its newly modeled commitment.
+	// The exploratory answer had no promise. The Architect finalized the same
+	// option with its commitment, so the person's choice is settled in this
+	// draft: the saved answer is untouched and the question is not asked again.
 	modeled, err := j.user.GetStudioSnapshot(stepContext(t, journeyQuickWait), &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &change, RequestRevision: &revised.RequestRevision,
 	})
 	require.NoError(t, err)
 	require.Len(t, modeled.DecisionAnswers, 1)
 	earlier := modeled.DecisionAnswers[0]
-	require.Equal(t, "options_updated", earlier.Status)
+	require.Equal(t, "draft", earlier.Status)
 	require.Equal(t, "Routed", earlier.Answer)
+	require.Nil(t, earlier.Commitment)
 	require.Len(t, modeled.Decisions, 1)
+	require.Equal(t, genhighbay.DecisionStandingKindRecordedHere, modeled.Decisions[0].Assessment.Standing.Kind())
 	require.Len(t, modeled.Decisions[0].Options, 2)
 	for _, option := range modeled.Decisions[0].Options {
 		assert.True(t, option.NoStructuralChange, option.Label)
 		assert.Equal(t, option.Label == "Routed", option.InDraft, option.Label)
 	}
-	choice, err := j.user.AnswerDecisions(stepContext(t, journeyQuickWait), &genhighbay.AnswerDecisionsPayload{
-		ChangeID: change, RequestRevision: revised.RequestRevision,
-		Answers: []*genhighbay.DecisionSubmission{{
-			DecisionKey: earlier.DecisionKey,
-			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Routed"),
-		}},
-	})
-	require.NoError(t, err)
-	require.Len(t, choice.Receipts, 1)
-	recorded, ok := choice.Receipts[0].Destination.AsRecorded()
-	require.True(t, ok, "choosing the modeled commitment records it on the revised proposal")
-	require.Equal(t, "confirmed", recorded.Status)
-	require.Equal(t, new("The receipt says the request was routed."), recorded.Commitment)
 
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
@@ -223,6 +213,15 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		Answers: map[string]string{}, Examples: []*genhighbay.AcceptanceExample{},
 	})
 	require.NoError(t, err)
+
+	// Confirming intent records the finalized promise on the saved answer.
+	agreed, err := j.user.GetStudioSnapshot(stepContext(t, journeyQuickWait), &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &change, RequestRevision: &confirmed.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, agreed.DecisionAnswers, 1)
+	require.Equal(t, "confirmed", agreed.DecisionAnswers[0].Status)
+	require.Equal(t, new("The receipt says the request was routed."), agreed.DecisionAnswers[0].Commitment)
 	return confirmed.RequestRevision
 }
 
