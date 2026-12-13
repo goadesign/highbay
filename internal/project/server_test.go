@@ -35,6 +35,9 @@ func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPla
 			return controlplane.WorkspaceObservation{Established: true}, nil
 		}
 	}
+	if opts.OperationObserver == nil {
+		opts.OperationObserver = func(controlplane.Principal) func() { return func() {} }
+	}
 	return controlplane.New(opts)
 }
 

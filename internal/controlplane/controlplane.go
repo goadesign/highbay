@@ -61,6 +61,13 @@ type (
 	// authenticated Principal.
 	RequestAuthenticator func(r *http.Request) (Principal, error)
 
+	// ObservedService supplies the Highbay endpoints and their operation
+	// accounting to the HTTP and MCP transports.
+	ObservedService interface {
+		genhighbay.Service
+		BeginOperation(Principal) func()
+	}
+
 	// principalContextKey is the context key storing the authenticated Principal.
 	principalContextKey struct{}
 
@@ -203,6 +210,9 @@ type (
 		// Team is the required project owner and service composed before this
 		// control plane. New validates and copies the binding before serving.
 		Team *TeamBinding
+		// OperationObserver is the required project owner of authorized operation
+		// lifetimes. Its callbacks run inside the HTTP and MCP endpoint policy.
+		OperationObserver OperationObserver
 		// OpenViews mints and opens a browser session through the project credential owner.
 		// It must never return a private link in the operation's model-visible result.
 		OpenViews func(context.Context) error
@@ -645,6 +655,8 @@ type (
 		// team is the single injected owner; teamWorker drains before stores close.
 		team       TeamBinding
 		teamWorker sync.WaitGroup
+		// operationObserver observes only the Highbay operations the caller may run.
+		operationObserver OperationObserver
 		// editableDesignWorker notices saves to the person's local document copies.
 		editableDesignWorker sync.WaitGroup
 	}
@@ -706,6 +718,9 @@ func newWithWorkspaceGitTimeout(
 	}
 	if opts.Team.Owner == "" || opts.Team.Service == nil {
 		return nil, errors.Join(errors.New("Team requires an owner and service"), cleanupFailedNew())
+	}
+	if opts.OperationObserver == nil {
+		return nil, errors.Join(errors.New("OperationObserver is required"), cleanupFailedNew())
 	}
 	if opts.ObserveWorkspace == nil {
 		return nil, errors.Join(errors.New("ObserveWorkspace is required"), cleanupFailedNew())
@@ -809,6 +824,7 @@ func newWithWorkspaceGitTimeout(
 		workingCopyTurn:          make(chan struct{}, 1),
 		reportWake:               make(chan struct{}, 1),
 		team:                     *opts.Team,
+		operationObserver:        opts.OperationObserver,
 		openViews:                opts.OpenViews,
 	}
 	cp.builderSlotTurns[0] = cp.builderCopyTurn
@@ -863,6 +879,11 @@ func newWithWorkspaceGitTimeout(
 	return cp, nil
 }
 
+// BeginOperation starts the project owner's observation of an allowed operation.
+func (c *ControlPlane) BeginOperation(principal Principal) func() {
+	return c.operationObserver(principal)
+}
+
 // NewHTTPHandler mounts both the Goa HTTP endpoints and the MCP JSON-RPC
 // server (`/mcp`) for svc onto a single HTTP handler protected by auth. The
 // HTTP endpoints decode JSON bodies with StrictJSONRequestDecoder; the MCP
@@ -875,7 +896,7 @@ func newWithWorkspaceGitTimeout(
 // type, so it carries no such mark. The terminal route answers only such an
 // upgrade from a page loaded from this server's own address, and refuses
 // anything else as forbidden before the team owner is asked.
-func NewHTTPHandler(svc genhighbay.Service, auth RequestAuthenticator) http.Handler {
+func NewHTTPHandler(svc ObservedService, auth RequestAuthenticator) http.Handler {
 	mux := goahttp.NewMuxer()
 	endpoints := genhighbay.NewEndpoints(svc)
 	recorder := otel.Tracer("highbay/requests")
@@ -884,7 +905,7 @@ func NewHTTPHandler(svc genhighbay.Service, auth RequestAuthenticator) http.Hand
 		recorder = owner.tracer("highbay/requests")
 		begin = owner.beginOperationActivity
 	}
-	applyOperationPolicy(endpoints, recorder, begin)
+	applyOperationPolicy(endpoints, recorder, begin, svc.BeginOperation)
 	httpServer := genhighbayhttp.New(
 		endpoints,
 		mux,

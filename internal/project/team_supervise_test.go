@@ -34,6 +34,7 @@ type assignmentSource struct {
 // supervisor test lets the work read complete.
 type heldBuilderRead struct {
 	genhighbay.Service
+	controlplane.OperationObserver
 	started chan<- struct{}
 	release <-chan struct{}
 }
@@ -399,7 +400,8 @@ func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {
 			}
 		}()
 		handler := server.Handler(controlplane.NewHTTPHandler(
-			heldBuilderRead{started: requestStarted, release: release}, server.Authenticate,
+			heldBuilderRead{OperationObserver: server.BeginOperation, started: requestStarted, release: release},
+			server.Authenticate,
 		))
 		token, err := readCredential(server.state.AgentFile(handle))
 		require.NoError(t, err)

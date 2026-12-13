@@ -614,7 +614,7 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 
 	cp := newControlPlane(t, Options{WorkspaceDir: wsDir})
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test/requests"), cp.beginOperationActivity)
+	applyOperationPolicy(endpoints, cp.tracer("test/requests"), cp.beginOperationActivity, cp.BeginOperation)
 	adapter := genmcpadapter.NewMCPAdapter(endpoints, nil)
 	guide := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
 

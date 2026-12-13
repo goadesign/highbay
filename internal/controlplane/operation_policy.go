@@ -16,8 +16,14 @@ import (
 // CallerKind is the trusted purpose of a project credential.
 type CallerKind string
 
-// operationObserverKey carries the project server's operation lifetime hook.
-type operationObserverKey struct{}
+// OperationObserver starts accounting for an allowed Highbay operation. It
+// always returns a completion callback that the endpoint calls when work returns.
+type OperationObserver func(Principal) func()
+
+// BeginOperation implements the observation part of the transport service.
+func (observe OperationObserver) BeginOperation(principal Principal) func() {
+	return observe(principal)
+}
 
 const (
 	// CallerUser is a browser session belonging to the project's owner.
@@ -153,16 +159,10 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 	return false
 }
 
-// WithOperationObserver lets the project server observe allowed Highbay
-// operations after the endpoint policy admits the caller. The observer's
-// completion callback, when present, runs when the operation returns.
-func WithOperationObserver(ctx context.Context, observe func(Principal) func()) context.Context {
-	return context.WithValue(ctx, operationObserverKey{}, observe)
-}
-
 // authorizeOperation refuses before the operation touches domain state.
 func authorizeOperation(
 	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
+	observe OperationObserver,
 ) goa.Endpoint {
 	return func(ctx context.Context, req any) (result any, err error) {
 		ctx, span := recorder.Start(ctx, "highbay.request."+name)
@@ -178,11 +178,7 @@ func authorizeOperation(
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
 		}
-		if observe, ok := ctx.Value(operationObserverKey{}).(func(Principal) func()); ok {
-			if finish := observe(principal); finish != nil {
-				defer finish()
-			}
-		}
+		defer observe(principal)()
 		var accepted bool
 		if begin != nil {
 			if finish := begin(principal, name, req); finish != nil {
@@ -196,9 +192,11 @@ func authorizeOperation(
 }
 
 // applyOperationPolicy wraps the one endpoint set supplied to both generated transports.
-func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin operationActivity) {
+func applyOperationPolicy(
+	e *genhighbay.Endpoints, recorder trace.Tracer, begin operationActivity, observe OperationObserver,
+) {
 	wrap := func(name string, next goa.Endpoint) goa.Endpoint {
-		return authorizeOperation(name, next, recorder, begin)
+		return authorizeOperation(name, next, recorder, begin, observe)
 	}
 	e.GoldenPath = wrap("golden_path", e.GoldenPath)
 	e.ModelDiagramWriting = wrap("model_diagram_writing", e.ModelDiagramWriting)

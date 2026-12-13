@@ -598,7 +598,7 @@ func TestCheckFailuresSaveTheirReasonOnBothSpans(t *testing.T) {
 					cp.builderCopyTurn <- struct{}{}
 				}
 				endpoints := genhighbay.NewEndpoints(cp)
-				applyOperationPolicy(endpoints, cp.tracer("highbay/requests"), cp.beginOperationActivity)
+				applyOperationPolicy(endpoints, cp.tracer("highbay/requests"), cp.beginOperationActivity, cp.BeginOperation)
 				call := endpoints.CheckProject
 				if name == "update_dependencies" {
 					call = endpoints.UpdateDependencies

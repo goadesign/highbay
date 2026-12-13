@@ -290,8 +290,7 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		ctx := controlplane.WithOperationObserver(r.Context(), s.beginAgentOperation)
-		application.ServeHTTP(w, r.WithContext(ctx))
+		application.ServeHTTP(w, r)
 	})
 }
 

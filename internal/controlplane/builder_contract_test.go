@@ -33,6 +33,11 @@ type refusalContractService struct {
 	refusal error
 }
 
+// BeginOperation completes the observer for this transport-only fixture.
+func (refusalContractService) BeginOperation(principal Principal) func() {
+	return ignoreOperation(principal)
+}
+
 // AddToBuild returns the test's named refusal without changing a build.
 func (s refusalContractService) AddToBuild(
 	context.Context, *genhighbay.AddToBuildPayload,
@@ -180,7 +185,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 			defer func() { assert.NoError(t, provider.Shutdown(t.Context())) }()
 			endpoint := authorizeOperation("get_builder_assignment",
 				func(context.Context, any) (any, error) { return nil, tc.err },
-				provider.Tracer("test"), nil)
+				provider.Tracer("test"), nil, ignoreOperation)
 			_, err := endpoint(asCaller("alice@example.com", CallerBuilder), nil)
 			assert.ErrorIs(t, err, tc.err)
 			spans := exporter.GetSpans()

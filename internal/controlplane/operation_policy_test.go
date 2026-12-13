@@ -35,7 +35,7 @@ func TestOperationActivity(t *testing.T) {
 		assert.Equal(t, new("Preparing the proposal"), snapshot.Roles[0].Activity)
 		assert.Nil(t, snapshot.Roles[0].ActiveChangeID, "the proposal has not saved yet")
 		return &genhighbay.ChangeCard{ChangeID: req.(*genhighbay.ProposeChangePayload).ChangeID}, nil
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	p := &genhighbay.ProposeChangePayload{ChangeID: "proposal-1"}
 	_, err := propose(asCaller(owner, CallerUser), p)
 	assert.Error(t, err)
@@ -43,13 +43,13 @@ func TestOperationActivity(t *testing.T) {
 
 	refused := authorizeOperation("init_project", func(context.Context, any) (any, error) {
 		return nil, genhighbay.MakeConflict(errors.New("project already exists"))
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	refusedProposal := authorizeOperation("propose_change", func(ctx context.Context, _ any) (any, error) {
 		snapshot, err := f.ReadTeam(ctx)
 		require.NoError(t, err)
 		assert.Nil(t, snapshot.Roles[0].ActiveChangeID)
 		return nil, genhighbay.MakeUnprocessable(errors.New("invalid proposal"))
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	_, err = refusedProposal(asCaller(owner, CallerGuide), &genhighbay.ProposeChangePayload{ChangeID: "refused"})
 	assert.Error(t, err)
 	team, err := f.ReadTeam(t.Context())
@@ -64,7 +64,7 @@ func TestOperationActivity(t *testing.T) {
 	assert.Equal(t, new("Preparing the proposal"), team.Roles[0].Activity)
 	assert.Nil(t, guide.Activity, "published snapshots stay immutable")
 
-	poll := authorizeOperation("get_story_refresh", accepted, recorder, cp.beginOperationActivity)
+	poll := authorizeOperation("get_story_refresh", accepted, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	_, err = poll(asCaller(owner, CallerGuide), nil)
 	assert.NoError(t, err)
 	team, err = f.ReadTeam(t.Context())
@@ -100,7 +100,7 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	record := authorizeOperation("record_brief_outcomes", func(ctx context.Context, req any) (any, error) {
 		readActivity(ctx, "Defining outcomes")
 		return cp.RecordBriefOutcomes(ctx, req.(*genhighbay.RecordBriefOutcomesPayload))
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	guide := asCaller(owner, CallerGuide)
 	_, err = record(guide, &genhighbay.RecordBriefOutcomesPayload{
 		ChangeID: id, Direction: &genhighbay.BriefDesignDirection{
@@ -114,7 +114,7 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	update := authorizeOperation("update_draft", func(ctx context.Context, _ any) (any, error) {
 		readActivity(ctx, "Updating the design draft")
 		return nil, nil
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	_, err = update(guide, nil)
 	require.NoError(t, err)
 	readActivity(guide, "Updating the design draft")
@@ -160,7 +160,7 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 		assert.Equal(t, new(build.ChangeID), state.Roles[0].ActiveChangeID)
 		assert.Equal(t, new("Checking the code"), state.Roles[0].Activity)
 		return nil, nil
-	}, recorder, cp.beginOperationActivity)
+	}, recorder, cp.beginOperationActivity, cp.BeginOperation)
 	_, err = check(asCaller(owner, CallerBuilder), nil)
 	assert.NoError(t, err)
 	caller := Principal{ID: owner, Kind: CallerBuilder}
@@ -295,7 +295,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 						})))
 					}
 				}
-				applyOperationPolicy(endpoints, recorder, nil)
+				applyOperationPolicy(endpoints, recorder, nil, ignoreOperation)
 				endpoint := value.FieldByName(endpointField(name)).Interface().(goa.Endpoint)
 				_, err := endpoint(WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "caller", Kind: role}), nil)
 				assert.Equal(t, permitted, mutated)

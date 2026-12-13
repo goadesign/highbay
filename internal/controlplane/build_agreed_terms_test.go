@@ -134,7 +134,7 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 	agreed := confirmAgreedTerms(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, agreed)
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
+	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity, cp.BeginOperation)
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerManagement, CallerTestWriter} {
 		t.Run(string(kind), func(t *testing.T) {
 			before := readBuildFile(t, cp, "chg")
