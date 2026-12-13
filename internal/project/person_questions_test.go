@@ -59,7 +59,8 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 1)
 	assert.Equal(t, "service", posts[0].Kind)
-	assert.Equal(t, highbayHandle(record), posts[0].Sender)
+	assert.Equal(t, highbayHandle(record)+"-guide", posts[0].Sender,
+		"the post comes from the Architect role's own Highbay service sender, never the plain Highbay sender")
 	assert.Equal(t, "Which amount is allowed?", posts[0].Text, "the body is the bare question, with no role prefix")
 	require.NotNil(t, posts[0].Role)
 	assert.Equal(t, "Architect", *posts[0].Role, "the post's author role is the asking role")
@@ -81,10 +82,10 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	saved, roles := server.currentTeam()
 	labelled := teamMessage("#"+record.Team, &genchorus.Message{
 		Seq: result.Message.Seq, SentAtMs: result.Message.SentAtMs,
-		Sender: highbayHandle(saved), Human: new(false), Text: "Which amount is allowed?",
+		Sender: roleServiceHandle(saved, "guide"), Human: new(false), Text: "Which amount is allowed?",
 	}, saved, roles)
 	assert.Equal(t, "guide", labelled.SenderRole,
-		"the channel label comes from the saved record's asker, set by the server")
+		"the channel label comes from the post's per-role service sender, set by the server")
 }
 
 // TestAskPersonChangeSubject verifies a change subject is stored on the
@@ -344,6 +345,39 @@ func TestReplyToDismissedQuestionDeliversAnswer(t *testing.T) {
 	assert.Equal(t, "Use $50 maximum.", second.Answers[0].Answer)
 	require.Len(t, server.state.Record.PersonQuestions, 1, "the answered dismissed record is deleted at delivery")
 	assert.Equal(t, second.QuestionID, server.state.Record.PersonQuestions[0].ID)
+}
+
+// TestQuestionAuthorSurvivesDeliveryAndReopen verifies a question post
+// still shows its asker as author after the answer is delivered, the
+// question record deleted, and the project reopened: the author lives in
+// the post's per-role service sender, not in any stored record.
+func TestQuestionAuthorSurvivesDeliveryAndReopen(t *testing.T) {
+	server, _ := teamServer(t)
+	guide := "guide-1"
+	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
+	require.NoError(t, err)
+
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	require.NoError(t, err)
+	seq := asked.Message.Seq
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Use $50 maximum.", ReplyTo: &seq,
+	}, nil)
+	require.NoError(t, err)
+	_, err = server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", projectSubject())
+	require.NoError(t, err)
+	for _, question := range server.state.Record.PersonQuestions {
+		assert.NotEqual(t, asked.QuestionID, question.ID, "the answered record is deleted at delivery")
+	}
+
+	reloaded, err := Discover(filepath.Dir(server.state.Dir), server.state.Record.Directory)
+	require.NoError(t, err)
+	labelled := teamMessage("#"+reloaded.Record.Team, &genchorus.Message{
+		Seq: seq, SentAtMs: asked.Message.SentAtMs,
+		Sender: roleServiceHandle(reloaded.Record, "guide"), Human: new(false), Text: "Which amount?",
+	}, reloaded.Record, nil)
+	assert.Equal(t, "guide", labelled.SenderRole,
+		"after delivery and reopen the post still shows the Architect as its author")
 }
 
 // TestOpenQuestionSurvivesRetentionGap verifies an open question is

@@ -177,11 +177,12 @@ func (s *Server) saveAskedPersonQuestion(
 	return answers, nil
 }
 
-// postPersonQuestion posts one question to Project channel as a service
-// message whose author role is the asking role and whose body is the
-// question itself. The asking agent is not mentioned, so it is not woken
-// by its own question. The server sends it from the Highbay service
-// handle, so no agent can post under another role's name this way.
+// postPersonQuestion posts one question to Project channel from the asking
+// role's own Highbay service sender, with that role as the post's author
+// role and the bare question as its body. The asking agent is not
+// mentioned, so it is not woken by its own question. Only the server can
+// post from a service sender, so no agent can appear under another role's
+// name this way.
 func (s *Server) postPersonQuestion(
 	ctx context.Context, record Record, role, question string,
 ) (*genchorus.PostMessageResult, error) {
@@ -191,7 +192,7 @@ func (s *Server) postPersonQuestion(
 	}
 	title := roleTitle(role)
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
-		Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
+		Swarm: record.Team, Sender: roleServiceHandle(record, role), Kind: "service", Role: &title,
 		To: "#" + record.Team, Text: question,
 	})
 	if err != nil {
@@ -199,6 +200,37 @@ func (s *Server) postPersonQuestion(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	return posted, nil
+}
+
+// roleServiceHandle returns the Highbay-owned Chorus sender one role's
+// person questions post from: the project's Highbay handle plus the role's
+// suffix. One fixed sender per role, so a question post's author lives in
+// the post itself for exactly as long as the post does, with no stored
+// state. Agent handles never carry the Highbay prefix, so these cannot
+// collide with them.
+func roleServiceHandle(record Record, role string) string {
+	return highbayHandle(record) + "-" + strings.ReplaceAll(role, "_", "-")
+}
+
+// serviceSenderRole maps a Highbay service sender handle back to the role
+// it posts as: the plain Highbay handle is "service" (ordinary notices),
+// a per-role handle is that role. The second result is false for every
+// other sender.
+func serviceSenderRole(record Record, sender string) (string, bool) {
+	handle := highbayHandle(record)
+	if sender == handle {
+		return "service", true
+	}
+	suffix, ok := strings.CutPrefix(sender, handle+"-")
+	if !ok {
+		return "", false
+	}
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"} {
+		if strings.ReplaceAll(role, "_", "-") == suffix {
+			return role, true
+		}
+	}
+	return "", false
 }
 
 // takePersonAnswers splits one agent's answered questions out of a record
