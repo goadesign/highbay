@@ -291,9 +291,10 @@ func retireSettledDesignWork(
 				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
 				if role.ActiveChangeID != nil && *role.ActiveChangeID == boundID &&
 					!pendingActivities[RoleActivityKey(role.Role, role.Handle)] {
+					// The activity label retires with the checklist; the active
+					// change stays, grouping the entry under the review's change.
 					role.Activity = nil
 					role.ActivitySince = nil
-					role.ActiveChangeID = nil
 				}
 			}
 		}

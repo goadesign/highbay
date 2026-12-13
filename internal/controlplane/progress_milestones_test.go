@@ -389,7 +389,8 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 		assert.Nil(t, role.Progress, "a submitted review retires the unfinished checklist")
 		assert.Nil(t, role.Activity, "the reviewing label retires with the checklist")
 		assert.Nil(t, role.ActivitySince)
-		assert.Nil(t, role.ActiveChangeID)
+		assert.Equal(t, &cardID, role.ActiveChangeID,
+			"the entry stays grouped under the change its review belongs to")
 		assert.Equal(t, wantRow, milestoneViews(role.Milestones))
 	}
 
