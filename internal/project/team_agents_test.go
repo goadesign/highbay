@@ -67,7 +67,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 			"chorus.assigned-identity": "true",
 		}, run.Labels)
 		role := teamRole{Role: want.role, Handle: handle, Folder: want.folder}
-		assert.Equal(t, []string{want.program, "--", roleFirstMessage(role, record.Team, want.client)}, run.Argv)
+		assert.Equal(t, []string{want.program, "--", roleFirstMessage(role, record.Team)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
 		assert.Equal(t, map[string]string{"LOGIN": "yes"}, run.Env)
 		assert.True(t, run.NoParent && run.OutliveParent && run.NoNotify, "an agent's terminal has no parent and outlives the server")

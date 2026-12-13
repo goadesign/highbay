@@ -22148,7 +22148,6 @@ func unmarshalTestWriterReportedResponseBodyToHighbayTestWriterReported(v *TestW
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22190,7 +22189,6 @@ func unmarshalTestWriterCouldNotRunResponseBodyToHighbayTestWriterCouldNotRun(v 
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22204,7 +22202,6 @@ func unmarshalTestWriterDroppedResponseBodyToHighbayTestWriterDropped(v *TestWri
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22241,8 +22238,7 @@ func unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting(v *TestWri
 // *TestWriterNoWorkResponseBody.
 func unmarshalTestWriterNoWorkResponseBodyToHighbayTestWriterNoWork(v *TestWriterNoWorkResponseBody) *highbay.TestWriterNoWork {
 	res := &highbay.TestWriterNoWork{
-		Reason:       *v.Reason,
-		WhileWaiting: highbay.WaitingInstruction(*v.WhileWaiting),
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -24274,6 +24270,7 @@ func unmarshalDesignUpdateWorkApplyingResponseBodyToHighbayDesignUpdateWorkApply
 	res := &highbay.DesignUpdateWorkBranchApplying{
 		UpdateID:          *v.UpdateID,
 		RequestRevision:   *v.RequestRevision,
+		ApplyWith:         *v.ApplyWith,
 		InputDirectory:    *v.InputDirectory,
 		AcceptedInputPath: *v.AcceptedInputPath,
 	}

@@ -2098,14 +2098,19 @@ one reminder. An Architect attached through Chorus alone receives the first
 notice.
 
 The Architect calls `take_design_update` and receives the prepared source,
-accepted input and exact assignment. For Story updates, it evaluates the result
-with `refresh_story`. For a response to an earlier Change Card answer, it uses
-the accepted input to revise the Change Card. When a Story proposal drops an
-earlier answer and the person chooses to keep it, the Architect refreshes the
-Story and names the implemented option using a `carry` question edit. Design
-shows the earlier answer beside the Story commitment. Agreement authorizes
-that commitment. The Architect calls `revise_change` with the assignment's
-`update_id` as `design_update_id`. When an existing Decision or a constraint
+accepted input and the exact assignment: the update's `update_id`, the
+revision to prepare against, and `apply_with`, the publishing follow-up
+Highbay derived from the update kind and whether the current proposal has
+an evaluated design. `apply_with` is `revise_change`, publishing directly,
+or `refresh_story_then_revise_change`, evaluating the result with
+`refresh_story` and naming the succeeded `op_id`. A response to an earlier
+Change Card answer uses the accepted input to revise the Change Card. When
+a Story proposal drops an earlier answer and the person chooses to keep it,
+the assignment's `apply_with` is `refresh_story_then_revise_change`, and the
+Architect names the implemented option using a `carry` question edit.
+Design shows the earlier answer beside the Story commitment. Agreement
+authorizes that commitment. The Architect calls `revise_change` with the
+assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
 blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
@@ -3668,27 +3673,23 @@ change. **Output:** `TestWriterAssignmentOutcome`: `work`, whose `state`
 says what happened, and `next_actions`, the calls that are valid next. The
 read returns at once when the outcome needs the Tester (unread work or a
 verdict); otherwise it waits up to 30 seconds for work to arrive or a
-verdict to land, then returns the newest outcome (`next_actions` and
-`while_waiting` describe what to do next). A `reported` outcome whose
-report this session already read, a `could_not_run` or `dropped` outcome
-this session already read, and a `no_work` outcome carry `while_waiting`:
-`finish_turn` for sessions Highbay launched with codex or claude (Chorus
-wakes them for the next news), `read_again` for every other session. A
-`finish_turn` session's `next_actions` never name the read itself; a
-`read_again` session's repeat reads wait server-side before repeating the
-outcome, so no session spins.
+verdict to land, then returns the newest outcome. An empty `next_actions`
+means the Tester waits for a notice in Project channel. Once the Tester
+joins the channel, Highbay posts notices for new work and unread
+verdicts. The Tester follows the wake instructions that Chorus returns
+when it joins.
 
 | `work.state` | Meaning |
 | --- | --- |
 | `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
-| `reported` | This session's latest report (`report`) is recorded. No material. `next_actions`: `report_progress`, plus the read for a `read_again` session. |
+| `reported` | Highbay recorded the latest report and is checking it. `next_actions` is empty. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
-| `could_not_run` | The check could not run: `reason`, `step`, `checked_at`, `while_waiting`. `next_actions`: `report_progress`, plus the read for a `read_again` session. Once read, repeat reads wait for the next news. |
-| `dropped` | The build was dropped before a verdict: `while_waiting`. `next_actions`: none for a `finish_turn` session, the read for a `read_again` session. Once read, repeat reads wait for the next news (a new build). |
+| `could_not_run` | The check could not run. Read `reason`, `step`, and `checked_at`. `next_actions` is empty. |
+| `dropped` | The user dropped the build before a verdict. `next_actions` is empty. |
 | `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
 | `waiting` | The build has an assignment or findings, and Highbay waits up to 30 seconds for the material to become available. The reason is `owner` when the person must resume a paused build or `target_setup` when target setup must finish. `next_actions` is empty. |
-| `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: the read for a `read_again` session, none for a `finish_turn` session. |
+| `no_work` | No work for this session yet (`reason` is `none_yet`). `next_actions` is empty. |
 
 Only `assigned` and `findings` carry material, in `work.assignment`
 (a `TestWriterAssignment`):
@@ -3741,8 +3742,9 @@ cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
 `request_revision`, `coverage_statements` (required array; `[]` means **Not
 stated**). **Output:** the `reported` outcome of
 [`get_test_writer_assignment`](#get_test_writer_assignment) (`work.state`
-`reported` with `change_id`, `request_revision`, `report` and
-`while_waiting`; no assignment material). It returns at once.
+`reported` with `change_id`, `request_revision`, and `report`). It returns at once
+with empty `next_actions`. The Tester reads the verdict after a notice in Project
+channel.
 
 Each statement has `scenario` (the exact declared test name), `question_ids`
 and `example_ids` naming candidates from that scenario's `required_tests`
@@ -3797,25 +3799,24 @@ When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Highbay-started Codex and Claude Code agents finish their turn when waiting.
-Chorus wakes their terminal for an addressed message. Highbay-started
-Antigravity, Cursor, and OpenCode agents use one Chorus watch. An Architect
-you attach follows the installed Chorus skill for its wake instructions.
+Highbay requires Chorus v1.9.0 or later. When an agent joins the Project
+channel, Chorus tells the session how it will
+receive the next message. Highbay uses the same join instructions for all
+managed clients. Attached sessions also follow the Chorus join result.
 
-When a Skeptic, Builder, or Tester relies on a Chorus watch, Highbay shows
-**Idle** (`waiting`) if the role has no assignment and Chorus shows the same
-handle holding a watch. An attached Architect can show **Idle** when that
-terminal is running its watcher in the foreground. A generic Architect error needs
-attention when the Architect still owes design work. An explicit sign-in
-request, permission prompt, or question can need attention at any time.
-An agent can still show **Idle** after receiving an
-assignment or **Working** after finishing one until Highbay reads assignments
-again. It reads assignments after terminal or swarm changes and every 30 seconds
-otherwise. The Chorus watch view updates separately through a 60-second long
-poll.
+Highbay shows **Idle** (`waiting`) when the terminal reports a completed turn.
+It can also show **Idle** when the terminal is visibly waiting in a foreground
+Chorus watch. A watch in the background can coexist with **Working**. For a
+session that reports no terminal status, Highbay also uses recent work and an
+active watch to distinguish activity from a wait. An explicit sign-in request,
+permission prompt, or question can need attention at any time. A generic
+Architect error needs attention when the Architect still owes design work.
 
-Managed terminals receive waiting instructions when started. Attached sessions
-read them from the installed `/highbay` skill.
+Assignments and terminal activity can change at different times. Highbay reads
+assignments after terminal or swarm changes and every 30 seconds otherwise.
+The Chorus view updates separately through a 60-second wait. Highbay posts
+assignment notices once the recipient has joined the Project channel so the
+notice is visible as unread and Chorus can deliver the wake.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers

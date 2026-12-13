@@ -577,6 +577,7 @@ view.close();
 	require.NoError(t, err)
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
+	assert.Equal(t, "revise_change", work.ApplyWith)
 	payload := answerRevision(work.RequestRevision)
 	payload.RevisionNote = "Apply the user's approval to remove the notification question."
 	payload.DesignUpdateID = &work.UpdateID

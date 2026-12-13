@@ -2627,6 +2627,11 @@ type (
 		UpdateID string
 		// Current revision on which to prepare the result.
 		RequestRevision string
+		// How the Architect publishes this update: revise_change directly, or
+		// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+		// Highbay derives it from the update kind and whether the current proposal has
+		// an evaluated design.
+		ApplyWith string
 		// Local, private folder containing the prepared source to apply in the
 		// Architect's draft.
 		InputDirectory string
@@ -4280,10 +4285,6 @@ type (
 		Step string
 		// When Highbay's check stopped.
 		CheckedAt string
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterDropped is a nested type used by the generated JSON contract.
 	TestWriterDropped = struct {
@@ -4294,10 +4295,6 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report int
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterFindings is a nested type used by the generated JSON contract.
 	TestWriterFindings = struct {
@@ -4310,9 +4307,6 @@ type (
 	TestWriterNoWork = struct {
 		// Why there is no work.
 		Reason string
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterProgress is a nested type used by the generated JSON contract.
 	TestWriterProgress = struct {
@@ -4351,9 +4345,6 @@ type (
 		RequestRevision string
 		// Number of the test writer's latest report of this build.
 		Report int
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterWaiting is a nested type used by the generated JSON contract.
 	TestWriterWaiting = struct {
@@ -4700,8 +4691,6 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
-	// WaitingInstruction is a nested type used by the generated JSON contract.
-	WaitingInstruction = string
 	// WorkingCopyBranch is a nested type used by the generated JSON contract.
 	WorkingCopyBranch = struct {
 		// Name of the branch checked out in the copy.

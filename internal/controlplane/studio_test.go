@@ -286,6 +286,7 @@ func TestStoryRefreshReportsChangedCommitment(t *testing.T) {
 			work, ok := assigned.Work.AsApplying()
 			require.True(t, ok)
 			assert.Equal(t, update, work.UpdateID)
+			assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith)
 			acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
 			require.NoError(t, err)
 			var saved struct {

@@ -3167,6 +3167,11 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
+		// How the Architect publishes this update: revise_change directly, or
+		// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+		// Highbay derives it from the update kind and whether the current proposal has
+		// an evaluated design.
+		ApplyWith *string `json:"apply_with"`
 		// Local, private folder containing the prepared source to apply in the
 		// Architect's draft.
 		InputDirectory *string `json:"input_directory"`
@@ -5234,10 +5239,6 @@ type (
 		Step *string `json:"step"`
 		// When Highbay's check stopped.
 		CheckedAt *string `json:"checked_at"`
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterDroppedTransport is the internal JSON transport type for TestWriterDroppedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5251,10 +5252,6 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report *int `json:"report"`
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterFindingsTransport is the internal JSON transport type for TestWriterFindingsTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5276,9 +5273,6 @@ type (
 	TestWriterNoWorkTransport struct {
 		// Why there is no work.
 		Reason *string `json:"reason"`
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterProgressTransport is the internal JSON transport type for TestWriterProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5326,9 +5320,6 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// Number of the test writer's latest report of this build.
 		Report *int `json:"report"`
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterWaitingTransport is the internal JSON transport type for TestWriterWaitingTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5762,11 +5753,6 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
-	// WaitingInstructionTransport is the internal JSON transport type for WaitingInstructionTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitingInstructionTransport string
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

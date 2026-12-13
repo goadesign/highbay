@@ -55,12 +55,6 @@ type (
 		CallerID string
 		// Kind is established by the credential owner, never by request payloads.
 		Kind CallerKind
-		// Client is the coding client the credential owner's launch record
-		// names for this session (for example, "codex"), or empty for browser
-		// and user-attached sessions whose client is unknown. Like Kind, it is
-		// established by the credential owner, never by request payloads; the
-		// work reads use it only to choose the waiting instruction.
-		Client string
 	}
 
 	// RequestAuthenticator verifies an incoming HTTP request and returns the
