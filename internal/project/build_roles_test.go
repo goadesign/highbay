@@ -325,6 +325,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"call begin_change with the person's exact words, then open its returned change with get_brief",
 			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
 			"Call update_draft before each new change",
+			"call take_design_update for the change it names",
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
