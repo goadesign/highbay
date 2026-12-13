@@ -404,15 +404,14 @@ const wait = "GET /change-updates";
 const snapshot = "GET /studio/snapshot";
 await control(origin, "hold", { key: wait });
 await control(origin, "wait-held", { key: wait });
-await control(origin, "reply", { key: snapshot, status: 500,
-  body: { name: "fault", id: "x", message: "Could not read the saved design.", temporary: false, timeout: false, fault: true } });
+await control(origin, "reply", { key: snapshot, status: 503 });
 await control(origin, "act", { key: "apply-edit" });
 await control(origin, "release", { key: wait });
 const path = "/changes/" + input.change;
 const applied = await until(() => page.sent("GET", path).filter(({ status }) => status === 200).flatMap(({ answer }) =>
   JSON.parse(answer).design_updates?.items ?? []).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
   "the browser did not read the server's applied edit");
-await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 500), "the snapshot read did not fail");
+await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 503), "the snapshot read did not fail");
 await until(() => card()?.textContent.includes("Applied · Wording only"), "the open sheet stayed pending after the one failed read");
 expect(page.$(dialog).open && page.doc.activeElement === text && card().querySelector("pre") === text &&
   text.textContent === input.edited, "the sheet lost the expanded text or its focus as the edit moved into history");
@@ -426,6 +425,42 @@ await until(() => !page.$(dialog).open, "the history sheet did not close");
 history().click();
 await until(() => page.$(dialog).open && card()?.textContent.includes("Applied · Wording only"),
   "the applied edit did not appear when reopening the same sheet");
+page.close();
+`)
+}
+
+// TestViewsPageKeepsWorkspaceLiveAfterDesignFault shows the saved design's
+// error while unrelated changes still reach the owner's workspace.
+func TestViewsPageKeepsWorkspaceLiveAfterDesignFault(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	first := mustPropose(t, cp, guide, "refunds", "Cap refunds", refundAnalysis("Cap refunds"))
+	ps := startPageServer(t, cp)
+	ps.act("ask", func() {
+		_, err := cp.AskPerson(guide, &genhighbay.AskPersonPayload{
+			Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+			Question: "Should reminders include the due date?",
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": first.ChangeID, "revision": first.RequestRevision,
+	}, `
+const message = "Could not read the saved design.";
+const fault = { key: "GET /studio/snapshot", status: 500,
+  body: { name: "fault", id: "x", message, temporary: false, timeout: false, fault: true } };
+await control(origin, "reply", fault);
+await control(origin, "reply", fault);
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision });
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text("main [role=alert]").includes(message), "the design fault did not appear on the selected request");
+const needsYouCount = () => Number(page.text("#highbay-needs-you-toggle .workspace-count"));
+const previousCount = needsYouCount();
+await control(origin, "act", { key: "ask" });
+await until(() => needsYouCount() === previousCount + 1, "the design fault stopped a new question from reaching Needs you");
+expect(page.sent("GET", "/studio/snapshot").filter(({ status }) => status === 500).length === 2 &&
+  page.text("main [role=alert]").includes(message), "the workspace only updated after the saved design stopped failing");
 page.close();
 `)
 }
