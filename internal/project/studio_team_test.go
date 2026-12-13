@@ -197,6 +197,16 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 	}))
 	h1 := teamName("builder-1", record.ID)
 	h2 := teamName("builder-2", record.ID)
+	holdout := controlplane.TeamAssignments{
+		BuilderHasWork: true,
+		Unread: []controlplane.AssignmentGeneration{
+			{Role: "builder", Handle: h1, Generation: "gen-holdout-1", NoticeKind: controlplane.NoticeVerificationHoldout},
+			{Role: "builder", Handle: h2, Generation: "gen-holdout-2", NoticeKind: controlplane.NoticeVerificationHoldout},
+		},
+	}
+	server.notifyAssignments(t.Context(), holdout)
+	require.Empty(t, fakes.chorus.posted(), "a notice posted before the first join can be behind the recipient's starting position")
+
 	server.team.observed.chorusRead(&genchorus.SwarmView{
 		Agents: []*genchorus.Agent{
 			{Handle: h1, Channels: []string{channel}},
@@ -204,14 +214,8 @@ func TestStudioNotifyHoldoutAndRepairNotices(t *testing.T) {
 		},
 	}, true)
 
-	// 1. Holdout-only failure wakes every registered Builder identically with fixed text.
-	server.notifyAssignments(t.Context(), controlplane.TeamAssignments{
-		BuilderHasWork: true,
-		Unread: []controlplane.AssignmentGeneration{
-			{Role: "builder", Handle: h1, Generation: "gen-holdout-1", NoticeKind: controlplane.NoticeVerificationHoldout},
-			{Role: "builder", Handle: h2, Generation: "gen-holdout-2", NoticeKind: controlplane.NoticeVerificationHoldout},
-		},
-	})
+	// Joined members receive the same notice even when neither is watching.
+	server.notifyAssignments(t.Context(), holdout)
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 2)
 	assert.Contains(t, posts[0].Text, "@"+h1+" ")

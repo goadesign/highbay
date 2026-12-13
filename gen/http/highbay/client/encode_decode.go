@@ -21980,7 +21980,6 @@ func unmarshalTestWriterReportedResponseBodyToHighbayTestWriterReported(v *TestW
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22022,7 +22021,6 @@ func unmarshalTestWriterCouldNotRunResponseBodyToHighbayTestWriterCouldNotRun(v 
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22036,7 +22034,6 @@ func unmarshalTestWriterDroppedResponseBodyToHighbayTestWriterDropped(v *TestWri
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22057,13 +22054,23 @@ func unmarshalTestWriterReplacedResponseBodyToHighbayTestWriterReplaced(v *TestW
 	return res
 }
 
+// unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting builds a
+// value of type *highbay.TestWriterWaiting from a value of type
+// *TestWriterWaitingResponseBody.
+func unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting(v *TestWriterWaitingResponseBody) *highbay.TestWriterWaiting {
+	res := &highbay.TestWriterWaiting{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
 // unmarshalTestWriterNoWorkResponseBodyToHighbayTestWriterNoWork builds a
 // value of type *highbay.TestWriterNoWork from a value of type
 // *TestWriterNoWorkResponseBody.
 func unmarshalTestWriterNoWorkResponseBodyToHighbayTestWriterNoWork(v *TestWriterNoWorkResponseBody) *highbay.TestWriterNoWork {
 	res := &highbay.TestWriterNoWork{
-		Reason:       *v.Reason,
-		WhileWaiting: highbay.WaitingInstruction(*v.WhileWaiting),
+		Reason: *v.Reason,
 	}
 
 	return res

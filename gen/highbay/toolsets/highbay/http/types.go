@@ -1050,8 +1050,8 @@ type (
 	GetTestWriterAssignmentResultTransport struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1649,8 +1649,8 @@ type (
 	ReportTestsFinishedResultTransport struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2689,7 +2689,14 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Agreed revision the build is using.
 		RequestRevision *string `json:"request_revision"`
-		// What Highbay is waiting for before the Builder can take more work.
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready. For the Builder, owner also covers a failure to start automatic
+		// verification that the person must resolve. sibling_slices means other
+		// service slices still need to pass their checks. accepted_tests means Highbay
+		// still needs to accept the written tests. verification means Highbay owns
+		// starting or running verification. review means the person can review the
+		// passing result.
 		Reason *string `json:"reason"`
 	}
 	// C4ContainerTransport is the internal JSON transport type for C4ContainerTransport.
@@ -5163,10 +5170,6 @@ type (
 		Step *string `json:"step"`
 		// When Highbay's check stopped.
 		CheckedAt *string `json:"checked_at"`
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterDroppedTransport is the internal JSON transport type for TestWriterDroppedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5180,10 +5183,6 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report *int `json:"report"`
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterFindingsTransport is the internal JSON transport type for TestWriterFindingsTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5205,9 +5204,6 @@ type (
 	TestWriterNoWorkTransport struct {
 		// Why there is no work.
 		Reason *string `json:"reason"`
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterProgressTransport is the internal JSON transport type for TestWriterProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5255,9 +5251,16 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// Number of the test writer's latest report of this build.
 		Report *int `json:"report"`
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
+	}
+	// TestWriterWaitingTransport is the internal JSON transport type for TestWriterWaitingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterWaitingTransport struct {
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready.
+		Reason *string `json:"reason"`
 	}
 	// TestsAcceptedTransport is the internal JSON transport type for TestsAcceptedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5681,11 +5684,6 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
-	// WaitingInstructionTransport is the internal JSON transport type for WaitingInstructionTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitingInstructionTransport string
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

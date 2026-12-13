@@ -38,15 +38,6 @@ const (
 	CallerManagement CallerKind = "management"
 )
 
-// NativeWakeClient reports whether the named coding client is verified to
-// end its turn and be woken by the next assignment notice, so a waiting work
-// read tells it to finish its turn instead of reading again. This is the one
-// owner of that client list: the project server's Chorus wake choice and
-// the work reads' waiting instruction both use it.
-func NativeWakeClient(client string) bool {
-	return client == "codex" || client == "claude"
-}
-
 // operationRoles is the only role-to-operation table. Missing operations are refused.
 var operationRoles = map[string][]CallerKind{
 	"ensure_team": {CallerManagement}, "identity": {CallerManagement}, "stop": {CallerManagement}, "browser_link": {CallerManagement},

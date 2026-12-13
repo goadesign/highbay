@@ -62,7 +62,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_writer_assignment highbay
-            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds for the outcome to change before returning the current one. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.
+            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.
             operationId: highbay#get_test_writer_assignment
             responses:
                 "200":
@@ -175,7 +175,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment for its change.
+                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment.
 
                         conflict: request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.
                     schema:
@@ -11414,7 +11414,7 @@ definitions:
                             example: Tenetur voluptas repellendus molestiae et.
                         reason:
                             type: string
-                            description: What Highbay is waiting for before the Builder can take more work.
+                            description: owner means the person paused the build and must resume it. target_setup means Highbay can serve the assignment when target setup makes the working copy ready. For the Builder, owner also covers a failure to start automatic verification that the person must resolve. sibling_slices means other service slices still need to pass their checks. accepted_tests means Highbay still needs to accept the written tests. verification means Highbay owns starting or running verification. review means the person can review the passing result.
                             example: verification
                             enum:
                                 - target_setup
@@ -74844,14 +74844,10 @@ definitions:
                     - get_test_writer_assignment
             work:
                 type: object
-                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, or no_work while waiting for a build.'
+                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
                 example:
-                    change_id: Quis aliquid.
-                    checked_at: "1977-07-29T06:25:18Z"
-                    commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
-                    report: 853593116157313595
-                    request_revision: Dolore nemo qui.
-                    state: accepted
+                    reason: owner
+                    state: waiting
                 anyOf:
                     - type: object
                       properties:
@@ -74884,18 +74880,10 @@ definitions:
                             type: string
                             enum:
                                 - reported
-                        while_waiting:
-                            type: string
-                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
                         - report
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -74982,13 +74970,6 @@ definitions:
                             example: 0sr
                             minLength: 1
                             maxLength: 512
-                        while_waiting:
-                            type: string
-                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
@@ -74996,7 +74977,6 @@ definitions:
                         - reason
                         - step
                         - checked_at
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -75018,18 +74998,10 @@ definitions:
                             type: string
                             enum:
                                 - dropped
-                        while_waiting:
-                            type: string
-                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
                         - report
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -75070,6 +75042,22 @@ definitions:
                       properties:
                         reason:
                             type: string
+                            description: owner means the person paused the build and must resume it. target_setup means Highbay can serve the assignment when target setup makes the working copy ready.
+                            example: owner
+                            enum:
+                                - owner
+                                - target_setup
+                        state:
+                            type: string
+                            enum:
+                                - waiting
+                      required:
+                        - reason
+                        - state
+                    - type: object
+                      properties:
+                        reason:
+                            type: string
                             description: Why there is no work.
                             example: none_yet
                             enum:
@@ -75078,16 +75066,8 @@ definitions:
                             type: string
                             enum:
                                 - no_work
-                        while_waiting:
-                            type: string
-                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - reason
-                        - while_waiting
                         - state
         description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.
         example:
@@ -75095,12 +75075,8 @@ definitions:
                 - get_test_writer_assignment
                 - get_test_writer_assignment
             work:
-                change_id: Quis aliquid.
-                checked_at: "1977-07-29T06:25:18Z"
-                commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
-                report: 853593116157313595
-                request_revision: Dolore nemo qui.
-                state: accepted
+                reason: owner
+                state: waiting
         required:
             - work
             - next_actions

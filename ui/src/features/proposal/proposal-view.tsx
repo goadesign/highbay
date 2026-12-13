@@ -18,7 +18,7 @@ import {
   type DesignNoteDraft,
 } from "../../workspace-route";
 import {
-  DecisionImpactRail, DecisionStepper, EarlierDecision, proposalQuestions, type ProposalQuestionItem,
+  DecisionImpactRail, DecisionStepper, EarlierDecision, appliedFinalizedPromise, proposalQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
@@ -407,15 +407,19 @@ export function ProposalView({
     <ModalDialog id="workspace-proposal-answers" open={answersOpen} title={earlier.length > 0 ? "Design decisions" : "Your answers"} onClose={() => setAnswersOpen(false)}>
       {answered.length === 0 ? null : <p className="overview-status">Changing an answer updates the proposal.</p>}
       <Ledger label="Recorded answers">
-        {answered.map((item) => (
+        {answered.map((item) => {
+          const promise = appliedFinalizedPromise(item);
+          return (
           <LedgerRow key={item.key} correction={{ label: "Edit answer: " + item.text, disabled, onClick: () => {
             setAnswersOpen(false);
             onDecision(item.key);
           } }}>
             <strong>{item.text}</strong>
             {item.answer === undefined ? null : renderMessageMarkdown(item.answer, { softBreak: "space" })}
+            {promise === undefined ? null : <span> This draft promises: {promise}</span>}
           </LedgerRow>
-        ))}
+          );
+        })}
         {earlier.map((item) => item.earlier === undefined ? null : <LedgerRow key={item.key}>
           <strong>{item.text}</strong>
           <EarlierDecision decisionKey={item.key} standing={item.earlier} implemented={item.decision?.options.find((option) => option.in_draft)} onNavigate={(target) => {

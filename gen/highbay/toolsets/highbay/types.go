@@ -912,8 +912,8 @@ type (
 	GetTestWriterAssignmentResult = struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1421,8 +1421,8 @@ type (
 	ReportTestsFinishedResult = struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -2257,7 +2257,14 @@ type (
 		ChangeID string
 		// Agreed revision the build is using.
 		RequestRevision string
-		// What Highbay is waiting for before the Builder can take more work.
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready. For the Builder, owner also covers a failure to start automatic
+		// verification that the person must resolve. sibling_slices means other
+		// service slices still need to pass their checks. accepted_tests means Highbay
+		// still needs to accept the written tests. verification means Highbay owns
+		// starting or running verification. review means the person can review the
+		// passing result.
 		Reason string
 	}
 	// C4Container is a nested type used by the generated JSON contract.
@@ -4221,10 +4228,6 @@ type (
 		Step string
 		// When Highbay's check stopped.
 		CheckedAt string
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterDropped is a nested type used by the generated JSON contract.
 	TestWriterDropped = struct {
@@ -4235,10 +4238,6 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report int
-		// How this session waits: finish_turn (Chorus wakes it for the next news) or
-		// read_again (call get_test_writer_assignment again; the read waits
-		// server-side before repeating this outcome).
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterFindings is a nested type used by the generated JSON contract.
 	TestWriterFindings = struct {
@@ -4251,9 +4250,6 @@ type (
 	TestWriterNoWork = struct {
 		// Why there is no work.
 		Reason string
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting WaitingInstruction
 	}
 	// TestWriterProgress is a nested type used by the generated JSON contract.
 	TestWriterProgress = struct {
@@ -4292,9 +4288,13 @@ type (
 		RequestRevision string
 		// Number of the test writer's latest report of this build.
 		Report int
-		// Finish the turn or read again while waiting, as the launch record of this
-		// client decides.
-		WhileWaiting WaitingInstruction
+	}
+	// TestWriterWaiting is a nested type used by the generated JSON contract.
+	TestWriterWaiting = struct {
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready.
+		Reason string
 	}
 	// TestsAccepted is a nested type used by the generated JSON contract.
 	TestsAccepted = struct {
@@ -4634,8 +4634,6 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
-	// WaitingInstruction is a nested type used by the generated JSON contract.
-	WaitingInstruction = string
 	// WorkingCopyBranch is a nested type used by the generated JSON contract.
 	WorkingCopyBranch = struct {
 		// Name of the branch checked out in the copy.

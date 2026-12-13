@@ -133,12 +133,10 @@ func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapsh
 	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: heldBuild{
 		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
 	}}
-	switch {
-	case saved.Paused:
-		return work.wait("owner"), nil
-	case !saved.targetSetupAcceptsWork():
-		return work.wait("target_setup"), nil
-	case closed.changeID != "" && !closed.read:
+	if reason := saved.workerWaitReason(); reason != "" {
+		return work.wait(reason), nil
+	}
+	if closed.changeID != "" && !closed.read {
 		work.kind, work.closure = genhighbay.BuilderWorkKindReplaced, closed
 	}
 	return work, nil
@@ -219,7 +217,7 @@ func (c *ControlPlane) builderAfterCheck(work builderWorkSnapshot, runs []verify
 		return work.wait("verification")
 	}
 	if saved.StudioBuild && saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit {
-		return work.wait("owner")
+		return work.wait(workerWaitOwner)
 	}
 	if !saved.StudioBuild && (saved.Builder.LastCheckPassed == nil || !*saved.Builder.LastCheckPassed) {
 		return work

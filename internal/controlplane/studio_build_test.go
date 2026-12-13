@@ -105,6 +105,7 @@ func TestStudioBuildCombinesProjectAndDesignChecksums(t *testing.T) {
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 	})
 	require.NoError(t, err, "the real generator needs the draft checksums in readonly module mode")
+	waitForGitRef(t, repo, testwriter.BaseBranch(1, 0))
 	got := productionBuildGit(t, repo, "show", testwriter.BaseBranch(1, 0)+":go.sum")
 	assert.Contains(t, got, goaPrefix)
 	assert.Contains(t, got, projectSum)
@@ -201,7 +202,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.NotEmpty(t, sliceRegs.TestWriterFolder)
 
 	// Verify highbay/base-1-g0 exists and Tester copy starts on g0.
-	g0 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
+	g0 := waitForGitRef(t, repo, "refs/heads/"+testwriter.BaseBranch(1, 0))
 	assert.NotEqual(t, head, g0)
 	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
 	twAssign, err := getTestWriterMaterial(cp, testsCtx)

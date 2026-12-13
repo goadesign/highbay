@@ -40,8 +40,8 @@ type (
 )
 
 // TestHCWake takes two messages through the same idle managed Architect.
-// It uses a shell stand-in for the caller and costs a few seconds for the
-// real core's guarded input. Unit tests separately check the launch prompt.
+// A shell stand-in runs in a real Core terminal through Chorus's two wake
+// delays. Unit tests separately check the launch prompt.
 func TestHCWake(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real isolated Herdr wake")
@@ -64,7 +64,7 @@ func TestHCWake(t *testing.T) {
 	for _, key := range []string{"XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"} {
 		t.Setenv(key, root)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, program, "server", "start").CombinedOutput()
 	require.NoError(t, err, "%s", out)
@@ -241,9 +241,15 @@ func (c wakeCore) emitSnapshot(terminals []hc.Terminal, emit func(hcdriver.Updat
 // TouchAgent leaves fixture registration unchanged.
 func (m *wakeMailbox) TouchAgent(context.Context, string, string) error { return nil }
 
-// AgentWakeSequences exposes the latest unread sequence without consuming it.
-func (m *wakeMailbox) AgentWakeSequences(context.Context, string, string) (map[string]int, error) {
-	return map[string]int{"#changes": int(m.sequence.Load())}, nil
+// AgentWakePositions reports the current mention as unread. Advancing it
+// simulates the agent reading the previous mention before a new one arrives.
+func (m *wakeMailbox) AgentWakePositions(
+	context.Context, string, string,
+) (map[string]hcdriver.WakePosition, error) {
+	addressed := int(m.sequence.Load())
+	return map[string]hcdriver.WakePosition{
+		"#changes": {Read: addressed - 1, Addressed: addressed},
+	}, nil
 }
 
 // WatchSwarm signals that the fixture's unread sequence advanced.
@@ -284,5 +290,5 @@ func awaitWake(t *testing.T, path, handle string) {
 			assert.Contains(c, string(output), "for @"+handle)
 			assert.Contains(c, string(output), "Call the Chorus read tool")
 		}
-	}, 10*time.Second, 25*time.Millisecond)
+	}, 40*time.Second, 25*time.Millisecond)
 }

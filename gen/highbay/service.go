@@ -646,21 +646,23 @@ type Service interface {
 	// derived by Highbay from the caller's authenticated test writer session; it
 	// takes no payload. The call returns at once when the outcome needs action or
 	// carries news this session has not read, and otherwise waits up to about 30
-	// seconds for the outcome to change before returning the current one. Assigned
-	// and findings outcomes carry the assignment in full (the working folder, the
-	// design and Story as agreed at the built revision, the user's confirmed
-	// answers, confirmation examples and preserved behaviors of that revision, the
-	// required tests with their candidate coverage IDs, and the findings text) and
-	// record that the test writer read it. Later revisions do not change what the
-	// build saved. A new build replaces the assignment, which then counts as
-	// unread, and so does each verdict of Highbay's check. The first material read
-	// of a new build joins the working copy to the build's branch,
-	// highbay/tests-<n> at the build's base, and writes the required tests'
-	// generated folder into the copy. A copy with uncommitted work on an earlier
-	// tests build branch first gets that work committed there; a clean copy joins
-	// from any branch. Other uncommitted work or a Git operation is refused with
-	// copy_off_branch; nothing is marked read then. Reading any outcome marks that
-	// cycle read.
+	// seconds before returning the current outcome. If the build is paused or
+	// still preparing its working copies after that wait, the read returns waiting
+	// with the reason and no next calls. Assigned and findings outcomes carry the
+	// assignment in full (the working folder, the design and Story as agreed at
+	// the built revision, the user's confirmed answers, confirmation examples and
+	// preserved behaviors of that revision, the required tests with their
+	// candidate coverage IDs, and the findings text) and record that the test
+	// writer read it. Later revisions do not change what the build saved. A new
+	// build replaces the assignment, which then counts as unread, and so does each
+	// verdict of Highbay's check. The first material read of a new build joins the
+	// working copy to the build's branch, highbay/tests-<n> at the build's base,
+	// and writes the required tests' generated folder into the copy. A copy with
+	// uncommitted work on an earlier tests build branch first gets that work
+	// committed there; a clean copy joins from any branch. Other uncommitted work
+	// or a Git operation is refused with copy_off_branch; nothing is marked read
+	// then. Serving assignment material, a verdict, a drop, or a replacement
+	// records the read for that cycle.
 	GetTestWriterAssignment(context.Context) (res *TestWriterAssignmentOutcome, err error)
 	// The test writer reports that its tests for a change at the build's revision
 	// are finished. Every report raises the build's report number by one and makes
@@ -1791,7 +1793,14 @@ type BuilderWaiting struct {
 	ChangeID string
 	// Agreed revision the build is using.
 	RequestRevision string
-	// What Highbay is waiting for before the Builder can take more work.
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready. For the Builder, owner also covers a failure to start automatic
+	// verification that the person must resolve. sibling_slices means other
+	// service slices still need to pass their checks. accepted_tests means Highbay
+	// still needs to accept the written tests. verification means Highbay owns
+	// starting or running verification. review means the person can review the
+	// passing result.
 	Reason string
 }
 
@@ -6290,8 +6299,8 @@ type TestWriterAssignment struct {
 type TestWriterAssignmentOutcome struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work TestWriterWork
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -6301,8 +6310,7 @@ type TestWriterAssignmentOutcome struct {
 // Highbay's check of the reported tests could not run, for a cause the test
 // writer cannot fix; the user's step makes it possible. Once this verdict has
 // been read, further reads wait server-side for the next news (a new build)
-// and repeat this outcome, so while_waiting says how to wait instead of
-// reading again at once.
+// and repeat this outcome, and next_actions is empty.
 type TestWriterCouldNotRun struct {
 	// Change Card the tests are for.
 	ChangeID string
@@ -6316,18 +6324,13 @@ type TestWriterCouldNotRun struct {
 	Step string
 	// When Highbay's check stopped.
 	CheckedAt string
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting WaitingInstruction
 }
 
 // The user dropped this build: Highbay builds nothing on it, the test writer
 // makes no more edits or commits for it, and the user starts builds on the
 // views page. The build's branches keep whatever was committed. Once this
 // outcome has been read, further reads wait server-side for the next news (a
-// new build) and repeat it, so while_waiting says how to wait instead of
-// reading again at once.
+// new build) and repeat it, and next_actions is empty.
 type TestWriterDropped struct {
 	// Change Card the dropped build was for.
 	ChangeID string
@@ -6336,10 +6339,6 @@ type TestWriterDropped struct {
 	// Number of the test writer's latest report of the dropped build: 0 when it
 	// never reported.
 	Report int
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting WaitingInstruction
 }
 
 // Highbay checked the reported tests and found problems the test writer must
@@ -6360,9 +6359,6 @@ type TestWriterNextAction string
 type TestWriterNoWork struct {
 	// Why there is no work.
 	Reason string
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting WaitingInstruction
 }
 
 // Where the test writer's assignment for one build stands.
@@ -6408,9 +6404,15 @@ type TestWriterReported struct {
 	RequestRevision string
 	// Number of the test writer's latest report of this build.
 	Report int
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting WaitingInstruction
+}
+
+// The test writer has an assignment or findings, but must wait before Highbay
+// can serve the working copy and assignment material.
+type TestWriterWaiting struct {
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready.
+	Reason string
 }
 
 // Highbay checked the reported tests and recorded them as a commit.
@@ -6952,13 +6954,6 @@ type WaitForChangesPayload struct {
 	// version of the change list the caller last read.
 	Since string
 }
-
-// What the role does while it waits: finish_turn when its client will be woken
-// by the next assignment notice, so the role ends its turn instead of calling
-// again; read_again when its client has no such wake, so the role calls the
-// work read again after the bounded wait. Highbay derives it from the client's
-// launch record, never from the role.
-type WaitingInstruction string
 
 // WithdrawQuestionPayload is the payload type of the highbay service
 // withdraw_question method.
@@ -10539,7 +10534,14 @@ type jsonBuilderWaitingTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Agreed revision the build is using.
 	RequestRevision *string `json:"request_revision"`
-	// What Highbay is waiting for before the Builder can take more work.
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready. For the Builder, owner also covers a failure to start automatic
+	// verification that the person must resolve. sibling_slices means other
+	// service slices still need to pass their checks. accepted_tests means Highbay
+	// still needs to accept the written tests. verification means Highbay owns
+	// starting or running verification. review means the person can review the
+	// passing result.
 	Reason *string `json:"reason"`
 }
 
@@ -22810,8 +22812,8 @@ func validatejsonTestWriterAssignedTransport(value *jsonTestWriterAssignedTransp
 type jsonTestWriterAssignmentOutcomeTransport struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work *jsonTestWriterWorkTransport `json:"work"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -22881,6 +22883,13 @@ func validatejsonTestWriterAssignmentOutcomeTransport(value *jsonTestWriterAssig
 				actual, _ := value.Work.AsReplaced()
 				if actual != nil {
 					if err2 := validatejsonTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := validatejsonTestWriterWaitingTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -23065,10 +23074,6 @@ type jsonTestWriterCouldNotRunTransport struct {
 	Step *string `json:"step"`
 	// When Highbay's check stopped.
 	CheckedAt *string `json:"checked_at"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
 }
 
 // validatejsonTestWriterCouldNotRunTransport checks decoded JSON before it becomes a service value.
@@ -23094,9 +23099,6 @@ func validatejsonTestWriterCouldNotRunTransport(value *jsonTestWriterCouldNotRun
 	if value.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
-	if value.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if value.Report != nil {
 		if int(*value.Report) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 1, true))
@@ -23121,11 +23123,6 @@ func validatejsonTestWriterCouldNotRunTransport(value *jsonTestWriterCouldNotRun
 	if value.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
 	}
-	if value.WhileWaiting != nil {
-		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
-		}
-	}
 	return err
 }
 
@@ -23138,10 +23135,6 @@ type jsonTestWriterDroppedTransport struct {
 	// Number of the test writer's latest report of the dropped build: 0 when it
 	// never reported.
 	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
 }
 
 // validatejsonTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
@@ -23158,17 +23151,9 @@ func validatejsonTestWriterDroppedTransport(value *jsonTestWriterDroppedTranspor
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if value.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if value.Report != nil {
 		if int(*value.Report) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
-		}
-	}
-	if value.WhileWaiting != nil {
-		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -23211,9 +23196,6 @@ func validatejsonTestWriterNextActionTransport(value jsonTestWriterNextActionTra
 type jsonTestWriterNoWorkTransport struct {
 	// Why there is no work.
 	Reason *string `json:"reason"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
 }
 
 // validatejsonTestWriterNoWorkTransport checks decoded JSON before it becomes a service value.
@@ -23224,17 +23206,9 @@ func validatejsonTestWriterNoWorkTransport(value *jsonTestWriterNoWorkTransport)
 	if value.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
-	if value.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if value.Reason != nil {
 		if !(*value.Reason == "none_yet") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"none_yet"}))
-		}
-	}
-	if value.WhileWaiting != nil {
-		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -23360,9 +23334,6 @@ type jsonTestWriterReportedTransport struct {
 	RequestRevision *string `json:"request_revision"`
 	// Number of the test writer's latest report of this build.
 	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
 }
 
 // validatejsonTestWriterReportedTransport checks decoded JSON before it becomes a service value.
@@ -23379,17 +23350,33 @@ func validatejsonTestWriterReportedTransport(value *jsonTestWriterReportedTransp
 	if value.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if value.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if value.Report != nil {
 		if int(*value.Report) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
 		}
 	}
-	if value.WhileWaiting != nil {
-		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
+	return err
+}
+
+// jsonTestWriterWaitingTransport stores JSON fields until they have been validated.
+type jsonTestWriterWaitingTransport struct {
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonTestWriterWaitingTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterWaitingTransport(value *jsonTestWriterWaitingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "owner" || *value.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"owner", "target_setup"}))
 		}
 	}
 	return err
@@ -24989,17 +24976,6 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	}
 	if value.CandidateCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.candidate_commit", *value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return err
-}
-
-// jsonWaitingInstructionTransport stores JSON fields until they have been validated.
-type jsonWaitingInstructionTransport string
-
-// validatejsonWaitingInstructionTransport checks decoded JSON before it becomes a service value.
-func validatejsonWaitingInstructionTransport(value jsonWaitingInstructionTransport) (err error) {
-	if !(string(value) == "finish_turn" || string(value) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -33336,6 +33312,13 @@ func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutc
 					err = goa.MergeErrors(err, err2)
 				}
 			}
+		case "waiting":
+			actual, _ := value.Work.AsWaiting()
+			if actual != nil {
+				if err2 := validateTestWriterWaitingOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "no_work":
 			actual, _ := value.Work.AsNoWork()
 			if actual != nil {
@@ -33358,9 +33341,6 @@ func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutc
 func validateTestWriterReportedOriginal(value *TestWriterReported) (err error) {
 	if value.Report < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
-	}
-	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -33396,9 +33376,6 @@ func validateTestWriterCouldNotRunOriginal(value *TestWriterCouldNotRun) (err er
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
 	}
 	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
-	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
-	}
 	return err
 }
 
@@ -33406,9 +33383,6 @@ func validateTestWriterCouldNotRunOriginal(value *TestWriterCouldNotRun) (err er
 func validateTestWriterDroppedOriginal(value *TestWriterDropped) (err error) {
 	if value.Report < 0 {
 		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
-	}
-	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -33421,13 +33395,18 @@ func validateTestWriterReplacedOriginal(value *TestWriterReplaced) (err error) {
 	return err
 }
 
+// validateTestWriterWaitingOriginal checks the original typed value before JSON conversion.
+func validateTestWriterWaitingOriginal(value *TestWriterWaiting) (err error) {
+	if !(value.Reason == "owner" || value.Reason == "target_setup") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"owner", "target_setup"}))
+	}
+	return err
+}
+
 // validateTestWriterNoWorkOriginal checks the original typed value before JSON conversion.
 func validateTestWriterNoWorkOriginal(value *TestWriterNoWork) (err error) {
 	if !(value.Reason == "none_yet") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"none_yet"}))
-	}
-	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -33642,14 +33621,6 @@ func validateVerificationStageOriginal(value VerificationStage) (err error) {
 // validateVerifyChangePayloadOriginal checks the original typed value before JSON conversion.
 func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	return err
-}
-
-// validateWaitingInstructionOriginal checks the original typed value before JSON conversion.
-func validateWaitingInstructionOriginal(value WaitingInstruction) (err error) {
-	if !(string(value) == "finish_turn" || string(value) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"finish_turn", "read_again"}))
-	}
 	return err
 }
 
@@ -41741,6 +41712,7 @@ type jsonTestWriterWorkTransport struct {
 	CouldNotRun *jsonTestWriterCouldNotRunTransport
 	Dropped     *jsonTestWriterDroppedTransport
 	Replaced    *jsonTestWriterReplacedTransport
+	Waiting     *jsonTestWriterWaitingTransport
 	NoWork      *jsonTestWriterNoWorkTransport
 }
 
@@ -41755,6 +41727,7 @@ const (
 	jsonTestWriterWorkTransportKindCouldNotRun jsonTestWriterWorkTransportKind = "could_not_run"
 	jsonTestWriterWorkTransportKindDropped     jsonTestWriterWorkTransportKind = "dropped"
 	jsonTestWriterWorkTransportKindReplaced    jsonTestWriterWorkTransportKind = "replaced"
+	jsonTestWriterWorkTransportKindWaiting     jsonTestWriterWorkTransportKind = "waiting"
 	jsonTestWriterWorkTransportKindNoWork      jsonTestWriterWorkTransportKind = "no_work"
 )
 
@@ -41896,6 +41869,25 @@ func (u *jsonTestWriterWorkTransport) SetReplaced(value *jsonTestWriterReplacedT
 	u.Replaced = value
 }
 
+// newjsonTestWriterWorkTransportWaiting creates jsonTestWriterWorkTransport with its waiting branch selected.
+func newjsonTestWriterWorkTransportWaiting(value *jsonTestWriterWaitingTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsWaiting() (_ *jsonTestWriterWaitingTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *jsonTestWriterWorkTransport) SetWaiting(value *jsonTestWriterWaitingTransport) {
+	u.kind = jsonTestWriterWorkTransportKindWaiting
+	u.Waiting = value
+}
+
 // newjsonTestWriterWorkTransportNoWork creates jsonTestWriterWorkTransport with its no_work branch selected.
 func newjsonTestWriterWorkTransportNoWork(value *jsonTestWriterNoWorkTransport) jsonTestWriterWorkTransport {
 	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindNoWork, NoWork: value}
@@ -41953,6 +41945,11 @@ func (u jsonTestWriterWorkTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
 		}
 		return nil
+	case jsonTestWriterWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
 	case jsonTestWriterWorkTransportKindNoWork:
 		if u.NoWork == nil {
 			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
@@ -41961,7 +41958,7 @@ func (u jsonTestWriterWorkTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("state", "jsonTestWriterWorkTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
 	}
 }
 
@@ -41986,6 +41983,8 @@ func (u jsonTestWriterWorkTransport) MarshalJSON() ([]byte, error) {
 		value = u.Dropped
 	case jsonTestWriterWorkTransportKindReplaced:
 		value = u.Replaced
+	case jsonTestWriterWorkTransportKindWaiting:
+		value = u.Waiting
 	case jsonTestWriterWorkTransportKindNoWork:
 		value = u.NoWork
 	default:
@@ -42103,6 +42102,15 @@ func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonTestWriterWorkTransportKindReplaced
 		u.Replaced = value
+	case string(jsonTestWriterWorkTransportKindWaiting):
+		var value *jsonTestWriterWaitingTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindWaiting
+		u.Waiting = value
 	case string(jsonTestWriterWorkTransportKindNoWork):
 		var value *jsonTestWriterNoWorkTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -42113,7 +42121,7 @@ func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonTestWriterWorkTransportKindNoWork
 		u.NoWork = value
 	default:
-		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindNoWork)})
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindWaiting), string(jsonTestWriterWorkTransportKindNoWork)})
 	}
 	return u.Validate()
 }
@@ -80977,6 +80985,15 @@ func EncodeTestWriterAssignmentOutcome(in *TestWriterAssignmentOutcome) ([]byte,
 			u := workValue
 			u.SetReplaced((*jsonTestWriterReplacedTransport)(obj))
 			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *jsonTestWriterWaitingTransport
+			if actual != nil {
+				obj = encodeTestWriterWaitingToTestWriterWaitingTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*jsonTestWriterWaitingTransport)(obj))
+			workValue = u
 		case "no_work":
 			actual, _ := in.Work.AsNoWork()
 			var obj *jsonTestWriterNoWorkTransport
@@ -81087,6 +81104,15 @@ func ValidateTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome) e
 			}
 			u := workValue
 			u.SetReplaced((*jsonTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *jsonTestWriterWaitingTransport
+			if actual != nil {
+				obj = encodeTestWriterWaitingToTestWriterWaitingTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*jsonTestWriterWaitingTransport)(obj))
 			workValue = u
 		case "no_work":
 			actual, _ := in.Work.AsNoWork()
@@ -81202,6 +81228,15 @@ func DecodeTestWriterAssignmentOutcome(data []byte) (out *TestWriterAssignmentOu
 			u := out.Work
 			u.SetReplaced((*TestWriterReplaced)(obj))
 			out.Work = u
+		case "waiting":
+			actual, _ := body.Work.AsWaiting()
+			var obj *TestWriterWaiting
+			if actual != nil {
+				obj = decodeTestWriterWaitingTransportToTestWriterWaiting(actual)
+			}
+			u := out.Work
+			u.SetWaiting((*TestWriterWaiting)(obj))
+			out.Work = u
 		case "no_work":
 			actual, _ := body.Work.AsNoWork()
 			var obj *TestWriterNoWork
@@ -81239,8 +81274,6 @@ func EncodeTestWriterCouldNotRun(in *TestWriterCouldNotRun) ([]byte, error) {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterCouldNotRunTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterCouldNotRun JSON: %w", err)
@@ -81278,8 +81311,6 @@ func ValidateTestWriterCouldNotRunValue(in *TestWriterCouldNotRun) error {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterCouldNotRunTransport(body); err != nil {
 		return fmt.Errorf("validate TestWriterCouldNotRun value: %w", err)
@@ -81319,7 +81350,6 @@ func DecodeTestWriterCouldNotRun(data []byte) (out *TestWriterCouldNotRun, err e
 			Reason:          *body.Reason,
 			Step:            *body.Step,
 			CheckedAt:       *body.CheckedAt,
-			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
 		}
 	}
 	return out, nil
@@ -81341,8 +81371,6 @@ func EncodeTestWriterDropped(in *TestWriterDropped) ([]byte, error) {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterDropped JSON: %w", err)
@@ -81377,8 +81405,6 @@ func ValidateTestWriterDroppedValue(in *TestWriterDropped) error {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
 		return fmt.Errorf("validate TestWriterDropped value: %w", err)
@@ -81415,7 +81441,6 @@ func DecodeTestWriterDropped(data []byte) (out *TestWriterDropped, err error) {
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
 			Report:          int(*body.Report),
-			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
 		}
 	}
 	return out, nil
@@ -81587,8 +81612,6 @@ func EncodeTestWriterNoWork(in *TestWriterNoWork) ([]byte, error) {
 		body = &jsonTestWriterNoWorkTransport{
 			Reason: &in.Reason,
 		}
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterNoWorkTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterNoWork JSON: %w", err)
@@ -81620,8 +81643,6 @@ func ValidateTestWriterNoWorkValue(in *TestWriterNoWork) error {
 		body = &jsonTestWriterNoWorkTransport{
 			Reason: &in.Reason,
 		}
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterNoWorkTransport(body); err != nil {
 		return fmt.Errorf("validate TestWriterNoWork value: %w", err)
@@ -81635,7 +81656,7 @@ func DecodeTestWriterNoWork(data []byte) (out *TestWriterNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
 	var body *jsonTestWriterNoWorkTransport
@@ -81655,8 +81676,7 @@ func DecodeTestWriterNoWork(data []byte) (out *TestWriterNoWork, err error) {
 	}
 	{
 		out = &TestWriterNoWork{
-			Reason:       *body.Reason,
-			WhileWaiting: WaitingInstruction(*body.WhileWaiting),
+			Reason: *body.Reason,
 		}
 	}
 	return out, nil
@@ -82035,8 +82055,6 @@ func EncodeTestWriterReported(in *TestWriterReported) ([]byte, error) {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterReportedTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterReported JSON: %w", err)
@@ -82071,8 +82089,6 @@ func ValidateTestWriterReportedValue(in *TestWriterReported) error {
 		}
 		report := testWriterAssignmentOutcomeIntTransport(in.Report)
 		body.Report = &report
-		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
-		body.WhileWaiting = &whileWaiting
 	}
 	if err := validatejsonTestWriterReportedTransport(body); err != nil {
 		return fmt.Errorf("validate TestWriterReported value: %w", err)
@@ -82109,7 +82125,89 @@ func DecodeTestWriterReported(data []byte) (out *TestWriterReported, err error) 
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
 			Report:          int(*body.Report),
-			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestWriterWaiting turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterWaiting(in *TestWriterWaiting) ([]byte, error) {
+	if err := checkTestWriterWaitingValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterWaiting JSON: %w", err)
+	}
+	if err := validateTestWriterWaitingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterWaiting value: %w", err)
+	}
+	var body *jsonTestWriterWaitingTransport
+	{
+		body = &jsonTestWriterWaitingTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonTestWriterWaitingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterWaiting JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterWaiting JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterWaitingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterWaitingValue(in *TestWriterWaiting) error {
+	if err := checkTestWriterWaitingValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterWaiting value: %w", err)
+	}
+	if err := validateTestWriterWaitingOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterWaiting value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterWaiting")
+	}
+
+	var body *jsonTestWriterWaitingTransport
+	{
+		body = &jsonTestWriterWaitingTransport{
+			Reason: &in.Reason,
+		}
+	}
+	if err := validatejsonTestWriterWaitingTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterWaiting value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterWaiting checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterWaiting(data []byte) (out *TestWriterWaiting, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
+	}
+	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
+	}
+	var body *jsonTestWriterWaitingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterWaiting JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterWaiting JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterWaitingTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterWaiting JSON: %w", err)
+	}
+	{
+		out = &TestWriterWaiting{
+			Reason: *body.Reason,
 		}
 	}
 	return out, nil
@@ -86317,79 +86415,6 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 			RequestRevision: *body.RequestRevision,
 			CandidateCommit: *body.CandidateCommit,
 		}
-	}
-	return out, nil
-}
-
-// EncodeWaitingInstruction turns a service value into JSON using the field names in the Goa design.
-func EncodeWaitingInstruction(in WaitingInstruction) ([]byte, error) {
-	if err := checkWaitingInstructionValue(in); err != nil {
-		return nil, fmt.Errorf("encode WaitingInstruction JSON: %w", err)
-	}
-	if err := validateWaitingInstructionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate WaitingInstruction value: %w", err)
-	}
-	var body jsonWaitingInstructionTransport
-	{
-		body = jsonWaitingInstructionTransport(in)
-	}
-	if err := validatejsonWaitingInstructionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WaitingInstruction JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WaitingInstruction JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateWaitingInstructionValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateWaitingInstructionValue(in WaitingInstruction) error {
-	if err := checkWaitingInstructionValue(in); err != nil {
-		return fmt.Errorf("validate WaitingInstruction value: %w", err)
-	}
-	if err := validateWaitingInstructionOriginal(in); err != nil {
-		return fmt.Errorf("validate WaitingInstruction value: %w", err)
-	}
-
-	var body jsonWaitingInstructionTransport
-	{
-		body = jsonWaitingInstructionTransport(in)
-	}
-	if err := validatejsonWaitingInstructionTransport(body); err != nil {
-		return fmt.Errorf("validate WaitingInstruction value: %w", err)
-	}
-	return nil
-}
-
-// DecodeWaitingInstruction checks JSON field names from the Goa design and returns a service value.
-func DecodeWaitingInstruction(data []byte) (out WaitingInstruction, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
-	}
-	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
-		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
-	}
-	var body jsonWaitingInstructionTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WaitingInstruction JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WaitingInstruction JSON after first value: %w", err)
-	}
-	if err := validatejsonWaitingInstructionTransport(body); err != nil {
-		return out, fmt.Errorf("validate WaitingInstruction JSON: %w", err)
-	}
-	{
-		out = WaitingInstruction(body)
 	}
 	return out, nil
 }
@@ -93829,7 +93854,6 @@ func decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(v *jsonTestWrit
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -93840,7 +93864,6 @@ func decodeTestWriterDroppedTransportToTestWriterDropped(v *jsonTestWriterDroppe
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          int(*v.Report),
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -93855,8 +93878,7 @@ func decodeTestWriterFindingsTransportToTestWriterFindings(v *jsonTestWriterFind
 
 func decodeTestWriterNoWorkTransportToTestWriterNoWork(v *jsonTestWriterNoWorkTransport) *TestWriterNoWork {
 	res := &TestWriterNoWork{
-		Reason:       *v.Reason,
-		WhileWaiting: WaitingInstruction(*v.WhileWaiting),
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -93944,7 +93966,14 @@ func decodeTestWriterReportedTransportToTestWriterReported(v *jsonTestWriterRepo
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          int(*v.Report),
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
+	}
+
+	return res
+}
+
+func decodeTestWriterWaitingTransportToTestWriterWaiting(v *jsonTestWriterWaitingTransport) *TestWriterWaiting {
+	res := &TestWriterWaiting{
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -101566,8 +101595,6 @@ func encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(v *TestWriterCo
 	}
 	report := testWriterAssignmentOutcomeIntTransport(v.Report)
 	res.Report = &report
-	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -101579,8 +101606,6 @@ func encodeTestWriterDroppedToTestWriterDroppedTransport(v *TestWriterDropped) *
 	}
 	report := testWriterAssignmentOutcomeIntTransport(v.Report)
 	res.Report = &report
-	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -101596,8 +101621,6 @@ func encodeTestWriterNoWorkToTestWriterNoWorkTransport(v *TestWriterNoWork) *jso
 	res := &jsonTestWriterNoWorkTransport{
 		Reason: &v.Reason,
 	}
-	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -101758,8 +101781,14 @@ func encodeTestWriterReportedToTestWriterReportedTransport(v *TestWriterReported
 	}
 	report := testWriterAssignmentOutcomeIntTransport(v.Report)
 	res.Report = &report
-	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterWaitingToTestWriterWaitingTransport(v *TestWriterWaiting) *jsonTestWriterWaitingTransport {
+	res := &jsonTestWriterWaitingTransport{
+		Reason: &v.Reason,
+	}
 
 	return res
 }
@@ -109952,7 +109981,7 @@ func validateBuilderAssignmentOutcomeJSONValue6(path string, value any, descript
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What Highbay is waiting for before the Builder can take more work.",
+				typed[key], "owner means the person paused the build and must resume it. target_setup means Highbay can serve the assignment when target setup makes the working copy ready. For the Builder, owner also covers a failure to start automatic verification that the person must resolve. sibling_slices means other service slices still need to pass their checks. accepted_tests means Highbay still needs to accept the written tests. verification means Highbay owns starting or running verification. review means the person can review the passing result.",
 			); err != nil {
 				return err
 			}
@@ -131417,7 +131446,7 @@ func validateTestWriterAssignmentOutcomeJSONValue(path string, value any, descri
 		case "work":
 			if err := validateTestWriterAssignmentOutcomeJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, or no_work while waiting for a build.",
+				typed[key], "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 			); err != nil {
 				return err
 			}
@@ -131493,8 +131522,10 @@ func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, descr
 		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
 	case "replaced":
 		return validateTestWriterAssignmentOutcomeJSONValue8(path, branch, "")
-	case "no_work":
+	case "waiting":
 		return validateTestWriterAssignmentOutcomeJSONValue9(path, branch, "")
+	case "no_work":
+		return validateTestWriterAssignmentOutcomeJSONValue10(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -131541,19 +131572,11 @@ func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, descr
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"report",
 				"request_revision",
-				"while_waiting",
 			})
 		}
 	}
@@ -131658,13 +131681,6 @@ func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, descr
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -131673,7 +131689,6 @@ func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, descr
 				"report",
 				"request_revision",
 				"step",
-				"while_waiting",
 			})
 		}
 	}
@@ -131721,19 +131736,11 @@ func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, descr
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"report",
 				"request_revision",
-				"while_waiting",
 			})
 		}
 	}
@@ -131831,21 +131838,49 @@ func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, descr
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Why there is no work.",
-			); err != nil {
-				return err
-			}
-		case "while_waiting":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
+				typed[key], "owner means the person paused the build and must resume it. target_setup means Highbay can serve the assignment when target setup makes the working copy ready.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"reason",
-				"while_waiting",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why there is no work.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
 			})
 		}
 	}
@@ -149953,6 +149988,14 @@ func checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue(in *TestWr
 				return err
 			}
 		}
+		if branch1, ok := in.Work.AsWaiting(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterWaitingValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
 		if branch1, ok := in.Work.AsNoWork(); ok {
 			_ = branch1
 			if branch1 != nil {
@@ -149989,17 +150032,6 @@ func checkTestWriterAssignmentOutcomeTestWriterReportedValue(in *TestWriterRepor
 		if !utf8.ValidString(string(in.RequestRevision)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
 		}
-		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// checkTestWriterAssignmentOutcomeWaitingInstructionValue checks one generated value on the active path.
-func checkTestWriterAssignmentOutcomeWaitingInstructionValue(in WaitingInstruction, field string, active map[any]bool) error {
-	if !utf8.ValidString(string(in)) {
-		return fmt.Errorf("%s: invalid UTF-8", field)
 	}
 	return nil
 }
@@ -150048,9 +150080,6 @@ func checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(in *TestWriterCo
 		if !utf8.ValidString(string(in.CheckedAt)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "checked_at", false))
 		}
-		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -150071,9 +150100,6 @@ func checkTestWriterAssignmentOutcomeTestWriterDroppedValue(in *TestWriterDroppe
 		}
 		if !utf8.ValidString(string(in.RequestRevision)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
-		}
-		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -150106,6 +150132,24 @@ func checkTestWriterAssignmentOutcomeTestWriterReplacedValue(in *TestWriterRepla
 	return nil
 }
 
+// checkTestWriterAssignmentOutcomeTestWriterWaitingValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterWaitingValue(in *TestWriterWaiting, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+	}
+	return nil
+}
+
 // checkTestWriterAssignmentOutcomeTestWriterNoWorkValue checks one generated value on the active path.
 func checkTestWriterAssignmentOutcomeTestWriterNoWorkValue(in *TestWriterNoWork, field string, active map[any]bool) error {
 	if in == nil {
@@ -150119,9 +150163,6 @@ func checkTestWriterAssignmentOutcomeTestWriterNoWorkValue(in *TestWriterNoWork,
 	if in != nil {
 		if !utf8.ValidString(string(in.Reason)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
-		}
-		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -150223,6 +150264,18 @@ func checkTestWriterReportedValue(in *TestWriterReported) error {
 	}
 	active := make(map[any]bool)
 	if err := checkTestWriterAssignmentOutcomeTestWriterReportedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterWaitingValue checks text and cycles before conversion.
+func checkTestWriterWaitingValue(in *TestWriterWaiting) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterWaitingValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -151020,15 +151073,6 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, f
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "candidate_commit", false))
 		}
-	}
-	return nil
-}
-
-// checkWaitingInstructionValue checks text and cycles before conversion.
-func checkWaitingInstructionValue(in WaitingInstruction) error {
-	active := make(map[any]bool)
-	if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in, "$", active); err != nil {
-		return err
 	}
 	return nil
 }

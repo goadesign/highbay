@@ -56,9 +56,15 @@ var BuilderWaiting = Type("BuilderWaiting", func() {
 	Description("The Builder has no action to take on this build while other work or verification is pending.")
 	Attribute("change_id", String, "Change Card of the open build.")
 	Attribute("request_revision", String, "Agreed revision the build is using.")
-	Attribute("reason", String, "What Highbay is waiting for before the Builder can take more work.", func() {
-		Enum("target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review")
-	})
+	Attribute("reason", String, workerWaitOwnerDescription+" "+workerWaitTargetSetupDescription+
+		" For the Builder, owner also covers a failure to start automatic verification that the person must resolve."+
+		" sibling_slices means other service slices still need to pass their checks."+
+		" accepted_tests means Highbay still needs to accept the written tests."+
+		" verification means Highbay owns starting or running verification."+
+		" review means the person can review the passing result.",
+		func() {
+			Enum("target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review")
+		})
 	Required("change_id", "request_revision", "reason")
 })
 

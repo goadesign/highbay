@@ -439,6 +439,41 @@ func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 	})
 }
 
+// TestTesterNoticesReachAJoinedMember checks that a new verdict reaches the
+// same Tester after its assignment, even without a Chorus watcher.
+func TestTesterNoticesReachAJoinedMember(t *testing.T) {
+	server, fakes := teamServer(t)
+	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.TestWriterOnly{
+		TestWriterFolder: t.TempDir(),
+	}))
+	record, _ := server.currentTeam()
+	tester := teamName("test_writer", record.ID)
+	channel := "#" + record.Team
+	source := &assignmentSource{assignments: controlplane.TeamAssignments{
+		Unread: []controlplane.AssignmentGeneration{{Role: "test_writer", Generation: "assignment"}},
+	}}
+	server.refreshAssignments(t.Context(), source.read)
+	require.Empty(t, fakes.chorus.posted())
+
+	server.team.observed.chorusRead(&genchorus.SwarmView{
+		Agents: []*genchorus.Agent{{Handle: tester, Channels: []string{channel}}},
+	}, true)
+	server.refreshAssignments(t.Context(), source.read)
+	require.Len(t, fakes.chorus.posted(), 1)
+	source.set(controlplane.TeamAssignments{
+		Unread: []controlplane.AssignmentGeneration{{Role: "test_writer", Generation: "verdict"}},
+	}, nil)
+	server.refreshAssignments(t.Context(), source.read)
+	server.refreshAssignments(t.Context(), source.read)
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	for _, post := range posts {
+		assert.Equal(t, channel, post.To)
+		assert.Contains(t, post.Text, "@"+tester+" ")
+		assert.Contains(t, post.Text, "get_test_writer_assignment")
+	}
+}
+
 // TestSuperviseStopsWorkersOfAFinishedBuild checks that the workers of a
 // merged build are ended without anyone asking.
 func TestSuperviseStopsWorkersOfAFinishedBuild(t *testing.T) {

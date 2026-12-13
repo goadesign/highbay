@@ -4771,6 +4771,52 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
 
 // checkAnswerPickup verifies the receipt names only what the saved update says
 // on the two layouts where the person can act on the pending answer.
+// captureFinalizedAnswers photographs the proposal after the Architect
+// finalizes the options the person picked: the Decision step and the
+// recorded-answers list, at every capture viewport and theme. On a build
+// that reopens the choice the Decision step shows the question again; the
+// recorded-answers list is captured when its entry is present.
+async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
+  for (const viewport of viewports.filter(({ name }) =>
+    ["wide", "desktop", "laptop", "phone"].includes(name))) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      await evaluate(tab, `Array.from(document.querySelectorAll("a")).find(link =>
+        link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))?.click()`);
+      const settled = await until(tab, `new URL(location.href).searchParams.has("revision") &&
+        (document.querySelector(".ui-question-card") !== null ||
+          Array.from(document.querySelectorAll("button")).some(button => /answers?$|decisions$/.test(button.textContent.trim())))`);
+      if (settled.timed_out) throw new Error("answer-receipt: the finalized proposal did not reach a readable state");
+      if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-decision-${viewport.name}-${theme}.png`));
+      const opened = await evaluate(tab, `(() => {
+        const trigger = Array.from(document.querySelectorAll("button")).find(button => /answers?$|decisions$/.test(button.textContent.trim()));
+        if (trigger === undefined) return false;
+        trigger.click();
+        return true;
+      })()`);
+      if (opened) {
+        const dialog = await until(tab, `document.getElementById("workspace-proposal-answers")?.open === true`);
+        if (!dialog.timed_out) {
+          const finite = `document.getAnimations().filter(animation =>
+            animation.effect?.getTiming().iterations !== Infinity)`;
+          const finished = await until(tab,
+            `${finite}.every(animation => animation.playState === "finished")`, 10000);
+          if (finished.timed_out) {
+            const running = await evaluate(tab, `${finite}
+              .filter(animation => animation.playState !== "finished")
+              .map(animation => animation.animationName || animation.transitionProperty ||
+                animation.effect?.getTiming()?.id || "animation")`);
+            throw new Error(`answer-receipt: animations still running at capture: ${JSON.stringify(running)}`);
+          }
+          if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-answers-${viewport.name}-${theme}.png`));
+          await evaluate(tab, `document.getElementById("workspace-proposal-answers")?.close()`);
+        }
+      }
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+}
+
 async function checkAnswerPickup(tab, viewports, themes, taken) {
   const label = taken ? "The Architect has taken your answers" : "Saved · waiting for the Architect to pick it up";
   for (const viewport of viewports.filter(({width}) => width === 1440 || width === 390)) {
@@ -5645,6 +5691,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (sent.timed_out || tab.decisionAnswerRequests !== requests + 1) {
       throw new Error("answer-receipt: sending a saved draft must create a new update on the current proposal");
     }
+  }
+
+  if (scenarioName === "answer-receipt") {
+    await captureFinalizedAnswers(tab, viewports, themes, captureDir);
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).

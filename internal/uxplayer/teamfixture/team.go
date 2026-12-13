@@ -151,18 +151,18 @@ func (t *Team) AgentMessage(channel, sender, text string) {
 	})
 }
 
-// StopWatching simulates a blocking Chorus watch ending without moving its
-// read position. The handle remains registered in the project channel.
-func (t *Team) StopWatching(handle string) error {
+// SetWatching starts or ends a scripted Chorus watch without moving the
+// registered participant's read position.
+func (t *Team) SetWatching(handle string, watching bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	agent, found := t.members[handle]
-	if !found || !agent.WatchingOnThisServer {
-		return fmt.Errorf("%s has no active watch", handle)
+	if !found || agent.WatchingOnThisServer == watching {
+		return fmt.Errorf("%s must be registered with watch state %t", handle, !watching)
 	}
-	ended := *agent
-	ended.WatchingOnThisServer = false
-	t.members[handle] = &ended
+	updated := *agent
+	updated.WatchingOnThisServer = watching
+	t.members[handle] = &updated
 	t.notifyChorus()
 	return nil
 }
@@ -226,15 +226,20 @@ func (t *Team) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (
 	return &genchorus.PostMessageResult{Target: p.To, Message: message}, nil
 }
 
-// join marks a scripted participant present and listening. The caller holds mu.
+// join records the participant's channel membership and keeps any existing
+// watch on that handle. The caller holds mu.
 func (t *Team) join(channel, handle string) {
 	if channel == "" || handle == "" {
 		return
 	}
-	t.members[handle] = &genchorus.Agent{
+	agent := &genchorus.Agent{
 		Handle: handle, Channels: []string{channel}, Model: new("scripted"),
-		LastSeenUnix: time.Now().Unix(), WatchingOnThisServer: true,
+		LastSeenUnix: time.Now().Unix(),
 	}
+	if previous := t.members[handle]; previous != nil {
+		agent.WatchingOnThisServer = previous.WatchingOnThisServer
+	}
+	t.members[handle] = agent
 	if _, found := t.posts[channel]; !found {
 		t.posts[channel] = nil
 	}
