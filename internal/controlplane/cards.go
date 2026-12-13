@@ -572,7 +572,7 @@ func decodeRevision(
 		Summary:            saved.Summary,
 		Ambiguities:        saved.Ambiguities,
 		Answers:            saved.Answers,
-		QuestionCarries:    nonNilSlice(saved.QuestionCarries),
+		QuestionCarries:    saved.QuestionCarries,
 		Examples:           saved.Examples,
 		PreservedBehaviors: saved.PreservedBehaviors,
 		BasedOn:            revisionReferences(saved.BasedOn),

@@ -100,8 +100,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   implements whenever another option would change the design, Story, examples
   or preserved behaviors. Never write that inside an option's text. The page
   lets the user confirm only that option.
-- `get_change` lists answers the draft still needs to implement in
-  `pending_answers`. Revise the draft to implement each answer. In
+- `pending_answers` in `get_change` lists Change Card answers the draft still
+  needs to implement. Revise the draft to implement each answer. In
   `question_edits`, name its saved question by ID and include the exact answer
   in `options` and as `draft_option`. Leave questions that need no changes
   out of the edits. If the person asks to change a choice they already made,

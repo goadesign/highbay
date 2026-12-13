@@ -764,12 +764,17 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 	}
 }
 
-// adoptProposal confirms proposal as the user, answering its one question.
+// adoptProposal confirms proposal as the user, choosing the first option
+// for every question the proposal presents.
 func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
+	answers := make(map[string]string, len(proposal.Ambiguities))
+	for _, question := range proposal.Ambiguities {
+		answers[question.ID] = question.Options[0]
+	}
 	adopted, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
 		ChangeID: changeID, RequestRevision: proposal.RequestRevision,
-		Answers: map[string]string{changeID + "-ambiguity-01": "with_tax"}, Examples: proposal.Examples,
+		Answers: answers, Examples: proposal.Examples,
 	})
 	require.NoError(t, err)
 	return adopted

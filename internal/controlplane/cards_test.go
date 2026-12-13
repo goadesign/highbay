@@ -422,6 +422,8 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	approved.Approval = nil
 	approved.UnverifiedApproval = got.UnverifiedApproval
 	approved.DesignUpdates = &genhighbay.DesignUpdates{Items: []*genhighbay.DesignUpdate{}}
+	approved.QuestionCarries = []*genhighbay.QuestionCarry{}
+	approved.EarlierAnswerReviews = []*genhighbay.EarlierAnswerReview{}
 	assert.Equal(t, approved, got, "the rest of the card is served with unverified_approval")
 }
 
