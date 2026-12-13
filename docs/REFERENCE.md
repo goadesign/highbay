@@ -3634,8 +3634,10 @@ to find its work.
 | `no_work` | The open build has no work for this Builder. |
 
 Follow `next_actions` when the response lists an operation. When the list is
-empty, finish your turn and wait for Highbay's next notice in Project channel.
-A recovery read waits up to 30 seconds for actionable work or unread news.
+empty, wait for Highbay's next notice in Project channel using the wake
+instructions from your Chorus join. If you cannot read Project channel, call
+`get_builder_assignment` to recover your work. A recovery read waits up to
+30 seconds for actionable work or unread news.
 
 An actionable response joins the working copy to the assigned branch and
 marks that assignment read. Use the returned `working_folder`, `branch` and

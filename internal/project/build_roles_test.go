@@ -345,7 +345,8 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		}},
 		{"builder", []string{
 			"Start with get_builder_assignment, which takes no arguments.",
-			"A waiting result with no next action means finish your turn and wait",
+			"When the result has no next action, wait for Highbay's next notice in Project channel using the wake instructions from your Chorus join.",
+			"If you cannot read Project channel, call get_builder_assignment to recover your current work.",
 			"Work there using its agreed answers, examples, and preserved behaviors.",
 			"read get_studio_snapshot for the exact change and revision",
 			"Call generate_code only to refresh mocks for external clients.",
