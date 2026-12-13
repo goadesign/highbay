@@ -569,6 +569,7 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	management.BindViewsOpener(runtime.openViews)
 	opts.OpenViews = management.OpenViews
 	opts.Team = &controlplane.TeamBinding{Owner: state.Record.Owner, Service: management}
+	opts.OperationObserver = management.BeginOperation
 	// A worker's open waiting read must end when the stop begins, not when
 	// the HTTP server gives up waiting for it.
 	opts.Stopping = ctx

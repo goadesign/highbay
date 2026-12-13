@@ -32,6 +32,7 @@ func TestNewRefusesMissingOrInvalidProjectInputs(t *testing.T) {
 		{"missing team", func(o *Options) { o.Team = nil }, "Team is required"},
 		{"missing owner", func(o *Options) { o.Team.Owner = "" }, "Team requires an owner and service"},
 		{"missing service", func(o *Options) { o.Team.Service = nil }, "Team requires an owner and service"},
+		{"missing operation observer", func(o *Options) { o.OperationObserver = nil }, "OperationObserver is required"},
 		{"missing workspace observer", func(o *Options) { o.ObserveWorkspace = nil }, "ObserveWorkspace is required"},
 		{"missing workspace input", func(o *Options) { o.WorkspaceDir = "" }, "WorkspaceDir is required"},
 		{"missing workspace directory", func(o *Options) { o.WorkspaceDir = missing }, "stat workspace"},
@@ -43,11 +44,12 @@ func TestNewRefusesMissingOrInvalidProjectInputs(t *testing.T) {
 			eval := designeval.NewEvaluatorInDir(t.TempDir())
 			t.Cleanup(func() { assert.NoError(t, eval.Close()) })
 			opts := Options{
-				ObserveWorkspace: observeEstablishedTestWorkspace,
-				CardsDir:         filepath.Join(t.TempDir(), "cards"),
-				WorkspaceDir:     workspace,
-				Team:             &TeamBinding{Owner: "private-owner", Service: team},
-				Evaluator:        eval,
+				ObserveWorkspace:  observeEstablishedTestWorkspace,
+				CardsDir:          filepath.Join(t.TempDir(), "cards"),
+				WorkspaceDir:      workspace,
+				Team:              &TeamBinding{Owner: "private-owner", Service: team},
+				OperationObserver: ignoreOperation,
+				Evaluator:         eval,
 			}
 			tc.change(&opts)
 			cp, err := New(opts)

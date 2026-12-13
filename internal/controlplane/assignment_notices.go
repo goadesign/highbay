@@ -1,0 +1,162 @@
+// This file derives exact notice generations from saved assignment outcomes.
+package controlplane
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// builderOutcomeGenerations announces a dropped or replaced outcome before
+// looking for material the current build is ready to provide. The caller has
+// established ownership of the open build and any previous closure.
+func (c *ControlPlane) builderOutcomeGenerations(
+	open *heldBuild, dropped bool, prior *finishedBuild,
+) ([]AssignmentGeneration, error) {
+	var handles []string
+	if open != nil {
+		handles = builderHandles(open.file)
+	}
+	if prior != nil {
+		for _, handle := range prior.Builders.Handles {
+			if !slices.Contains(handles, handle) {
+				handles = append(handles, handle)
+			}
+		}
+	}
+	var outcomes []AssignmentGeneration
+	for _, handle := range handles {
+		var closed builderClosure
+		if prior != nil {
+			closed = prior.builderClosureFor(handle)
+		}
+		work := c.builderWorkFromSaved(handle, open, dropped, closed)
+		switch work.kind {
+		case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
+			if work.closure.read {
+				continue
+			}
+		default:
+			continue
+		}
+		generation, err := assignmentGeneration(struct {
+			Kind                         genhighbay.BuilderWorkKind
+			Change, Revision, NextChange string
+			Started, NextStarted         time.Time
+		}{
+			work.kind, work.closure.changeID, work.closure.revision, work.held.file.ChangeID,
+			work.closure.startedAt, work.held.file.StartedAt,
+		})
+		if err != nil {
+			return nil, err
+		}
+		outcomes = append(outcomes, AssignmentGeneration{
+			Role: "builder", Handle: handle, Generation: generation, NoticeKind: NoticeBuilderBuildEnded,
+		})
+	}
+	return outcomes, nil
+}
+
+// hasBuilderOutcome reports whether the role must read closure news before
+// receiving material. An unbound legacy slot has no more specific handle.
+func hasBuilderOutcome(outcomes []AssignmentGeneration, handle string) bool {
+	return slices.ContainsFunc(outcomes, func(outcome AssignmentGeneration) bool {
+		return handle == "" || outcome.Handle == handle
+	})
+}
+
+// studioSliceNotice names the slice and the base the Builder must adopt.
+// Adopting that base or reading the working copy keeps the same generation.
+func studioSliceNotice(saved buildFile, slice sliceAssignment, handle string) (AssignmentGeneration, error) {
+	noticeKind := slice.RepairNoticeKind
+	baseGen := slice.BaseGeneration
+	delivery := AssignmentUnreadWork
+	if slice.PendingBaseGen != nil {
+		baseGen, noticeKind = *slice.PendingBaseGen, ""
+	} else if slice.Read {
+		delivery = AssignmentOpenedWork
+	}
+	var (
+		generation string
+		err        error
+	)
+	if noticeKind != "" && saved.LastRepairedRunID != "" {
+		generation, err = studioRepairGeneration(saved, saved.LastRepairedRunID, noticeKind, slice.WorkerSlot)
+	} else {
+		generation, err = assignmentGeneration(struct {
+			Change, Revision                  string
+			Started                           time.Time
+			Slot                              int
+			ServiceKey                        string
+			BaseGen                           int
+			Accepted, RepairRunID, NoticeKind string
+		}{
+			saved.ChangeID, saved.RequestRevision, saved.StartedAt,
+			slice.WorkerSlot, slice.ServiceKey, baseGen, saved.TestWriter.Commit,
+			saved.LastRepairedRunID, noticeKind,
+		})
+	}
+	return AssignmentGeneration{
+		Role: "builder", Handle: handle, Generation: generation, NoticeKind: noticeKind, Delivery: delivery,
+	}, err
+}
+
+// assignmentGeneration returns the hex SHA-256 of identity's JSON form.
+func assignmentGeneration(identity any) (string, error) {
+	raw, err := json.Marshal(identity)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// appendSkepticAssignment keeps one wake identity for the pass through
+// summary edits and early agreement. A newly assigned pass has a new draft sequence.
+func appendSkepticAssignment(
+	unread []AssignmentGeneration, changeID string, draftSeq uint64,
+) ([]AssignmentGeneration, error) {
+	generation, err := assignmentGeneration(struct {
+		Change   string
+		DraftSeq uint64
+	}{Change: changeID, DraftSeq: draftSeq})
+	if err != nil {
+		return nil, err
+	}
+	return append(unread, AssignmentGeneration{
+		Role: "skeptic", Generation: generation, Delivery: AssignmentUnreadWork,
+	}), nil
+}
+
+// designUpdateGeneration retains the first queue item's identity after the
+// Architect takes it. A stale application or a request for the person's input
+// cannot be resumed by a reminder.
+func designUpdateGeneration(rec storedChangeCard) (AssignmentGeneration, error) {
+	update := rec.firstUnfinishedDesignUpdate()
+	if update == nil {
+		return AssignmentGeneration{}, nil
+	}
+	var delivery AssignmentDelivery
+	switch update.Item.Status.Kind() {
+	case genhighbay.DesignUpdateStateKindPending:
+		delivery = AssignmentUnreadWork
+	case genhighbay.DesignUpdateStateKindApplying:
+		if update.AppliedFrom != rec.latest().card.RequestRevision {
+			return AssignmentGeneration{}, nil
+		}
+		delivery = AssignmentOpenedWork
+	default:
+		return AssignmentGeneration{}, nil
+	}
+	task := ArchitectTask{
+		Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: update.Item.UpdateID,
+	}
+	generation, err := assignmentGeneration(task)
+	return AssignmentGeneration{
+		Role: "guide", Generation: generation, Delivery: delivery, DesignUpdate: &task,
+	}, err
+}

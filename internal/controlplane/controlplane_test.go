@@ -667,7 +667,7 @@ var _ = Service("orders", func() {
 		"list_traces", "refresh_story", "get_story_refresh", "update_draft", "list_changes", "decline_revision",
 		"get_build", "get_builder_assignment",
 		"get_test_writer_assignment", "report_tests_finished",
-		"get_studio_snapshot", "submit_design_review", "record_dissent_response",
+		"get_studio_snapshot", "get_skeptic_assignment", "submit_design_review", "record_dissent_response",
 		"take_design_update", "report_design_update_attention", "report_progress",
 		"ask_person", "withdraw_question",
 	}, toolNames)
@@ -959,8 +959,14 @@ func newControlPlaneFixture(opts Options) (*ControlPlane, error) {
 	if opts.ObserveWorkspace == nil {
 		opts.ObserveWorkspace = observeEstablishedTestWorkspace
 	}
+	if opts.OperationObserver == nil {
+		opts.OperationObserver = ignoreOperation
+	}
 	return New(opts)
 }
+
+// ignoreOperation completes transport lifetimes in fixtures with no project server.
+func ignoreOperation(Principal) func() { return func() {} }
 
 // observeEstablishedTestWorkspace models the ready workspace that ordinary
 // control-plane fixtures use before testing design or build.

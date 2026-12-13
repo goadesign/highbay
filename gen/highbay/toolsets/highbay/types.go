@@ -624,6 +624,11 @@ type (
 		// Valid next operations for an actionable outcome. Empty while the Builder
 		// waits.
 		NextActions []BuilderNextAction
+		// The person's answers to this Builder's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetChangePayload defines the JSON payload for the highbay.get_change tool.
 	GetChangePayload = struct {
@@ -773,6 +778,24 @@ type (
 		// confirmed stopped; ended when a ready target ended unexpectedly and cleanup
 		// is confirmed.
 		LiveTarget LiveTargetLifecycle
+	}
+	// GetSkepticAssignmentPayload defines the JSON payload for the highbay.get_skeptic_assignment tool.
+	GetSkepticAssignmentPayload = struct {
+	}
+	// GetSkepticAssignmentResult defines the JSON result for the highbay.get_skeptic_assignment tool.
+	GetSkepticAssignmentResult = struct {
+		// Where the Skeptic's work stands: a review owed on a proposal revision,
+		// verdicts owed on carried defect repairs, a waived early-agreement review
+		// still owed, or no_work while waiting for the next proposal.
+		Work SkepticWork
+		// The calls valid from this outcome, computed by the same saved state that
+		// derived it.
+		NextActions []SkepticNextAction
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetStoryRefreshPayload defines the JSON payload for the highbay.get_story_refresh tool.
 	GetStoryRefreshPayload = struct {
@@ -942,6 +965,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []TestWriterNextAction
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetVerificationPayload defines the JSON payload for the highbay.get_verification tool.
 	GetVerificationPayload = struct {
@@ -1457,6 +1485,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []TestWriterNextAction
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// ReviewVerificationPayload defines the JSON payload for the highbay.review_verification tool.
 	ReviewVerificationPayload = struct {
@@ -1692,14 +1725,18 @@ type (
 	}
 	// SubmitDesignReviewResult defines the JSON result for the highbay.submit_design_review tool.
 	SubmitDesignReviewResult = struct {
-		// Change Card identifier.
-		ChangeID string
-		// Current latest request_revision on the Change Card.
-		RequestRevision string
-		// Updated skeptic_status.
-		SkepticStatus string
-		// Active findings after carry-forward.
-		Findings []*SkepticFinding
+		// Where the Skeptic's work stands: a review owed on a proposal revision,
+		// verdicts owed on carried defect repairs, a waived early-agreement review
+		// still owed, or no_work while waiting for the next proposal.
+		Work SkepticWork
+		// The calls valid from this outcome, computed by the same saved state that
+		// derived it.
+		NextActions []SkepticNextAction
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// TakeDesignUpdatePayload defines the JSON payload for the highbay.take_design_update tool.
 	TakeDesignUpdatePayload = struct {
@@ -1710,6 +1747,11 @@ type (
 	TakeDesignUpdateResult = struct {
 		// Whether the Architect can apply an update now.
 		Work DesignUpdateWork
+		// The person's answers to this Architect's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// UpdateDependenciesPayload defines the JSON payload for the highbay.update_dependencies tool.
 	UpdateDependenciesPayload = struct {
@@ -2921,6 +2963,11 @@ type (
 	// NewService is a nested type used by the generated JSON contract.
 	NewService = struct {
 	}
+	// NoSavedBrief is a nested type used by the generated JSON contract.
+	NoSavedBrief = struct {
+		// Change Card identifier whose recorded request to read.
+		ChangeID string
+	}
 	// OpenBuildSummary is a nested type used by the generated JSON contract.
 	OpenBuildSummary = struct {
 		// Change whose evaluated design provides the build's source.
@@ -2935,6 +2982,11 @@ type (
 	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
+	}
+	// OriginalBrief is a nested type used by the generated JSON contract.
+	OriginalBrief = struct {
+		// Where the original request for this change lives.
+		Origin OriginalBriefOrigin
 	}
 	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
 	PersonQuestionAnswer = struct {
@@ -3458,12 +3510,32 @@ type (
 		// Model connection supplied when this result started.
 		ActiveModel *ModelConnection
 	}
+	// SavedBrief is a nested type used by the generated JSON contract.
+	SavedBrief = struct {
+		// Change Card identifier the saved brief belongs to.
+		ChangeID string
+	}
 	// SkepticDissentResponse is a nested type used by the generated JSON contract.
 	SkepticDissentResponse = struct {
 		// Proposal revision the Architect decided to keep.
 		RequestRevision string
 		// Why the Architect kept the proposal.
 		Reason string
+	}
+	// SkepticEarlyAgreementOwed is a nested type used by the generated JSON contract.
+	SkepticEarlyAgreementOwed = struct {
+		// Change Card identifier of the agreed design.
+		ChangeID string
+		// Exact request_revision of the waived proposal to review, read with
+		// get_studio_snapshot.
+		ProposalRevision string
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed int
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBrief
 	}
 	// SkepticFinding is a nested type used by the generated JSON contract.
 	SkepticFinding = struct {
@@ -3495,6 +3567,11 @@ type (
 	}
 	// SkepticFindingKind is a nested type used by the generated JSON contract.
 	SkepticFindingKind = string
+	// SkepticNextAction is a nested type used by the generated JSON contract.
+	SkepticNextAction = string
+	// SkepticNoWork is a nested type used by the generated JSON contract.
+	SkepticNoWork = struct {
+	}
 	// SkepticRecheck is a nested type used by the generated JSON contract.
 	SkepticRecheck = struct {
 		// Proposal revision inspected by the Skeptic.
@@ -3506,6 +3583,42 @@ type (
 	}
 	// SkepticRecheckOutcome is a nested type used by the generated JSON contract.
 	SkepticRecheckOutcome = string
+	// SkepticRecheckOwed is a nested type used by the generated JSON contract.
+	SkepticRecheckOwed = struct {
+		// Change Card identifier of the proposal carrying the repairs.
+		ChangeID string
+		// Exact request_revision carrying the repairs, inspected with
+		// get_studio_snapshot and submitted against.
+		ReviewedRevision string
+		// IDs of the open defects to recheck, in the order Highbay recorded them. The
+		// submission must carry one recheck result for each.
+		DefectIds []string
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed int
+		// Request revision of the Skeptic's latest submitted review on this change —
+		// the earlier design these repairs are checked against.
+		BasedOn string
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBrief
+	}
+	// SkepticReviewOwed is a nested type used by the generated JSON contract.
+	SkepticReviewOwed = struct {
+		// Change Card identifier of the proposal to review.
+		ChangeID string
+		// Exact request_revision to inspect with get_studio_snapshot and submit
+		// against.
+		ReviewedRevision string
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed int
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBrief
+	}
 	// StartedBuild is a nested type used by the generated JSON contract.
 	StartedBuild = struct {
 		// Accepted target membership, saved setup state, and whether its build work is

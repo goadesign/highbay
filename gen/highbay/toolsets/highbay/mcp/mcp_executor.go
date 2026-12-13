@@ -61,6 +61,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_legacy_cleanup_assignment", genhighbay.SpecGetLegacyCleanupAssignment())
 		case genhighbay.GetLiveTarget:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_live_target", genhighbay.SpecGetLiveTarget())
+		case genhighbay.GetSkepticAssignment:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "get_skeptic_assignment", genhighbay.SpecGetSkepticAssignment())
 		case genhighbay.GetStoryRefresh:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_story_refresh", genhighbay.SpecGetStoryRefresh())
 		case genhighbay.GetStudioSnapshot:

@@ -31,6 +31,11 @@ type progressService struct {
 	entered chan error
 }
 
+// BeginOperation completes the observer for this transport-only fixture.
+func (progressService) BeginOperation(principal Principal) func() {
+	return ignoreOperation(principal)
+}
+
 // GoldenPath emits progress before waiting for the disconnected client.
 func (s progressService) GoldenPath(ctx context.Context) (string, error) {
 	err := mcp.ReportProgress(ctx, 1, nil, nil)

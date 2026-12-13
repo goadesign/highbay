@@ -16,6 +16,15 @@ import (
 // CallerKind is the trusted purpose of a project credential.
 type CallerKind string
 
+// OperationObserver starts accounting for an allowed Highbay operation. It
+// always returns a completion callback that the endpoint calls when work returns.
+type OperationObserver func(Principal) func()
+
+// BeginOperation implements the observation part of the transport service.
+func (observe OperationObserver) BeginOperation(principal Principal) func() {
+	return observe(principal)
+}
+
 const (
 	// CallerUser is a browser session belonging to the project's owner.
 	CallerUser CallerKind = "user"
@@ -135,6 +144,7 @@ var operationRoles = map[string][]CallerKind{
 	"change_design_answer":      {CallerUser},
 	"export_agreed_design_view": {CallerUser},
 	"submit_design_review":      {CallerSkeptic},
+	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
 	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 }
@@ -152,6 +162,7 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 // authorizeOperation refuses before the operation touches domain state.
 func authorizeOperation(
 	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
+	observe OperationObserver,
 ) goa.Endpoint {
 	return func(ctx context.Context, req any) (result any, err error) {
 		ctx, span := recorder.Start(ctx, "highbay.request."+name)
@@ -167,6 +178,7 @@ func authorizeOperation(
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
 		}
+		defer observe(principal)()
 		var accepted bool
 		if begin != nil {
 			if finish := begin(principal, name, req); finish != nil {
@@ -180,9 +192,11 @@ func authorizeOperation(
 }
 
 // applyOperationPolicy wraps the one endpoint set supplied to both generated transports.
-func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin operationActivity) {
+func applyOperationPolicy(
+	e *genhighbay.Endpoints, recorder trace.Tracer, begin operationActivity, observe OperationObserver,
+) {
 	wrap := func(name string, next goa.Endpoint) goa.Endpoint {
-		return authorizeOperation(name, next, recorder, begin)
+		return authorizeOperation(name, next, recorder, begin, observe)
 	}
 	e.GoldenPath = wrap("golden_path", e.GoldenPath)
 	e.ModelDiagramWriting = wrap("model_diagram_writing", e.ModelDiagramWriting)
@@ -299,6 +313,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ChangeDesignAnswer = wrap("change_design_answer", e.ChangeDesignAnswer)
 	e.ExportAgreedDesignView = wrap("export_agreed_design_view", e.ExportAgreedDesignView)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
+	e.GetSkepticAssignment = wrap("get_skeptic_assignment", e.GetSkepticAssignment)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
 	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)

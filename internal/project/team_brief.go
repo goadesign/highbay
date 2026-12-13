@@ -32,7 +32,7 @@ func (key launchTaskKey) String() string {
 // WakeArchitect delivers a saved brief in a new Architect's first task or
 // posts its ID to an Architect who is already running or attached.
 func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
-	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+	_, _, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
 	}, adoption)
 	return err
@@ -40,7 +40,7 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 
 // WakeRepositoryMigration asks the Architect to frame the authorized migration.
 func (s *Server) WakeRepositoryMigration(ctx context.Context, featureID string, commit genhighbay.RepositoryCommit) error {
-	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+	_, _, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectMigration, ChangeID: featureID, StartingCommit: commit,
 	}, nil)
 	return err
@@ -123,41 +123,44 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 
 // wakeArchitect starts an Architect if needed. It posts the notice unless a
 // managed terminal already carries the same task in its first message. It
-// returns the live terminal turn seen before delivering to an existing agent.
+// returns the terminal turn and the sequence of any notice it publishes.
 func (s *Server) wakeArchitect(
 	ctx context.Context, work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
-) (architectTurn, error) {
+) (assignmentTurn, int, error) {
 	task, message := architectLaunchTask(work, adoption)
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
 	defer s.team.Unlock()
 	if s.team.closed || ctx.Err() != nil {
-		return architectTurn{}, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+		return assignmentTurn{}, 0, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
 	carryingTask, turn, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
 	if err != nil || carryingTask {
-		return turn, err
+		return turn, 0, err
 	}
-	return turn, s.postArchitectNotice(ctx, record, guide, message)
+	seq, err := s.postAssignmentNotice(ctx, record, guide.Handle, message)
+	return turn, seq, err
 }
 
-// postArchitectNotice sends a reference to saved work while the team lock is held.
-func (s *Server) postArchitectNotice(ctx context.Context, record Record, guide teamRole, message string) error {
+// postAssignmentNotice publishes the saved work reference and returns the
+// exact sequence the recipient can read through.
+func (s *Server) postAssignmentNotice(ctx context.Context, record Record, handle, message string) (int, error) {
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
+		return 0, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
 	title := "Highbay"
-	text := "@" + guide.Handle + " " + message
-	if _, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
+	text := "@" + handle + " " + message
+	reply, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
 		To: "#" + record.Team, Text: text,
-	}); err != nil {
+	})
+	if err != nil {
 		s.team.chorus.forget(chorus)
-		return userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
+		return 0, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
-	return nil
+	return reply.Message.Seq, nil
 }

@@ -29,6 +29,9 @@ export interface ActivityPanelRole {
   title: string;
   summary?: string;
   working?: boolean;
+  // Settled marks a role carrying only completed rows: it has finished
+  // its work, so leaving the panel later is completion, not lost work.
+  settled?: boolean;
   error?: string | null;
   steps?: readonly ProgressStep[];
   milestones?: readonly ProgressMilestone[];
@@ -370,7 +373,8 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
                 {group.roles.map((role) => (
                   <div className="activity-panel-role" key={role.handle} data-activity-role={role.handle}
-                    data-activity-update={role.updateID} data-activity-working={role.working || undefined} tabIndex={-1}>
+                    data-activity-update={role.updateID} data-activity-working={role.working || undefined}
+                    data-settled={role.settled ? "true" : undefined} tabIndex={-1}>
                     <p className="activity-panel-role-title"><strong>{role.title}</strong>
                       {role.summary === undefined ? null : <span>{role.summary}</span>}
                     </p>

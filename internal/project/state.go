@@ -81,7 +81,7 @@ type (
 	// the agent calls ask_person and deleted once its answer has been
 	// delivered to the asker or the asker withdraws it. State is open while
 	// Needs you shows it, answered while its answer awaits delivery in the
-	// asker's next ask_person or withdraw_question result, and dismissed
+	// asker's next work-read, ask_person, or withdraw_question result, and dismissed
 	// when the owner silently dismissed it. ChangeID empty means the
 	// question is about the whole project. Seq and SentAtMs identify the
 	// Project channel service post carrying the question (0 until posted).

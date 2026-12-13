@@ -255,6 +255,7 @@ func (review builderCopyReview) assignmentNotice(changeID string) AssignmentGene
 	return AssignmentGeneration{
 		Role: "builder", Handle: review.Handle, ChangeID: changeID,
 		Generation: "copy-review-" + string(review.Evidence.ID), NoticeKind: NoticeBuilderCopyReady,
+		Delivery: AssignmentUnreadWork,
 	}
 }
 

@@ -13427,6 +13427,46 @@ func ValidateGetBuilderAssignmentResultConfirmedAnswerTransport(value *GetBuilde
 	return err
 }
 
+// GetBuilderAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport(value *GetBuilderAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetBuilderAssignmentResultTestsAcceptedTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -13500,6 +13540,11 @@ type GetBuilderAssignmentResultTransport struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []*GetBuilderAssignmentResultBuilderNextActionTransport `json:"next_actions"`
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*GetBuilderAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateGetBuilderAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -13512,6 +13557,9 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -13572,6 +13620,16 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 		if e != nil {
 			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -16862,6 +16920,393 @@ func ValidateGetLiveTargetResultTransport(value *GetLiveTargetResultTransport) (
 			}
 		}
 
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultNoSavedBriefTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultNoSavedBriefTransport struct {
+	// Change Card identifier whose recorded request to read.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateGetSkepticAssignmentResultNoSavedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultNoSavedBriefTransport(value *GetSkepticAssignmentResultNoSavedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultOriginalBriefTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultOriginalBriefTransport struct {
+	// Where the original request for this change lives.
+	Origin *GetSkepticAssignmentResultOriginalBriefOriginTransport `json:"origin,omitempty"`
+}
+
+// ValidateGetSkepticAssignmentResultOriginalBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultOriginalBriefTransport(value *GetSkepticAssignmentResultOriginalBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Origin != nil {
+
+		if err2 := value.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := value.Origin.AsSavedBrief()
+				if actual != nil {
+					if err2 := ValidateGetSkepticAssignmentResultSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_saved_brief":
+				actual, _ := value.Origin.AsNoSavedBrief()
+				if actual != nil {
+					if err2 := ValidateGetSkepticAssignmentResultNoSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport(value *GetSkepticAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultSavedBriefTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSavedBriefTransport struct {
+	// Change Card identifier the saved brief belongs to.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateGetSkepticAssignmentResultSavedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSavedBriefTransport(value *GetSkepticAssignmentResultSavedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport struct {
+	// Change Card identifier of the agreed design.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision of the waived proposal to review, read with
+	// get_studio_snapshot.
+	ProposalRevision *string `json:"proposal_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *GetSkepticAssignmentResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport(value *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateGetSkepticAssignmentResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultSkepticNextActionTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSkepticNextActionTransport string
+
+// ValidateGetSkepticAssignmentResultSkepticNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSkepticNextActionTransport(value GetSkepticAssignmentResultSkepticNextActionTransport) (err error) {
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultSkepticNoWorkTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSkepticNoWorkTransport struct {
+}
+
+// ValidateGetSkepticAssignmentResultSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSkepticNoWorkTransport(value *GetSkepticAssignmentResultSkepticNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetSkepticAssignmentResultSkepticRecheckOwedTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSkepticRecheckOwedTransport struct {
+	// Change Card identifier of the proposal carrying the repairs.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision carrying the repairs, inspected with
+	// get_studio_snapshot and submitted against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// IDs of the open defects to recheck, in the order Highbay recorded them. The
+	// submission must carry one recheck result for each.
+	DefectIds []*string `json:"defect_ids"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// Request revision of the Skeptic's latest submitted review on this change —
+	// the earlier design these repairs are checked against.
+	BasedOn *string `json:"based_on"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *GetSkepticAssignmentResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateGetSkepticAssignmentResultSkepticRecheckOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSkepticRecheckOwedTransport(value *GetSkepticAssignmentResultSkepticRecheckOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.DefectIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.defect_ids", "[*]"))
+		}
+	}
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
+		}
+	}
+	if value.BasedOn != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.based_on", *value.BasedOn, "^[0-9a-f]{64}$"))
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateGetSkepticAssignmentResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultSkepticReviewOwedTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultSkepticReviewOwedTransport struct {
+	// Change Card identifier of the proposal to review.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision to inspect with get_studio_snapshot and submit
+	// against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *GetSkepticAssignmentResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateGetSkepticAssignmentResultSkepticReviewOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultSkepticReviewOwedTransport(value *GetSkepticAssignmentResultSkepticReviewOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateGetSkepticAssignmentResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetSkepticAssignmentResultTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultTransport struct {
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work *GetSkepticAssignmentResultSkepticWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []*GetSkepticAssignmentResultSkepticNextActionTransport `json:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*GetSkepticAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
+}
+
+// ValidateGetSkepticAssignmentResultTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultTransport(value *GetSkepticAssignmentResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "review_owed":
+				actual, _ := value.Work.AsReviewOwed()
+				if actual != nil {
+					if err2 := ValidateGetSkepticAssignmentResultSkepticReviewOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_owed":
+				actual, _ := value.Work.AsRecheckOwed()
+				if actual != nil {
+					if err2 := ValidateGetSkepticAssignmentResultSkepticRecheckOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "early_agreement_owed":
+				actual, _ := value.Work.AsEarlyAgreementOwed()
+				if actual != nil {
+					if err2 := ValidateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -21086,6 +21531,46 @@ func ValidateGetTestWriterAssignmentResultConfirmedAnswerTransport(value *GetTes
 	return err
 }
 
+// GetTestWriterAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport(value *GetTestWriterAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultRequiredTestTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	// Name of the Story the flow belongs to.
@@ -22139,6 +22624,11 @@ type GetTestWriterAssignmentResultTransport struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*GetTestWriterAssignmentResultTestWriterNextActionTransport `json:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*GetTestWriterAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateGetTestWriterAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -22151,6 +22641,9 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -22232,6 +22725,16 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -29393,6 +29896,46 @@ func ValidateReportTestsFinishedResultConfirmedAnswerTransport(value *ReportTest
 	return err
 }
 
+// ReportTestsFinishedResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateReportTestsFinishedResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultPersonQuestionAnswerTransport(value *ReportTestsFinishedResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // ReportTestsFinishedResultRequiredTestTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultRequiredTestTransport struct {
 	// Name of the Story the flow belongs to.
@@ -30446,6 +30989,11 @@ type ReportTestsFinishedResultTransport struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*ReportTestsFinishedResultTestWriterNextActionTransport `json:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*ReportTestsFinishedResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateReportTestsFinishedResultTransport checks decoded JSON before it becomes a service value.
@@ -30458,6 +31006,9 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -30539,6 +31090,16 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -35475,203 +36036,304 @@ func ValidateSubmitDesignReviewPayloadTransport(value *SubmitDesignReviewPayload
 	return err
 }
 
-// SubmitDesignReviewResultSkepticDissentResponseTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticDissentResponseTransport struct {
-	// Proposal revision the Architect decided to keep.
-	RequestRevision *string `json:"request_revision"`
-	// Why the Architect kept the proposal.
-	Reason *string `json:"reason"`
+// SubmitDesignReviewResultNoSavedBriefTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultNoSavedBriefTransport struct {
+	// Change Card identifier whose recorded request to read.
+	ChangeID *string `json:"change_id"`
 }
 
-// ValidateSubmitDesignReviewResultSkepticDissentResponseTransport checks decoded JSON before it becomes a service value.
-func ValidateSubmitDesignReviewResultSkepticDissentResponseTransport(value *SubmitDesignReviewResultSkepticDissentResponseTransport) (err error) {
+// ValidateSubmitDesignReviewResultNoSavedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultNoSavedBriefTransport(value *SubmitDesignReviewResultNoSavedBriefTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if value.RequestRevision != nil {
-		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
-		}
-	}
-	if value.Reason != nil {
-		if utf8.RuneCountInString(*value.Reason) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
-		}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
 	return err
 }
 
-// SubmitDesignReviewResultSkepticFindingKindTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticFindingKindTransport string
-
-// ValidateSubmitDesignReviewResultSkepticFindingKindTransport checks decoded JSON before it becomes a service value.
-func ValidateSubmitDesignReviewResultSkepticFindingKindTransport(value SubmitDesignReviewResultSkepticFindingKindTransport) (err error) {
-	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
-	}
-	return err
+// SubmitDesignReviewResultOriginalBriefTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultOriginalBriefTransport struct {
+	// Where the original request for this change lives.
+	Origin *SubmitDesignReviewResultOriginalBriefOriginTransport `json:"origin,omitempty"`
 }
 
-// SubmitDesignReviewResultSkepticFindingTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticFindingTransport struct {
-	// Server-assigned identifier that follows the finding across proposal
-	// revisions.
-	ID *string `json:"id"`
-	// Key of the targeted Flow, Step, Decision, Area, Service, Container,
-	// Relationship, Stream, or Pool.
-	TargetKey *string `json:"target_key"`
-	// What the Skeptic first observed and who acts on it.
-	Kind *SubmitDesignReviewResultSkepticFindingKindTransport `json:"kind"`
-	// A short title that names the consequence in everyday product language.
-	Title *string `json:"title"`
-	// Plain-English failure scenario or review note.
-	SkepticView *string `json:"skeptic_view"`
-	// request_revision the Skeptic originally inspected.
-	ReviewedRevision *string `json:"reviewed_revision"`
-	// Decision key whose AddressesFinding(id) links to this finding, when present.
-	AddressedByDecisionKey *string `json:"addressed_by_decision_key,omitempty"`
-	// Results checked against the original defect, in the order the server saved
-	// them.
-	Rechecks []*SubmitDesignReviewResultSkepticRecheckTransport `json:"rechecks"`
-	// The Architect's recorded reason for keeping the design in response to this
-	// dissent.
-	KeptAsDesigned *SubmitDesignReviewResultSkepticDissentResponseTransport `json:"kept_as_designed,omitempty"`
-	// True when carry-forward detected that target_key was modified or removed
-	// after reviewed_revision.
-	StaleTarget *bool `json:"stale_target"`
-}
-
-// ValidateSubmitDesignReviewResultSkepticFindingTransport checks decoded JSON before it becomes a service value.
-func ValidateSubmitDesignReviewResultSkepticFindingTransport(value *SubmitDesignReviewResultSkepticFindingTransport) (err error) {
+// ValidateSubmitDesignReviewResultOriginalBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultOriginalBriefTransport(value *SubmitDesignReviewResultOriginalBriefTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if value.TargetKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_key", "body"))
-	}
-	if value.Kind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
-	}
-	if value.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
-	}
-	if value.SkepticView == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_view", "body"))
-	}
-	if value.ReviewedRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
-	}
-	if value.Rechecks == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("rechecks", "body"))
-	}
-	if value.StaleTarget == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stale_target", "body"))
-	}
-	if value.ID != nil {
-		if utf8.RuneCountInString(*value.ID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.id", *value.ID, utf8.RuneCountInString(*value.ID), 1, true))
-		}
-	}
-	if value.TargetKey != nil {
-		if utf8.RuneCountInString(*value.TargetKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.target_key", *value.TargetKey, utf8.RuneCountInString(*value.TargetKey), 1, true))
-		}
-	}
-	if value.Kind != nil {
-		if !(string(*value.Kind) == "reviewed" || string(*value.Kind) == "defect" || string(*value.Kind) == "dissent" || string(*value.Kind) == "needs_decision") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", string(*value.Kind), []any{"reviewed", "defect", "dissent", "needs_decision"}))
-		}
-	}
-	if value.Title != nil {
-		if utf8.RuneCountInString(*value.Title) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
-		}
-	}
-	if value.SkepticView != nil {
-		if utf8.RuneCountInString(*value.SkepticView) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.skeptic_view", *value.SkepticView, utf8.RuneCountInString(*value.SkepticView), 1, true))
-		}
-	}
-	if value.ReviewedRevision != nil {
-		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
-		}
-	}
-	for _, e := range value.Rechecks {
-		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.rechecks", "[*]"))
-		}
-		if e != nil {
-			if err2 := ValidateSubmitDesignReviewResultSkepticRecheckTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+	if value.Origin != nil {
+
+		if err2 := value.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := value.Origin.AsSavedBrief()
+				if actual != nil {
+					if err2 := ValidateSubmitDesignReviewResultSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_saved_brief":
+				actual, _ := value.Origin.AsNoSavedBrief()
+				if actual != nil {
+					if err2 := ValidateSubmitDesignReviewResultNoSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
+
 	}
-	if value.KeptAsDesigned != nil {
-		if err2 := ValidateSubmitDesignReviewResultSkepticDissentResponseTransport(value.KeptAsDesigned); err2 != nil {
+	return err
+}
+
+// SubmitDesignReviewResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport(value *SubmitDesignReviewResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSavedBriefTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSavedBriefTransport struct {
+	// Change Card identifier the saved brief belongs to.
+	ChangeID *string `json:"change_id"`
+}
+
+// ValidateSubmitDesignReviewResultSavedBriefTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSavedBriefTransport(value *SubmitDesignReviewResultSavedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport struct {
+	// Change Card identifier of the agreed design.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision of the waived proposal to review, read with
+	// get_studio_snapshot.
+	ProposalRevision *string `json:"proposal_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *SubmitDesignReviewResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateSubmitDesignReviewResultSkepticEarlyAgreementOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticEarlyAgreementOwedTransport(value *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateSubmitDesignReviewResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
 }
 
-// SubmitDesignReviewResultSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticRecheckOutcomeTransport string
+// SubmitDesignReviewResultSkepticNextActionTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticNextActionTransport string
 
-// ValidateSubmitDesignReviewResultSkepticRecheckOutcomeTransport checks decoded JSON before it becomes a service value.
-func ValidateSubmitDesignReviewResultSkepticRecheckOutcomeTransport(value SubmitDesignReviewResultSkepticRecheckOutcomeTransport) (err error) {
-	if !(string(value) == "passed" || string(value) == "failed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
+// ValidateSubmitDesignReviewResultSkepticNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticNextActionTransport(value SubmitDesignReviewResultSkepticNextActionTransport) (err error) {
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 	}
 	return err
 }
 
-// SubmitDesignReviewResultSkepticRecheckTransport stores JSON fields until they have been validated.
-type SubmitDesignReviewResultSkepticRecheckTransport struct {
-	// Proposal revision inspected by the Skeptic.
-	ReviewedRevision *string `json:"reviewed_revision"`
-	// Whether the repair addressed the defect.
-	Outcome *SubmitDesignReviewResultSkepticRecheckOutcomeTransport `json:"outcome"`
-	// What the Skeptic verified or what still failed.
-	Observation *string `json:"observation"`
+// SubmitDesignReviewResultSkepticNoWorkTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticNoWorkTransport struct {
 }
 
-// ValidateSubmitDesignReviewResultSkepticRecheckTransport checks decoded JSON before it becomes a service value.
-func ValidateSubmitDesignReviewResultSkepticRecheckTransport(value *SubmitDesignReviewResultSkepticRecheckTransport) (err error) {
+// ValidateSubmitDesignReviewResultSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticNoWorkTransport(value *SubmitDesignReviewResultSkepticNoWorkTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// SubmitDesignReviewResultSkepticRecheckOwedTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticRecheckOwedTransport struct {
+	// Change Card identifier of the proposal carrying the repairs.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision carrying the repairs, inspected with
+	// get_studio_snapshot and submitted against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// IDs of the open defects to recheck, in the order Highbay recorded them. The
+	// submission must carry one recheck result for each.
+	DefectIds []*string `json:"defect_ids"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// Request revision of the Skeptic's latest submitted review on this change —
+	// the earlier design these repairs are checked against.
+	BasedOn *string `json:"based_on"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *SubmitDesignReviewResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateSubmitDesignReviewResultSkepticRecheckOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticRecheckOwedTransport(value *SubmitDesignReviewResultSkepticRecheckOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
 	if value.ReviewedRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
 	}
-	if value.Outcome == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	if value.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", "body"))
 	}
-	if value.Observation == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("observation", "body"))
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
 	}
 	if value.ReviewedRevision != nil {
-		if utf8.RuneCountInString(*value.ReviewedRevision) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reviewed_revision", *value.ReviewedRevision, utf8.RuneCountInString(*value.ReviewedRevision), 1, true))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.DefectIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.defect_ids", "[*]"))
 		}
 	}
-	if value.Outcome != nil {
-		if !(string(*value.Outcome) == "passed" || string(*value.Outcome) == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", string(*value.Outcome), []any{"passed", "failed"}))
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
 		}
 	}
-	if value.Observation != nil {
-		if utf8.RuneCountInString(*value.Observation) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+	if value.BasedOn != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.based_on", *value.BasedOn, "^[0-9a-f]{64}$"))
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateSubmitDesignReviewResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// SubmitDesignReviewResultSkepticReviewOwedTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultSkepticReviewOwedTransport struct {
+	// Change Card identifier of the proposal to review.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision to inspect with get_studio_snapshot and submit
+	// against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *SubmitDesignReviewResultOriginalBriefTransport `json:"original_brief"`
+}
+
+// ValidateSubmitDesignReviewResultSkepticReviewOwedTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultSkepticReviewOwedTransport(value *SubmitDesignReviewResultSkepticReviewOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if *value.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *value.RemainingOwed, 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := ValidateSubmitDesignReviewResultOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -35679,14 +36341,18 @@ func ValidateSubmitDesignReviewResultSkepticRecheckTransport(value *SubmitDesign
 
 // SubmitDesignReviewResultTransport stores JSON fields until they have been validated.
 type SubmitDesignReviewResultTransport struct {
-	// Change Card identifier.
-	ChangeID *string `json:"change_id"`
-	// Current latest request_revision on the Change Card.
-	RequestRevision *string `json:"request_revision"`
-	// Updated skeptic_status.
-	SkepticStatus *string `json:"skeptic_status"`
-	// Active findings after carry-forward.
-	Findings []*SubmitDesignReviewResultSkepticFindingTransport `json:"findings"`
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work *SubmitDesignReviewResultSkepticWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []*SubmitDesignReviewResultSkepticNextActionTransport `json:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*SubmitDesignReviewResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateSubmitDesignReviewResultTransport checks decoded JSON before it becomes a service value.
@@ -35694,26 +36360,62 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if value.SkepticStatus == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
-	if value.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "review_owed":
+				actual, _ := value.Work.AsReviewOwed()
+				if actual != nil {
+					if err2 := ValidateSubmitDesignReviewResultSkepticReviewOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_owed":
+				actual, _ := value.Work.AsRecheckOwed()
+				if actual != nil {
+					if err2 := ValidateSubmitDesignReviewResultSkepticRecheckOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "early_agreement_owed":
+				actual, _ := value.Work.AsEarlyAgreementOwed()
+				if actual != nil {
+					if err2 := ValidateSubmitDesignReviewResultSkepticEarlyAgreementOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
-	if value.SkepticStatus != nil {
-		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
 		}
 	}
-	for _, e := range value.Findings {
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
 		if e != nil {
-			if err2 := ValidateSubmitDesignReviewResultSkepticFindingTransport(e); err2 != nil {
+			if err2 := ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -35819,10 +36521,55 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 	return err
 }
 
+// TakeDesignUpdateResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(value *TakeDesignUpdateResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // TakeDesignUpdateResultTransport stores JSON fields until they have been validated.
 type TakeDesignUpdateResultTransport struct {
 	// Whether the Architect can apply an update now.
 	Work *TakeDesignUpdateResultDesignUpdateWorkTransport `json:"work"`
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*TakeDesignUpdateResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateTakeDesignUpdateResultTransport checks decoded JSON before it becomes a service value.
@@ -35832,6 +36579,9 @@ func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransp
 	}
 	if value.Work == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -35856,6 +36606,16 @@ func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransp
 			}
 		}
 
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -44568,6 +45328,274 @@ func (u GetLiveTargetResultModelEndpointTransport) MarshalJSON() ([]byte, error)
 	return json.Marshal(fields)
 }
 
+// GetSkepticAssignmentResultOriginalBriefOriginTransport stores exactly one selected Goa OneOf branch.
+type GetSkepticAssignmentResultOriginalBriefOriginTransport struct {
+	kind         GetSkepticAssignmentResultOriginalBriefOriginTransportKind
+	SavedBrief   *GetSkepticAssignmentResultSavedBriefTransport
+	NoSavedBrief *GetSkepticAssignmentResultNoSavedBriefTransport
+}
+
+// GetSkepticAssignmentResultOriginalBriefOriginTransportKind identifies the selected branch of GetSkepticAssignmentResultOriginalBriefOriginTransport.
+type GetSkepticAssignmentResultOriginalBriefOriginTransportKind string
+
+const (
+	GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief   GetSkepticAssignmentResultOriginalBriefOriginTransportKind = "saved_brief"
+	GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief GetSkepticAssignmentResultOriginalBriefOriginTransportKind = "no_saved_brief"
+)
+
+// Kind returns the selected branch.
+func (u GetSkepticAssignmentResultOriginalBriefOriginTransport) Kind() GetSkepticAssignmentResultOriginalBriefOriginTransportKind {
+	return u.kind
+}
+
+// NewGetSkepticAssignmentResultOriginalBriefOriginTransportSavedBrief creates GetSkepticAssignmentResultOriginalBriefOriginTransport with its saved_brief branch selected.
+func NewGetSkepticAssignmentResultOriginalBriefOriginTransportSavedBrief(value *GetSkepticAssignmentResultSavedBriefTransport) GetSkepticAssignmentResultOriginalBriefOriginTransport {
+	return GetSkepticAssignmentResultOriginalBriefOriginTransport{kind: GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief, SavedBrief: value}
+}
+
+// AsSavedBrief returns the saved_brief branch when it is selected.
+func (u GetSkepticAssignmentResultOriginalBriefOriginTransport) AsSavedBrief() (_ *GetSkepticAssignmentResultSavedBriefTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief {
+		return
+	}
+	return u.SavedBrief, true
+}
+
+// SetSavedBrief selects the saved_brief branch.
+func (u *GetSkepticAssignmentResultOriginalBriefOriginTransport) SetSavedBrief(value *GetSkepticAssignmentResultSavedBriefTransport) {
+	u.kind = GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief
+	u.SavedBrief = value
+}
+
+// NewGetSkepticAssignmentResultOriginalBriefOriginTransportNoSavedBrief creates GetSkepticAssignmentResultOriginalBriefOriginTransport with its no_saved_brief branch selected.
+func NewGetSkepticAssignmentResultOriginalBriefOriginTransportNoSavedBrief(value *GetSkepticAssignmentResultNoSavedBriefTransport) GetSkepticAssignmentResultOriginalBriefOriginTransport {
+	return GetSkepticAssignmentResultOriginalBriefOriginTransport{kind: GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief, NoSavedBrief: value}
+}
+
+// AsNoSavedBrief returns the no_saved_brief branch when it is selected.
+func (u GetSkepticAssignmentResultOriginalBriefOriginTransport) AsNoSavedBrief() (_ *GetSkepticAssignmentResultNoSavedBriefTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief {
+		return
+	}
+	return u.NoSavedBrief, true
+}
+
+// SetNoSavedBrief selects the no_saved_brief branch.
+func (u *GetSkepticAssignmentResultOriginalBriefOriginTransport) SetNoSavedBrief(value *GetSkepticAssignmentResultNoSavedBriefTransport) {
+	u.kind = GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief
+	u.NoSavedBrief = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetSkepticAssignmentResultOriginalBriefOriginTransport) Validate() error {
+	switch u.kind {
+	case GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief:
+		if u.SavedBrief == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultOriginalBriefOriginTransport")
+		}
+		return nil
+	case GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief:
+		if u.NoSavedBrief == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultOriginalBriefOriginTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetSkepticAssignmentResultOriginalBriefOriginTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief), string(GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetSkepticAssignmentResultOriginalBriefOriginTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetSkepticAssignmentResultOriginalBriefOriginTransportKindSavedBrief:
+		value = u.SavedBrief
+	case GetSkepticAssignmentResultOriginalBriefOriginTransportKindNoSavedBrief:
+		value = u.NoSavedBrief
+	default:
+		return nil, fmt.Errorf("unexpected GetSkepticAssignmentResultOriginalBriefOriginTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"state"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// GetSkepticAssignmentResultSkepticWorkTransport stores exactly one selected Goa OneOf branch.
+type GetSkepticAssignmentResultSkepticWorkTransport struct {
+	kind               GetSkepticAssignmentResultSkepticWorkTransportKind
+	ReviewOwed         *GetSkepticAssignmentResultSkepticReviewOwedTransport
+	RecheckOwed        *GetSkepticAssignmentResultSkepticRecheckOwedTransport
+	EarlyAgreementOwed *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport
+	NoWork             *GetSkepticAssignmentResultSkepticNoWorkTransport
+}
+
+// GetSkepticAssignmentResultSkepticWorkTransportKind identifies the selected branch of GetSkepticAssignmentResultSkepticWorkTransport.
+type GetSkepticAssignmentResultSkepticWorkTransportKind string
+
+const (
+	GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed         GetSkepticAssignmentResultSkepticWorkTransportKind = "review_owed"
+	GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed        GetSkepticAssignmentResultSkepticWorkTransportKind = "recheck_owed"
+	GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed GetSkepticAssignmentResultSkepticWorkTransportKind = "early_agreement_owed"
+	GetSkepticAssignmentResultSkepticWorkTransportKindNoWork             GetSkepticAssignmentResultSkepticWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) Kind() GetSkepticAssignmentResultSkepticWorkTransportKind {
+	return u.kind
+}
+
+// NewGetSkepticAssignmentResultSkepticWorkTransportReviewOwed creates GetSkepticAssignmentResultSkepticWorkTransport with its review_owed branch selected.
+func NewGetSkepticAssignmentResultSkepticWorkTransportReviewOwed(value *GetSkepticAssignmentResultSkepticReviewOwedTransport) GetSkepticAssignmentResultSkepticWorkTransport {
+	return GetSkepticAssignmentResultSkepticWorkTransport{kind: GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed, ReviewOwed: value}
+}
+
+// AsReviewOwed returns the review_owed branch when it is selected.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) AsReviewOwed() (_ *GetSkepticAssignmentResultSkepticReviewOwedTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed {
+		return
+	}
+	return u.ReviewOwed, true
+}
+
+// SetReviewOwed selects the review_owed branch.
+func (u *GetSkepticAssignmentResultSkepticWorkTransport) SetReviewOwed(value *GetSkepticAssignmentResultSkepticReviewOwedTransport) {
+	u.kind = GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed
+	u.ReviewOwed = value
+}
+
+// NewGetSkepticAssignmentResultSkepticWorkTransportRecheckOwed creates GetSkepticAssignmentResultSkepticWorkTransport with its recheck_owed branch selected.
+func NewGetSkepticAssignmentResultSkepticWorkTransportRecheckOwed(value *GetSkepticAssignmentResultSkepticRecheckOwedTransport) GetSkepticAssignmentResultSkepticWorkTransport {
+	return GetSkepticAssignmentResultSkepticWorkTransport{kind: GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed, RecheckOwed: value}
+}
+
+// AsRecheckOwed returns the recheck_owed branch when it is selected.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) AsRecheckOwed() (_ *GetSkepticAssignmentResultSkepticRecheckOwedTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed {
+		return
+	}
+	return u.RecheckOwed, true
+}
+
+// SetRecheckOwed selects the recheck_owed branch.
+func (u *GetSkepticAssignmentResultSkepticWorkTransport) SetRecheckOwed(value *GetSkepticAssignmentResultSkepticRecheckOwedTransport) {
+	u.kind = GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed
+	u.RecheckOwed = value
+}
+
+// NewGetSkepticAssignmentResultSkepticWorkTransportEarlyAgreementOwed creates GetSkepticAssignmentResultSkepticWorkTransport with its early_agreement_owed branch selected.
+func NewGetSkepticAssignmentResultSkepticWorkTransportEarlyAgreementOwed(value *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport) GetSkepticAssignmentResultSkepticWorkTransport {
+	return GetSkepticAssignmentResultSkepticWorkTransport{kind: GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed, EarlyAgreementOwed: value}
+}
+
+// AsEarlyAgreementOwed returns the early_agreement_owed branch when it is selected.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) AsEarlyAgreementOwed() (_ *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed {
+		return
+	}
+	return u.EarlyAgreementOwed, true
+}
+
+// SetEarlyAgreementOwed selects the early_agreement_owed branch.
+func (u *GetSkepticAssignmentResultSkepticWorkTransport) SetEarlyAgreementOwed(value *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport) {
+	u.kind = GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed
+	u.EarlyAgreementOwed = value
+}
+
+// NewGetSkepticAssignmentResultSkepticWorkTransportNoWork creates GetSkepticAssignmentResultSkepticWorkTransport with its no_work branch selected.
+func NewGetSkepticAssignmentResultSkepticWorkTransportNoWork(value *GetSkepticAssignmentResultSkepticNoWorkTransport) GetSkepticAssignmentResultSkepticWorkTransport {
+	return GetSkepticAssignmentResultSkepticWorkTransport{kind: GetSkepticAssignmentResultSkepticWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) AsNoWork() (_ *GetSkepticAssignmentResultSkepticNoWorkTransport, ok bool) {
+	if u.kind != GetSkepticAssignmentResultSkepticWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *GetSkepticAssignmentResultSkepticWorkTransport) SetNoWork(value *GetSkepticAssignmentResultSkepticNoWorkTransport) {
+	u.kind = GetSkepticAssignmentResultSkepticWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) Validate() error {
+	switch u.kind {
+	case GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed:
+		if u.ReviewOwed == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultSkepticWorkTransport")
+		}
+		return nil
+	case GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed:
+		if u.RecheckOwed == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultSkepticWorkTransport")
+		}
+		return nil
+	case GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed:
+		if u.EarlyAgreementOwed == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultSkepticWorkTransport")
+		}
+		return nil
+	case GetSkepticAssignmentResultSkepticWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "GetSkepticAssignmentResultSkepticWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetSkepticAssignmentResultSkepticWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed), string(GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed), string(GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed), string(GetSkepticAssignmentResultSkepticWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetSkepticAssignmentResultSkepticWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetSkepticAssignmentResultSkepticWorkTransportKindReviewOwed:
+		value = u.ReviewOwed
+	case GetSkepticAssignmentResultSkepticWorkTransportKindRecheckOwed:
+		value = u.RecheckOwed
+	case GetSkepticAssignmentResultSkepticWorkTransportKindEarlyAgreementOwed:
+		value = u.EarlyAgreementOwed
+	case GetSkepticAssignmentResultSkepticWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected GetSkepticAssignmentResultSkepticWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetSkepticAssignmentResultSkepticWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // GetStoryRefreshResultDecisionStandingTransport stores exactly one selected Goa OneOf branch.
 type GetStoryRefreshResultDecisionStandingTransport struct {
 	kind                 GetStoryRefreshResultDecisionStandingTransportKind
@@ -50864,6 +51892,274 @@ func (u ReviseChangeResultVerificationTestSourceTransport) MarshalJSON() ([]byte
 	return json.Marshal(fields)
 }
 
+// SubmitDesignReviewResultOriginalBriefOriginTransport stores exactly one selected Goa OneOf branch.
+type SubmitDesignReviewResultOriginalBriefOriginTransport struct {
+	kind         SubmitDesignReviewResultOriginalBriefOriginTransportKind
+	SavedBrief   *SubmitDesignReviewResultSavedBriefTransport
+	NoSavedBrief *SubmitDesignReviewResultNoSavedBriefTransport
+}
+
+// SubmitDesignReviewResultOriginalBriefOriginTransportKind identifies the selected branch of SubmitDesignReviewResultOriginalBriefOriginTransport.
+type SubmitDesignReviewResultOriginalBriefOriginTransportKind string
+
+const (
+	SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief   SubmitDesignReviewResultOriginalBriefOriginTransportKind = "saved_brief"
+	SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief SubmitDesignReviewResultOriginalBriefOriginTransportKind = "no_saved_brief"
+)
+
+// Kind returns the selected branch.
+func (u SubmitDesignReviewResultOriginalBriefOriginTransport) Kind() SubmitDesignReviewResultOriginalBriefOriginTransportKind {
+	return u.kind
+}
+
+// NewSubmitDesignReviewResultOriginalBriefOriginTransportSavedBrief creates SubmitDesignReviewResultOriginalBriefOriginTransport with its saved_brief branch selected.
+func NewSubmitDesignReviewResultOriginalBriefOriginTransportSavedBrief(value *SubmitDesignReviewResultSavedBriefTransport) SubmitDesignReviewResultOriginalBriefOriginTransport {
+	return SubmitDesignReviewResultOriginalBriefOriginTransport{kind: SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief, SavedBrief: value}
+}
+
+// AsSavedBrief returns the saved_brief branch when it is selected.
+func (u SubmitDesignReviewResultOriginalBriefOriginTransport) AsSavedBrief() (_ *SubmitDesignReviewResultSavedBriefTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief {
+		return
+	}
+	return u.SavedBrief, true
+}
+
+// SetSavedBrief selects the saved_brief branch.
+func (u *SubmitDesignReviewResultOriginalBriefOriginTransport) SetSavedBrief(value *SubmitDesignReviewResultSavedBriefTransport) {
+	u.kind = SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief
+	u.SavedBrief = value
+}
+
+// NewSubmitDesignReviewResultOriginalBriefOriginTransportNoSavedBrief creates SubmitDesignReviewResultOriginalBriefOriginTransport with its no_saved_brief branch selected.
+func NewSubmitDesignReviewResultOriginalBriefOriginTransportNoSavedBrief(value *SubmitDesignReviewResultNoSavedBriefTransport) SubmitDesignReviewResultOriginalBriefOriginTransport {
+	return SubmitDesignReviewResultOriginalBriefOriginTransport{kind: SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief, NoSavedBrief: value}
+}
+
+// AsNoSavedBrief returns the no_saved_brief branch when it is selected.
+func (u SubmitDesignReviewResultOriginalBriefOriginTransport) AsNoSavedBrief() (_ *SubmitDesignReviewResultNoSavedBriefTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief {
+		return
+	}
+	return u.NoSavedBrief, true
+}
+
+// SetNoSavedBrief selects the no_saved_brief branch.
+func (u *SubmitDesignReviewResultOriginalBriefOriginTransport) SetNoSavedBrief(value *SubmitDesignReviewResultNoSavedBriefTransport) {
+	u.kind = SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief
+	u.NoSavedBrief = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u SubmitDesignReviewResultOriginalBriefOriginTransport) Validate() error {
+	switch u.kind {
+	case SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief:
+		if u.SavedBrief == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultOriginalBriefOriginTransport")
+		}
+		return nil
+	case SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief:
+		if u.NoSavedBrief == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultOriginalBriefOriginTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "SubmitDesignReviewResultOriginalBriefOriginTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief), string(SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u SubmitDesignReviewResultOriginalBriefOriginTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case SubmitDesignReviewResultOriginalBriefOriginTransportKindSavedBrief:
+		value = u.SavedBrief
+	case SubmitDesignReviewResultOriginalBriefOriginTransportKindNoSavedBrief:
+		value = u.NoSavedBrief
+	default:
+		return nil, fmt.Errorf("unexpected SubmitDesignReviewResultOriginalBriefOriginTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"state"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// SubmitDesignReviewResultSkepticWorkTransport stores exactly one selected Goa OneOf branch.
+type SubmitDesignReviewResultSkepticWorkTransport struct {
+	kind               SubmitDesignReviewResultSkepticWorkTransportKind
+	ReviewOwed         *SubmitDesignReviewResultSkepticReviewOwedTransport
+	RecheckOwed        *SubmitDesignReviewResultSkepticRecheckOwedTransport
+	EarlyAgreementOwed *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport
+	NoWork             *SubmitDesignReviewResultSkepticNoWorkTransport
+}
+
+// SubmitDesignReviewResultSkepticWorkTransportKind identifies the selected branch of SubmitDesignReviewResultSkepticWorkTransport.
+type SubmitDesignReviewResultSkepticWorkTransportKind string
+
+const (
+	SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed         SubmitDesignReviewResultSkepticWorkTransportKind = "review_owed"
+	SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed        SubmitDesignReviewResultSkepticWorkTransportKind = "recheck_owed"
+	SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed SubmitDesignReviewResultSkepticWorkTransportKind = "early_agreement_owed"
+	SubmitDesignReviewResultSkepticWorkTransportKindNoWork             SubmitDesignReviewResultSkepticWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u SubmitDesignReviewResultSkepticWorkTransport) Kind() SubmitDesignReviewResultSkepticWorkTransportKind {
+	return u.kind
+}
+
+// NewSubmitDesignReviewResultSkepticWorkTransportReviewOwed creates SubmitDesignReviewResultSkepticWorkTransport with its review_owed branch selected.
+func NewSubmitDesignReviewResultSkepticWorkTransportReviewOwed(value *SubmitDesignReviewResultSkepticReviewOwedTransport) SubmitDesignReviewResultSkepticWorkTransport {
+	return SubmitDesignReviewResultSkepticWorkTransport{kind: SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed, ReviewOwed: value}
+}
+
+// AsReviewOwed returns the review_owed branch when it is selected.
+func (u SubmitDesignReviewResultSkepticWorkTransport) AsReviewOwed() (_ *SubmitDesignReviewResultSkepticReviewOwedTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed {
+		return
+	}
+	return u.ReviewOwed, true
+}
+
+// SetReviewOwed selects the review_owed branch.
+func (u *SubmitDesignReviewResultSkepticWorkTransport) SetReviewOwed(value *SubmitDesignReviewResultSkepticReviewOwedTransport) {
+	u.kind = SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed
+	u.ReviewOwed = value
+}
+
+// NewSubmitDesignReviewResultSkepticWorkTransportRecheckOwed creates SubmitDesignReviewResultSkepticWorkTransport with its recheck_owed branch selected.
+func NewSubmitDesignReviewResultSkepticWorkTransportRecheckOwed(value *SubmitDesignReviewResultSkepticRecheckOwedTransport) SubmitDesignReviewResultSkepticWorkTransport {
+	return SubmitDesignReviewResultSkepticWorkTransport{kind: SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed, RecheckOwed: value}
+}
+
+// AsRecheckOwed returns the recheck_owed branch when it is selected.
+func (u SubmitDesignReviewResultSkepticWorkTransport) AsRecheckOwed() (_ *SubmitDesignReviewResultSkepticRecheckOwedTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed {
+		return
+	}
+	return u.RecheckOwed, true
+}
+
+// SetRecheckOwed selects the recheck_owed branch.
+func (u *SubmitDesignReviewResultSkepticWorkTransport) SetRecheckOwed(value *SubmitDesignReviewResultSkepticRecheckOwedTransport) {
+	u.kind = SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed
+	u.RecheckOwed = value
+}
+
+// NewSubmitDesignReviewResultSkepticWorkTransportEarlyAgreementOwed creates SubmitDesignReviewResultSkepticWorkTransport with its early_agreement_owed branch selected.
+func NewSubmitDesignReviewResultSkepticWorkTransportEarlyAgreementOwed(value *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport) SubmitDesignReviewResultSkepticWorkTransport {
+	return SubmitDesignReviewResultSkepticWorkTransport{kind: SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed, EarlyAgreementOwed: value}
+}
+
+// AsEarlyAgreementOwed returns the early_agreement_owed branch when it is selected.
+func (u SubmitDesignReviewResultSkepticWorkTransport) AsEarlyAgreementOwed() (_ *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed {
+		return
+	}
+	return u.EarlyAgreementOwed, true
+}
+
+// SetEarlyAgreementOwed selects the early_agreement_owed branch.
+func (u *SubmitDesignReviewResultSkepticWorkTransport) SetEarlyAgreementOwed(value *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport) {
+	u.kind = SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed
+	u.EarlyAgreementOwed = value
+}
+
+// NewSubmitDesignReviewResultSkepticWorkTransportNoWork creates SubmitDesignReviewResultSkepticWorkTransport with its no_work branch selected.
+func NewSubmitDesignReviewResultSkepticWorkTransportNoWork(value *SubmitDesignReviewResultSkepticNoWorkTransport) SubmitDesignReviewResultSkepticWorkTransport {
+	return SubmitDesignReviewResultSkepticWorkTransport{kind: SubmitDesignReviewResultSkepticWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u SubmitDesignReviewResultSkepticWorkTransport) AsNoWork() (_ *SubmitDesignReviewResultSkepticNoWorkTransport, ok bool) {
+	if u.kind != SubmitDesignReviewResultSkepticWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *SubmitDesignReviewResultSkepticWorkTransport) SetNoWork(value *SubmitDesignReviewResultSkepticNoWorkTransport) {
+	u.kind = SubmitDesignReviewResultSkepticWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u SubmitDesignReviewResultSkepticWorkTransport) Validate() error {
+	switch u.kind {
+	case SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed:
+		if u.ReviewOwed == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultSkepticWorkTransport")
+		}
+		return nil
+	case SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed:
+		if u.RecheckOwed == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultSkepticWorkTransport")
+		}
+		return nil
+	case SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed:
+		if u.EarlyAgreementOwed == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultSkepticWorkTransport")
+		}
+		return nil
+	case SubmitDesignReviewResultSkepticWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "SubmitDesignReviewResultSkepticWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "SubmitDesignReviewResultSkepticWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed), string(SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed), string(SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed), string(SubmitDesignReviewResultSkepticWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u SubmitDesignReviewResultSkepticWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case SubmitDesignReviewResultSkepticWorkTransportKindReviewOwed:
+		value = u.ReviewOwed
+	case SubmitDesignReviewResultSkepticWorkTransportKindRecheckOwed:
+		value = u.RecheckOwed
+	case SubmitDesignReviewResultSkepticWorkTransportKindEarlyAgreementOwed:
+		value = u.EarlyAgreementOwed
+	case SubmitDesignReviewResultSkepticWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected SubmitDesignReviewResultSkepticWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("SubmitDesignReviewResultSkepticWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // TakeDesignUpdateResultDesignUpdateWorkTransport stores exactly one selected Goa OneOf branch.
 type TakeDesignUpdateResultDesignUpdateWorkTransport struct {
 	kind     TakeDesignUpdateResultDesignUpdateWorkTransportKind
@@ -52569,6 +53865,14 @@ func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignmentOutcome) ([]b
 			transformed = GetBuilderAssignmentResultBuilderNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*GetBuilderAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetBuilderAssignmentResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateGetBuilderAssignmentResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetBuilderAssignmentResult JSON: %w", err)
@@ -52846,6 +54150,76 @@ func EncodeGetLiveTargetResult(in *highbay.LiveTargetStatus) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode GetLiveTargetResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// EncodeGetSkepticAssignmentResult turns a service value into JSON using the field names in the Goa design.
+func EncodeGetSkepticAssignmentResult(in *highbay.SkepticAssignmentOutcome) ([]byte, error) {
+	var body *GetSkepticAssignmentResultTransport
+	{
+		body = &GetSkepticAssignmentResultTransport{}
+		var workValue GetSkepticAssignmentResultSkepticWorkTransport
+		switch string(in.Work.Kind()) {
+		case "review_owed":
+			actual, _ := in.Work.AsReviewOwed()
+			var obj *GetSkepticAssignmentResultSkepticReviewOwedTransport
+			if actual != nil {
+				obj = encodeSkepticReviewOwedToGetSkepticAssignmentResultSkepticReviewOwedTransport(actual)
+			}
+			u := workValue
+			u.SetReviewOwed((*GetSkepticAssignmentResultSkepticReviewOwedTransport)(obj))
+			workValue = u
+		case "recheck_owed":
+			actual, _ := in.Work.AsRecheckOwed()
+			var obj *GetSkepticAssignmentResultSkepticRecheckOwedTransport
+			if actual != nil {
+				obj = encodeSkepticRecheckOwedToGetSkepticAssignmentResultSkepticRecheckOwedTransport(actual)
+			}
+			u := workValue
+			u.SetRecheckOwed((*GetSkepticAssignmentResultSkepticRecheckOwedTransport)(obj))
+			workValue = u
+		case "early_agreement_owed":
+			actual, _ := in.Work.AsEarlyAgreementOwed()
+			var obj *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport
+			if actual != nil {
+				obj = encodeSkepticEarlyAgreementOwedToGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport(actual)
+			}
+			u := workValue
+			u.SetEarlyAgreementOwed((*GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *GetSkepticAssignmentResultSkepticNoWorkTransport
+			if actual != nil {
+				obj = encodeSkepticNoWorkToGetSkepticAssignmentResultSkepticNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*GetSkepticAssignmentResultSkepticNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*GetSkepticAssignmentResultSkepticNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed GetSkepticAssignmentResultSkepticNextActionTransport
+			transformed = GetSkepticAssignmentResultSkepticNextActionTransport(val)
+			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*GetSkepticAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetSkepticAssignmentResultPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := ValidateGetSkepticAssignmentResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GetSkepticAssignmentResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GetSkepticAssignmentResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -53219,6 +54593,14 @@ func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome
 			var transformed GetTestWriterAssignmentResultTestWriterNextActionTransport
 			transformed = GetTestWriterAssignmentResultTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*GetTestWriterAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetTestWriterAssignmentResultPersonQuestionAnswerTransport(val)
 		}
 	}
 	if err := ValidateGetTestWriterAssignmentResultTransport(body); err != nil {
@@ -54323,6 +55705,14 @@ func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([
 			transformed = ReportTestsFinishedResultTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*ReportTestsFinishedResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToReportTestsFinishedResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateReportTestsFinishedResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportTestsFinishedResult JSON: %w", err)
@@ -54764,21 +56154,63 @@ func DecodeSubmitDesignReviewPayload(data []byte) (out *highbay.SubmitDesignRevi
 }
 
 // EncodeSubmitDesignReviewResult turns a service value into JSON using the field names in the Goa design.
-func EncodeSubmitDesignReviewResult(in *highbay.SubmitDesignReviewResult) ([]byte, error) {
+func EncodeSubmitDesignReviewResult(in *highbay.SkepticAssignmentOutcome) ([]byte, error) {
 	var body *SubmitDesignReviewResultTransport
 	{
-		body = &SubmitDesignReviewResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   &in.SkepticStatus,
+		body = &SubmitDesignReviewResultTransport{}
+		var workValue SubmitDesignReviewResultSkepticWorkTransport
+		switch string(in.Work.Kind()) {
+		case "review_owed":
+			actual, _ := in.Work.AsReviewOwed()
+			var obj *SubmitDesignReviewResultSkepticReviewOwedTransport
+			if actual != nil {
+				obj = encodeSkepticReviewOwedToSubmitDesignReviewResultSkepticReviewOwedTransport(actual)
+			}
+			u := workValue
+			u.SetReviewOwed((*SubmitDesignReviewResultSkepticReviewOwedTransport)(obj))
+			workValue = u
+		case "recheck_owed":
+			actual, _ := in.Work.AsRecheckOwed()
+			var obj *SubmitDesignReviewResultSkepticRecheckOwedTransport
+			if actual != nil {
+				obj = encodeSkepticRecheckOwedToSubmitDesignReviewResultSkepticRecheckOwedTransport(actual)
+			}
+			u := workValue
+			u.SetRecheckOwed((*SubmitDesignReviewResultSkepticRecheckOwedTransport)(obj))
+			workValue = u
+		case "early_agreement_owed":
+			actual, _ := in.Work.AsEarlyAgreementOwed()
+			var obj *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport
+			if actual != nil {
+				obj = encodeSkepticEarlyAgreementOwedToSubmitDesignReviewResultSkepticEarlyAgreementOwedTransport(actual)
+			}
+			u := workValue
+			u.SetEarlyAgreementOwed((*SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *SubmitDesignReviewResultSkepticNoWorkTransport
+			if actual != nil {
+				obj = encodeSkepticNoWorkToSubmitDesignReviewResultSkepticNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*SubmitDesignReviewResultSkepticNoWorkTransport)(obj))
+			workValue = u
 		}
-		body.Findings = make([]*SubmitDesignReviewResultSkepticFindingTransport, len(in.Findings))
-		for i, val := range in.Findings {
+		body.Work = &workValue
+		body.NextActions = make([]*SubmitDesignReviewResultSkepticNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed SubmitDesignReviewResultSkepticNextActionTransport
+			transformed = SubmitDesignReviewResultSkepticNextActionTransport(val)
+			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*SubmitDesignReviewResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
 			if val == nil {
-				body.Findings[i] = nil
+				body.Answers[i] = nil
 				continue
 			}
-			body.Findings[i] = encodeSkepticFindingToSubmitDesignReviewResultSkepticFindingTransport(val)
+			body.Answers[i] = encodePersonQuestionAnswerToSubmitDesignReviewResultPersonQuestionAnswerTransport(val)
 		}
 	}
 	if err := ValidateSubmitDesignReviewResultTransport(body); err != nil {
@@ -54852,6 +56284,14 @@ func EncodeTakeDesignUpdateResult(in *highbay.DesignUpdateAssignment) ([]byte, e
 			workValue = u
 		}
 		body.Work = &workValue
+		body.Answers = make([]*TakeDesignUpdateResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToTakeDesignUpdateResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateTakeDesignUpdateResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TakeDesignUpdateResult JSON: %w", err)
@@ -63506,6 +64946,54 @@ func encodeNewServiceToListChangesResultNewServiceTransport(v *highbay.NewServic
 	return res
 }
 
+func encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport(v *highbay.NoSavedBrief) *GetSkepticAssignmentResultNoSavedBriefTransport {
+	res := &GetSkepticAssignmentResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport2(v *highbay.NoSavedBrief) *GetSkepticAssignmentResultNoSavedBriefTransport {
+	res := &GetSkepticAssignmentResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport3(v *highbay.NoSavedBrief) *GetSkepticAssignmentResultNoSavedBriefTransport {
+	res := &GetSkepticAssignmentResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport(v *highbay.NoSavedBrief) *SubmitDesignReviewResultNoSavedBriefTransport {
+	res := &SubmitDesignReviewResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport2(v *highbay.NoSavedBrief) *SubmitDesignReviewResultNoSavedBriefTransport {
+	res := &SubmitDesignReviewResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport3(v *highbay.NoSavedBrief) *SubmitDesignReviewResultNoSavedBriefTransport {
+	res := &SubmitDesignReviewResultNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
 func encodeOpenBuildSummaryToListChangesResultOpenBuildSummaryTransport(v *highbay.OpenBuildSummary) *ListChangesResultOpenBuildSummaryTransport {
 	res := &ListChangesResultOpenBuildSummaryTransport{
 		ChangeID:        &v.ChangeID,
@@ -63702,8 +65190,254 @@ func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTrans
 	return res
 }
 
+func encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport(v *highbay.OriginalBrief) *GetSkepticAssignmentResultOriginalBriefTransport {
+	res := &GetSkepticAssignmentResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue GetSkepticAssignmentResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *GetSkepticAssignmentResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*GetSkepticAssignmentResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *GetSkepticAssignmentResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*GetSkepticAssignmentResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+func encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport2(v *highbay.OriginalBrief) *GetSkepticAssignmentResultOriginalBriefTransport {
+	res := &GetSkepticAssignmentResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue GetSkepticAssignmentResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *GetSkepticAssignmentResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport2(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*GetSkepticAssignmentResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *GetSkepticAssignmentResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport2(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*GetSkepticAssignmentResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+func encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport3(v *highbay.OriginalBrief) *GetSkepticAssignmentResultOriginalBriefTransport {
+	res := &GetSkepticAssignmentResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue GetSkepticAssignmentResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *GetSkepticAssignmentResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport3(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*GetSkepticAssignmentResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *GetSkepticAssignmentResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToGetSkepticAssignmentResultNoSavedBriefTransport3(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*GetSkepticAssignmentResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport(v *highbay.OriginalBrief) *SubmitDesignReviewResultOriginalBriefTransport {
+	res := &SubmitDesignReviewResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue SubmitDesignReviewResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SubmitDesignReviewResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*SubmitDesignReviewResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *SubmitDesignReviewResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*SubmitDesignReviewResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport2(v *highbay.OriginalBrief) *SubmitDesignReviewResultOriginalBriefTransport {
+	res := &SubmitDesignReviewResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue SubmitDesignReviewResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SubmitDesignReviewResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport2(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*SubmitDesignReviewResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *SubmitDesignReviewResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport2(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*SubmitDesignReviewResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport3(v *highbay.OriginalBrief) *SubmitDesignReviewResultOriginalBriefTransport {
+	res := &SubmitDesignReviewResultOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue SubmitDesignReviewResultOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SubmitDesignReviewResultSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport3(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*SubmitDesignReviewResultSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *SubmitDesignReviewResultNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToSubmitDesignReviewResultNoSavedBriefTransport3(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*SubmitDesignReviewResultNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
 func encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *AskPersonResultPersonQuestionAnswerTransport {
 	res := &AskPersonResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetBuilderAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetBuilderAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetBuilderAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetSkepticAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetSkepticAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetSkepticAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetTestWriterAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetTestWriterAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetTestWriterAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToReportTestsFinishedResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *ReportTestsFinishedResultPersonQuestionAnswerTransport {
+	res := &ReportTestsFinishedResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToSubmitDesignReviewResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *SubmitDesignReviewResultPersonQuestionAnswerTransport {
+	res := &SubmitDesignReviewResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToTakeDesignUpdateResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *TakeDesignUpdateResultPersonQuestionAnswerTransport {
+	res := &TakeDesignUpdateResultPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
 		Question:   &v.Question,
 		Answer:     &v.Answer,
@@ -67643,6 +69377,54 @@ func encodeRunningLiveTargetToGetLiveTargetResultRunningLiveTargetTransport(v *h
 	return res
 }
 
+func encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport(v *highbay.SavedBrief) *GetSkepticAssignmentResultSavedBriefTransport {
+	res := &GetSkepticAssignmentResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport2(v *highbay.SavedBrief) *GetSkepticAssignmentResultSavedBriefTransport {
+	res := &GetSkepticAssignmentResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeSavedBriefToGetSkepticAssignmentResultSavedBriefTransport3(v *highbay.SavedBrief) *GetSkepticAssignmentResultSavedBriefTransport {
+	res := &GetSkepticAssignmentResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport(v *highbay.SavedBrief) *SubmitDesignReviewResultSavedBriefTransport {
+	res := &SubmitDesignReviewResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport2(v *highbay.SavedBrief) *SubmitDesignReviewResultSavedBriefTransport {
+	res := &SubmitDesignReviewResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
+func encodeSavedBriefToSubmitDesignReviewResultSavedBriefTransport3(v *highbay.SavedBrief) *SubmitDesignReviewResultSavedBriefTransport {
+	res := &SubmitDesignReviewResultSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToApproveMergeResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *ApproveMergeResultSkepticDissentResponseTransport {
 	res := &ApproveMergeResultSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
@@ -67832,11 +69614,24 @@ func encodeSkepticDissentResponseToReviseChangeResultSkepticDissentResponseTrans
 	return res
 }
 
-func encodeSkepticDissentResponseToSubmitDesignReviewResultSkepticDissentResponseTransport(v *highbay.SkepticDissentResponse) *SubmitDesignReviewResultSkepticDissentResponseTransport {
-	res := &SubmitDesignReviewResultSkepticDissentResponseTransport{
-		RequestRevision: &v.RequestRevision,
-		Reason:          &v.Reason,
+func encodeSkepticEarlyAgreementOwedToGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport(v *highbay.SkepticEarlyAgreementOwed) *GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport {
+	res := &GetSkepticAssignmentResultSkepticEarlyAgreementOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ProposalRevision: &v.ProposalRevision,
+		RemainingOwed:    &v.RemainingOwed,
 	}
+	res.OriginalBrief = encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport3(v.OriginalBrief)
+
+	return res
+}
+
+func encodeSkepticEarlyAgreementOwedToSubmitDesignReviewResultSkepticEarlyAgreementOwedTransport(v *highbay.SkepticEarlyAgreementOwed) *SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport {
+	res := &SubmitDesignReviewResultSkepticEarlyAgreementOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ProposalRevision: &v.ProposalRevision,
+		RemainingOwed:    &v.RemainingOwed,
+	}
+	res.OriginalBrief = encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport3(v.OriginalBrief)
 
 	return res
 }
@@ -68381,29 +70176,50 @@ func encodeSkepticFindingToReviseChangeResultSkepticFindingTransport3(v *highbay
 	return res
 }
 
-func encodeSkepticFindingToSubmitDesignReviewResultSkepticFindingTransport(v *highbay.SkepticFinding) *SubmitDesignReviewResultSkepticFindingTransport {
-	res := &SubmitDesignReviewResultSkepticFindingTransport{
-		ID:                     &v.ID,
-		TargetKey:              &v.TargetKey,
-		Title:                  &v.Title,
-		SkepticView:            &v.SkepticView,
-		ReviewedRevision:       &v.ReviewedRevision,
-		AddressedByDecisionKey: v.AddressedByDecisionKey,
-		StaleTarget:            &v.StaleTarget,
+func encodeSkepticNoWorkToGetSkepticAssignmentResultSkepticNoWorkTransport(v *highbay.SkepticNoWork) *GetSkepticAssignmentResultSkepticNoWorkTransport {
+	res := &GetSkepticAssignmentResultSkepticNoWorkTransport{}
+
+	return res
+}
+
+func encodeSkepticNoWorkToSubmitDesignReviewResultSkepticNoWorkTransport(v *highbay.SkepticNoWork) *SubmitDesignReviewResultSkepticNoWorkTransport {
+	res := &SubmitDesignReviewResultSkepticNoWorkTransport{}
+
+	return res
+}
+
+func encodeSkepticRecheckOwedToGetSkepticAssignmentResultSkepticRecheckOwedTransport(v *highbay.SkepticRecheckOwed) *GetSkepticAssignmentResultSkepticRecheckOwedTransport {
+	res := &GetSkepticAssignmentResultSkepticRecheckOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		RemainingOwed:    &v.RemainingOwed,
+		BasedOn:          &v.BasedOn,
 	}
-	kind := SubmitDesignReviewResultSkepticFindingKindTransport(v.Kind)
-	res.Kind = &kind
-	res.Rechecks = make([]*SubmitDesignReviewResultSkepticRecheckTransport, len(v.Rechecks))
-	for i, val := range v.Rechecks {
-		if val == nil {
-			res.Rechecks[i] = nil
-			continue
-		}
-		res.Rechecks[i] = encodeSkepticRecheckToSubmitDesignReviewResultSkepticRecheckTransport(val)
+	res.DefectIds = make([]*string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		var transformed string
+		transformed = val
+		res.DefectIds[i] = &transformed
 	}
-	if v.KeptAsDesigned != nil {
-		res.KeptAsDesigned = encodeSkepticDissentResponseToSubmitDesignReviewResultSkepticDissentResponseTransport(v.KeptAsDesigned)
+	res.OriginalBrief = encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport2(v.OriginalBrief)
+
+	return res
+}
+
+func encodeSkepticRecheckOwedToSubmitDesignReviewResultSkepticRecheckOwedTransport(v *highbay.SkepticRecheckOwed) *SubmitDesignReviewResultSkepticRecheckOwedTransport {
+	res := &SubmitDesignReviewResultSkepticRecheckOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		RemainingOwed:    &v.RemainingOwed,
+		BasedOn:          &v.BasedOn,
 	}
+	res.DefectIds = make([]*string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		var transformed string
+		transformed = val
+		res.DefectIds[i] = &transformed
+	}
+	res.OriginalBrief = encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport2(v.OriginalBrief)
 
 	return res
 }
@@ -68639,13 +70455,24 @@ func encodeSkepticRecheckToReviseChangeResultSkepticRecheckTransport3(v *highbay
 	return res
 }
 
-func encodeSkepticRecheckToSubmitDesignReviewResultSkepticRecheckTransport(v *highbay.SkepticRecheck) *SubmitDesignReviewResultSkepticRecheckTransport {
-	res := &SubmitDesignReviewResultSkepticRecheckTransport{
+func encodeSkepticReviewOwedToGetSkepticAssignmentResultSkepticReviewOwedTransport(v *highbay.SkepticReviewOwed) *GetSkepticAssignmentResultSkepticReviewOwedTransport {
+	res := &GetSkepticAssignmentResultSkepticReviewOwedTransport{
+		ChangeID:         &v.ChangeID,
 		ReviewedRevision: &v.ReviewedRevision,
-		Observation:      &v.Observation,
+		RemainingOwed:    &v.RemainingOwed,
 	}
-	outcome := SubmitDesignReviewResultSkepticRecheckOutcomeTransport(v.Outcome)
-	res.Outcome = &outcome
+	res.OriginalBrief = encodeOriginalBriefToGetSkepticAssignmentResultOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+
+func encodeSkepticReviewOwedToSubmitDesignReviewResultSkepticReviewOwedTransport(v *highbay.SkepticReviewOwed) *SubmitDesignReviewResultSkepticReviewOwedTransport {
+	res := &SubmitDesignReviewResultSkepticReviewOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		RemainingOwed:    &v.RemainingOwed,
+	}
+	res.OriginalBrief = encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport(v.OriginalBrief)
 
 	return res
 }

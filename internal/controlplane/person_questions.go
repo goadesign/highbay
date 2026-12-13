@@ -12,6 +12,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // AskPerson saves one agent question to the project owner through the team
@@ -156,26 +157,19 @@ func (c *ControlPlane) personQuestionSubject(
 }
 
 // oldestOwedSkepticChange returns the change of the Skeptic's oldest owed
-// review, ordered by the global draft sequence over the one owed-reviews
-// derivation assignmentGenerations also uses. The caller holds c.mu.
+// review: the first item of the one derivation the Skeptic work read and
+// assignmentGenerations also use, which returns owed work oldest draft
+// first. The caller holds c.mu.
 func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
-	cards, err := c.cards.all()
+	records, err := c.ownerChangeCards(c.team.Owner)
 	if err != nil {
 		return "", false, err
 	}
-	var best string
-	var bestSeq uint64
-	for _, rec := range cards {
-		if rec.owner != c.team.Owner {
-			continue
-		}
-		for _, owed := range owedSkepticReviews(rec) {
-			if best == "" || owed.DraftSeq < bestSeq {
-				best, bestSeq = owed.ChangeID, owed.DraftSeq
-			}
-		}
+	owed := deriveSkepticOwed(records)
+	if len(owed) == 0 {
+		return "", false, nil
 	}
-	return best, best != "", nil
+	return owed[0].changeID, true, nil
 }
 
 // personQuestionChangeSubject builds the subject naming one saved change.
@@ -197,4 +191,55 @@ func personQuestionProjectSubject() *genhighbay.PersonQuestionSubject {
 func personQuestionChangeID(subject *genhighbay.PersonQuestionSubject) (string, bool) {
 	changeID, ok := subject.Subject.AsChangeID()
 	return string(changeID), ok
+}
+
+// pendingPersonAnswers reports whether the principal's handle has a person
+// answer that no earlier result delivered, without deleting it. A waiting
+// work read peeks through it on each derivation so an arriving answer ends
+// the wait with the work outcome unchanged.
+func (c *ControlPlane) pendingPersonAnswers(ctx context.Context, principal Principal) (bool, error) {
+	if principal.ID != c.team.Owner {
+		// Another owner's agent has no person answers in this team; its
+		// work read proceeds exactly as before.
+		return false, nil
+	}
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return false, err
+	}
+	answers, err := team.PendingPersonAnswers(ctx, principal.CallerID)
+	if err != nil {
+		return false, err
+	}
+	return len(answers) > 0, nil
+}
+
+// drainPersonAnswers drains the principal's handle's undelivered person
+// answers through the team owner for one finalized work read. It runs
+// after the read's outcome was served, so a delivery failure must never
+// unserve it: the caller returns the outcome with an empty list, records
+// the error on its span, and the next read delivers. When the caller has
+// already gone away it likewise delivers nothing and deletes nothing, so
+// the next read still carries the answers; another owner's principal has
+// no answers in this team.
+func (c *ControlPlane) drainPersonAnswers(
+	ctx context.Context, span trace.Span, principal Principal,
+) []*genhighbay.PersonQuestionAnswer {
+	empty := []*genhighbay.PersonQuestionAnswer{}
+	if ctx.Err() != nil || principal.ID != c.team.Owner {
+		return empty
+	}
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "deliver person answers")
+		return empty
+	}
+	answers, err := team.TakePersonAnswers(ctx, principal.CallerID)
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "deliver person answers")
+		return empty
+	}
+	return answers
 }

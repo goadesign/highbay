@@ -224,7 +224,7 @@ var PersonQuestionSubject = Type("PersonQuestionSubject", func() {
 
 // PersonQuestionAnswer is one person's answer to an agent's question, delivered to the asking agent.
 var PersonQuestionAnswer = Type("PersonQuestionAnswer", func() {
-	Description("The person's answer to one agent question, carried in the asking agent's next ask_person or withdraw_question result.")
+	Description("The person's answer to one agent question, carried in the asking agent's next work-read, ask_person, or withdraw_question result.")
 	Attribute("question_id", String, "Saved person question this answer settles.", func() { MinLength(1) })
 	Attribute("question", String, "The exact question the agent asked.")
 	Attribute("answer", String, "The person's exact answer text.")
@@ -803,7 +803,7 @@ func teamMethods() {
 	})
 	Method("ask_person", func() {
 		Description("Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.")
-		Tool("ask_person", "Ask the person one question you cannot decide yourself. Highbay posts it in Project channel and shows it in Needs you, and returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next ask_person or withdraw_question result. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal.")
+		Tool("ask_person", "Ask the person one question you cannot decide yourself. Highbay posts it in Project channel and shows it in Needs you, and returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next work read (get_builder_assignment, get_test_writer_assignment, get_skeptic_assignment, or take_design_update), ask_person, or withdraw_question result, whichever comes first. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal.")
 		Payload(AskPersonPayload)
 		Result(AskPersonResult)
 		Error("not_found", ErrorResult, "The Architect's subject change_id names no saved Change Card or brief owned by the caller.")

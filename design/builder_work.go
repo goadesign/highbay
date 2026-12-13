@@ -93,7 +93,7 @@ var BuilderNoWork = Type("BuilderNoWork", func() {
 
 // BuilderAssignmentOutcome is the authenticated Builder's current work read.
 var BuilderAssignmentOutcome = Type("BuilderAssignmentOutcome", func() {
-	Description("The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action.")
+	Description("The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action. Undelivered answers to this Builder's ask_person questions ride in answers.")
 	OneOf("work", "The Builder's current assignment, repair, verification readiness, or waiting outcome.", func() {
 		TypeName("BuilderWork")
 		Meta("oneof:json:flatten")
@@ -107,5 +107,6 @@ var BuilderAssignmentOutcome = Type("BuilderAssignmentOutcome", func() {
 		Attribute("no_work", BuilderNoWork, "The open build has no assignment for this Builder.")
 	})
 	Attribute("next_actions", ArrayOfRequired(BuilderNextAction), "Valid next operations for an actionable outcome. Empty while the Builder waits.")
-	Required("work", "next_actions")
+	Attribute("answers", ArrayOfRequired(PersonQuestionAnswer), "The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.")
+	Required("work", "next_actions", "answers")
 })

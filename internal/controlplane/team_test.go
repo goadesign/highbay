@@ -46,6 +46,11 @@ type teamServiceFixture struct {
 	observedWork      map[string]ObservedWorkspaceWork
 	restartingWorkers map[string]genhighbay.BuildTargetID
 	personQuestions   []*genhighbay.PersonQuestionRequest
+	// personAnswers holds undelivered answers per handle, mirroring the
+	// project owner's once-only queue for work-read and ask tests.
+	personAnswers map[string][]*genhighbay.PersonQuestionAnswer
+	// takeAnswersErr, when set, fails TakePersonAnswers without draining.
+	takeAnswersErr error
 	// conversation is what ReadConversation returns; an empty team, channel or
 	// Chorus status is filled in like the snapshot's.
 	conversation genhighbay.TeamConversation
@@ -533,8 +538,42 @@ func (f *teamServiceFixture) AskPersonQuestion(
 	})
 	return &genhighbay.AskPersonResult{
 		QuestionID: id, Subject: subject, Message: ref,
-		Answers: []*genhighbay.PersonQuestionAnswer{},
+		Answers: f.takePersonAnswersLocked(handle),
 	}, nil
+}
+
+// PendingPersonAnswers returns the fixture's undelivered answers for one
+// handle without deleting them.
+func (f *teamServiceFixture) PendingPersonAnswers(
+	_ context.Context, handle string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]*genhighbay.PersonQuestionAnswer{}, f.personAnswers[handle]...), nil
+}
+
+// TakePersonAnswers drains and returns the fixture's undelivered answers
+// for one handle.
+func (f *teamServiceFixture) TakePersonAnswers(
+	_ context.Context, handle string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.takeAnswersErr != nil {
+		return nil, f.takeAnswersErr
+	}
+	return f.takePersonAnswersLocked(handle), nil
+}
+
+// takePersonAnswersLocked drains one handle's fixture answers. The caller
+// holds f.mu.
+func (f *teamServiceFixture) takePersonAnswersLocked(handle string) []*genhighbay.PersonQuestionAnswer {
+	answers := f.personAnswers[handle]
+	delete(f.personAnswers, handle)
+	if answers == nil {
+		return []*genhighbay.PersonQuestionAnswer{}
+	}
+	return answers
 }
 
 // WithdrawPersonQuestion records the withdrawal and removes the question.
@@ -553,7 +592,7 @@ func (f *teamServiceFixture) WithdrawPersonQuestion(
 		return q.QuestionID == questionID
 	})
 	return &genhighbay.WithdrawQuestionResult{
-		QuestionID: questionID, Answers: []*genhighbay.PersonQuestionAnswer{},
+		QuestionID: questionID, Answers: f.takePersonAnswersLocked(handle),
 	}, nil
 }
 
@@ -1110,7 +1149,7 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
+	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity, cp.BeginOperation)
 	for _, tc := range []struct {
 		name string
 		// change replaces one fact of the fixture while its lock is held.

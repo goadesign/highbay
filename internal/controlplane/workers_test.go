@@ -886,16 +886,17 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		for _, tc := range []struct {
 			name     string
 			prepErr  error
-			wantKind genhighbay.WrittenTestProgressKind
+			wantKind genhighbay.TestWriterWorkKind
 		}{
-			{name: "could_not_run", prepErr: fmt.Errorf("%w: disk full", testwriter.ErrWriteGenerated), wantKind: genhighbay.WrittenTestProgressKindCouldNotRun},
-			{name: "needs_changes", prepErr: &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingBuild, Message: "broken go.mod"}}, wantKind: genhighbay.WrittenTestProgressKindNeedsChanges},
+			{name: "could_not_run", prepErr: fmt.Errorf("%w: disk full", testwriter.ErrWriteGenerated), wantKind: genhighbay.TestWriterWorkKindCouldNotRun},
+			{name: "needs_changes", prepErr: &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingBuild, Message: "broken go.mod"}}, wantKind: genhighbay.TestWriterWorkKindFindings},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				_, project, cp := reviewProject(t, Options{})
 				writer := asCaller("alice@example.com", CallerTestWriter)
 				c1 := freshBuildableAfterDrop(t, cp, "c1")
 				saveStudioWorkerBuildFixture(t, cp, c1)
+				cp.assignmentWait = 50 * time.Millisecond
 				var prepCalls int
 				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 					return &buildCopyFixture{
@@ -903,23 +904,15 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 						prepare: func(context.Context, []designeval.StorySummary) error { prepCalls++; return tc.prepErr },
 					}, nil
 				}
-				assign1, err := getTestWriterMaterial(cp, writer)
+				outcome1, err := getTestWriterOutcome(cp, writer)
 				require.NoError(t, err)
 				assert.Equal(t, 1, prepCalls)
-				assert.True(t, assign1.Progress.Read)
-				assert.Equal(t, tc.wantKind, assign1.Progress.Tests.Kind())
+				assert.Equal(t, tc.wantKind, outcome1.Work.Kind())
 				assert.True(t, mustOpenBuildFile(t, cp).TestWriter.Read)
 				outcome2, err := getTestWriterOutcome(cp, writer)
 				require.NoError(t, err)
 				assert.Equal(t, 1, prepCalls, "second read does not re-run Prepare")
-				if tc.wantKind == genhighbay.WrittenTestProgressKindNeedsChanges {
-					assert.Equal(t, genhighbay.TestWriterWorkKindFindings, outcome2.Work.Kind())
-					findings2, _ := outcome2.Work.AsFindings()
-					assert.True(t, findings2.Assignment.Progress.Read)
-				} else {
-					assert.Equal(t, genhighbay.TestWriterWorkKindCouldNotRun, outcome2.Work.Kind(),
-						"a could_not_run verdict arrives without assignment material")
-				}
+				assert.Equal(t, outcome1, outcome2)
 			})
 		}
 	})

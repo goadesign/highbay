@@ -55,11 +55,11 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 }
 
 // TestStartBuildKeepsPostSaveOutcomes distinguishes author findings, operational
-// failures and reports made while required tests are being generated on the
+// failures, reports and user drops while required tests are being generated on the
 // marking read.
 func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"author", "operational", "reported during generation"} {
+	for _, scenario := range []string{"author", "operational", "reported during generation", "dropped during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
@@ -73,15 +73,27 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 					_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 					require.NoError(t, err)
 				}
+				if scenario == "dropped during generation" {
+					open := mustOpenBuildFile(t, cp)
+					_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
+						ChangeID:  card.ChangeID,
+						StartedAt: open.StartedAt.UTC().Format(time.RFC3339Nano),
+					})
+					require.NoError(t, err)
+				}
 				return &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingGeneration, Message: "The test design does not compile."}}
 			}
 
-			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+			outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a preparation failure on the marking read never refuses the read")
 			saved := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
-			assert.Equal(t, assignment.Progress, saved.TestWriter)
 			switch scenario {
 			case "author":
+				assert.Equal(t, []genhighbay.TestWriterNextAction{"report_tests_finished", "report_progress"}, outcome.NextActions)
+				work, ok := outcome.Work.AsFindings()
+				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
+				assignment := work.Assignment
+				assert.Equal(t, saved.TestWriter, assignment.Progress)
 				finding, ok := saved.TestWriter.Tests.AsNeedsChanges()
 				require.True(t, ok)
 				assert.Equal(t, 1, finding.FindingCount)
@@ -89,15 +101,35 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				require.Len(t, assignment.Findings, 1, "the test writer reads the finding's text")
 				assert.True(t, strings.HasSuffix(assignment.Findings[0], "Correct the problem in the test module, then report_tests_finished."))
 			case "operational":
+				assert.Empty(t, outcome.NextActions)
+				work, ok := outcome.Work.AsCouldNotRun()
+				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
 				failure, ok := saved.TestWriter.Tests.AsCouldNotRun()
 				require.True(t, ok)
+				assert.Equal(t, failure.CheckedAt, work.CheckedAt)
+				assert.Equal(t, failure.Reason, work.Reason)
+				assert.Equal(t, failure.Step, work.Step)
+				assert.True(t, mustOpenBuildFile(t, cp).TestWriter.OutcomeRead)
 				assert.NotEmpty(t, failure.CheckedAt)
 				assert.NotContains(t, failure.Reason, "private setup failure")
 				assert.NotContains(t, failure.Reason, "Code generation failed", "no generator failed")
 				assert.Equal(t, "Build this change again on the views page.", failure.Step)
 			case "reported during generation":
+				assert.Empty(t, outcome.NextActions)
+				work, ok := outcome.Work.AsReported()
+				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
 				assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.TestWriter.Tests.Kind())
 				assert.Equal(t, 1, saved.TestWriter.Report)
+				assert.Equal(t, saved.TestWriter.Report, work.Report)
+			case "dropped during generation":
+				assert.Empty(t, outcome.NextActions)
+				saved := mustOpenBuildFile(t, cp)
+				assert.Equal(t, testsAssigned, saved.TestWriter.State, "the dropped build keeps its previous state")
+				assert.True(t, saved.TestWriter.OutcomeRead)
+				work, ok := outcome.Work.AsDropped()
+				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
+				assert.Equal(t, card.ChangeID, work.ChangeID)
+				assert.Equal(t, card.RequestRevision, work.RequestRevision)
 			}
 		})
 	}
@@ -163,9 +195,9 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 			copy.prepare = func(context.Context, []designeval.StorySummary) error { return tc.prepareErr }
 
-			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+			outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a failed preparation never refuses the marking read")
-			failure, ok := assignment.Progress.Tests.AsCouldNotRun()
+			failure, ok := outcome.Work.AsCouldNotRun()
 			require.True(t, ok)
 			for _, want := range tc.wantReason {
 				assert.Contains(t, failure.Reason, want)
@@ -360,12 +392,12 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			request, disconnect := context.WithCancel(asCaller("alice@example.com", CallerTestWriter))
 			defer disconnect()
 			type outcome struct {
-				result *genhighbay.TestWriterAssignment
+				result *genhighbay.TestWriterAssignmentOutcome
 				err    error
 			}
 			finished := make(chan outcome, 1)
 			go func() {
-				result, err := getTestWriterMaterial(cp, request)
+				result, err := cp.GetTestWriterAssignment(request)
 				finished <- outcome{result: result, err: err}
 			}()
 			var accepted context.Context
@@ -385,12 +417,16 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			case got := <-finished:
 				require.NoError(t, got.err)
 				if stopServer {
-					assert.Equal(t, genhighbay.WrittenTestProgressKindCouldNotRun, got.result.Progress.Tests.Kind())
+					failure, ok := got.result.Work.AsCouldNotRun()
+					require.True(t, ok)
 					reopened := newBuildControlPlane(t, Options{CardsDir: cards})
 					persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
-					assert.Equal(t, got.result.Progress, persisted.TestWriter)
+					saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
+					require.True(t, ok)
+					assert.Equal(t, saved.Reason, failure.Reason)
+					assert.Equal(t, saved.CheckedAt, failure.CheckedAt)
 				} else {
-					assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, got.result.Progress.Tests.Kind())
+					assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, got.result.Work.Kind())
 				}
 			case <-time.After(3 * time.Second):
 				t.Fatal("accepted read did not drain")
@@ -426,16 +462,15 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 					return nil
 				}
 
-				assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+				outcome, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
-				want := genhighbay.WrittenTestProgressKindCouldNotRun
 				if elapsed < defaultBuildStartTimeout {
-					want = genhighbay.WrittenTestProgressKindAssigned
+					assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, outcome.Work.Kind())
+					return
 				}
-				assert.Equal(t, want, assignment.Progress.Tests.Kind())
-				if failure, ok := assignment.Progress.Tests.AsCouldNotRun(); ok {
-					assert.Equal(t, "The time limit for reading the test writer's assignment ended before the required tests could be prepared.", failure.Reason)
-				}
+				failure, ok := outcome.Work.AsCouldNotRun()
+				require.True(t, ok)
+				assert.Equal(t, "The time limit for reading the test writer's assignment ended before the required tests could be prepared.", failure.Reason)
 			})
 		})
 	}

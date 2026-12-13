@@ -258,7 +258,11 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
 				operation == "target_key" || operation == "skeptic_view" || operation == "needs_decision" ||
 				operation == "defects_to_recheck" || operation == "early_agreement_review" ||
-				operation == "proposal_revision") {
+				operation == "proposal_revision" || operation == "next_actions" ||
+				operation == "saved_brief" || operation == "no_saved_brief" ||
+				operation == "based_on" || operation == "defect_ids" ||
+				operation == "review_owed" || operation == "recheck_owed" ||
+				operation == "early_agreement_owed" || operation == "no_work") {
 				continue
 			}
 			if role == "builder" && (operation == "working_folder" || operation == "since_version" ||
@@ -331,13 +335,14 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"You are the independent read-only Skeptic reviewing evaluated System Studio revisions",
 			"Read highbay://model-diagram-writing before reviewing a C4 design.",
 			"Never edit, create, or delete any file, never touch .highbay-draft, and never run git mutations.",
-			"if its skeptic_status is pending or running",
-			"any early_agreement_review whose reported field is false",
-			"submit your review for that proposal_revision with empty rechecks",
-			"Open the original brief with get_brief and read relevant attachments",
+			"Start with get_skeptic_assignment, which takes no arguments",
+			"Follow next_actions in each result.",
+			"exactly one passed or failed recheck per defect ID",
+			"submit the waived proposal_revision with empty rechecks",
+			"open the original request first (get_brief for a saved_brief, get_change for a no_saved_brief) and read relevant attachments",
 			"get_studio_snapshot",
 			"submit_design_review",
-			"wait for another review in Project channel once none remain",
+			"Once get_skeptic_assignment returns no_work, wait for the next assignment notice in Project channel",
 			"Give each note a short title that names the consequence.",
 			"In skeptic_view, explain when the problem can happen and what it means for the user.",
 			"Never claim compiler verification.",
@@ -383,6 +388,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
 				} {
 					assert.NotContains(t, message, obsolete)
+				}
+				if tc.role == "guide" {
+					assert.NotContains(t, message, "when told a design file changed")
 				}
 				return
 			}

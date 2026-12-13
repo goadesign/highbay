@@ -514,6 +514,11 @@ func ExportAgreedDesignViewHighbayPath() string {
 	return "/studio/diagram/export"
 }
 
+// GetSkepticAssignmentHighbayPath returns the URL path to the highbay service get_skeptic_assignment HTTP endpoint.
+func GetSkepticAssignmentHighbayPath() string {
+	return "/assignments/skeptic"
+}
+
 // SubmitDesignReviewHighbayPath returns the URL path to the highbay service submit_design_review HTTP endpoint.
 func SubmitDesignReviewHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/design-review", changeID)

@@ -45,10 +45,11 @@ type (
 		activity map[string]*roleActivity
 		// progress keeps the most recent agent-reported live checklist per registered role.
 		progress map[string]*roleProgress
-		// notified records each [owedNoticeKey, Generation] pair still present in
-		// assignments.Unread that Highbay has already announced in Chorus during
-		// this server run.
-		notified map[[2]string]bool
+		// notices records delivery for the exact generations the owner still
+		// reports as unread, opened, or temporarily unavailable.
+		notices map[assignmentNoticeKey]assignmentDelivery
+		// requests records the activity of authenticated assignment recipients.
+		requests map[string]roleRequests
 		// guideClient records the coding-agent client family reported by the
 		// most recently attached or started guide session.
 		guideClient string
@@ -208,31 +209,37 @@ func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool) 
 	o.chorusConnected = connected
 }
 
-// assignmentsRead records the outcome of an assignment read and drops notified
-// generation markers that have left assignments.Unread on a known read.
+// assignmentsRead drops delivery records that the owner no longer reports.
+// An unavailable owner or a temporarily blocked build proves no completion.
 func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignments, known bool) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.assignments, o.assignmentsKnown = assignments, known
-	if known {
-		var targetID genhighbay.BuildTargetID
-		if assignments.Target != nil && !assignments.Dropped && !assignments.Merged {
-			targetID = assignments.Target.ID
-		}
-		if o.resumeTarget != targetID {
-			o.resumeTarget, o.resumes = targetID, nil
-		}
-	}
-	if !known || len(o.notified) == 0 {
+	o.assignmentsKnown = known
+	if !known {
 		return
 	}
-	stillUnread := make(map[[2]string]bool, len(assignments.Unread))
-	for _, owed := range assignments.Unread {
-		stillUnread[owedGenerationKey(owed)] = true
+	previousBuild := o.assignments.BuildIdentity
+	o.assignments = assignments
+	var targetID genhighbay.BuildTargetID
+	if assignments.Target != nil && !assignments.Dropped && !assignments.Merged {
+		targetID = assignments.Target.ID
 	}
-	for key := range o.notified {
-		if !stillUnread[key] {
-			delete(o.notified, key)
+	if o.resumeTarget != targetID {
+		o.resumeTarget, o.resumes = targetID, nil
+	}
+	if len(o.notices) == 0 {
+		return
+	}
+	stillPresent := make(map[assignmentNoticeKey]bool, len(assignments.Unread)+len(assignments.Opened))
+	for generation := range assignments.Generations {
+		stillPresent[noticeKey(generation)] = true
+	}
+	build := assignments.BuildIdentity
+	buildHeld := assignments.WorkerWorkBlocked && !assignments.Dropped && !assignments.Merged &&
+		build != nil && previousBuild != nil && sameBuild(*build, *previousBuild)
+	for key := range o.notices {
+		if !stillPresent[key] && !(buildHeld && workerRole(key.role)) {
+			delete(o.notices, key)
 		}
 	}
 }
@@ -682,6 +689,12 @@ func (o *teamObservation) watching(handle string) bool {
 func (o *teamObservation) listening(handle, channel string) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
+	return o.listeningLocked(handle, channel)
+}
+
+// listeningLocked checks membership in the current, connected Chorus view.
+// The caller holds the observation lock.
+func (o *teamObservation) listeningLocked(handle, channel string) bool {
 	if o.view == nil || !o.chorusConnected {
 		return false
 	}
