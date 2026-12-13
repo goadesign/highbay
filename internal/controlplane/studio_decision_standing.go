@@ -248,8 +248,17 @@ func (b decisionBasis) assess(
 			assessment.standing[key] = genhighbay.NewDecisionStandingRecordedHere(&genhighbay.RecordedDecision{})
 			if option := appliedFinalizedOption(decision, answer); option != nil {
 				assessment.inDraft[key] = option
+			} else if answer.Status == decisionStatusConfirmed && answer.Commitment != nil {
+				// An answer confirmed directly names what this draft implements,
+				// even when an earlier Design update started from custom words.
+				if option := optionWithCommitment(decision, *answer.Commitment); option != nil && option.NoStructuralChange {
+					assessment.inDraft[key] = option
+				}
 			}
-		case previous.choice == nil:
+		case previous.choice == nil || answer != nil && answer.Commitment == nil &&
+			!previous.agreed && previous.choice.Source.ChangeID == changeID:
+			// Once the Architect applies new words, a choice from an older
+			// draft of this proposal cannot answer the resulting question.
 			assessment.standing[key] = genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
 		default:
 			option := optionWithCommitment(decision, previous.choice.Commitment)

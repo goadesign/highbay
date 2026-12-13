@@ -580,9 +580,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Contains(t, snapSup.Agreement.Blockers[0].Message, "commitment")
 
 	// Restoring the old words does not silently settle a reopened question.
-	// Explicitly choosing the restored option records a fresh confirmation.
+	// The current audit design also offers the same promise without more edits.
 	evalRestored := baseStudioSystemEval()
-	evalRestored.Decisions[1].Options[0] = movedOption
+	currentAuditOption := *movedOption
+	currentAuditOption.Label = ansSup.Answer
+	currentAuditOption.NoStructuralChange = true
+	currentAuditOption.Deltas = []*genhighbay.StudioProposedDelta{}
+	evalRestored.Decisions[1].Options[0] = &currentAuditOption
 	opRestored := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777777", "design-v6-restored", evalRestored)
 	restored, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
 		ChangeID:         changeID,
@@ -616,7 +620,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, ansSSE.Commitment, reselected.Commitment)
 
 	// Own words that happen to match the option label are still own words.
-	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	custom, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -630,6 +634,63 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.NotNil(t, words)
 	assert.Equal(t, decisionStatusPendingArchitect, words.Status)
 	assert.Nil(t, words.Commitment)
+	queued, ok := custom.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	_, err = cp.CancelDesignUpdate(userCtx, &genhighbay.CancelDesignUpdatePayload{
+		ChangeID: changeID, UpdateID: queued.UpdateID,
+	})
+	require.NoError(t, err)
+
+	// The person must explicitly confirm the current design for the superseded
+	// commitment. Another Story refresh must keep that confirmation in force.
+	reconfirmed, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        changeID,
+		RequestRevision: restored.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(currentAuditOption.Label)),
+		}},
+	})
+	require.NoError(t, err)
+	confirmation, ok := reconfirmed.Receipts[0].Destination.AsRecorded()
+	require.True(t, ok, "the current option needs no work from the Architect")
+	assert.Equal(t, decisionStatusConfirmed, confirmation.Status)
+	assert.Equal(t, &restored.RequestRevision, confirmation.VerifiedAtRevision)
+	assert.Nil(t, confirmation.SupersededBy)
+
+	opAfter := seedStudioRefreshOp(t, cp, studioOwner, "88888888888888888888888888888888", "design-v7-audit-confirmed", evalRestored)
+	after, err := cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID: changeID, RequestRevision: restored.RequestRevision, Prompt: restored.Prompt,
+		RevisionNote: "Refresh the confirmed audit design", StoryRefreshOpID: &opAfter,
+		Analysis: studioCP1RevisionAnalysis(restored.Examples),
+	})
+	require.NoError(t, err)
+	current := readDecisionSnapshot(t, cp, userCtx, changeID, after.RequestRevision)
+	assert.Equal(t, confirmation, findAnswerByKey(current.DecisionAnswers, "rollback_gate"))
+	archived := readDecisionSnapshot(t, cp, userCtx, changeID, moved.RequestRevision)
+	assert.Equal(t, retained, findAnswerByKey(archived.DecisionAnswers, "rollback_gate"))
+	change, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: changeID})
+	require.NoError(t, err)
+	breadcrumb := slices.IndexFunc(change.DesignUpdates.Items, func(update *genhighbay.DesignUpdate) bool {
+		return update.UpdateID == work.UpdateID
+	})
+	require.NotEqual(t, -1, breadcrumb, "the original Design update remains available")
+	original, ok := change.DesignUpdates.Items[breadcrumb].Input.AsAnswer()
+	require.True(t, ok)
+	require.Len(t, original.Choices, 1)
+	assert.Equal(t, ansPending.Answer, original.Choices[0].Answer)
+	workspace, err := cp.GetWorkspace(userCtx)
+	require.NoError(t, err)
+	for _, entry := range workspace.Waiting {
+		question, ok := entry.Request.AsQuestion()
+		assert.True(t, !ok || question.DecisionKey != "rollback_gate", "Needs you must not reopen the confirmed audit choice")
+	}
+	agreed, err := cp.ConfirmIntent(userCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID: changeID, RequestRevision: after.RequestRevision, Answers: after.Answers,
+		Examples: after.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, StatusConfirmed, agreed.Status)
 }
 
 // TestStudioSkepticCarryForwardAgreementGateAndDidNotRun exercises Skeptic
