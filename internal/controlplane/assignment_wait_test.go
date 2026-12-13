@@ -212,12 +212,20 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 			// call below its ordinary wait so ignoring the stop fails the test.
 			ctx, cancel := context.WithTimeout(agreedBuilder, 10*time.Second)
 			defer cancel()
+			// Signal the stop from the ready check, which runs in the
+			// waiter's own goroutine after a result has been consumed: the
+			// stop then ends the wait with that result in hand instead of
+			// racing the reader goroutine's send.
 			signalled := false
 			list, changed, err := waitForOutcome(
 				ctx, cp,
 				func(ctx context.Context) (*genhighbay.BuilderAssignmentList, error) {
-					list, err := cp.ListBuilderAssignments(ctx)
-					if err == nil && !signalled {
+					return cp.ListBuilderAssignments(ctx)
+				},
+				func(list *genhighbay.BuilderAssignmentList) bool {
+					raw, err := genhighbay.EncodeBuilderAssignmentList(list)
+					assert.NoError(t, err)
+					if !signalled {
 						signalled = true
 						if signal == "the host begins to stop" {
 							stop()
@@ -225,11 +233,6 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 							cp.cancelServer()
 						}
 					}
-					return list, err
-				},
-				func(list *genhighbay.BuilderAssignmentList) bool {
-					raw, err := genhighbay.EncodeBuilderAssignmentList(list)
-					assert.NoError(t, err)
 					sum := sha256.Sum256(raw)
 					return hex.EncodeToString(sum[:]) != first.Version
 				},
