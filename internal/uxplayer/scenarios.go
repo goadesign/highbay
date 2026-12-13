@@ -113,6 +113,7 @@ var scenarios = map[string][]step{
 		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
 		{name: "answers-taken", run: takeAnswerFlow},
 		{name: "answers-applied", run: publishAnswerFlow},
+		{name: "answers-finalized", run: finalizeAnswerFlow},
 	},
 }
 

@@ -205,6 +205,49 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	return err
 }
 
+// finalizeAnswerFlow publishes a revision whose Story finalizes the two
+// options the person picked, with the same labels and concrete commitments,
+// so the saved answers meet the finalized design.
+func finalizeAnswerFlow(ctx context.Context, ws *workspace) error {
+	draft, err := ws.refresh(ctx)
+	if err != nil {
+		return err
+	}
+	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return err
+	}
+	finalized := string(words)
+	for _, replacement := range [][2]string{
+		{`DraftOption("One full day")`, "Option(\"One full day\", func() {\n\t\t\tCommitment(\"An unclaimed reservation is held for one full day.\")\n\t\t\tNoStructuralChange()\n\t\t})"},
+		{`DraftOption("The library member")`, "Option(\"The library member\", func() {\n\t\t\tCommitment(\"The library member is notified when a reservation expires.\")\n\t\t\tNoStructuralChange()\n\t\t})"},
+	} {
+		if !strings.Contains(finalized, replacement[0]) {
+			return errors.New("the draft does not offer " + replacement[0] + " to finalize")
+		}
+		finalized = strings.ReplaceAll(finalized, replacement[0], replacement[1])
+	}
+	if err := os.WriteFile(story, []byte(finalized), 0o600); err != nil {
+		return err
+	}
+	refreshed, err := ws.refresh(ctx)
+	if err != nil {
+		return err
+	}
+	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
+	if err != nil {
+		return err
+	}
+	err = reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil,
+		refreshed.OpID, "Finalize the reservation window and notice options.")
+	if err == nil {
+		ws.run.summary = "The Architect finalized the options the person picked."
+	}
+	return err
+}
+
 // prepareReservationDraft evaluates a document edit in the Architect's draft.
 func prepareReservationDraft(
 	ctx context.Context, ws *workspace, path, words string,
