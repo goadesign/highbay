@@ -246,6 +246,9 @@ func (b decisionBasis) assess(
 			assessment.standing[key] = genhighbay.NewDecisionStandingDecideInPredecessor(owner)
 		case answer != nil && answer.Status != decisionStatusOptionsUpdated:
 			assessment.standing[key] = genhighbay.NewDecisionStandingRecordedHere(&genhighbay.RecordedDecision{})
+			if option := appliedFinalizedOption(decision, answer); option != nil {
+				assessment.inDraft[key] = option
+			}
 		case previous.choice == nil:
 			assessment.standing[key] = genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
 		default:
@@ -310,6 +313,23 @@ func (record storedChangeCard) clearAcceptedRemovals(
 	}
 }
 
+// appliedInDraft returns the finalized option implementing the person's
+// exploratory draft answer, when assess derived it as in draft. It is the
+// one predicate shared by Agreement blocking and by confirm intent recording
+// the finalized commitment.
+func (a revisionDecisionAssessment) appliedInDraft(
+	decision *genhighbay.StudioDecision,
+) *genhighbay.StudioDecisionOption {
+	if decision == nil {
+		return nil
+	}
+	option := appliedFinalizedOption(decision, a.answers[decision.Key])
+	if option == nil || a.inDraft[decision.Key] != option {
+		return nil
+	}
+	return option
+}
+
 // question reports whether the person can answer here, independently of
 // whether the question blocks Agreement on an unfinished Flow.
 func (a revisionDecisionAssessment) question(key string) bool {
@@ -337,6 +357,9 @@ func (a revisionDecisionAssessment) blocks(decision *genhighbay.StudioDecision) 
 	case genhighbay.DecisionStandingKindSettledInPredecessor:
 		return false
 	case genhighbay.DecisionStandingKindRecordedHere:
+		if a.appliedInDraft(decision) != nil {
+			return false
+		}
 		return !isDecisionResolvedForAgreement(a.answers[decision.Key], a.answers)
 	default:
 		return true

@@ -7418,8 +7418,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     onTogglePreview: () => {},
     previewTriggerRef: { current: null },
   }));
-  assert.ok(confirmHtml.includes("Your earlier choice (<strong>Cancel the order</strong>) is now modeled in this draft"),
-    "reopened confirmation explains that the prior choice is modeled rather than lost");
+  assert.ok(!confirmHtml.includes("is now modeled in this draft"),
+    "a finalized option matching the prior choice no longer reopens it for confirmation");
+  assert.ok(confirmHtml.includes("changed in this revision. Choose an option below to continue"),
+    "a genuinely reopened choice explains that it changed in this revision");
   assert.ok(confirmHtml.includes("Declining a revised quote marks the order canceled and releases reserved stock."),
     "concrete commitment text is shown alongside summary before confirmation");
   assert.ok(confirmHtml.includes('class="ui-question-pick"'));

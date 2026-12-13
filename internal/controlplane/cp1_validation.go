@@ -687,6 +687,21 @@ func (c *ControlPlane) confirm(
 			})
 		}
 	}
+	// An exploratory draft answer the Architect finalized under the same
+	// label records that finalized commitment here, at Agreement.
+	if base.systemEval != nil {
+		for _, decision := range base.systemEval.Decisions {
+			if decision == nil || decisions.carried[decision.Key] != nil {
+				continue
+			}
+			if option := decisions.appliedInDraft(decision); option != nil {
+				confirmedChoices = upsertDecisionAnswer(confirmedChoices, &genhighbay.DecisionAnswerState{
+					DecisionKey: decision.Key, Answer: option.Label, Commitment: option.Commitment,
+					SeenRevision: base.card.RequestRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
+				})
+			}
+		}
+	}
 	// Adopting empties the proposal slot; promotion follows verification.
 	saved := storedChangeCard{
 		card:                 confirmed,
