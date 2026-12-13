@@ -128,28 +128,21 @@ func (s *Server) SendMessage(
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
 	user := userHandle(record)
-	repliedAgent := s.team.observed.replyAgent(channel, record, p.ReplyTo)
-	// recipient is the one agent this reply must address by @mention so
-	// Chorus wakes it; for a person-question thread that is the asker,
-	// resolved from the saved record or the post's service sender.
-	recipient := s.team.observed.replyRecipient(channel, record, effectiveRoles, p.ReplyTo)
-	addressed := repliedAgent
-	if addressed == "" {
-		addressed = recipient
-	}
-	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, addressed, answers, planned)
+	repliedAgent, repliesWake := s.team.observed.replyAgent(channel, record, effectiveRoles, p.ReplyTo)
+	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, repliesWake, answers, planned)
 	if err != nil {
 		return nil, err
 	}
 	broadcast := slices.Contains(mentions, "all")
-	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
+	if broadcast || slices.Contains(mentions, guide.Handle) ||
+		repliesWake && repliedAgent == guide.Handle {
 		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	}
-	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
-		slices.Contains(mentions, skeptic.Handle) {
+	if _, registered := skepticRole(roles); broadcast && registered ||
+		slices.Contains(mentions, skeptic.Handle) || repliesWake && repliedAgent == skeptic.Handle {
 		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
 			return nil, err
 		}
@@ -176,17 +169,6 @@ func (s *Server) SendMessage(
 			s.clearPersonAnswer(answeredID, answeredPriorState)
 		}
 	}()
-	// A reply to a person question is addressed to the asker by @mention:
-	// the question post's author is a service sender, and Chorus wakes a
-	// reply's author or its @mentions, so without the mention the idle
-	// asker is never woken and the saved answer waits for its next action.
-	// ReplyTo and the recorded answer above are unchanged.
-	if recipient != "" && !slices.Contains(mentions, recipient) {
-		if utf8.RuneCountInString(text)+utf8.RuneCountInString(recipient)+2 > chorusTextLimit {
-			return nil, genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
-		}
-		text = "@" + recipient + " " + text
-	}
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
@@ -260,13 +242,16 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 // anyone other than guide, a message for a worker role that no build has
 // registered, an empty message without attachments, and a message that
 // outgrows what Chorus stores. An unaddressed team message mentions the
-// Architect unless Chorus will address a present agent through the reply.
-// The returned handles let the caller start the addressed design roles.
+// Architect, and a reply mention-addresses the agent it is for (see
+// replyAgent) when Chorus will not wake that agent through the reply
+// itself; a reply Chorus does wake through gets no added mention. The
+// returned handles let the caller start the addressed design roles.
 func messageText(
 	p *genhighbay.SendTeamMessagePayload,
 	guide, skeptic teamRole,
 	roles []teamRole,
 	repliedAgent string,
+	repliesWake bool,
 	answers []controlplane.RequestedAnswer,
 	saved []savedAttachment,
 ) (string, []string, error) {
@@ -277,7 +262,10 @@ func messageText(
 	var target string
 	switch p.To {
 	case "team":
-		if len(mentions) == 0 && repliedAgent == "" {
+		switch {
+		case repliedAgent != "" && !repliesWake:
+			target = repliedAgent
+		case len(mentions) == 0 && repliedAgent == "":
 			target = guide.Handle
 		}
 	case "guide":
@@ -514,7 +502,7 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 		// plain Highbay sender is "service", and each role's own service
 		// sender (person questions) shows that role as the post's author.
 		// Only the server can post from these senders.
-		if senderRole, ok := serviceSenderRole(record, message.Sender); ok {
+		if senderRole, ok := serviceSenderRole(record, message.Sender, roles); ok {
 			role = senderRole
 		}
 	case message.Human != nil || kind == "human":
@@ -886,34 +874,64 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 	return o.view
 }
 
-// replyAgent returns the agent a reply to the given channel post addresses:
-// the asking agent when the post carries a person question, otherwise the
-// subscribed agent Chorus wakes from reply_to.
-func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int) string {
+// replyAgent returns the agent a reply to the given channel post is for
+// and whether Chorus wakes that agent through the reply itself. While a
+// question record exists, the reply is for its exact asker, whom Chorus
+// does not wake (the question post's author is a service sender, and
+// Chorus wakes a reply's author or its @mentions), so the caller
+// addresses it by mention. After delivery deleted the record, a
+// follow-up reply resolves the same way from the post's author: a role
+// service sender maps to that role's current agent — for a Builder, the
+// one whose per-service sender the post came from — again without a
+// Chorus wake. A reply to a subscribed agent's own post is for that
+// agent, and Chorus does wake it through the reply. Every other reply
+// has no agent.
+func (o *teamObservation) replyAgent(
+	channel string, record Record, roles []teamRole, replyTo *int,
+) (string, bool) {
 	if replyTo == nil {
-		return ""
+		return "", false
 	}
 	for _, question := range record.PersonQuestions {
 		if question.Seq == *replyTo {
-			return question.Handle
+			return question.Handle, false
 		}
 	}
 	author, model := o.replyAuthor(channel, replyTo)
-	if author == "" || model != nil && (*model == "human" || *model == "service") {
-		return ""
+	if author == "" {
+		return "", false
+	}
+	if role, ok := serviceSenderRole(record, author, roles); ok && role != "service" {
+		var handle string
+		for _, candidate := range roles {
+			if candidate.Role != role {
+				continue
+			}
+			if role == "builder" && roleServiceHandle(record, role, candidate.ServiceKey) != author {
+				continue
+			}
+			if handle != "" && handle != candidate.Handle {
+				return "", false
+			}
+			handle = candidate.Handle
+		}
+		return handle, false
+	}
+	if model != nil && (*model == "human" || *model == "service") {
+		return "", false
 	}
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.chorusConnected || o.view == nil {
-		return ""
+		return "", false
 	}
 	for _, agent := range o.view.Agents {
 		if strings.EqualFold(agent.Handle, author) && slices.Contains(agent.Channels, channel) &&
 			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
-			return agent.Handle
+			return agent.Handle, true
 		}
 	}
-	return ""
+	return "", false
 }
 
 // replyAuthor returns the sender handle and model kind of one channel post
@@ -940,42 +958,4 @@ func (o *teamObservation) replyAuthor(channel string, replyTo *int) (string, *st
 		break
 	}
 	return "", nil
-}
-
-// replyRecipient returns the one agent a reply to the given post must
-// address with an @mention so Chorus wakes it. While the question record
-// exists, that is its exact asker (saved at ask time). After the record
-// was deleted at delivery, a follow-up reply in the same thread resolves
-// from the post's own author: a role's service sender maps to that role,
-// and the role's sole current agent is the recipient. A role with several
-// current agents (builders of different services share one service sender,
-// which names no service) has no single recipient and returns empty, as
-// does every non-question post and every unknown sequence.
-func (o *teamObservation) replyRecipient(
-	channel string, record Record, roles []teamRole, replyTo *int,
-) string {
-	if replyTo == nil {
-		return ""
-	}
-	for _, question := range record.PersonQuestions {
-		if question.Seq == *replyTo {
-			return question.Handle
-		}
-	}
-	author, _ := o.replyAuthor(channel, replyTo)
-	role, ok := serviceSenderRole(record, author)
-	if !ok {
-		return ""
-	}
-	var handle string
-	for _, candidate := range roles {
-		if candidate.Role != role {
-			continue
-		}
-		if handle != "" {
-			return ""
-		}
-		handle = candidate.Handle
-	}
-	return handle
 }

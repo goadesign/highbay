@@ -124,7 +124,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, _, err := messageText(&test.payload, guide, skeptic, roles, "", test.answers, nil)
+			got, _, err := messageText(&test.payload, guide, skeptic, roles, "", false, test.answers, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
@@ -175,7 +175,7 @@ func TestMessageText(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, _, err := messageText(&test.payload, guide, skeptic, roles, "", nil, nil)
+			_, _, err := messageText(&test.payload, guide, skeptic, roles, "", false, nil, nil)
 			assert.Equal(t, "unprocessable", errorName(err))
 			assert.ErrorContains(t, err, test.want)
 		})
@@ -187,7 +187,7 @@ func TestMessageText(t *testing.T) {
 		t.Run("exactly what Chorus stores, of "+character, func(t *testing.T) {
 			prefix := "@" + guide.Handle + " "
 			body := strings.Repeat(character, chorusTextLimit-len(prefix))
-			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", nil, nil)
+			got, _, err := messageText(&genhighbay.SendTeamMessagePayload{To: "team", Text: body}, guide, skeptic, roles, "", false, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, prefix+body, got)
 		})
@@ -247,7 +247,7 @@ func TestMessageTextResolvesRoleMentions(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", nil, nil)
+			got, _, err := messageText(&test.payload, guide, skeptic, test.roles, "", false, nil, nil)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
