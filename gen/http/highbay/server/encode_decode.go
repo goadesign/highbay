@@ -17244,7 +17244,6 @@ func marshalHighbayTestWriterReportedToTestWriterReportedResponseBody(v *highbay
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 		Report:          v.Report,
-		WhileWaiting:    string(v.WhileWaiting),
 	}
 
 	return res
@@ -17288,7 +17287,6 @@ func marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(v *h
 		Reason:          v.Reason,
 		Step:            v.Step,
 		CheckedAt:       v.CheckedAt,
-		WhileWaiting:    string(v.WhileWaiting),
 	}
 
 	return res
@@ -17302,7 +17300,6 @@ func marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(v *highbay.T
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 		Report:          v.Report,
-		WhileWaiting:    string(v.WhileWaiting),
 	}
 
 	return res
@@ -17328,8 +17325,7 @@ func marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody(v *highbay
 // *highbay.TestWriterNoWork.
 func marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody(v *highbay.TestWriterNoWork) *TestWriterNoWorkResponseBody {
 	res := &TestWriterNoWorkResponseBody{
-		Reason:       v.Reason,
-		WhileWaiting: string(v.WhileWaiting),
+		Reason: v.Reason,
 	}
 
 	return res

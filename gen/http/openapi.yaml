@@ -266,7 +266,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment for its change.
+                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment.
 
                         conflict: request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.
                     schema:
@@ -74852,18 +74852,10 @@ definitions:
                             type: string
                             enum:
                                 - reported
-                        while_waiting:
-                            type: string
-                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
                         - report
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -74950,13 +74942,6 @@ definitions:
                             example: 0sr
                             minLength: 1
                             maxLength: 512
-                        while_waiting:
-                            type: string
-                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
@@ -74964,7 +74949,6 @@ definitions:
                         - reason
                         - step
                         - checked_at
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -74986,18 +74970,10 @@ definitions:
                             type: string
                             enum:
                                 - dropped
-                        while_waiting:
-                            type: string
-                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - change_id
                         - request_revision
                         - report
-                        - while_waiting
                         - state
                     - type: object
                       properties:
@@ -75046,16 +75022,8 @@ definitions:
                             type: string
                             enum:
                                 - no_work
-                        while_waiting:
-                            type: string
-                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                            example: finish_turn
-                            enum:
-                                - finish_turn
-                                - read_again
                       required:
                         - reason
-                        - while_waiting
                         - state
         description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.
         example:

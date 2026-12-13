@@ -751,32 +751,22 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	var saved buildFile
 	var found bool
-	var finishedTester testerCycleSnapshot
-	var hasFinishedTester bool
+	var buildState projectBuilds
+	var testWork testWriterWorkSnapshot
 	if loadErr == nil {
-		var state projectBuilds
-		state, loadErr = c.cards.loadProjectBuilds()
-		finishedTester, hasFinishedTester = lastTesterFinishedCycle(state.Finished)
-		if state.Current != nil {
-			saved, found = *state.Current, true
-		} else if count := len(state.Finished); count > 0 {
-			finished := state.Finished[count-1]
+		buildState, loadErr = c.cards.loadProjectBuilds()
+		if buildState.Current != nil {
+			saved, found = *buildState.Current, true
+		} else if count := len(buildState.Finished); count > 0 {
+			finished := buildState.Finished[count-1]
 			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
 			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
-			if hasFinishedTester && finishedTester.state == testsAccepted && !finishedTester.read {
-				generation, genErr := assignmentGeneration(struct {
-					Change  string
-					Started time.Time
-					Report  int
-					Checked time.Time
-				}{finishedTester.changeID, finishedTester.startedAt, finishedTester.report, finishedTester.checkedAt})
-				if genErr != nil {
-					loadErr = genErr
-				} else {
-					result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
-				}
-			}
 		}
+	}
+	var provenance madeFromRecord
+	var hasProvenance bool
+	if loadErr == nil && (result.BuildIdentity != nil || found) {
+		provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
 	}
 	if loadErr == nil && found {
 		var record storedChangeCard
@@ -786,9 +776,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			loadErr = errors.New("open build has no owned change card")
 		}
 		if loadErr == nil {
-			var provenance madeFromRecord
-			var hasProvenance bool
-			provenance, hasProvenance, loadErr = c.cards.loadMadeFrom()
 			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
 			result.Paused = saved.Paused
@@ -802,21 +789,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
 			}
-			if result.Dropped && testerBuildUsesWriter(saved, c.storedEvaluator()) && !cycleFromBuild(saved).concluded() {
-				generation, genErr := assignmentGeneration(struct {
-					Change, Revision string
-					Started          time.Time
-					Report           int
-					Checked          time.Time
-					State            string
-				}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.ReportNumber, saved.TestWriter.CheckedAt, saved.TestWriter.State})
-				if genErr != nil {
-					loadErr = genErr
-				} else {
-					result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
-				}
-			}
 		}
+	}
+	if loadErr == nil {
+		testWork = c.testWriterWork(buildState, provenance, hasProvenance)
 	}
 	c.mu.RUnlock()
 	if loadErr != nil {
@@ -941,32 +917,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		if testWriterHasWork(build) {
 			result.TestWriterHasWork = true
 		}
-		// An accepted verdict ends the test writer's work but is still news
-		// it must read, and a superseded in-flight cycle is replaced news:
-		// each unread one owes a generation like an unread verdict does.
-		replacedOwed := hasFinishedTester && finishedTester.inFlightUnread() &&
-			saved.TestWriter.State == testsAssigned && !saved.TestWriter.Read
-		if (testWriterHasWork(build) && !saved.TestWriter.Read) ||
-			(saved.TestWriter.State == testsAccepted && !saved.TestWriter.Read) || replacedOwed {
-			var finishedChange string
-			var finishedStarted time.Time
-			if replacedOwed {
-				finishedChange, finishedStarted = finishedTester.changeID, finishedTester.startedAt
-			}
-			generation, err := assignmentGeneration(struct {
-				Change, Revision string
-				Started          time.Time
-				Report           int
-				Checked          time.Time
-				FinishedChange   string
-				FinishedStarted  time.Time
-			}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.ReportNumber, saved.TestWriter.CheckedAt,
-				finishedChange, finishedStarted})
-			if err != nil {
-				return TeamAssignments{}, err
-			}
-			result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
-		}
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)
 		}
@@ -989,6 +939,18 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			clear(result.WorkerHasWork)
 			clear(result.WorkerTasks)
 			result.Unread = nil
+		}
+	}
+	// A build without a Tester revokes the role's access. A paused build
+	// announces no work until it resumes. Finished cycles can still owe news.
+	if !found || (testerBuildUsesWriter(saved, c.storedEvaluator()) &&
+		(result.Dropped || (!result.Merged && len(builds) > 0))) {
+		notice, err := testWork.notice()
+		if err != nil {
+			return TeamAssignments{}, err
+		}
+		if notice.Generation != "" {
+			result.Unread = append(result.Unread, notice)
 		}
 	}
 	// Studio review work is independent of the open build and survives its completion.

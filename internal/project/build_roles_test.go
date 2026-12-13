@@ -267,8 +267,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			}
 			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" ||
 				operation == "example_ids" || operation == "required_tests" || operation == "since_version" ||
-				operation == "next_actions" || operation == "while_waiting" || operation == "finish_turn" ||
-				operation == "read_again" || operation == "could_not_run" || operation == "no_work") {
+				operation == "next_actions" || operation == "could_not_run" || operation == "no_work") {
 				continue
 			}
 			assert.Contains(t, genhighbay.MethodNames, operation)
@@ -369,7 +368,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Run every go command as GOWORK=off",
 			"Never bring files or commits from another highbay/ branch",
 			"Never build or start the application's service commands in this working copy or run your tests against them. Highbay's verification builds and runs the services.",
-			"report_tests_finished returns its outcome at once, and while_waiting tells you what to do while the verdict is pending: finish your turn when it says finish_turn, or call get_test_writer_assignment again when it says read_again",
+			"An empty next_actions means you have no call to make. Wait for the next notice in Project channel",
 			"The verdict arrives only inside a get_test_writer_assignment result: findings carries the statements you submitted and the failures to fix",
 			"question_ids from that scenario's required_tests[].question_ids",
 		}},

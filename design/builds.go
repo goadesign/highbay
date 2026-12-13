@@ -341,12 +341,6 @@ var TestWriterAssignment = Type("TestWriterAssignment", func() {
 	Required("change_id", "request_revision", "in_force", "progress", "findings", "working_folder", "design_source", "stories", "required_tests", "answers", "examples", "preserved_behaviors", "coverage_statements")
 })
 
-// WaitingInstruction tells a role what to do while its work outcome is a waiting one.
-var WaitingInstruction = Type("WaitingInstruction", String, func() {
-	Description("What the role does while it waits: finish_turn when its client will be woken by the next assignment notice, so the role ends its turn instead of calling again; read_again when its client has no such wake, so the role calls the work read again after the bounded wait. Highbay derives it from the client's launch record, never from the role.")
-	Enum("finish_turn", "read_again")
-})
-
 // TestWriterNextAction names one call the test writer may validly make from its current work outcome.
 var TestWriterNextAction = Type("TestWriterNextAction", String, func() {
 	Description("One valid next call for the test writer, computed by the same transition code that validates calls: read the work again, report the tests finished, or update the progress checklist shown to the person.")
@@ -366,8 +360,7 @@ var TestWriterReported = Type("TestWriterReported", func() {
 	Attribute("change_id", String, "Change Card the tests are for.")
 	Attribute("request_revision", String, "Change Card revision the tests are for.")
 	Attribute("report", Int, "Number of the test writer's latest report of this build.", func() { Minimum(0) })
-	Attribute("while_waiting", WaitingInstruction, "Finish the turn or read again while waiting, as the launch record of this client decides.")
-	Required("change_id", "request_revision", "report", "while_waiting")
+	Required("change_id", "request_revision", "report")
 })
 
 // TestWriterFindings is work to fix, with the assignment in full.
@@ -392,7 +385,7 @@ var TestWriterAccepted = Type("TestWriterAccepted", func() {
 
 // TestWriterCouldNotRun is a verdict the test writer cannot act on.
 var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
-	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, so while_waiting says how to wait instead of reading again at once.")
+	Description("Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.")
 	Attribute("change_id", String, "Change Card the tests are for.")
 	Attribute("request_revision", String, "Change Card revision the tests are for.")
 	Attribute("report", Int, "Number of the report whose check could not run.", func() { Minimum(1) })
@@ -405,18 +398,16 @@ var TestWriterCouldNotRun = Type("TestWriterCouldNotRun", func() {
 		MaxLength(512)
 	})
 	Attribute("checked_at", String, "When Highbay's check stopped.", func() { Format(FormatDateTime) })
-	Attribute("while_waiting", WaitingInstruction, "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).")
-	Required("change_id", "request_revision", "report", "reason", "step", "checked_at", "while_waiting")
+	Required("change_id", "request_revision", "report", "reason", "step", "checked_at")
 })
 
 // TestWriterDropped is the terminal outcome of a build the user dropped.
 var TestWriterDropped = Type("TestWriterDropped", func() {
-	Description("The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, so while_waiting says how to wait instead of reading again at once.")
+	Description("The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.")
 	Attribute("change_id", String, "Change Card the dropped build was for.")
 	Attribute("request_revision", String, "Change Card revision the dropped build was for.")
 	Attribute("report", Int, "Number of the test writer's latest report of the dropped build: 0 when it never reported.", func() { Minimum(0) })
-	Attribute("while_waiting", WaitingInstruction, "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).")
-	Required("change_id", "request_revision", "report", "while_waiting")
+	Required("change_id", "request_revision", "report")
 })
 
 // TestWriterReplaced is the terminal outcome of an attempt a newer build superseded.
@@ -434,8 +425,7 @@ var TestWriterReplaced = Type("TestWriterReplaced", func() {
 var TestWriterNoWork = Type("TestWriterNoWork", func() {
 	Description("No test writer work is open: no build needs the test writer, and any finished cycle has been read. This is a waiting outcome, not an error.")
 	Attribute("reason", String, "Why there is no work.", func() { Enum("none_yet") })
-	Attribute("while_waiting", WaitingInstruction, "Finish the turn or read again while waiting, as the launch record of this client decides.")
-	Required("reason", "while_waiting")
+	Required("reason")
 })
 
 // TestWriterAssignmentOutcome is the test writer's current work: one outcome and the valid next calls.
@@ -580,7 +570,7 @@ func buildMethods() {
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
 		Error("working_copy_busy", ErrorResult, "Highbay is checking the tests in your working folder, or a new build started while your copy moved; call get_test_writer_assignment again.")
-		Tool("get_test_writer_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: assigned (your assignment in full: working folder on the build's branch, design and Story as agreed, confirmed answers, examples, preserved behaviors, required tests with candidate coverage IDs), reported (Highbay is checking your latest report), findings (your assignment in full with the problems to fix), accepted, could_not_run, dropped, replaced (read again for the replacement build's assignment), or no_work. next_actions names the valid next calls; follow it. When an outcome has nothing new for you (reported, a could_not_run or dropped cycle you have read, or no_work), while_waiting says finish your turn when Highbay will wake you, or read again; a read_again read then waits server-side before repeating the outcome, and next_actions never tells a finish_turn session to read again. Your tests must hold the service to every answer, example and preserved behavior in the assignment, not only to the Story's flows. Write tests only inside eval/ in working_folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; leave that file as it is, and after changing the module's design report again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check with GOWORK=off go build ./... in eval/, then call report_tests_finished with the assignment's change_id, request_revision and coverage_statements choosing candidate IDs from required_tests[].question_ids and example_ids (on a build without a system design, answers[].id and examples[].id). Never build or start the application's service commands in this copy; stay on its branch and do not commit: Highbay commits what it accepts.")
+		Tool("get_test_writer_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: assigned (your assignment in full: working folder on the build's branch, design and Story as agreed, confirmed answers, examples, preserved behaviors, required tests with candidate coverage IDs), reported (Highbay is checking your latest report), findings (your assignment in full with the problems to fix), accepted, could_not_run, dropped, replaced (read again for the replacement build's assignment), or no_work. next_actions names the calls due from the result. It is empty for reported, could_not_run, dropped, and no_work. A recovery read waits briefly while there is no new outcome. Your tests must hold the service to every answer, example and preserved behavior in the assignment, not only to the Story's flows. Write tests only inside eval/ in working_folder. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; leave that file as it is, and after changing the module's design report again or run highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Check with GOWORK=off go build ./... in eval/, then call report_tests_finished with the assignment's change_id, request_revision and coverage_statements choosing candidate IDs from required_tests[].question_ids and example_ids (on a build without a system design, answers[].id and examples[].id). Never build or start the application's service commands in this copy; stay on its branch and do not commit: Highbay commits what it accepts.")
 		HTTP(func() {
 			GET("/assignments/test-writer")
 			Response(StatusOK)
@@ -604,7 +594,7 @@ func buildMethods() {
 		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
 		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
-		Error("assignment_unread", ErrorResult, "A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment for its change.")
+		Error("assignment_unread", ErrorResult, "A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment.")
 		Error("invalid_coverage", ErrorResult, "A supplied coverage statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing changed.")
 		Tool("report_tests_finished", "Report that your tests for the assignment's change_id and request_revision are finished. It returns at once with the reported outcome and its report number; Highbay then checks your tests and the verdict arrives as the outcome of get_test_writer_assignment. Include coverage_statements: for each scenario whose coverage you state, give its exact scenario ID, choose question_ids and example_ids only from that scenario's candidate IDs in your assignment (required_tests[].question_ids and example_ids; on a build without a system design, answers[].id and examples[].id), and an explanation of the interaction or assertion that exercises them. Use [] when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert, and Highbay refuses IDs outside the scenario's candidates. Do not commit: Highbay records the tests it accepts.")
 		HTTP(func() {
