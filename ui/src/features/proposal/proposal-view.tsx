@@ -22,7 +22,7 @@ import {
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 import { ProposalCarriedAnswers } from "./proposal-carried-answers";
-import { AnswerReceipt, obligationsAnswered, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
+import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
 
 // OpenDesignAction pairs a design version's visible name with its navigation.
@@ -140,17 +140,7 @@ export function ProposalView({
     return saved.choice !== "" || saved.words !== "";
   });
 
-  const savedAnswers = new Map<string, "pending" | "applying">();
-  for (const update of designUpdates) {
-    if (update.status.state !== "pending" && update.status.state !== "applying") continue;
-    for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
-    if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
-    if (update.input.kind === "resolve_question_answer") savedAnswers.set(update.input.previous.question_id, update.status.state);
-    if (update.input.kind === "resolve_example_review") savedAnswers.set(update.input.previous.example_id, update.status.state);
-    if (update.input.kind === "resolve_preserved_review") savedAnswers.set(update.input.previous.text, update.status.state);
-  }
-  const nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key) &&
-    !obligationsAnswered(item.agreedObligations, (key) => receiptChoices.has(key) || savedAnswers.has(key)));
+  const nextQuestion = unanswered.find((item) => !receiptChoices.has(item.key));
   const activeQuestionKey = editingAnswer ?? (receiptChoices.size > 0 ? nextQuestion?.key
     : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key);
   const showInlineStepper = activeQuestionKey !== undefined && laterAnswer === undefined;
@@ -177,6 +167,15 @@ export function ProposalView({
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
   const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
     : "Agreement opens after the design checks pass.";
+  const savedAnswers = new Map<string, "pending" | "applying">();
+  for (const update of designUpdates) {
+    if (update.status.state !== "pending" && update.status.state !== "applying") continue;
+    for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
+    if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
+    if (update.input.kind === "resolve_question_answer") savedAnswers.set(update.input.previous.question_id, update.status.state);
+    if (update.input.kind === "resolve_example_review") savedAnswers.set(update.input.previous.example_id, update.status.state);
+    if (update.input.kind === "resolve_preserved_review") savedAnswers.set(update.input.previous.text, update.status.state);
+  }
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);
     if (item.kind === "decision" && item.target_key !== undefined && state !== undefined && !receiptChoices.has(item.target_key)) {

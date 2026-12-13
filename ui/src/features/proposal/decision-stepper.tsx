@@ -214,9 +214,11 @@ export function DecisionStepper({
             <div className="ui-question-box" key={review.previous.example_id}>
               <p className="ui-question-current">
                 <strong>{review.previous.scenario}.</strong>{" "}
-                You agreed: {review.previous.input_summary} → {review.previous.expected_outcome} ({review.previous.verification_kind}).{" "}
+                You agreed: {review.previous.input_summary} → {review.previous.expected_outcome}.{" "}
                 {review.change === "removed" ? "This proposal drops this example."
-                  : <>This proposal changes it to: {review.current?.input_summary} → {review.current?.expected_outcome}.</>}
+                  : <>This proposal changes it to: {review.current?.input_summary} → {review.current?.expected_outcome}.{
+                    review.current?.verification_kind !== review.previous.verification_kind
+                      ? " This proposal changes how it is checked." : ""}</>}
               </p>
               <div className="workspace-actions">
                 <Button variant="secondary" disabled={disabled}

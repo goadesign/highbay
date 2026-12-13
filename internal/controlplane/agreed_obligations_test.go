@@ -223,6 +223,45 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 		assert.Equal(t, "This revision changes 2 things you agreed to", obligationsEntries[0].Prompt)
 		assert.Equal(t, proposal.RequestRevision, obligationsEntries[0].RequestRevision)
 	}
+
+	// Answering only one row (still pending, not yet applied by the
+	// Architect) keeps the entry: the step and Needs you read the same
+	// server list, so they settle together on the last row.
+	_, err = cp.AnswerDecisions(agreedUser, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{DecisionKey: "check_02", Answer: genhighbay.NewDecisionChoiceResolveExample(
+				&genhighbay.DecisionChoiceBranchResolveExample{Action: "accept"})},
+		},
+	})
+	require.NoError(t, err)
+	workspace, err = cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	obligationsEntries = obligationsEntries[:0]
+	for _, entry := range workspace.Waiting {
+		if question, ok := entry.Request.AsQuestion(); ok && question.ChangeID == agreed.ChangeID &&
+			question.DecisionKey == "earlier-agreements" {
+			obligationsEntries = append(obligationsEntries, question)
+		}
+	}
+	assert.Len(t, obligationsEntries, 1, "one answered row of two must keep the entry")
+
+	_, err = cp.AnswerDecisions(agreedUser, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{DecisionKey: obligationsPreservedOne, Answer: genhighbay.NewDecisionChoiceResolvePreserved(
+				&genhighbay.DecisionChoiceBranchResolvePreserved{Action: "accept"})},
+		},
+	})
+	require.NoError(t, err)
+	workspace, err = cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	for _, entry := range workspace.Waiting {
+		if question, ok := entry.Request.AsQuestion(); ok && question.ChangeID == agreed.ChangeID {
+			assert.NotEqual(t, "earlier-agreements", question.DecisionKey,
+				"settled obligations must not keep a Needs-you entry")
+		}
+	}
 }
 
 // TestAcceptedExampleEditCarriesOnlyWhileTextsAreUnchanged checks that

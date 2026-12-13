@@ -25,22 +25,6 @@ export interface ReceiptDraftActions {
   send: (revision: string, answer: DecisionSubmission, storage: string) => Promise<Outcome<AnswerDecisionsResponseBody> | undefined>;
 }
 
-// obligationsAnswered reports whether every row of the agreed-obligations
-// step already has a saved choice. The step saves per row under one item
-// key, so the step key alone never proves settlement.
-export function obligationsAnswered(
-  obligations: {
-    readonly examples: readonly { readonly previous: { readonly example_id: string } }[];
-    readonly preserved: readonly { readonly previous: { readonly text: string } }[];
-  } | undefined,
-  saved: (key: string) => boolean,
-): boolean {
-  return obligations !== undefined &&
-    [...obligations.examples.map((review) => review.previous.example_id),
-      ...obligations.preserved.map((review) => review.previous.text)]
-      .every(saved);
-}
-
 // savedReceiptChoices reads accepted words and labels without substituting a
 // later choice for one recorded by the addressed update.
 export function savedReceiptChoices(
