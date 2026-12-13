@@ -11,9 +11,11 @@ import (
 )
 
 // TestDesignUpdateApplyWithPerKind pins the code-derived follow-up carried
-// by an assignment: every kind refreshes the Story first, except a saved
-// response to an earlier Change Card question, which revises directly
-// unless keeping that answer on a proposal with an evaluated design.
+// by an assignment: every kind refreshes the Story first, except saved
+// responses to earlier agreements — a question answer, which revises
+// directly unless keeping that answer on a proposal with an evaluated
+// design, and an acceptance-example or preserved-behavior response, which
+// changes only the Change Card and always revises directly.
 func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 	designed := storedChangeCard{proposed: &storedRevision{systemEval: &designeval.SystemEvaluation{}}}
 	undesigned := storedChangeCard{proposed: &storedRevision{}}
@@ -24,6 +26,16 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 				Response: response,
 			})
 	}
+	exampleResponse := genhighbay.NewDesignUpdateEditResolveExampleReview(
+		&genhighbay.DesignUpdateEditBranchResolveExampleReview{
+			Previous: &genhighbay.RecordedExample{ExampleID: "ex-1"},
+			Response: genhighbay.NewExampleReviewResponseAccept(&genhighbay.AcceptExampleChange{}),
+		})
+	preservedResponse := genhighbay.NewDesignUpdateEditResolvePreservedReview(
+		&genhighbay.DesignUpdateEditBranchResolvePreservedReview{
+			Previous: &genhighbay.RecordedPreservedBehavior{Text: "Orders ship within a day."},
+			Response: genhighbay.NewPreservedReviewResponseAccept(&genhighbay.AcceptPreservedChange{}),
+		})
 	for _, tc := range []struct {
 		name   string
 		record storedChangeCard
@@ -60,6 +72,14 @@ func TestDesignUpdateApplyWithPerKind(t *testing.T) {
 		{"choosing a new answer without a design revises directly", undesigned,
 			questionResponse(genhighbay.NewQuestionAnswerResponseChoose(&genhighbay.QuestionAnswerResponseBranchChoose{Answer: "Nobody"})),
 			"revise_change"},
+		{"accepting an edited example revises directly even when a design exists", designed,
+			exampleResponse, "revise_change"},
+		{"accepting an edited example without a design revises directly", undesigned,
+			exampleResponse, "revise_change"},
+		{"accepting a dropped preserved behavior revises directly even when a design exists", designed,
+			preservedResponse, "revise_change"},
+		{"accepting a dropped preserved behavior without a design revises directly", undesigned,
+			preservedResponse, "revise_change"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := designUpdateApplyWith(tc.record, savedDesignUpdate{Item: genhighbay.DesignUpdate{Input: tc.input}})
@@ -124,6 +144,18 @@ func TestDesignUpdateForRevisionRequiresRefreshedStory(t *testing.T) {
 			questionResponse(genhighbay.NewQuestionAnswerResponseKeep(&genhighbay.RetainQuestionAnswer{}))), nil, "run refresh_story"},
 		{"removing an earlier answer on a designed proposal proceeds without the refresh op", applyingRecord(designed,
 			questionResponse(genhighbay.NewQuestionAnswerResponseRemove(&genhighbay.DropAnsweredQuestion{}))), nil, ""},
+		{"accepting an edited example proceeds without the refresh op", applyingRecord(designed,
+			genhighbay.NewDesignUpdateEditResolveExampleReview(
+				&genhighbay.DesignUpdateEditBranchResolveExampleReview{
+					Previous: &genhighbay.RecordedExample{ExampleID: "ex-1"},
+					Response: genhighbay.NewExampleReviewResponseAccept(&genhighbay.AcceptExampleChange{}),
+				})), nil, ""},
+		{"accepting a dropped preserved behavior proceeds without the refresh op", applyingRecord(designed,
+			genhighbay.NewDesignUpdateEditResolvePreservedReview(
+				&genhighbay.DesignUpdateEditBranchResolvePreservedReview{
+					Previous: &genhighbay.RecordedPreservedBehavior{Text: "Orders ship within a day."},
+					Response: genhighbay.NewPreservedReviewResponseAccept(&genhighbay.AcceptPreservedChange{}),
+				})), nil, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			update, err := designUpdateForRevision(tc.record, revisePayload(tc.op))

@@ -56,6 +56,32 @@ type (
 		// removals are completed Design updates whose consent still applies
 		// to this proposal. Declining or confirming drops these references.
 		removals []string
+		// keptExamples maps an agreed example's ID to its exact agreed
+		// content the person chose to keep while the proposal still drops
+		// or edits it.
+		keptExamples map[string]keptExample
+		// exampleAccepts are completed Design updates whose consent accepts
+		// a dropped or edited agreed example on this proposal. Declining
+		// or confirming drops these references.
+		exampleAccepts []string
+		// keptPreserved holds agreed preserved-behavior texts the person
+		// chose to keep while the proposal still drops them.
+		keptPreserved []string
+		// preservedAccepts are completed Design updates whose consent
+		// accepts dropping an agreed preserved behavior on this proposal.
+		preservedAccepts []string
+	}
+
+	// keptExample is the exact agreed content of one acceptance example.
+	keptExample struct {
+		// Scenario is the agreed scenario text.
+		Scenario string `json:"scenario"`
+		// InputSummary is the agreed input and starting state.
+		InputSummary string `json:"input_summary"`
+		// ExpectedOutcome is the agreed expected outcome.
+		ExpectedOutcome string `json:"expected_outcome"`
+		// VerificationKind is the agreed evaluator classification.
+		VerificationKind string `json:"verification_kind"`
 	}
 
 	// earlierDraftAnswer holds the choice and the question the person answered
@@ -77,6 +103,8 @@ type (
 // on the latest revision. A proposal's design comparison reads its saved commits.
 func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard, out *genhighbay.ChangeCard) error {
 	out.EarlierAnswerReviews = []*genhighbay.EarlierAnswerReview{}
+	out.EarlierExampleReviews = []*genhighbay.EarlierExampleReview{}
+	out.EarlierPreservedReviews = []*genhighbay.EarlierPreservedReview{}
 	out.QuestionCarries = nonNilSlice(out.QuestionCarries)
 	out.EarlyAgreementReview = earlyAgreementReviewItem(record.earlyAgreementReview)
 	if record.skepticStatus != "" {
@@ -90,6 +118,8 @@ func (c *ControlPlane) reportLatest(ctx context.Context, record storedChangeCard
 	if record.proposed == nil {
 		out.DraftAnswers, out.PendingAnswers = record.answers.views(out.Ambiguities)
 		out.EarlierAnswerReviews = record.earlierAnswerReviews()
+		out.EarlierExampleReviews = record.earlierExampleReviews()
+		out.EarlierPreservedReviews = record.earlierPreservedReviews()
 		return nil
 	}
 	proposal, err := c.proposedRevisionItem(ctx, record)
@@ -196,6 +226,26 @@ func carriedAnswers(
 				result.removals = append(result.removals, updateID)
 			}
 		}
+		// Accepted example and preserved-behavior changes carry over
+		// unconditionally: their checks match the exact agreed and
+		// proposed texts, so a later revision that restores the agreed
+		// text or edits differently simply stops matching.
+		result.exampleAccepts = append(result.exampleAccepts, draft.exampleAccepts...)
+		result.preservedAccepts = append(result.preservedAccepts, draft.preservedAccepts...)
+		for id, kept := range draft.keptExamples {
+			if current := exampleByID(next.Examples, id); current != nil && kept.matches(current) {
+				continue
+			}
+			if result.keptExamples == nil {
+				result.keptExamples = make(map[string]keptExample)
+			}
+			result.keptExamples[id] = kept
+		}
+		for _, text := range draft.keptPreserved {
+			if !slices.Contains(next.PreservedBehaviors, text) {
+				result.keptPreserved = append(result.keptPreserved, text)
+			}
+		}
 		for _, previous := range draft.earlier {
 			id := previous.Question.ID
 			if draft.answers[id] != "" || carriedQuestion(next.QuestionCarries, id) != nil {
@@ -219,7 +269,8 @@ func carriedAnswers(
 			})
 		}
 	}
-	if len(result.answers)+len(result.earlier)+len(result.removals) == 0 {
+	if len(result.answers)+len(result.earlier)+len(result.removals)+len(result.keptExamples)+
+		len(result.exampleAccepts)+len(result.keptPreserved)+len(result.preservedAccepts) == 0 {
 		return nil
 	}
 	return result
@@ -341,20 +392,6 @@ func prepareEarlierQuestionAnswer(
 	return preparedDecisionSubmission{edit: genhighbay.NewDesignUpdateEditResolveQuestionAnswer(
 		&genhighbay.DesignUpdateEditBranchResolveQuestionAnswer{Previous: review.Previous, Response: response},
 	)}, nil
-}
-
-// earlierAnswerAgreementBlocker keeps a proposal from dropping a chosen
-// question through a confirmation that has no answer field for that question.
-func (record storedChangeCard) earlierAnswerAgreementBlocker() *genhighbay.StudioAgreementBlocker {
-	for _, review := range record.earlierAnswerReviews() {
-		if review.Change == "removed" {
-			return &genhighbay.StudioAgreementBlocker{
-				Kind: "decision", TargetKey: &review.Previous.QuestionID,
-				Message: fmt.Sprintf("decide whether to keep the earlier choice for %q before Agreement", review.Previous.Question),
-			}
-		}
-	}
-	return nil
 }
 
 // acceptedQuestionRemoval reads only the completed approvals retained by
@@ -538,6 +575,10 @@ func (c *ControlPlane) recordAnswers(
 	next := &answerDraft{baseRevision: latest.RequestRevision, answers: merged}
 	if prior != nil {
 		next.removals = prior.removals
+		next.keptExamples = maps.Clone(prior.keptExamples)
+		next.exampleAccepts = prior.exampleAccepts
+		next.keptPreserved = prior.keptPreserved
+		next.preservedAccepts = prior.preservedAccepts
 		for _, previous := range prior.earlier {
 			if merged[previous.Question.ID] == "" {
 				next.earlier = append(next.earlier, previous)
@@ -590,5 +631,7 @@ func (d *answerDraft) equal(other *answerDraft) bool {
 	if d == nil || other == nil {
 		return d == other
 	}
-	return d.baseRevision == other.baseRevision && maps.Equal(d.answers, other.answers)
+	return d.baseRevision == other.baseRevision && maps.Equal(d.answers, other.answers) &&
+		maps.Equal(d.keptExamples, other.keptExamples) && slices.Equal(d.exampleAccepts, other.exampleAccepts) &&
+		slices.Equal(d.keptPreserved, other.keptPreserved) && slices.Equal(d.preservedAccepts, other.preservedAccepts)
 }

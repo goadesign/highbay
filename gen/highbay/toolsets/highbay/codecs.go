@@ -2262,6 +2262,151 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -3298,6 +3443,151 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -3907,6 +4197,8 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -4313,6 +4605,380 @@ var approveMergeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -6056,6 +6722,151 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -7092,6 +7903,151 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -7701,6 +8657,8 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -8107,6 +9065,380 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -8762,6 +10094,151 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -9798,6 +11275,151 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -10407,6 +12029,8 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -10813,6 +12437,380 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -16764,6 +18762,151 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -17800,6 +19943,151 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -18409,6 +20697,8 @@ var getChangeResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -18815,6 +21105,380 @@ var getChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -31127,6 +33791,151 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -32163,6 +34972,151 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -32772,6 +35726,8 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -33178,6 +36134,380 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -40747,6 +44077,151 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
 		JSONType:    "object",
 		Description: "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.",
@@ -41783,6 +45258,151 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Description: "Whether the proposal drops the question, stops accepting the answer, or offers new options.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews")},
+		JSONType:    "array",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "Whether the proposal drops the example or edits its text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_example_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews")},
+		JSONType:    "array",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person can keep.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current")},
+		JSONType:    "array",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("earlier_preserved_reviews"), tools.DynamicField{}, tools.FixedField("current"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("proposed_revision"), tools.FixedField("examples")},
 		JSONType:    "array",
 		Description: "Concrete examples mapped to evaluator checks.",
@@ -42392,6 +46012,8 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			"answer",
 			"resolve_removal",
 			"resolve_question_answer",
+			"resolve_example_review",
+			"resolve_preserved_review",
 			"restore",
 			"undo",
 		},
@@ -42798,6 +46420,380 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
 				Value:         "choose",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that drops or edits an agreed acceptance example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed example the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("example_id")},
+		JSONType:    "string",
+		Description: "Stable ID of the agreed example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current")},
+		JSONType:    "object",
+		Description: "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("current"), tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed example, or accept the proposal's edited or dropped example.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier acceptance example exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_example_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
+		JSONType:    "object",
+		Description: "The response to a proposal that no longer lists an agreed preserved behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous")},
+		JSONType:    "object",
+		Description: "The exact agreed preserved behavior the person reviewed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("text")},
+		JSONType:    "string",
+		Description: "The preserved behavior, exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source")},
+		JSONType:    "object",
+		Description: "Saved change and revision that recorded the choice.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("source"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("previous"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Name of the change where this Decision belongs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the agreed preserved behavior, or accept its removal.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+		},
+		DiscriminatorValues: []string{
+			"keep",
+			"accept",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Restore the earlier preserved behavior exactly as agreed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "keep",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response")},
+		JSONType:    "object",
+		Description: "Let the proposal leave the earlier preserved behavior out.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "resolve_preserved_review",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("response"), tools.FixedField("kind")},
+				Value:         "accept",
 			},
 		},
 	},
@@ -48808,6 +52804,22 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -48951,6 +52963,22 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -49834,6 +53862,22 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -49977,6 +54021,22 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -50152,6 +54212,22 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -50295,6 +54371,22 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -51226,6 +55318,22 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -51369,6 +55477,22 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -53524,6 +57648,22 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -53667,6 +57807,22 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -55061,6 +59217,22 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 		}
 		out.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	out.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	out.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
 		for key, val := range in.Answers {
@@ -55204,6 +59376,22 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 			continue
 		}
 		out.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
+	}
+	out.EarlierExampleReviews = make([]*EarlierExampleReview, len(in.EarlierExampleReviews))
+	for i, val := range in.EarlierExampleReviews {
+		if val == nil {
+			out.EarlierExampleReviews[i] = nil
+			continue
+		}
+		out.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	out.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(in.EarlierPreservedReviews))
+	for i, val := range in.EarlierPreservedReviews {
+		if val == nil {
+			out.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		out.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
 	}
 	if in.Answers != nil {
 		out.Answers = make(map[string]string, len(in.Answers))
@@ -57459,6 +61647,20 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "earlier_example_reviews":
+			if err := validateProposeChangeResultRootEarlierExampleReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.",
+			); err != nil {
+				return err
+			}
+		case "earlier_preserved_reviews":
+			if err := validateProposeChangeResultRootEarlierPreservedReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.",
+			); err != nil {
+				return err
+			}
 		case "early_agreement_review":
 			if err := validateProposeChangeResultEarlyAgreementReviewTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -57589,6 +61791,8 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"design_updates",
 				"draft_answers",
 				"earlier_answer_reviews",
+				"earlier_example_reviews",
+				"earlier_preserved_reviews",
 				"early_agreement_review",
 				"examples",
 				"landed_approval",
@@ -58443,7 +62647,7 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -58460,12 +62664,16 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 		return validateProposeChangeResultDesignUpdateEditResolveRemovalTransportJSONValue(path, branch, "The person's response to a draft that changes or drops an accepted Story commitment.")
 	case "resolve_question_answer":
 		return validateProposeChangeResultDesignUpdateEditResolveQuestionAnswerTransportJSONValue(path, branch, "The response to a proposal that changes or drops an earlier Change Card answer.")
+	case "resolve_example_review":
+		return validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportJSONValue(path, branch, "The response to a proposal that drops or edits an agreed acceptance example.")
+	case "resolve_preserved_review":
+		return validateProposeChangeResultDesignUpdateEditResolvePreservedReviewTransportJSONValue(path, branch, "The response to a proposal that no longer lists an agreed preserved behavior.")
 	case "restore":
 		return validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
 	case "undo":
 		return validateProposeChangeResultDesignUpdateEditUndoTransportJSONValue(path, branch, "An applied update the person wants to reverse while preserving later changes.")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "restore", "undo"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"document_edit", "answer", "resolve_removal", "resolve_question_answer", "resolve_example_review", "resolve_preserved_review", "restore", "undo"})
 	}
 }
 
@@ -58923,6 +63131,340 @@ func validateProposeChangeResultQuestionAnswerResponseChooseTransportJSONValue(p
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "current":
+			if err := validateProposeChangeResultAcceptanceExampleTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The proposal's edited example the person accepts; absent when the proposal drops the example.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedExampleTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact agreed example the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "response":
+			if err := validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportResponseJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Restore the agreed example, or accept the proposal's edited or dropped example.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"current",
+				"previous",
+				"response",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultAcceptanceExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultAcceptanceExampleTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "expected_outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Expected side effect and response behavior.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+			); err != nil {
+				return err
+			}
+		case "input_summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Representative user request and domain fixture state.",
+			); err != nil {
+				return err
+			}
+		case "scenario":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English scenario description.",
+			); err != nil {
+				return err
+			}
+		case "verification_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluator check classification (deterministic or model_judged).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"expected_outcome",
+				"id",
+				"input_summary",
+				"scenario",
+				"verification_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRecordedExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRecordedExampleTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "example_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable ID of the agreed example.",
+			); err != nil {
+				return err
+			}
+		case "expected_outcome":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Expected side effect and response behavior, exactly as agreed.",
+			); err != nil {
+				return err
+			}
+		case "input_summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Representative user request and domain fixture state, exactly as agreed.",
+			); err != nil {
+				return err
+			}
+		case "scenario":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English scenario description, exactly as agreed.",
+			); err != nil {
+				return err
+			}
+		case "source":
+			if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change and revision that recorded the choice.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the change where this Decision belongs.",
+			); err != nil {
+				return err
+			}
+		case "verification_kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Evaluator check classification (deterministic or model_judged), exactly as agreed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"example_id",
+				"expected_outcome",
+				"input_summary",
+				"scenario",
+				"source",
+				"summary",
+				"verification_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportResponseJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportResponseJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"keep", "accept"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "keep":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "accept":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"keep", "accept"})
+	}
+}
+
+// validateProposeChangeResultDesignUpdateEditResolvePreservedReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditResolvePreservedReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "previous":
+			if err := validateProposeChangeResultRecordedPreservedBehaviorTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact agreed preserved behavior the person reviewed.",
+			); err != nil {
+				return err
+			}
+		case "response":
+			if err := validateProposeChangeResultDesignUpdateEditResolveExampleReviewTransportResponseJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Restore the agreed preserved behavior, or accept its removal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"previous",
+				"response",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRecordedPreservedBehaviorTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRecordedPreservedBehaviorTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "source":
+			if err := validateProposeChangeResultChangeRevisionTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change and revision that recorded the choice.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the change where this Decision belongs.",
+			); err != nil {
+				return err
+			}
+		case "text":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The preserved behavior, exactly as agreed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"source",
+				"summary",
+				"text",
 			})
 		}
 	}
@@ -59507,6 +64049,150 @@ func validateProposeChangeResultEarlierAnswerReviewTransportJSONValue(path strin
 	return nil
 }
 
+// validateProposeChangeResultRootEarlierExampleReviewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRootEarlierExampleReviewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultEarlierExampleReviewTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultEarlierExampleReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultEarlierExampleReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the proposal drops the example or edits its text.",
+			); err != nil {
+				return err
+			}
+		case "current":
+			if err := validateProposeChangeResultAcceptanceExampleTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The proposal's edited example with the same ID; present only when the proposal edits the example.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedExampleTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact agreed example the person can keep.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change",
+				"current",
+				"previous",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultRootEarlierPreservedReviewsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultRootEarlierPreservedReviewsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultEarlierPreservedReviewTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultEarlierPreservedReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultEarlierPreservedReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "current":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.",
+			); err != nil {
+				return err
+			}
+		case "previous":
+			if err := validateProposeChangeResultRecordedPreservedBehaviorTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact agreed preserved behavior the person can keep.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"current",
+				"previous",
+			})
+		}
+	}
+	return nil
+}
+
 // validateProposeChangeResultEarlyAgreementReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposeChangeResultEarlyAgreementReviewTransportJSONValue(path string, value any, description string) error {
 	field := path
@@ -59835,74 +64521,6 @@ func validateProposeChangeResultRootExamplesJSONValue(path string, value any, de
 	return nil
 }
 
-// validateProposeChangeResultAcceptanceExampleTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateProposeChangeResultAcceptanceExampleTransportJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "expected_outcome":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Expected side effect and response behavior.",
-			); err != nil {
-				return err
-			}
-		case "id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
-			); err != nil {
-				return err
-			}
-		case "input_summary":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Representative user request and domain fixture state.",
-			); err != nil {
-				return err
-			}
-		case "scenario":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Plain-English scenario description.",
-			); err != nil {
-				return err
-			}
-		case "verification_kind":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Evaluator check classification (deterministic or model_judged).",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"expected_outcome",
-				"id",
-				"input_summary",
-				"scenario",
-				"verification_kind",
-			})
-		}
-	}
-	return nil
-}
-
 // validateProposeChangeResultMergedChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposeChangeResultMergedChangeTransportJSONValue(path string, value any, description string) error {
 	field := path
@@ -60078,6 +64696,20 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 			); err != nil {
 				return err
 			}
+		case "earlier_example_reviews":
+			if err := validateProposeChangeResultRootEarlierExampleReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.",
+			); err != nil {
+				return err
+			}
+		case "earlier_preserved_reviews":
+			if err := validateProposeChangeResultRootEarlierPreservedReviewsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.",
+			); err != nil {
+				return err
+			}
 		case "examples":
 			if err := validateProposeChangeResultRootExamplesJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -60162,6 +64794,8 @@ func validateProposeChangeResultProposedRevisionTransportJSONValue(path string, 
 				"changed_design_files",
 				"draft_answers",
 				"earlier_answer_reviews",
+				"earlier_example_reviews",
+				"earlier_preserved_reviews",
 				"examples",
 				"pending_answers",
 				"preserved_behaviors",
@@ -77893,6 +82527,30 @@ func decodeEarlierAnswerReviewTransportToEarlierAnswerReview(v *toolhttp.Earlier
 
 	return res
 }
+func decodeEarlierExampleReviewTransportToEarlierExampleReview(v *toolhttp.EarlierExampleReviewTransport) *EarlierExampleReview {
+	res := &EarlierExampleReview{
+		Change: *v.Change,
+	}
+	res.Previous = decodeRecordedExampleTransportToRecordedExample(v.Previous)
+	if v.Current != nil {
+		res.Current = decodeAcceptanceExampleTransportToAcceptanceExample(v.Current)
+	}
+
+	return res
+}
+func decodeRecordedExampleTransportToRecordedExample(v *toolhttp.RecordedExampleTransport) *RecordedExample {
+	res := &RecordedExample{
+		ExampleID:        *v.ExampleID,
+		Scenario:         *v.Scenario,
+		InputSummary:     *v.InputSummary,
+		ExpectedOutcome:  *v.ExpectedOutcome,
+		VerificationKind: *v.VerificationKind,
+		Summary:          *v.Summary,
+	}
+	res.Source = decodeChangeRevisionTransportToChangeRevision(v.Source)
+
+	return res
+}
 func decodeAcceptanceExampleTransportToAcceptanceExample(v *toolhttp.AcceptanceExampleTransport) *AcceptanceExample {
 	res := &AcceptanceExample{
 		ID:               *v.ID,
@@ -77901,6 +82559,25 @@ func decodeAcceptanceExampleTransportToAcceptanceExample(v *toolhttp.AcceptanceE
 		ExpectedOutcome:  *v.ExpectedOutcome,
 		VerificationKind: *v.VerificationKind,
 	}
+
+	return res
+}
+func decodeEarlierPreservedReviewTransportToEarlierPreservedReview(v *toolhttp.EarlierPreservedReviewTransport) *EarlierPreservedReview {
+	res := &EarlierPreservedReview{}
+	res.Previous = decodeRecordedPreservedBehaviorTransportToRecordedPreservedBehavior(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+func decodeRecordedPreservedBehaviorTransportToRecordedPreservedBehavior(v *toolhttp.RecordedPreservedBehaviorTransport) *RecordedPreservedBehavior {
+	res := &RecordedPreservedBehavior{
+		Text:    *v.Text,
+		Summary: *v.Summary,
+	}
+	res.Source = decodeChangeRevisionTransportToChangeRevision(v.Source)
 
 	return res
 }
@@ -78172,6 +82849,22 @@ func decodeProposedRevisionTransportToProposedRevision(v *toolhttp.ProposedRevis
 		}
 		res.EarlierAnswerReviews[i] = decodeEarlierAnswerReviewTransportToEarlierAnswerReview(val)
 	}
+	res.EarlierExampleReviews = make([]*EarlierExampleReview, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = decodeEarlierExampleReviewTransportToEarlierExampleReview(val)
+	}
+	res.EarlierPreservedReviews = make([]*EarlierPreservedReview, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = decodeEarlierPreservedReviewTransportToEarlierPreservedReview(val)
+	}
 	res.Examples = make([]*AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
@@ -78313,6 +83006,24 @@ func decodeDesignUpdateTransportToDesignUpdate(v *toolhttp.DesignUpdateTransport
 		}
 		u := res.Input
 		u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswer)(obj))
+		res.Input = u
+	case "resolve_example_review":
+		actual, _ := v.Input.AsResolveExampleReview()
+		var obj *DesignUpdateEditResolveExampleReview
+		if actual != nil {
+			obj = decodeDesignUpdateEditResolveExampleReviewTransportToDesignUpdateEditResolveExampleReview(actual)
+		}
+		u := res.Input
+		u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReview)(obj))
+		res.Input = u
+	case "resolve_preserved_review":
+		actual, _ := v.Input.AsResolvePreservedReview()
+		var obj *DesignUpdateEditResolvePreservedReview
+		if actual != nil {
+			obj = decodeDesignUpdateEditResolvePreservedReviewTransportToDesignUpdateEditResolvePreservedReview(actual)
+		}
+		u := res.Input
+		u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReview)(obj))
 		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
@@ -78533,6 +83244,81 @@ func decodeQuestionAnswerResponseChooseTransportToQuestionAnswerResponseChoose(v
 
 	return res
 }
+func decodeDesignUpdateEditResolveExampleReviewTransportToDesignUpdateEditResolveExampleReview(v *toolhttp.DesignUpdateEditResolveExampleReviewTransport) *DesignUpdateEditResolveExampleReview {
+	res := &DesignUpdateEditResolveExampleReview{}
+	res.Previous = decodeRecordedExampleTransportToRecordedExample(v.Previous)
+	if v.Current != nil {
+		res.Current = decodeAcceptanceExampleTransportToAcceptanceExample(v.Current)
+	}
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *RetainExample
+		if actual != nil {
+			obj = decodeRetainExampleTransportToRetainExample(actual)
+		}
+		u := res.Response
+		u.SetKeep((*RetainExample)(obj))
+		res.Response = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *AcceptExampleChange
+		if actual != nil {
+			obj = decodeAcceptExampleChangeTransportToAcceptExampleChange(actual)
+		}
+		u := res.Response
+		u.SetAccept((*AcceptExampleChange)(obj))
+		res.Response = u
+	}
+
+	return res
+}
+func decodeRetainExampleTransportToRetainExample(v *toolhttp.RetainExampleTransport) *RetainExample {
+	res := &RetainExample{}
+
+	return res
+}
+func decodeAcceptExampleChangeTransportToAcceptExampleChange(v *toolhttp.AcceptExampleChangeTransport) *AcceptExampleChange {
+	res := &AcceptExampleChange{}
+
+	return res
+}
+func decodeDesignUpdateEditResolvePreservedReviewTransportToDesignUpdateEditResolvePreservedReview(v *toolhttp.DesignUpdateEditResolvePreservedReviewTransport) *DesignUpdateEditResolvePreservedReview {
+	res := &DesignUpdateEditResolvePreservedReview{}
+	res.Previous = decodeRecordedPreservedBehaviorTransportToRecordedPreservedBehavior(v.Previous)
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *RetainPreservedBehavior
+		if actual != nil {
+			obj = decodeRetainPreservedBehaviorTransportToRetainPreservedBehavior(actual)
+		}
+		u := res.Response
+		u.SetKeep((*RetainPreservedBehavior)(obj))
+		res.Response = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *AcceptPreservedChange
+		if actual != nil {
+			obj = decodeAcceptPreservedChangeTransportToAcceptPreservedChange(actual)
+		}
+		u := res.Response
+		u.SetAccept((*AcceptPreservedChange)(obj))
+		res.Response = u
+	}
+
+	return res
+}
+func decodeRetainPreservedBehaviorTransportToRetainPreservedBehavior(v *toolhttp.RetainPreservedBehaviorTransport) *RetainPreservedBehavior {
+	res := &RetainPreservedBehavior{}
+
+	return res
+}
+func decodeAcceptPreservedChangeTransportToAcceptPreservedChange(v *toolhttp.AcceptPreservedChangeTransport) *AcceptPreservedChange {
+	res := &AcceptPreservedChange{}
+
+	return res
+}
 func decodeDesignUpdateEditRestoreTransportToDesignUpdateEditRestore(v *toolhttp.DesignUpdateEditRestoreTransport) *DesignUpdateEditRestore {
 	res := &DesignUpdateEditRestore{
 		TargetRevision: *v.TargetRevision,
@@ -78706,6 +83492,30 @@ func encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(v *EarlierAnswerRev
 
 	return res
 }
+func encodeEarlierExampleReviewToEarlierExampleReviewTransport(v *EarlierExampleReview) *toolhttp.EarlierExampleReviewTransport {
+	res := &toolhttp.EarlierExampleReviewTransport{
+		Change: &v.Change,
+	}
+	res.Previous = encodeRecordedExampleToRecordedExampleTransport(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToAcceptanceExampleTransport(v.Current)
+	}
+
+	return res
+}
+func encodeRecordedExampleToRecordedExampleTransport(v *RecordedExample) *toolhttp.RecordedExampleTransport {
+	res := &toolhttp.RecordedExampleTransport{
+		ExampleID:        &v.ExampleID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+		Summary:          &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
+
+	return res
+}
 func encodeAcceptanceExampleToAcceptanceExampleTransport(v *AcceptanceExample) *toolhttp.AcceptanceExampleTransport {
 	res := &toolhttp.AcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -78714,6 +83524,25 @@ func encodeAcceptanceExampleToAcceptanceExampleTransport(v *AcceptanceExample) *
 		ExpectedOutcome:  &v.ExpectedOutcome,
 		VerificationKind: &v.VerificationKind,
 	}
+
+	return res
+}
+func encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(v *EarlierPreservedReview) *toolhttp.EarlierPreservedReviewTransport {
+	res := &toolhttp.EarlierPreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToRecordedPreservedBehaviorTransport(v.Previous)
+	res.Current = make([]string, len(v.Current))
+	for i, val := range v.Current {
+		res.Current[i] = val
+	}
+
+	return res
+}
+func encodeRecordedPreservedBehaviorToRecordedPreservedBehaviorTransport(v *RecordedPreservedBehavior) *toolhttp.RecordedPreservedBehaviorTransport {
+	res := &toolhttp.RecordedPreservedBehaviorTransport{
+		Text:    &v.Text,
+		Summary: &v.Summary,
+	}
+	res.Source = encodeChangeRevisionToChangeRevisionTransport(v.Source)
 
 	return res
 }
@@ -78991,6 +83820,22 @@ func encodeProposedRevisionToProposedRevisionTransport(v *ProposedRevision) *too
 		}
 		res.EarlierAnswerReviews[i] = encodeEarlierAnswerReviewToEarlierAnswerReviewTransport(val)
 	}
+	res.EarlierExampleReviews = make([]*toolhttp.EarlierExampleReviewTransport, len(v.EarlierExampleReviews))
+	for i, val := range v.EarlierExampleReviews {
+		if val == nil {
+			res.EarlierExampleReviews[i] = nil
+			continue
+		}
+		res.EarlierExampleReviews[i] = encodeEarlierExampleReviewToEarlierExampleReviewTransport(val)
+	}
+	res.EarlierPreservedReviews = make([]*toolhttp.EarlierPreservedReviewTransport, len(v.EarlierPreservedReviews))
+	for i, val := range v.EarlierPreservedReviews {
+		if val == nil {
+			res.EarlierPreservedReviews[i] = nil
+			continue
+		}
+		res.EarlierPreservedReviews[i] = encodeEarlierPreservedReviewToEarlierPreservedReviewTransport(val)
+	}
 	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
@@ -79133,6 +83978,24 @@ func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *toolhttp.Design
 		}
 		u := inputValue
 		u.SetResolveQuestionAnswer((*toolhttp.DesignUpdateEditResolveQuestionAnswerTransport)(obj))
+		inputValue = u
+	case "resolve_example_review":
+		actual, _ := v.Input.AsResolveExampleReview()
+		var obj *toolhttp.DesignUpdateEditResolveExampleReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewTransport(actual)
+		}
+		u := inputValue
+		u.SetResolveExampleReview((*toolhttp.DesignUpdateEditResolveExampleReviewTransport)(obj))
+		inputValue = u
+	case "resolve_preserved_review":
+		actual, _ := v.Input.AsResolvePreservedReview()
+		var obj *toolhttp.DesignUpdateEditResolvePreservedReviewTransport
+		if actual != nil {
+			obj = encodeDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewTransport(actual)
+		}
+		u := inputValue
+		u.SetResolvePreservedReview((*toolhttp.DesignUpdateEditResolvePreservedReviewTransport)(obj))
 		inputValue = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
@@ -79357,6 +84220,85 @@ func encodeQuestionAnswerResponseChooseToQuestionAnswerResponseChooseTransport(v
 	res := &toolhttp.QuestionAnswerResponseChooseTransport{
 		Answer: &v.Answer,
 	}
+
+	return res
+}
+func encodeDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewTransport(v *DesignUpdateEditResolveExampleReview) *toolhttp.DesignUpdateEditResolveExampleReviewTransport {
+	res := &toolhttp.DesignUpdateEditResolveExampleReviewTransport{}
+	res.Previous = encodeRecordedExampleToRecordedExampleTransport(v.Previous)
+	if v.Current != nil {
+		res.Current = encodeAcceptanceExampleToAcceptanceExampleTransport(v.Current)
+	}
+	var responseValue toolhttp.ExampleReviewResponse
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *toolhttp.RetainExampleTransport
+		if actual != nil {
+			obj = encodeRetainExampleToRetainExampleTransport(actual)
+		}
+		u := responseValue
+		u.SetKeep((*toolhttp.RetainExampleTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *toolhttp.AcceptExampleChangeTransport
+		if actual != nil {
+			obj = encodeAcceptExampleChangeToAcceptExampleChangeTransport(actual)
+		}
+		u := responseValue
+		u.SetAccept((*toolhttp.AcceptExampleChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+func encodeRetainExampleToRetainExampleTransport(v *RetainExample) *toolhttp.RetainExampleTransport {
+	res := &toolhttp.RetainExampleTransport{}
+
+	return res
+}
+func encodeAcceptExampleChangeToAcceptExampleChangeTransport(v *AcceptExampleChange) *toolhttp.AcceptExampleChangeTransport {
+	res := &toolhttp.AcceptExampleChangeTransport{}
+
+	return res
+}
+func encodeDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewTransport(v *DesignUpdateEditResolvePreservedReview) *toolhttp.DesignUpdateEditResolvePreservedReviewTransport {
+	res := &toolhttp.DesignUpdateEditResolvePreservedReviewTransport{}
+	res.Previous = encodeRecordedPreservedBehaviorToRecordedPreservedBehaviorTransport(v.Previous)
+	var responseValue toolhttp.PreservedReviewResponse
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *toolhttp.RetainPreservedBehaviorTransport
+		if actual != nil {
+			obj = encodeRetainPreservedBehaviorToRetainPreservedBehaviorTransport(actual)
+		}
+		u := responseValue
+		u.SetKeep((*toolhttp.RetainPreservedBehaviorTransport)(obj))
+		responseValue = u
+	case "accept":
+		actual, _ := v.Response.AsAccept()
+		var obj *toolhttp.AcceptPreservedChangeTransport
+		if actual != nil {
+			obj = encodeAcceptPreservedChangeToAcceptPreservedChangeTransport(actual)
+		}
+		u := responseValue
+		u.SetAccept((*toolhttp.AcceptPreservedChangeTransport)(obj))
+		responseValue = u
+	}
+	res.Response = &responseValue
+
+	return res
+}
+func encodeRetainPreservedBehaviorToRetainPreservedBehaviorTransport(v *RetainPreservedBehavior) *toolhttp.RetainPreservedBehaviorTransport {
+	res := &toolhttp.RetainPreservedBehaviorTransport{}
+
+	return res
+}
+func encodeAcceptPreservedChangeToAcceptPreservedChangeTransport(v *AcceptPreservedChange) *toolhttp.AcceptPreservedChangeTransport {
+	res := &toolhttp.AcceptPreservedChangeTransport{}
 
 	return res
 }

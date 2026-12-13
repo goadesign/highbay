@@ -51,6 +51,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -297,6 +303,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -412,6 +424,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -638,6 +656,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1154,6 +1178,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1531,6 +1561,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1767,6 +1803,12 @@ type (
 		// Answers to this agent's questions, each delivered once; empty when none
 		// await delivery.
 		Answers []*PersonQuestionAnswer
+	}
+	// AcceptExampleChange is a nested type used by the generated JSON contract.
+	AcceptExampleChange = struct {
+	}
+	// AcceptPreservedChange is a nested type used by the generated JSON contract.
+	AcceptPreservedChange = struct {
 	}
 	// AcceptanceExample is a nested type used by the generated JSON contract.
 	AcceptanceExample = struct {
@@ -2566,6 +2608,24 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
 	}
+	// DesignUpdateEditResolveExampleReview is a nested type used by the generated JSON contract.
+	DesignUpdateEditResolveExampleReview = struct {
+		// The exact agreed example the person reviewed.
+		Previous *RecordedExample
+		// The proposal's edited example the person accepts; absent when the proposal
+		// drops the example.
+		Current *AcceptanceExample
+		// Restore the agreed example, or accept the proposal's edited or dropped
+		// example.
+		Response ExampleReviewResponse
+	}
+	// DesignUpdateEditResolvePreservedReview is a nested type used by the generated JSON contract.
+	DesignUpdateEditResolvePreservedReview = struct {
+		// The exact agreed preserved behavior the person reviewed.
+		Previous *RecordedPreservedBehavior
+		// Restore the agreed preserved behavior, or accept its removal.
+		Response PreservedReviewResponse
+	}
 	// DesignUpdateEditResolveQuestionAnswer is a nested type used by the generated JSON contract.
 	DesignUpdateEditResolveQuestionAnswer = struct {
 		// The exact earlier answer the person reviewed.
@@ -2716,6 +2776,24 @@ type (
 		// Whether the proposal drops the question, stops accepting the answer, or
 		// offers new options.
 		Change string
+	}
+	// EarlierExampleReview is a nested type used by the generated JSON contract.
+	EarlierExampleReview = struct {
+		// The exact agreed example the person can keep.
+		Previous *RecordedExample
+		// Whether the proposal drops the example or edits its text.
+		Change string
+		// The proposal's edited example with the same ID; present only when the
+		// proposal edits the example.
+		Current *AcceptanceExample
+	}
+	// EarlierPreservedReview is a nested type used by the generated JSON contract.
+	EarlierPreservedReview = struct {
+		// The exact agreed preserved behavior the person can keep.
+		Previous *RecordedPreservedBehavior
+		// Preserved behaviors this proposal lists that the agreed revision did not, in
+		// proposal order; empty when the proposal adds none.
+		Current []string
 	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
@@ -2968,6 +3046,15 @@ type (
 		// Earlier answers this proposal changes or drops, in the order of the
 		// questions. Empty when they all carry forward.
 		EarlierAnswerReviews []*EarlierAnswerReview
+		// Agreed acceptance examples this proposal drops or edits, in agreed-example
+		// order, each with the exact agreed text. Empty when they all carry forward
+		// unchanged. Studio proposals report none: their flow examples are reviewed
+		// with the Stories.
+		EarlierExampleReviews []*EarlierExampleReview
+		// Preserved behaviors the agreed revision carries that this proposal no longer
+		// lists, in agreed order, each beside the behaviors this proposal adds. Empty
+		// when every agreed preserved behavior carries forward.
+		EarlierPreservedReviews []*EarlierPreservedReview
 		// Concrete examples mapped to evaluator checks.
 		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
@@ -3081,6 +3168,33 @@ type (
 	}
 	// RecordedDecision is a nested type used by the generated JSON contract.
 	RecordedDecision = struct {
+	}
+	// RecordedExample is a nested type used by the generated JSON contract.
+	RecordedExample = struct {
+		// Stable ID of the agreed example.
+		ExampleID string
+		// Plain-English scenario description, exactly as agreed.
+		Scenario string
+		// Representative user request and domain fixture state, exactly as agreed.
+		InputSummary string
+		// Expected side effect and response behavior, exactly as agreed.
+		ExpectedOutcome string
+		// Evaluator check classification (deterministic or model_judged), exactly as
+		// agreed.
+		VerificationKind string
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevision
+		// Name of the change where this Decision belongs.
+		Summary string
+	}
+	// RecordedPreservedBehavior is a nested type used by the generated JSON contract.
+	RecordedPreservedBehavior = struct {
+		// The preserved behavior, exactly as agreed.
+		Text string
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevision
+		// Name of the change where this Decision belongs.
+		Summary string
 	}
 	// RecordedQuestionAnswer is a nested type used by the generated JSON contract.
 	RecordedQuestionAnswer = struct {
@@ -3253,6 +3367,12 @@ type (
 		SavedCommit RepositoryCommit
 		// Commit currently inspected in the bound workspace.
 		Commit RepositoryCommit
+	}
+	// RetainExample is a nested type used by the generated JSON contract.
+	RetainExample = struct {
+	}
+	// RetainPreservedBehavior is a nested type used by the generated JSON contract.
+	RetainPreservedBehavior = struct {
 	}
 	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
 	RetainQuestionAnswer = struct {

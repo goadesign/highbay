@@ -724,8 +724,8 @@ func agreeChange(t *testing.T, cp *ControlPlane, changeID string) *genhighbay.Ch
 }
 
 // proposeRevision revises changeID as the guide, naming rev, with summary and
-// one open question, keeping the first example of the revision rev names; it
-// returns the change.
+// one open question, keeping the first example of the revision rev names and
+// the agreed preserved behaviors; it returns the change.
 func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary string) *genhighbay.ChangeCard {
 	t.Helper()
 	change, err := cp.GetChange(agreedGuide, &genhighbay.GetChangePayload{ChangeID: changeID})
@@ -737,6 +737,7 @@ func proposeRevision(t *testing.T, cp *ControlPlane, changeID, rev, summary stri
 		questions = change.ProposedRevision.Ambiguities
 	}
 	payload := revisionPayload(changeID, rev, summary, examples[0].ID)
+	payload.Analysis.PreservedBehaviors = change.PreservedBehaviors
 	if len(questions) == 0 {
 		payload.Analysis.QuestionEdits = append(payload.Analysis.QuestionEdits, addQuestionEdit(refundTaxQuestion()))
 	}
@@ -765,9 +766,11 @@ func revisionPayload(changeID, rev, summary, kept string) *genhighbay.ReviseChan
 }
 
 // adoptProposal confirms proposal as the user, choosing the first option
-// for every question the proposal presents.
+// for every question the proposal presents and accepting every earlier
+// example or preserved-behavior change the proposal makes.
 func adoptProposal(t *testing.T, cp *ControlPlane, changeID string, proposal *genhighbay.ProposedRevision) *genhighbay.ChangeCard {
 	t.Helper()
+	acceptAllObligations(t, cp, agreedUser, changeID)
 	answers := make(map[string]string, len(proposal.Ambiguities))
 	for _, question := range proposal.Ambiguities {
 		answers[question.ID] = question.Options[0]

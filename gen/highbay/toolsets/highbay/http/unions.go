@@ -2568,13 +2568,15 @@ func (u *DesignTextSource) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEdit holds exactly one of its branch values.
 type DesignUpdateEdit struct {
-	kind                  DesignUpdateEditKind
-	documentEdit          *DesignUpdateEditDocumentEditTransport
-	answer                *DesignUpdateEditAnswerTransport
-	resolveRemoval        *DesignUpdateEditResolveRemovalTransport
-	resolveQuestionAnswer *DesignUpdateEditResolveQuestionAnswerTransport
-	restore               *DesignUpdateEditRestoreTransport
-	undo                  *DesignUpdateEditUndoTransport
+	kind                   DesignUpdateEditKind
+	documentEdit           *DesignUpdateEditDocumentEditTransport
+	answer                 *DesignUpdateEditAnswerTransport
+	resolveRemoval         *DesignUpdateEditResolveRemovalTransport
+	resolveQuestionAnswer  *DesignUpdateEditResolveQuestionAnswerTransport
+	resolveExampleReview   *DesignUpdateEditResolveExampleReviewTransport
+	resolvePreservedReview *DesignUpdateEditResolvePreservedReviewTransport
+	restore                *DesignUpdateEditRestoreTransport
+	undo                   *DesignUpdateEditUndoTransport
 }
 
 // DesignUpdateEditKind records which DesignUpdateEdit branch is selected.
@@ -2589,6 +2591,10 @@ const (
 	DesignUpdateEditKindResolveRemoval DesignUpdateEditKind = "resolve_removal"
 	// DesignUpdateEditKindResolveQuestionAnswer identifies the resolve_question_answer branch.
 	DesignUpdateEditKindResolveQuestionAnswer DesignUpdateEditKind = "resolve_question_answer"
+	// DesignUpdateEditKindResolveExampleReview identifies the resolve_example_review branch.
+	DesignUpdateEditKindResolveExampleReview DesignUpdateEditKind = "resolve_example_review"
+	// DesignUpdateEditKindResolvePreservedReview identifies the resolve_preserved_review branch.
+	DesignUpdateEditKindResolvePreservedReview DesignUpdateEditKind = "resolve_preserved_review"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
 	// DesignUpdateEditKindUndo identifies the undo branch.
@@ -2696,6 +2702,54 @@ func (u *DesignUpdateEdit) SetResolveQuestionAnswer(v *DesignUpdateEditResolveQu
 	}
 }
 
+// NewDesignUpdateEditResolveExampleReview constructs DesignUpdateEdit with the resolve_example_review branch set.
+func NewDesignUpdateEditResolveExampleReview(v *DesignUpdateEditResolveExampleReviewTransport) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:                 DesignUpdateEditKindResolveExampleReview,
+		resolveExampleReview: v,
+	}
+}
+
+// AsResolveExampleReview returns the value when the resolve_example_review branch is selected.
+func (u DesignUpdateEdit) AsResolveExampleReview() (_ *DesignUpdateEditResolveExampleReviewTransport, ok bool) {
+	if u.kind != DesignUpdateEditKindResolveExampleReview {
+		return
+	}
+	return u.resolveExampleReview, true
+}
+
+// SetResolveExampleReview selects the resolve_example_review branch and stores v.
+func (u *DesignUpdateEdit) SetResolveExampleReview(v *DesignUpdateEditResolveExampleReviewTransport) {
+	*u = DesignUpdateEdit{
+		kind:                 DesignUpdateEditKindResolveExampleReview,
+		resolveExampleReview: v,
+	}
+}
+
+// NewDesignUpdateEditResolvePreservedReview constructs DesignUpdateEdit with the resolve_preserved_review branch set.
+func NewDesignUpdateEditResolvePreservedReview(v *DesignUpdateEditResolvePreservedReviewTransport) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:                   DesignUpdateEditKindResolvePreservedReview,
+		resolvePreservedReview: v,
+	}
+}
+
+// AsResolvePreservedReview returns the value when the resolve_preserved_review branch is selected.
+func (u DesignUpdateEdit) AsResolvePreservedReview() (_ *DesignUpdateEditResolvePreservedReviewTransport, ok bool) {
+	if u.kind != DesignUpdateEditKindResolvePreservedReview {
+		return
+	}
+	return u.resolvePreservedReview, true
+}
+
+// SetResolvePreservedReview selects the resolve_preserved_review branch and stores v.
+func (u *DesignUpdateEdit) SetResolvePreservedReview(v *DesignUpdateEditResolvePreservedReviewTransport) {
+	*u = DesignUpdateEdit{
+		kind:                   DesignUpdateEditKindResolvePreservedReview,
+		resolvePreservedReview: v,
+	}
+}
+
 // NewDesignUpdateEditRestore constructs DesignUpdateEdit with the restore branch set.
 func NewDesignUpdateEditRestore(v *DesignUpdateEditRestoreTransport) DesignUpdateEdit {
 	return DesignUpdateEdit{
@@ -2760,6 +2814,8 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindResolveQuestionAnswer),
+			string(DesignUpdateEditKindResolveExampleReview),
+			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -2783,6 +2839,16 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.resolveQuestionAnswer, nil
+	case DesignUpdateEditKindResolveExampleReview:
+		if u.resolveExampleReview == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.resolveExampleReview, nil
+	case DesignUpdateEditKindResolvePreservedReview:
+		if u.resolvePreservedReview == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.resolvePreservedReview, nil
 	case DesignUpdateEditKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -2799,6 +2865,8 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindResolveQuestionAnswer),
+			string(DesignUpdateEditKindResolveExampleReview),
+			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -2884,6 +2952,18 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetResolveQuestionAnswer(v)
+	case string(DesignUpdateEditKindResolveExampleReview):
+		var v *DesignUpdateEditResolveExampleReviewTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveExampleReview(v)
+	case string(DesignUpdateEditKindResolvePreservedReview):
+		var v *DesignUpdateEditResolvePreservedReviewTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolvePreservedReview(v)
 	case string(DesignUpdateEditKindRestore):
 		var v *DesignUpdateEditRestoreTransport
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -2905,6 +2985,8 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
 			string(DesignUpdateEditKindResolveQuestionAnswer),
+			string(DesignUpdateEditKindResolveExampleReview),
+			string(DesignUpdateEditKindResolvePreservedReview),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -3704,6 +3786,188 @@ func (u *DesignUpdateWork) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// ExampleReviewResponse holds exactly one of its branch values.
+type ExampleReviewResponse struct {
+	kind   ExampleReviewResponseKind
+	keep   *RetainExampleTransport
+	accept *AcceptExampleChangeTransport
+}
+
+// ExampleReviewResponseKind records which ExampleReviewResponse branch is selected.
+type ExampleReviewResponseKind string
+
+const (
+	// ExampleReviewResponseKindKeep identifies the keep branch.
+	ExampleReviewResponseKindKeep ExampleReviewResponseKind = "keep"
+	// ExampleReviewResponseKindAccept identifies the accept branch.
+	ExampleReviewResponseKindAccept ExampleReviewResponseKind = "accept"
+)
+
+// Kind returns the selected branch.
+func (u ExampleReviewResponse) Kind() ExampleReviewResponseKind {
+	return u.kind
+}
+
+// NewExampleReviewResponseKeep constructs ExampleReviewResponse with the keep branch set.
+func NewExampleReviewResponseKeep(v *RetainExampleTransport) ExampleReviewResponse {
+	return ExampleReviewResponse{
+		kind: ExampleReviewResponseKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u ExampleReviewResponse) AsKeep() (_ *RetainExampleTransport, ok bool) {
+	if u.kind != ExampleReviewResponseKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *ExampleReviewResponse) SetKeep(v *RetainExampleTransport) {
+	*u = ExampleReviewResponse{
+		kind: ExampleReviewResponseKindKeep,
+		keep: v,
+	}
+}
+
+// NewExampleReviewResponseAccept constructs ExampleReviewResponse with the accept branch set.
+func NewExampleReviewResponseAccept(v *AcceptExampleChangeTransport) ExampleReviewResponse {
+	return ExampleReviewResponse{
+		kind:   ExampleReviewResponseKindAccept,
+		accept: v,
+	}
+}
+
+// AsAccept returns the value when the accept branch is selected.
+func (u ExampleReviewResponse) AsAccept() (_ *AcceptExampleChangeTransport, ok bool) {
+	if u.kind != ExampleReviewResponseKindAccept {
+		return
+	}
+	return u.accept, true
+}
+
+// SetAccept selects the accept branch and stores v.
+func (u *ExampleReviewResponse) SetAccept(v *AcceptExampleChangeTransport) {
+	*u = ExampleReviewResponse{
+		kind:   ExampleReviewResponseKindAccept,
+		accept: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ExampleReviewResponse) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ExampleReviewResponse) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ExampleReviewResponseKindKeep),
+			string(ExampleReviewResponseKindAccept),
+		})
+	case ExampleReviewResponseKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "ExampleReviewResponse")
+		}
+		return u.keep, nil
+	case ExampleReviewResponseKindAccept:
+		if u.accept == nil {
+			return nil, goa.MissingFieldError("value", "ExampleReviewResponse")
+		}
+		return u.accept, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ExampleReviewResponseKindKeep),
+			string(ExampleReviewResponseKindAccept),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ExampleReviewResponse) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ExampleReviewResponse branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ExampleReviewResponse) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ExampleReviewResponse")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ExampleReviewResponseKindKeep):
+		var v *RetainExampleTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(ExampleReviewResponseKindAccept):
+		var v *AcceptExampleChangeTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccept(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ExampleReviewResponse")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ExampleReviewResponseKindKeep),
+			string(ExampleReviewResponseKindAccept),
+		})
+	}
+	return nil
+}
+
 // LiveTargetLifecycle holds exactly one of its branch values.
 type LiveTargetLifecycle struct {
 	kind                LiveTargetLifecycleKind
@@ -4409,6 +4673,188 @@ func (u *ModelEndpoint) UnmarshalJSON(data []byte) error {
 			string(ModelEndpointKindNone),
 			string(ModelEndpointKindDirect),
 			string(ModelEndpointKindGateway),
+		})
+	}
+	return nil
+}
+
+// PreservedReviewResponse holds exactly one of its branch values.
+type PreservedReviewResponse struct {
+	kind   PreservedReviewResponseKind
+	keep   *RetainPreservedBehaviorTransport
+	accept *AcceptPreservedChangeTransport
+}
+
+// PreservedReviewResponseKind records which PreservedReviewResponse branch is selected.
+type PreservedReviewResponseKind string
+
+const (
+	// PreservedReviewResponseKindKeep identifies the keep branch.
+	PreservedReviewResponseKindKeep PreservedReviewResponseKind = "keep"
+	// PreservedReviewResponseKindAccept identifies the accept branch.
+	PreservedReviewResponseKindAccept PreservedReviewResponseKind = "accept"
+)
+
+// Kind returns the selected branch.
+func (u PreservedReviewResponse) Kind() PreservedReviewResponseKind {
+	return u.kind
+}
+
+// NewPreservedReviewResponseKeep constructs PreservedReviewResponse with the keep branch set.
+func NewPreservedReviewResponseKeep(v *RetainPreservedBehaviorTransport) PreservedReviewResponse {
+	return PreservedReviewResponse{
+		kind: PreservedReviewResponseKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u PreservedReviewResponse) AsKeep() (_ *RetainPreservedBehaviorTransport, ok bool) {
+	if u.kind != PreservedReviewResponseKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *PreservedReviewResponse) SetKeep(v *RetainPreservedBehaviorTransport) {
+	*u = PreservedReviewResponse{
+		kind: PreservedReviewResponseKindKeep,
+		keep: v,
+	}
+}
+
+// NewPreservedReviewResponseAccept constructs PreservedReviewResponse with the accept branch set.
+func NewPreservedReviewResponseAccept(v *AcceptPreservedChangeTransport) PreservedReviewResponse {
+	return PreservedReviewResponse{
+		kind:   PreservedReviewResponseKindAccept,
+		accept: v,
+	}
+}
+
+// AsAccept returns the value when the accept branch is selected.
+func (u PreservedReviewResponse) AsAccept() (_ *AcceptPreservedChangeTransport, ok bool) {
+	if u.kind != PreservedReviewResponseKindAccept {
+		return
+	}
+	return u.accept, true
+}
+
+// SetAccept selects the accept branch and stores v.
+func (u *PreservedReviewResponse) SetAccept(v *AcceptPreservedChangeTransport) {
+	*u = PreservedReviewResponse{
+		kind:   PreservedReviewResponseKindAccept,
+		accept: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u PreservedReviewResponse) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u PreservedReviewResponse) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(PreservedReviewResponseKindKeep),
+			string(PreservedReviewResponseKindAccept),
+		})
+	case PreservedReviewResponseKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "PreservedReviewResponse")
+		}
+		return u.keep, nil
+	case PreservedReviewResponseKindAccept:
+		if u.accept == nil {
+			return nil, goa.MissingFieldError("value", "PreservedReviewResponse")
+		}
+		return u.accept, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(PreservedReviewResponseKindKeep),
+			string(PreservedReviewResponseKindAccept),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u PreservedReviewResponse) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("PreservedReviewResponse branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *PreservedReviewResponse) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "PreservedReviewResponse")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(PreservedReviewResponseKindKeep):
+		var v *RetainPreservedBehaviorTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(PreservedReviewResponseKindAccept):
+		var v *AcceptPreservedChangeTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccept(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "PreservedReviewResponse")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(PreservedReviewResponseKindKeep),
+			string(PreservedReviewResponseKindAccept),
 		})
 	}
 	return nil

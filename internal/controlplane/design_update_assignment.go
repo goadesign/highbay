@@ -489,13 +489,21 @@ func waitingDesignUpdate(updateID string) *genhighbay.DesignUpdateAssignment {
 // publishing an assigned update requires a succeeded Story refresh.
 // TakeDesignUpdate reports it as apply_with, and revise_change refuses a
 // missing refresh op by the same rule, so the field and the refusal
-// cannot disagree. Every kind refreshes first, except a saved response
-// to an earlier Change Card question: an approved removal or a chosen
-// replacement answer revises directly (a designed latest proposal never
-// still carries the question, so those cases never need the refresh),
-// and keeping the earlier answer revises directly only until the latest
-// proposal has an evaluated design to refresh.
+// cannot disagree. Every kind refreshes first, except saved responses to
+// earlier agreements: a response about an acceptance example or a
+// preserved behavior changes only the Change Card (see
+// cardOnlyDesignUpdate, the one list of card-only kinds), so it revises
+// directly; a saved response to an earlier Change Card question also
+// revises directly for an approved removal or a chosen replacement
+// answer (a designed latest proposal never still carries the question,
+// so those cases never need the refresh), and keeping the earlier answer
+// revises directly only until the latest proposal has an evaluated
+// design to refresh.
 func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUpdate) bool {
+	if kind := update.Item.Input.Kind(); cardOnlyDesignUpdate(kind) &&
+		kind != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+		return false
+	}
 	response, ok := update.Item.Input.AsResolveQuestionAnswer()
 	if !ok {
 		return true

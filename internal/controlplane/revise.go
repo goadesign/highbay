@@ -112,7 +112,7 @@ func (c *ControlPlane) ReviseChange(
 		}
 	}
 	var updateResult *checkedDesignUpdate
-	if applying != nil && applying.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+	if applying != nil && !cardOnlyDesignUpdate(applying.Item.Input.Kind()) {
 		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
 		if err != nil {
 			return nil, err
@@ -158,20 +158,32 @@ func (c *ControlPlane) ReviseChange(
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 		BasedOn:            revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
 	}
-	if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
-		response, _ := applying.Item.Input.AsResolveQuestionAnswer()
-		if snapshot.systemEval != nil && response.Response.Kind() != genhighbay.QuestionAnswerResponseKindRemove {
-			carry := carriedQuestion(carries, response.Previous.QuestionID)
-			if carry == nil {
-				if response.Response.Kind() == genhighbay.QuestionAnswerResponseKindKeep {
-					return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that carries the earlier answer"))
+	if applying != nil {
+		if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+			response, _ := applying.Item.Input.AsResolveQuestionAnswer()
+			if snapshot.systemEval != nil && response.Response.Kind() != genhighbay.QuestionAnswerResponseKindRemove {
+				carry := carriedQuestion(carries, response.Previous.QuestionID)
+				if carry == nil {
+					if response.Response.Kind() == genhighbay.QuestionAnswerResponseKindKeep {
+						return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that carries the earlier answer"))
+					}
+					return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that implements the chosen answer"))
 				}
-				return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that implements the chosen answer"))
 			}
-		}
-		updateResult, err = record.checkQuestionAnswerResponse(*applying, revised)
-		if err != nil {
-			return nil, err
+			updateResult, err = record.checkQuestionAnswerResponse(*applying, revised)
+			if err != nil {
+				return nil, err
+			}
+		} else if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveExampleReview {
+			updateResult, err = record.checkExampleReviewResponse(*applying, revised)
+			if err != nil {
+				return nil, err
+			}
+		} else if applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolvePreservedReview {
+			updateResult, err = record.checkPreservedReviewResponse(*applying, revised)
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	baselineCommit := latest.baselineCommit
@@ -365,6 +377,12 @@ func (c *ControlPlane) saveRevision(
 		if response, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok && !current.questionAnswerResponseCurrent(response) {
 			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier answer changed while you were applying this update"))
 		}
+		if response, ok := applying.Item.Input.AsResolveExampleReview(); ok && !current.exampleReviewCurrent(response) {
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier example changed while you were applying this update"))
+		}
+		if response, ok := applying.Item.Input.AsResolvePreservedReview(); ok && !current.preservedReviewCurrent(response) {
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier preserved behavior changed while you were applying this update"))
+		}
 	}
 	if p.StoryRefreshOpID == nil {
 		// Metadata stays outside request_revision. Another refresh may have
@@ -480,6 +498,12 @@ func (c *ControlPlane) saveRevision(
 			carriedQuestion(next.card.QuestionCarries, response.Previous.QuestionID) == nil {
 			carried = recordAppliedQuestionAnswer(carried, rev, applying.Item.UpdateID, response)
 		}
+		if response, ok := applying.Item.Input.AsResolveExampleReview(); ok {
+			carried = recordAppliedExampleReview(carried, rev, applying.Item.UpdateID, response, next.card)
+		}
+		if response, ok := applying.Item.Input.AsResolvePreservedReview(); ok {
+			carried = recordAppliedPreservedReview(carried, rev, applying.Item.UpdateID, response, next.card)
+		}
 	}
 	saved := storedChangeCard{
 		card:                 next.card,
@@ -571,7 +595,7 @@ func (c *ControlPlane) declineRevision(
 	var retired []*savedDesignUpdate
 	for i := range record.designUpdates {
 		update := &record.designUpdates[i]
-		if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+		if !cardOnlyDesignUpdate(update.Item.Input.Kind()) {
 			continue
 		}
 		switch update.Item.Status.Kind() {
@@ -640,20 +664,22 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
 	out := &genhighbay.ProposedRevision{
-		EarlierAnswerReviews: record.earlierAnswerReviews(),
-		QuestionCarries:      nonNilSlice(card.QuestionCarries),
-		Prompt:               card.Prompt,
-		RevisionNote:         card.RevisionNote,
-		Summary:              card.Summary,
-		Ambiguities:          card.Ambiguities,
-		Examples:             card.Examples,
-		PreservedBehaviors:   card.PreservedBehaviors,
-		BasedOn:              revisionReferences(changeRevisions(card.BasedOn)),
-		Stories:              card.Stories,
-		RequestRevision:      card.RequestRevision,
-		DraftAnswers:         draftAnswers,
-		PendingAnswers:       pendingAnswers,
-		ChangedDesignFiles:   changed,
+		EarlierAnswerReviews:    record.earlierAnswerReviews(),
+		EarlierExampleReviews:   record.earlierExampleReviews(),
+		EarlierPreservedReviews: record.earlierPreservedReviews(),
+		QuestionCarries:         nonNilSlice(card.QuestionCarries),
+		Prompt:                  card.Prompt,
+		RevisionNote:            card.RevisionNote,
+		Summary:                 card.Summary,
+		Ambiguities:             card.Ambiguities,
+		Examples:                card.Examples,
+		PreservedBehaviors:      card.PreservedBehaviors,
+		BasedOn:                 revisionReferences(changeRevisions(card.BasedOn)),
+		Stories:                 card.Stories,
+		RequestRevision:         card.RequestRevision,
+		DraftAnswers:            draftAnswers,
+		PendingAnswers:          pendingAnswers,
+		ChangedDesignFiles:      changed,
 	}
 	if record.proposed.skepticStatus != "" {
 		s := record.proposed.skepticStatus

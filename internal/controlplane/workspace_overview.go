@@ -327,6 +327,31 @@ func (c *ControlPlane) appendProposalRequests(
 			question(review.Previous.QuestionID, "Keep the earlier choice or remove this question? "+review.Previous.Question)
 		}
 	}
+	if record.agreedObligationCount() > 0 {
+		questionBlocksAgreement = true
+	}
+	// One Needs-you entry per proposed revision for every example and
+	// preserved-behavior review it carries, keyed to the one step that
+	// lists them all. Answers save per row, so the entry leaves once every
+	// row has a saved choice, even before the Architect applies them.
+	exampleReviews := record.earlierExampleReviews()
+	preservedReviews := record.earlierPreservedReviews()
+	if obligations := len(exampleReviews) + len(preservedReviews); obligations > 0 {
+		settled := true
+		for _, review := range exampleReviews {
+			settled = settled && handled[review.Previous.ExampleID]
+		}
+		for _, review := range preservedReviews {
+			settled = settled && handled[review.Previous.Text]
+		}
+		if !settled {
+			thing := "things"
+			if obligations == 1 {
+				thing = "thing"
+			}
+			question("earlier-agreements", fmt.Sprintf("This revision changes %d %s you agreed to", obligations, thing))
+		}
+	}
 	accepted, pending := record.answers.views(card.Ambiguities)
 	for _, ambiguity := range card.Ambiguities {
 		if _, answered := accepted[ambiguity.ID]; answered {

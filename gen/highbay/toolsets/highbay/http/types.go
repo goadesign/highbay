@@ -57,6 +57,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -351,6 +357,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -472,6 +484,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -740,6 +758,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1340,6 +1364,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1771,6 +1801,12 @@ type (
 		// Earlier answers the unconfirmed revision changes or drops. A pending
 		// proposal reports its reviews inside proposed_revision.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples the unconfirmed revision drops or edits. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+		// pending proposal reports its reviews inside proposed_revision.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -2055,6 +2091,18 @@ type (
 		// Answers to this agent's questions, each delivered once; empty when none
 		// await delivery.
 		Answers []*PersonQuestionAnswerTransport `json:"answers"`
+	}
+	// AcceptExampleChangeTransport is the internal JSON transport type for AcceptExampleChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AcceptExampleChangeTransport struct {
+	}
+	// AcceptPreservedChangeTransport is the internal JSON transport type for AcceptPreservedChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AcceptPreservedChangeTransport struct {
 	}
 	// AcceptanceExampleTransport is the internal JSON transport type for AcceptanceExampleTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3064,6 +3112,30 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown *string `json:"markdown"`
 	}
+	// DesignUpdateEditResolveExampleReviewTransport is the internal JSON transport type for DesignUpdateEditResolveExampleReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditResolveExampleReviewTransport struct {
+		// The exact agreed example the person reviewed.
+		Previous *RecordedExampleTransport `json:"previous"`
+		// The proposal's edited example the person accepts; absent when the proposal
+		// drops the example.
+		Current *AcceptanceExampleTransport `json:"current,omitempty"`
+		// Restore the agreed example, or accept the proposal's edited or dropped
+		// example.
+		Response *ExampleReviewResponse `json:"response"`
+	}
+	// DesignUpdateEditResolvePreservedReviewTransport is the internal JSON transport type for DesignUpdateEditResolvePreservedReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditResolvePreservedReviewTransport struct {
+		// The exact agreed preserved behavior the person reviewed.
+		Previous *RecordedPreservedBehaviorTransport `json:"previous"`
+		// Restore the agreed preserved behavior, or accept its removal.
+		Response *PreservedReviewResponse `json:"response"`
+	}
 	// DesignUpdateEditResolveQuestionAnswerTransport is the internal JSON transport type for DesignUpdateEditResolveQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3289,6 +3361,30 @@ type (
 		// Whether the proposal drops the question, stops accepting the answer, or
 		// offers new options.
 		Change *string `json:"change"`
+	}
+	// EarlierExampleReviewTransport is the internal JSON transport type for EarlierExampleReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlierExampleReviewTransport struct {
+		// The exact agreed example the person can keep.
+		Previous *RecordedExampleTransport `json:"previous"`
+		// Whether the proposal drops the example or edits its text.
+		Change *string `json:"change"`
+		// The proposal's edited example with the same ID; present only when the
+		// proposal edits the example.
+		Current *AcceptanceExampleTransport `json:"current,omitempty"`
+	}
+	// EarlierPreservedReviewTransport is the internal JSON transport type for EarlierPreservedReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlierPreservedReviewTransport struct {
+		// The exact agreed preserved behavior the person can keep.
+		Previous *RecordedPreservedBehaviorTransport `json:"previous"`
+		// Preserved behaviors this proposal lists that the agreed revision did not, in
+		// proposal order; empty when the proposal adds none.
+		Current []string `json:"current"`
 	}
 	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3631,6 +3727,15 @@ type (
 		// Earlier answers this proposal changes or drops, in the order of the
 		// questions. Empty when they all carry forward.
 		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
+		// Agreed acceptance examples this proposal drops or edits, in agreed-example
+		// order, each with the exact agreed text. Empty when they all carry forward
+		// unchanged. Studio proposals report none: their flow examples are reviewed
+		// with the Stories.
+		EarlierExampleReviews []*EarlierExampleReviewTransport `json:"earlier_example_reviews"`
+		// Preserved behaviors the agreed revision carries that this proposal no longer
+		// lists, in agreed order, each beside the behaviors this proposal adds. Empty
+		// when every agreed preserved behavior carries forward.
+		EarlierPreservedReviews []*EarlierPreservedReviewTransport `json:"earlier_preserved_reviews"`
 		// Concrete examples mapped to evaluator checks.
 		Examples []*AcceptanceExampleTransport `json:"examples"`
 		// Existing contract invariants preserved by this change.
@@ -3768,6 +3873,39 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RecordedDecisionTransport struct {
+	}
+	// RecordedExampleTransport is the internal JSON transport type for RecordedExampleTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordedExampleTransport struct {
+		// Stable ID of the agreed example.
+		ExampleID *string `json:"example_id"`
+		// Plain-English scenario description, exactly as agreed.
+		Scenario *string `json:"scenario"`
+		// Representative user request and domain fixture state, exactly as agreed.
+		InputSummary *string `json:"input_summary"`
+		// Expected side effect and response behavior, exactly as agreed.
+		ExpectedOutcome *string `json:"expected_outcome"`
+		// Evaluator check classification (deterministic or model_judged), exactly as
+		// agreed.
+		VerificationKind *string `json:"verification_kind"`
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevisionTransport `json:"source"`
+		// Name of the change where this Decision belongs.
+		Summary *string `json:"summary"`
+	}
+	// RecordedPreservedBehaviorTransport is the internal JSON transport type for RecordedPreservedBehaviorTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordedPreservedBehaviorTransport struct {
+		// The preserved behavior, exactly as agreed.
+		Text *string `json:"text"`
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevisionTransport `json:"source"`
+		// Name of the change where this Decision belongs.
+		Summary *string `json:"summary"`
 	}
 	// RecordedQuestionAnswerTransport is the internal JSON transport type for RecordedQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3988,6 +4126,18 @@ type (
 		SavedCommit *RepositoryCommitTransport `json:"saved_commit"`
 		// Commit currently inspected in the bound workspace.
 		Commit *RepositoryCommitTransport `json:"commit"`
+	}
+	// RetainExampleTransport is the internal JSON transport type for RetainExampleTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RetainExampleTransport struct {
+	}
+	// RetainPreservedBehaviorTransport is the internal JSON transport type for RetainPreservedBehaviorTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RetainPreservedBehaviorTransport struct {
 	}
 	// RetainQuestionAnswerTransport is the internal JSON transport type for RetainQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON

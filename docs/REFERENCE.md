@@ -1877,7 +1877,12 @@ to update the draft design, Story, examples or preserved behaviors with
 `revise_change` first, as does a decision no option expresses. Every
 confirmation drops the answers recorded on the change (`draft_answers` and
 `pending_answers`), including one that changes nothing on an agreed card:
-agreeing to it again takes back a change to an answer the user had asked for.
+agreeing to it again takes back a change to an answer the user had asked for. Adopting a
+proposed revision is refused while the proposal changes an earlier agreement the person has
+not answered — an answer, an acceptance example, or a preserved behavior reported in the
+revision's `earlier_answer_reviews`, `earlier_example_reviews`, or
+`earlier_preserved_reviews` — with a message naming how many still need a decision in
+Needs you; answering each review (keep the agreed text, or accept the proposal's) clears it.
 
 Confirmation saves the agreement at its exact revision. The owner can add
 an eligible prefix of agreements to a build. Agreements left outside the

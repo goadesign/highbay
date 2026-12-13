@@ -733,6 +733,20 @@ var DecisionSubmission = Type("DecisionSubmission", func() {
 			})
 			Required("action")
 		})
+		Attribute("resolve_example", func() {
+			Description("The person's response to a proposal that drops or edits an agreed acceptance example named by decision_key.")
+			Attribute("action", String, "Restore the agreed example, or accept the proposal's edited or dropped example.", func() {
+				Enum("keep", "accept")
+			})
+			Required("action")
+		})
+		Attribute("resolve_preserved", func() {
+			Description("The person's response to a proposal that no longer lists an agreed preserved behavior named exactly by decision_key.")
+			Attribute("action", String, "Restore the agreed preserved behavior, or accept its removal.", func() {
+				Enum("keep", "accept")
+			})
+			Required("action")
+		})
 	})
 	Required("decision_key", "answer")
 })

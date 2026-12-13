@@ -534,7 +534,7 @@ func (c *ControlPlane) confirm(
 	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
-	if blocker := record.earlierAnswerAgreementBlocker(); blocker != nil {
+	if blocker := record.agreedObligationBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
 	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
@@ -571,20 +571,22 @@ func (c *ControlPlane) confirm(
 	// submission returns existing below.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCard{
-		EarlierAnswerReviews: []*genhighbay.EarlierAnswerReview{},
-		QuestionCarries:      nonNilSlice(existing.QuestionCarries),
-		ChangeID:             existing.ChangeID,
-		Status:               StatusConfirmed,
-		Prompt:               existing.Prompt,
-		RevisionNote:         existing.RevisionNote,
-		Summary:              existing.Summary,
-		Ambiguities:          existing.Ambiguities,
-		Answers:              maps.Clone(p.Answers),
-		Examples:             examples,
-		PreservedBehaviors:   slices.Clone(existing.PreservedBehaviors),
-		BasedOn:              revisionReferences(changeRevisions(existing.BasedOn)),
-		Stories:              storySummaryItemsOrNil(base.stories),
-		ConfirmedBy:          &confirmedBy,
+		EarlierAnswerReviews:    []*genhighbay.EarlierAnswerReview{},
+		EarlierExampleReviews:   []*genhighbay.EarlierExampleReview{},
+		EarlierPreservedReviews: []*genhighbay.EarlierPreservedReview{},
+		QuestionCarries:         nonNilSlice(existing.QuestionCarries),
+		ChangeID:                existing.ChangeID,
+		Status:                  StatusConfirmed,
+		Prompt:                  existing.Prompt,
+		RevisionNote:            existing.RevisionNote,
+		Summary:                 existing.Summary,
+		Ambiguities:             existing.Ambiguities,
+		Answers:                 maps.Clone(p.Answers),
+		Examples:                examples,
+		PreservedBehaviors:      slices.Clone(existing.PreservedBehaviors),
+		BasedOn:                 revisionReferences(changeRevisions(existing.BasedOn)),
+		Stories:                 storySummaryItemsOrNil(base.stories),
+		ConfirmedBy:             &confirmedBy,
 	}
 	if effectiveSkepticStatus != "" {
 		s := effectiveSkepticStatus

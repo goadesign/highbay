@@ -1,11 +1,13 @@
 // The current design question and a separate preview of each option’s effects.
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
+import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { sentenceEnd } from "../../domain/roles";
 import type {
-  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSubmission, ChangeCard, ProposedRevision, EarlierAnswerReview, RecordedQuestionAnswer,
+  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSubmission, ChangeCard, ProposedRevision, EarlierAnswerReview,
+  EarlierExampleReview, EarlierPreservedReview, RecordedQuestionAnswer,
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
@@ -20,6 +22,10 @@ export interface ProposalQuestionItem {
   readonly answer?: string;
   readonly answerStatus?: DecisionAnswerState["status"];
   readonly earlierAnswerReview?: EarlierAnswerReview;
+  readonly agreedObligations?: {
+    readonly examples: readonly EarlierExampleReview[];
+    readonly preserved: readonly EarlierPreservedReview[];
+  };
   readonly decision?: RevisionDecision;
   readonly removal?: DecisionRemoval;
   readonly earlier?: EarlierStanding;
@@ -58,7 +64,23 @@ export function proposalQuestions(snapshot: StudioSnapshot, revision: ChangeCard
     ...revision.earlier_answer_reviews.filter((review) => review.change === "removed").map((review) => ({
       key: review.previous.question_id, text: review.previous.question, fromFlow: false, earlierAnswerReview: review,
     })),
+    ...agreedObligationsItem(revision),
   ];
+}
+
+// agreedObligationsItem is the one step for every acceptance example and
+// preserved behavior this revision drops or edits, or no step when they all
+// carry forward unchanged.
+function agreedObligationsItem(revision: ChangeCard | ProposedRevision): ProposalQuestionItem[] {
+  const examples = revision.earlier_example_reviews ?? [];
+  const preserved = revision.earlier_preserved_reviews ?? [];
+  const count = examples.length + preserved.length;
+  if (count === 0) return [];
+  return [{
+    key: "earlier-agreements", fromFlow: false,
+    text: `This revision changes ${count} ${count === 1 ? "thing" : "things"} you agreed to`,
+    agreedObligations: { examples, preserved },
+  }];
 }
 
 type EarlierStanding = Extract<DecisionAssessment["standing"], {
@@ -171,6 +193,64 @@ export function DecisionStepper({
           {onBack === undefined ? null : <div className="ui-question-skip">
             <Button variant="ghost" onClick={onBack}>Back to design</Button>
           </div>}
+        </div>
+      </section>
+    );
+  }
+  if (active.agreedObligations !== undefined) {
+    const obligations = active.agreedObligations;
+    return (
+      <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
+        <div className="ui-question-card">
+          <h2 tabIndex={-1}>{active.text}</h2>
+          <p className="ui-question-current">
+            Each item shows the exact words you agreed to. Keep one to have it restored in the
+            next revision, or accept this proposal's version.
+          </p>
+          {obligations.examples.map((review) => (
+            <div className="ui-question-box" key={review.previous.example_id}>
+              <p className="ui-question-current">
+                <strong>{review.previous.scenario}.</strong>{" "}
+                You agreed: {review.previous.input_summary} → {review.previous.expected_outcome}.{" "}
+                {review.change === "removed" ? "This proposal drops this example."
+                  : <>This proposal changes it to: {review.current?.input_summary} → {review.current?.expected_outcome}.{
+                    review.current?.verification_kind !== review.previous.verification_kind
+                      ? " This proposal changes how it is checked." : ""}</>}
+              </p>
+              <div className="workspace-actions">
+                <Button variant="secondary" disabled={disabled}
+                  onClick={() => onAnswer({ ...active, key: review.previous.example_id },
+                    { type: "resolve_example", value: { action: "keep" } })}>{exampleReviewLabel.keep}</Button>
+                <Button variant="secondary" disabled={disabled}
+                  onClick={() => onAnswer({ ...active, key: review.previous.example_id },
+                    { type: "resolve_example", value: { action: "accept" } })}>
+                  {review.change === "removed" ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept}
+                </Button>
+              </div>
+            </div>
+          ))}
+          {obligations.preserved.map((review) => (
+            <div className="ui-question-box" key={review.previous.text}>
+              <p className="ui-question-current">
+                <strong>Preserved behavior.</strong> You agreed: {review.previous.text}{" "}
+                This proposal no longer lists it.
+                {review.current.length > 0 ? <> It adds instead: {review.current.map((text) => `“${text}”`).join(" ")}</> : null}
+              </p>
+              <div className="workspace-actions">
+                <Button variant="secondary" disabled={disabled}
+                  onClick={() => onAnswer({ ...active, key: review.previous.text },
+                    { type: "resolve_preserved", value: { action: "keep" } })}>{preservedReviewLabel.keep}</Button>
+                <Button variant="secondary" disabled={disabled}
+                  onClick={() => onAnswer({ ...active, key: review.previous.text },
+                    { type: "resolve_preserved", value: { action: "accept" } })}>{preservedReviewLabel.accept}</Button>
+              </div>
+            </div>
+          ))}
+          {onLeaveRemoval === undefined && reviewLater === undefined ? null : (
+            <div className="ui-question-skip">
+              {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}
+            </div>
+          )}
         </div>
       </section>
     );

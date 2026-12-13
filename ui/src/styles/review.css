@@ -242,6 +242,10 @@
   padding: 12px 16px;
 }
 
+.ui-question-box > .ui-question-current {
+  padding: 12px 16px 0;
+}
+
 .ui-question-skip {
   margin-inline-start: auto;
 }
