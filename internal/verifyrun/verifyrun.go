@@ -714,6 +714,7 @@ type runIdentity struct {
 	Owner        string    `json:"owner"`
 	ChangeID     string    `json:"change_id"`
 	AcceptedAt   time.Time `json:"accepted_at"`
+	ReplaysRunID string    `json:"replays_run_id"`
 	StoryContext struct {
 		TargetID       string    `json:"target_id"`
 		BuildNumber    int       `json:"build_number"`
@@ -738,10 +739,11 @@ func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 		var identity runIdentity
 		if idErr := json.Unmarshal(raw, &identity); idErr == nil {
 			req = Request{
-				RunID:      identity.RunID,
-				Owner:      identity.Owner,
-				ChangeID:   identity.ChangeID,
-				AcceptedAt: identity.AcceptedAt,
+				RunID:        identity.RunID,
+				Owner:        identity.Owner,
+				ChangeID:     identity.ChangeID,
+				AcceptedAt:   identity.AcceptedAt,
+				ReplaysRunID: identity.ReplaysRunID,
 				StoryContext: StoryContext{
 					TargetID:       identity.StoryContext.TargetID,
 					BuildNumber:    identity.StoryContext.BuildNumber,

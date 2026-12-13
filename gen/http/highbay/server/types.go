@@ -3060,15 +3060,15 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
-	// Run IDs of this build whose saved records could not be read and are
-	// therefore missing from runs, in run ID order. Empty when every started run
-	// of this build was read: a non-empty list means this history is partial.
-	UnreadableRunIds []string `form:"unreadable_run_ids" json:"unreadable_run_ids" xml:"unreadable_run_ids"`
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*UnreadableRunResponseBody `form:"unreadable_runs" json:"unreadable_runs" xml:"unreadable_runs"`
 	// True when a damaged run of this build is newer than its change's newest
 	// readable run, so approve_merge refuses until verification runs again. False
 	// when no damaged run of this build holds approval: every damaged run is older
 	// than a readable run or names no change.
-	ApprovalHeld bool `form:"approval_held" json:"approval_held" xml:"approval_held"`
+	UnreadableHoldsApproval bool `form:"unreadable_holds_approval" json:"unreadable_holds_approval" xml:"unreadable_holds_approval"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -14776,6 +14776,15 @@ type MergedBranchResponseBody struct {
 	Branch string `form:"branch" json:"branch" xml:"branch"`
 	// Full commit ID on that branch.
 	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
+}
+
+// UnreadableRunResponseBody is used to define fields on response body types.
+type UnreadableRunResponseBody struct {
+	// Run ID of the unreadable saved run.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // VerificationReviewResponseBody is used to define fields on response body
@@ -33833,7 +33842,7 @@ func NewVerifyBuildTargetResponseBody(res *highbay.VerificationRun) *VerifyBuild
 // service.
 func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) *ListTargetVerificationsResponseBody {
 	body := &ListTargetVerificationsResponseBody{
-		ApprovalHeld: res.ApprovalHeld,
+		UnreadableHoldsApproval: res.UnreadableHoldsApproval,
 	}
 	if res.CurrentTargetID != nil {
 		currentTargetID := string(*res.CurrentTargetID)
@@ -33857,13 +33866,17 @@ func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) 
 	if res.MergedBranch != nil {
 		body.MergedBranch = marshalHighbayMergedBranchToMergedBranchResponseBody(res.MergedBranch)
 	}
-	if res.UnreadableRunIds != nil {
-		body.UnreadableRunIds = make([]string, len(res.UnreadableRunIds))
-		for i, val := range res.UnreadableRunIds {
-			body.UnreadableRunIds[i] = val
+	if res.UnreadableRuns != nil {
+		body.UnreadableRuns = make([]*UnreadableRunResponseBody, len(res.UnreadableRuns))
+		for i, val := range res.UnreadableRuns {
+			if val == nil {
+				body.UnreadableRuns[i] = nil
+				continue
+			}
+			body.UnreadableRuns[i] = marshalHighbayUnreadableRunToUnreadableRunResponseBody(val)
 		}
 	} else {
-		body.UnreadableRunIds = []string{}
+		body.UnreadableRuns = []*UnreadableRunResponseBody{}
 	}
 	return body
 }

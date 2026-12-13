@@ -4,4 +4,4 @@ package controlplane
 
 // viewsPageScriptSource is the Content-Security-Policy source that allows the
 // views page's one inline script: the SHA-256 digest of its exact text.
-const viewsPageScriptSource = "'sha256-Jqgr65io7e7eXSNLw0pbjf1J+i/2dGkQTHhhsKCjSp8='"
+const viewsPageScriptSource = "'sha256-cm6ncRJZu2XvzDXNRi0SBC0BMhwMvyXyAMEyZwHlvh8='"

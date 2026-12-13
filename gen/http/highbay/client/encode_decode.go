@@ -22569,6 +22569,17 @@ func unmarshalMergedBranchResponseBodyToHighbayMergedBranch(v *MergedBranchRespo
 	return res
 }
 
+// unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun builds a value of
+// type *highbay.UnreadableRun from a value of type *UnreadableRunResponseBody.
+func unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun(v *UnreadableRunResponseBody) *highbay.UnreadableRun {
+	res := &highbay.UnreadableRun{
+		RunID:      *v.RunID,
+		AcceptedAt: v.AcceptedAt,
+	}
+
+	return res
+}
+
 // unmarshalVerificationReviewResponseBodyToHighbayVerificationReview builds a
 // value of type *highbay.VerificationReview from a value of type
 // *VerificationReviewResponseBody.

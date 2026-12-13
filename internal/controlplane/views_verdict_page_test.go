@@ -87,7 +87,7 @@ func (fixture earlyReviewPageFixture) ListTargetVerifications(
 	}
 	return &genhighbay.BuildVerificationList{
 		CurrentTargetID: &run.TargetID, Runs: []*genhighbay.VerificationRun{pageRunSummary(run)},
-		UnreadableRunIds: []string{},
+		UnreadableRuns: []*genhighbay.UnreadableRun{},
 	}, nil
 }
 
@@ -169,7 +169,7 @@ func (fixture failedCurrentVerificationFixture) ListTargetVerifications(
 			pageRunSummary(failedRun),
 			pageRunSummary(passedRun),
 		},
-		UnreadableRunIds: []string{},
+		UnreadableRuns: []*genhighbay.UnreadableRun{},
 	}, nil
 }
 

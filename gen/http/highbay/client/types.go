@@ -3060,15 +3060,15 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
-	// Run IDs of this build whose saved records could not be read and are
-	// therefore missing from runs, in run ID order. Empty when every started run
-	// of this build was read: a non-empty list means this history is partial.
-	UnreadableRunIds []string `form:"unreadable_run_ids,omitempty" json:"unreadable_run_ids,omitempty" xml:"unreadable_run_ids,omitempty"`
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*UnreadableRunResponseBody `form:"unreadable_runs,omitempty" json:"unreadable_runs,omitempty" xml:"unreadable_runs,omitempty"`
 	// True when a damaged run of this build is newer than its change's newest
 	// readable run, so approve_merge refuses until verification runs again. False
 	// when no damaged run of this build holds approval: every damaged run is older
 	// than a readable run or names no change.
-	ApprovalHeld *bool `form:"approval_held,omitempty" json:"approval_held,omitempty" xml:"approval_held,omitempty"`
+	UnreadableHoldsApproval *bool `form:"unreadable_holds_approval,omitempty" json:"unreadable_holds_approval,omitempty" xml:"unreadable_holds_approval,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -14776,6 +14776,15 @@ type MergedBranchResponseBody struct {
 	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
 	// Full commit ID on that branch.
 	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+}
+
+// UnreadableRunResponseBody is used to define fields on response body types.
+type UnreadableRunResponseBody struct {
+	// Run ID of the unreadable saved run.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // VerificationReviewResponseBody is used to define fields on response body
@@ -39752,7 +39761,7 @@ func NewVerifyBuildTargetForbidden(body *VerifyBuildTargetForbiddenResponseBody)
 // "list_target_verifications" endpoint result from a HTTP "OK" response.
 func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificationsResponseBody) *highbay.BuildVerificationList {
 	v := &highbay.BuildVerificationList{
-		ApprovalHeld: *body.ApprovalHeld,
+		UnreadableHoldsApproval: *body.UnreadableHoldsApproval,
 	}
 	if body.CurrentTargetID != nil {
 		currentTargetID := highbay.BuildTargetID(*body.CurrentTargetID)
@@ -39772,9 +39781,13 @@ func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificat
 	if body.MergedBranch != nil {
 		v.MergedBranch = unmarshalMergedBranchResponseBodyToHighbayMergedBranch(body.MergedBranch)
 	}
-	v.UnreadableRunIds = make([]string, len(body.UnreadableRunIds))
-	for i, val := range body.UnreadableRunIds {
-		v.UnreadableRunIds[i] = val
+	v.UnreadableRuns = make([]*highbay.UnreadableRun, len(body.UnreadableRuns))
+	for i, val := range body.UnreadableRuns {
+		if val == nil {
+			v.UnreadableRuns[i] = nil
+			continue
+		}
+		v.UnreadableRuns[i] = unmarshalUnreadableRunResponseBodyToHighbayUnreadableRun(val)
 	}
 
 	return v
@@ -47287,11 +47300,11 @@ func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsRe
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
-	if body.UnreadableRunIds == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	if body.UnreadableRuns == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_runs", "body"))
 	}
-	if body.ApprovalHeld == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("approval_held", "body"))
+	if body.UnreadableHoldsApproval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_holds_approval", "body"))
 	}
 	if body.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", *body.CurrentTargetID, "^[0-9a-f]{32}$"))
@@ -47311,6 +47324,13 @@ func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsRe
 	if body.MergedBranch != nil {
 		if err2 := validateMergedBranchResponseBody(body.MergedBranch, "body.merged_branch"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.UnreadableRuns {
+		if e != nil {
+			if err2 := validateUnreadableRunResponseBody(e, "body.unreadable_runs[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -72608,6 +72628,30 @@ func validateMergedBranchResponseBody(body *MergedBranchResponseBody, path strin
 	}
 	if body.HeadCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// ValidateUnreadableRunResponseBody runs the validations defined on
+// UnreadableRun
+func ValidateUnreadableRunResponseBody(body *UnreadableRunResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateUnreadableRunResponseBody checks UnreadableRun and reports errors
+// using the path supplied by its caller
+func validateUnreadableRunResponseBody(body *UnreadableRunResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }

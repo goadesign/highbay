@@ -1540,15 +1540,15 @@ type BuildVerificationList struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranch
-	// Run IDs of this build whose saved records could not be read and are
-	// therefore missing from runs, in run ID order. Empty when every started run
-	// of this build was read: a non-empty list means this history is partial.
-	UnreadableRunIds []string
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*UnreadableRun
 	// True when a damaged run of this build is newer than its change's newest
 	// readable run, so approve_merge refuses until verification runs again. False
 	// when no damaged run of this build holds approval: every damaged run is older
 	// than a readable run or names no change.
-	ApprovalHeld bool
+	UnreadableHoldsApproval bool
 }
 
 // The newest attempt for this target and, during repair or a rerun, any
@@ -6881,6 +6881,17 @@ type UndoDesignUpdatePayload struct {
 	IdempotencyKey string
 }
 
+// One saved verification run whose record could not be read and is therefore
+// missing from the readable runs beside it. Its acceptance time is present
+// when the damaged record's identity still names it.
+type UnreadableRun struct {
+	// Run ID of the unreadable saved run.
+	RunID string
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string
+}
+
 // A saved Change Card, pending brief, or the project's saved build history
 // could not be read. A change's identity is included when the project owner's
 // readable brief proves it; the build-history row names no change and says
@@ -9964,15 +9975,15 @@ type jsonBuildVerificationListTransport struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *jsonMergedBranchTransport `json:"merged_branch,omitempty"`
-	// Run IDs of this build whose saved records could not be read and are
-	// therefore missing from runs, in run ID order. Empty when every started run
-	// of this build was read: a non-empty list means this history is partial.
-	UnreadableRunIds []string `json:"unreadable_run_ids"`
+	// Saved runs of this build whose records could not be read and are therefore
+	// missing from runs, in run ID order. Empty when every started run of this
+	// build was read: a non-empty list means this history is partial.
+	UnreadableRuns []*jsonUnreadableRunTransport `json:"unreadable_runs"`
 	// True when a damaged run of this build is newer than its change's newest
 	// readable run, so approve_merge refuses until verification runs again. False
 	// when no damaged run of this build holds approval: every damaged run is older
 	// than a readable run or names no change.
-	ApprovalHeld *bool `json:"approval_held"`
+	UnreadableHoldsApproval *bool `json:"unreadable_holds_approval"`
 }
 
 // validatejsonBuildVerificationListTransport checks decoded JSON before it becomes a service value.
@@ -9983,11 +9994,11 @@ func validatejsonBuildVerificationListTransport(value *jsonBuildVerificationList
 	if value.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
-	if value.UnreadableRunIds == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	if value.UnreadableRuns == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_runs", "body"))
 	}
-	if value.ApprovalHeld == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("approval_held", "body"))
+	if value.UnreadableHoldsApproval == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_holds_approval", "body"))
 	}
 	if value.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", string(*value.CurrentTargetID), "^[0-9a-f]{32}$"))
@@ -10007,6 +10018,13 @@ func validatejsonBuildVerificationListTransport(value *jsonBuildVerificationList
 	if value.MergedBranch != nil {
 		if err2 := validatejsonMergedBranchTransport(value.MergedBranch); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.UnreadableRuns {
+		if e != nil {
+			if err2 := validatejsonUnreadableRunTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -24969,6 +24987,29 @@ func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWork
 	return err
 }
 
+// jsonUnreadableRunTransport stores JSON fields until they have been validated.
+type jsonUnreadableRunTransport struct {
+	// Run ID of the unreadable saved run.
+	RunID *string `json:"run_id"`
+	// When the unreadable run was accepted, when its damaged record still names
+	// the time. Absent for a record that is not valid JSON.
+	AcceptedAt *string `json:"accepted_at,omitempty"`
+}
+
+// validatejsonUnreadableRunTransport checks decoded JSON before it becomes a service value.
+func validatejsonUnreadableRunTransport(value *jsonUnreadableRunTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // jsonUnreadableWorkspaceChangeTransport stores JSON fields until they have been validated.
 type jsonUnreadableWorkspaceChangeTransport struct {
 	// Identifier of the owner's matching brief, when it can be established.
@@ -28951,8 +28992,8 @@ func validateBuildVerificationListOriginal(value *BuildVerificationList) (err er
 	if value.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "value"))
 	}
-	if value.UnreadableRunIds == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "value"))
+	if value.UnreadableRuns == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_runs", "value"))
 	}
 	if value.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.current_target_id", string(*value.CurrentTargetID), "^[0-9a-f]{32}$"))
@@ -28972,6 +29013,13 @@ func validateBuildVerificationListOriginal(value *BuildVerificationList) (err er
 	if value.MergedBranch != nil {
 		if err2 := validateMergedBranchOriginal(value.MergedBranch); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.UnreadableRuns {
+		if e != nil {
+			if err2 := validateUnreadableRunOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -29168,6 +29216,14 @@ func validateMergedBranchOriginal(value *MergedBranch) (err error) {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.branch", value.Branch, utf8.RuneCountInString(value.Branch), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.head_commit", value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateUnreadableRunOriginal checks the original typed value before JSON conversion.
+func validateUnreadableRunOriginal(value *UnreadableRun) (err error) {
+	if value.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
 	return err
 }
 
@@ -51268,7 +51324,7 @@ func EncodeBuildVerificationList(in *BuildVerificationList) ([]byte, error) {
 	var body *jsonBuildVerificationListTransport
 	{
 		body = &jsonBuildVerificationListTransport{
-			ApprovalHeld: &in.ApprovalHeld,
+			UnreadableHoldsApproval: &in.UnreadableHoldsApproval,
 		}
 		if in.CurrentTargetID != nil {
 			currentTargetID := jsonBuildTargetIDTransport(*in.CurrentTargetID)
@@ -51288,9 +51344,13 @@ func EncodeBuildVerificationList(in *BuildVerificationList) ([]byte, error) {
 		if in.MergedBranch != nil {
 			body.MergedBranch = encodeMergedBranchToMergedBranchTransport(in.MergedBranch)
 		}
-		body.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
-		for i, val := range in.UnreadableRunIds {
-			body.UnreadableRunIds[i] = val
+		body.UnreadableRuns = make([]*jsonUnreadableRunTransport, len(in.UnreadableRuns))
+		for i, val := range in.UnreadableRuns {
+			if val == nil {
+				body.UnreadableRuns[i] = nil
+				continue
+			}
+			body.UnreadableRuns[i] = encodeUnreadableRunToUnreadableRunTransport(val)
 		}
 	}
 	if err := validatejsonBuildVerificationListTransport(body); err != nil {
@@ -51321,7 +51381,7 @@ func ValidateBuildVerificationListValue(in *BuildVerificationList) error {
 	var body *jsonBuildVerificationListTransport
 	{
 		body = &jsonBuildVerificationListTransport{
-			ApprovalHeld: &in.ApprovalHeld,
+			UnreadableHoldsApproval: &in.UnreadableHoldsApproval,
 		}
 		if in.CurrentTargetID != nil {
 			currentTargetID := jsonBuildTargetIDTransport(*in.CurrentTargetID)
@@ -51341,9 +51401,13 @@ func ValidateBuildVerificationListValue(in *BuildVerificationList) error {
 		if in.MergedBranch != nil {
 			body.MergedBranch = encodeMergedBranchToMergedBranchTransport(in.MergedBranch)
 		}
-		body.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
-		for i, val := range in.UnreadableRunIds {
-			body.UnreadableRunIds[i] = val
+		body.UnreadableRuns = make([]*jsonUnreadableRunTransport, len(in.UnreadableRuns))
+		for i, val := range in.UnreadableRuns {
+			if val == nil {
+				body.UnreadableRuns[i] = nil
+				continue
+			}
+			body.UnreadableRuns[i] = encodeUnreadableRunToUnreadableRunTransport(val)
 		}
 	}
 	if err := validatejsonBuildVerificationListTransport(body); err != nil {
@@ -51378,7 +51442,7 @@ func DecodeBuildVerificationList(data []byte) (out *BuildVerificationList, err e
 	}
 	{
 		out = &BuildVerificationList{
-			ApprovalHeld: *body.ApprovalHeld,
+			UnreadableHoldsApproval: *body.UnreadableHoldsApproval,
 		}
 		if body.CurrentTargetID != nil {
 			currentTargetID := BuildTargetID(*body.CurrentTargetID)
@@ -51398,9 +51462,13 @@ func DecodeBuildVerificationList(data []byte) (out *BuildVerificationList, err e
 		if body.MergedBranch != nil {
 			out.MergedBranch = decodeMergedBranchTransportToMergedBranch(body.MergedBranch)
 		}
-		out.UnreadableRunIds = make([]string, len(body.UnreadableRunIds))
-		for i, val := range body.UnreadableRunIds {
-			out.UnreadableRunIds[i] = val
+		out.UnreadableRuns = make([]*UnreadableRun, len(body.UnreadableRuns))
+		for i, val := range body.UnreadableRuns {
+			if val == nil {
+				out.UnreadableRuns[i] = nil
+				continue
+			}
+			out.UnreadableRuns[i] = decodeUnreadableRunTransportToUnreadableRun(val)
 		}
 	}
 	return out, nil
@@ -64596,7 +64664,7 @@ func DecodeMergedBranch(data []byte) (out *MergedBranch, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode MergedBranch JSON: %w", err)
 	}
-	if err := validateBuildVerificationListJSONValue12("", root, ""); err != nil {
+	if err := validateBuildVerificationListJSONValue13("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MergedBranch JSON: %w", err)
 	}
 	var body *jsonMergedBranchTransport
@@ -87735,6 +87803,92 @@ func DecodeUnavailableBuildWorker(data []byte) (out *UnavailableBuildWorker, err
 	return out, nil
 }
 
+// EncodeUnreadableRun turns a service value into JSON using the field names in the Goa design.
+func EncodeUnreadableRun(in *UnreadableRun) ([]byte, error) {
+	if err := checkUnreadableRunValue(in); err != nil {
+		return nil, fmt.Errorf("encode UnreadableRun JSON: %w", err)
+	}
+	if err := validateUnreadableRunOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UnreadableRun value: %w", err)
+	}
+	var body *jsonUnreadableRunTransport
+	{
+		body = &jsonUnreadableRunTransport{
+			RunID:      &in.RunID,
+			AcceptedAt: in.AcceptedAt,
+		}
+	}
+	if err := validatejsonUnreadableRunTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UnreadableRun JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UnreadableRun JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUnreadableRunValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUnreadableRunValue(in *UnreadableRun) error {
+	if err := checkUnreadableRunValue(in); err != nil {
+		return fmt.Errorf("validate UnreadableRun value: %w", err)
+	}
+	if err := validateUnreadableRunOriginal(in); err != nil {
+		return fmt.Errorf("validate UnreadableRun value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UnreadableRun")
+	}
+
+	var body *jsonUnreadableRunTransport
+	{
+		body = &jsonUnreadableRunTransport{
+			RunID:      &in.RunID,
+			AcceptedAt: in.AcceptedAt,
+		}
+	}
+	if err := validatejsonUnreadableRunTransport(body); err != nil {
+		return fmt.Errorf("validate UnreadableRun value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUnreadableRun checks JSON field names from the Goa design and returns a service value.
+func DecodeUnreadableRun(data []byte) (out *UnreadableRun, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UnreadableRun JSON: %w", err)
+	}
+	if err := validateBuildVerificationListJSONValue12("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UnreadableRun JSON: %w", err)
+	}
+	var body *jsonUnreadableRunTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UnreadableRun JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UnreadableRun JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UnreadableRun JSON after first value: %w", err)
+	}
+	if err := validatejsonUnreadableRunTransport(body); err != nil {
+		return out, fmt.Errorf("validate UnreadableRun JSON: %w", err)
+	}
+	{
+		out = &UnreadableRun{
+			RunID:      *body.RunID,
+			AcceptedAt: body.AcceptedAt,
+		}
+	}
+	return out, nil
+}
+
 // EncodeUnreadableWorkspaceChange turns a service value into JSON using the field names in the Goa design.
 func EncodeUnreadableWorkspaceChange(in *UnreadableWorkspaceChange) ([]byte, error) {
 	if err := checkUnreadableWorkspaceChangeValue(in); err != nil {
@@ -88496,7 +88650,7 @@ func DecodeVerificationCompleted(data []byte) (out *VerificationCompleted, err e
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationCompleted JSON: %w", err)
 	}
-	if err := validateBuildVerificationListJSONValue19("", root, ""); err != nil {
+	if err := validateBuildVerificationListJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationCompleted JSON: %w", err)
 	}
 	var body *jsonVerificationCompletedTransport
@@ -89768,7 +89922,7 @@ func DecodeVerificationRun(data []byte) (out *VerificationRun, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationRun JSON: %w", err)
 	}
-	if err := validateBuildVerificationListJSONValue15("", root, ""); err != nil {
+	if err := validateBuildVerificationListJSONValue16("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationRun JSON: %w", err)
 	}
 	var body *jsonVerificationRunTransport
@@ -90122,7 +90276,7 @@ func DecodeVerificationRunning(data []byte) (out *VerificationRunning, err error
 	if err != nil {
 		return out, fmt.Errorf("decode VerificationRunning JSON: %w", err)
 	}
-	if err := validateBuildVerificationListJSONValue18("", root, ""); err != nil {
+	if err := validateBuildVerificationListJSONValue19("", root, ""); err != nil {
 		return out, fmt.Errorf("decode VerificationRunning JSON: %w", err)
 	}
 	var body *jsonVerificationRunningTransport
@@ -98614,6 +98768,15 @@ func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *jsonUnavai
 	return res
 }
 
+func decodeUnreadableRunTransportToUnreadableRun(v *jsonUnreadableRunTransport) *UnreadableRun {
+	res := &UnreadableRun{
+		RunID:      *v.RunID,
+		AcceptedAt: v.AcceptedAt,
+	}
+
+	return res
+}
+
 func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *jsonUnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
 	res := &UnreadableWorkspaceChange{
 		ChangeID: v.ChangeID,
@@ -106758,6 +106921,15 @@ func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *Unavailabl
 	return res
 }
 
+func encodeUnreadableRunToUnreadableRunTransport(v *UnreadableRun) *jsonUnreadableRunTransport {
+	res := &jsonUnreadableRunTransport{
+		RunID:      &v.RunID,
+		AcceptedAt: v.AcceptedAt,
+	}
+
+	return res
+}
+
 func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *UnreadableWorkspaceChange) *jsonUnreadableWorkspaceChangeTransport {
 	res := &jsonUnreadableWorkspaceChangeTransport{
 		ChangeID: v.ChangeID,
@@ -113057,13 +113229,6 @@ func validateBuildVerificationListJSONValue(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "approval_held":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.",
-			); err != nil {
-				return err
-			}
 		case "current_target_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -113079,34 +113244,41 @@ func validateBuildVerificationListJSONValue(path string, value any, description 
 				return err
 			}
 		case "merged_branch":
-			if err := validateBuildVerificationListJSONValue12(
+			if err := validateBuildVerificationListJSONValue13(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.",
 			); err != nil {
 				return err
 			}
 		case "runs":
-			if err := validateBuildVerificationListJSONValue14(
+			if err := validateBuildVerificationListJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Saved verification runs for this numbered build, in descending acceptance order.",
 			); err != nil {
 				return err
 			}
-		case "unreadable_run_ids":
+		case "unreadable_holds_approval":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.",
+			); err != nil {
+				return err
+			}
+		case "unreadable_runs":
 			if err := validateBuildVerificationListJSONValue11(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Run IDs of this build whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.",
+				typed[key], "Saved runs of this build whose records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"approval_held",
 				"current_target_id",
 				"mergeable_previous_target",
 				"merged_branch",
 				"runs",
-				"unreadable_run_ids",
+				"unreadable_holds_approval",
+				"unreadable_runs",
 			})
 		}
 	}
@@ -113173,8 +113345,8 @@ func validateBuildVerificationListJSONValue2(path string, value any, description
 	return nil
 }
 
-// validateBuildVerificationListJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue12(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue13(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113215,7 +113387,7 @@ func validateBuildVerificationListJSONValue12(path string, value any, descriptio
 				return err
 			}
 		case "merged_agreements":
-			if err := validateBuildVerificationListJSONValue13(
+			if err := validateBuildVerificationListJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreements landed together, in build order.",
 			); err != nil {
@@ -113249,8 +113421,8 @@ func validateBuildVerificationListJSONValue12(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue13 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue13(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113276,8 +113448,8 @@ func validateBuildVerificationListJSONValue13(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue14(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113293,7 +113465,7 @@ func validateBuildVerificationListJSONValue14(path string, value any, descriptio
 		if item == nil {
 			continue
 		}
-		if err := validateBuildVerificationListJSONValue15(
+		if err := validateBuildVerificationListJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -113303,8 +113475,8 @@ func validateBuildVerificationListJSONValue14(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue15(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113331,7 +113503,7 @@ func validateBuildVerificationListJSONValue15(path string, value any, descriptio
 				return err
 			}
 		case "agreements":
-			if err := validateBuildVerificationListJSONValue16(
+			if err := validateBuildVerificationListJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreements checked by this run in design order, including after another target replaces it.",
 			); err != nil {
@@ -113380,7 +113552,7 @@ func validateBuildVerificationListJSONValue15(path string, value any, descriptio
 				return err
 			}
 		case "state":
-			if err := validateBuildVerificationListJSONValue17(
+			if err := validateBuildVerificationListJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exactly one of running, completed or not_completed.",
 			); err != nil {
@@ -113427,8 +113599,8 @@ func validateBuildVerificationListJSONValue15(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue16(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113454,8 +113626,8 @@ func validateBuildVerificationListJSONValue16(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue17(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113482,9 +113654,9 @@ func validateBuildVerificationListJSONValue17(path string, value any, descriptio
 	}
 	switch discriminator {
 	case "running":
-		return validateBuildVerificationListJSONValue18(generatedJSONChildPath(path, "value", false), branch, "")
-	case "completed":
 		return validateBuildVerificationListJSONValue19(generatedJSONChildPath(path, "value", false), branch, "")
+	case "completed":
+		return validateBuildVerificationListJSONValue20(generatedJSONChildPath(path, "value", false), branch, "")
 	case "not_completed":
 		return validateBuildVerificationListJSONValue9(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -113492,8 +113664,8 @@ func validateBuildVerificationListJSONValue17(path string, value any, descriptio
 	}
 }
 
-// validateBuildVerificationListJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue18(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue19(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113536,8 +113708,8 @@ func validateBuildVerificationListJSONValue18(path string, value any, descriptio
 	return nil
 }
 
-// validateBuildVerificationListJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuildVerificationListJSONValue19(path string, value any, description string) error {
+// validateBuildVerificationListJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue20(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -113989,11 +114161,58 @@ func validateBuildVerificationListJSONValue11(path string, value any, descriptio
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateBuildVerificationListJSONValue12(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateBuildVerificationListJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuildVerificationListJSONValue12(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the unreadable run was accepted, when its damaged record still names the time. Absent for a record that is not valid JSON.",
+			); err != nil {
+				return err
+			}
+		case "run_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Run ID of the unreadable saved run.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_at",
+				"run_id",
+			})
 		}
 	}
 	return nil
@@ -138488,7 +138707,7 @@ func validateVerificationListResultJSONValue2(path string, value any, descriptio
 		if item == nil {
 			continue
 		}
-		if err := validateBuildVerificationListJSONValue15(
+		if err := validateBuildVerificationListJSONValue16(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -138701,7 +138920,7 @@ func validateVerificationReviewResultJSONValue(path string, value any, descripti
 				return err
 			}
 		case "agreements":
-			if err := validateBuildVerificationListJSONValue16(
+			if err := validateBuildVerificationListJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreements checked by this run in design order, including after another target replaces it.",
 			); err != nil {
@@ -138757,7 +138976,7 @@ func validateVerificationReviewResultJSONValue(path string, value any, descripti
 				return err
 			}
 		case "state":
-			if err := validateBuildVerificationListJSONValue17(
+			if err := validateBuildVerificationListJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Exactly one of running, completed or not_completed.",
 			); err != nil {
@@ -143633,11 +143852,11 @@ func checkBuildVerificationListBuildVerificationListValue(in *BuildVerificationL
 		if err := checkBuildVerificationListMergedBranchValue(in.MergedBranch, generatedJSONChildPath(field, "merged_branch", false), active); err != nil {
 			return err
 		}
-		for index1, item1 := range in.UnreadableRunIds {
+		for index1, item1 := range in.UnreadableRuns {
 			_ = index1
 			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "unreadable_run_ids", false), strconv.Itoa(index1), true))
+			if err := checkBuildVerificationListUnreadableRunValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "unreadable_runs", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
 			}
 		}
 	}
@@ -143964,6 +144183,29 @@ func checkBuildVerificationListMergedBranchValue(in *MergedBranch, field string,
 		}
 		if !utf8.ValidString(string(in.HeadCommit)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "head_commit", false))
+		}
+	}
+	return nil
+}
+
+// checkBuildVerificationListUnreadableRunValue checks one generated value on the active path.
+func checkBuildVerificationListUnreadableRunValue(in *UnreadableRun, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.RunID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "run_id", false))
+		}
+		if in.AcceptedAt != nil {
+			if !utf8.ValidString(string(*in.AcceptedAt)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "accepted_at", false))
+			}
 		}
 	}
 	return nil
@@ -157445,6 +157687,18 @@ func checkUnavailableBuildWorkerValue(in *UnavailableBuildWorker) error {
 	}
 	active := make(map[any]bool)
 	if err := checkBuildTargetProgressUnavailableBuildWorkerValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkUnreadableRunValue checks text and cycles before conversion.
+func checkUnreadableRunValue(in *UnreadableRun) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkBuildVerificationListUnreadableRunValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil

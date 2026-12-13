@@ -89,6 +89,18 @@ export function VerificationEvidencePanel({
           {history.runs.length < 2 ? <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p> : null}
         </div>
       ) : null}
+      {history.unreadable_runs.length === 0 ? null : (
+        <Ledger label="Saved runs of this build that couldn't be read">
+          {history.unreadable_runs.map((run) => (
+            <LedgerRow key={run.run_id} icon="info">
+              <span>
+                This run couldn't be read
+                {run.accepted_at === undefined ? "" : ` · ${verificationTime(run.accepted_at)}`}
+              </span>
+            </LedgerRow>
+          ))}
+        </Ledger>
+      )}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
       <VerificationGroups result={result} onNavigate={onNavigate} />
       <VerificationRecord result={result} />

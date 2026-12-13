@@ -71,7 +71,7 @@ func (c *ControlPlane) ListTargetVerifications(
 	if buildNumber == 0 {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown target %q", p.TargetID))
 	}
-	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}, UnreadableRunIds: []string{}}
+	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}, UnreadableRuns: []*genhighbay.UnreadableRun{}}
 	if current != nil {
 		id := genhighbay.BuildTargetID(current.newestAcceptedTarget().ID)
 		list.CurrentTargetID = &id
@@ -83,7 +83,14 @@ func (c *ControlPlane) ListTargetVerifications(
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
 	}
-	list.UnreadableRunIds = damagedRunIDs(damaged)
+	for _, d := range damaged {
+		row := &genhighbay.UnreadableRun{RunID: d.RunID}
+		if !d.AcceptedAt.IsZero() {
+			acceptedAt := d.AcceptedAt.UTC().Format(time.RFC3339Nano)
+			row.AcceptedAt = &acceptedAt
+		}
+		list.UnreadableRuns = append(list.UnreadableRuns, row)
+	}
 	// Approval is held while any attributed damaged run of this build is
 	// newer than its change's newest readable run (runs arrive newest
 	// first), the same predicate approval applies per target.
@@ -99,13 +106,13 @@ func (c *ControlPlane) ListTargetVerifications(
 		}
 		newest, ok := newestByChange[d.ChangeID]
 		if !ok || d.HoldsOver(newest.Request.AcceptedAt, newest.Request.RunID) {
-			list.ApprovalHeld = true
+			list.UnreadableHoldsApproval = true
 			break
 		}
 	}
 	if len(damaged) > 0 {
 		// The readable runs are listed; the damaged record stays off the
-		// list, named in unreadable_run_ids, and on this span.
+		// list, named in unreadable_runs, and on this span.
 		span.RecordError(damaged[0].Err)
 		span.SetStatus(codes.Error, "read verification runs")
 	}

@@ -257,6 +257,17 @@ var VerifiedBuildTarget = Type("VerifiedBuildTarget", func() {
 	Required("target", "run_id", "candidate_commit", "report_digest")
 })
 
+// UnreadableRun names one saved verification run whose record could not be
+// read, beside the readable runs it is missing from.
+var UnreadableRun = Type("UnreadableRun", func() {
+	Description("One saved verification run whose record could not be read and is therefore missing from the readable runs beside it. Its acceptance time is present when the damaged record's identity still names it.")
+	Attribute("run_id", String, "Run ID of the unreadable saved run.")
+	Attribute("accepted_at", String, "When the unreadable run was accepted, when its damaged record still names the time. Absent for a record that is not valid JSON.", func() {
+		Format(FormatDateTime)
+	})
+	Required("run_id")
+})
+
 // BuildVerificationList shows the run history of one numbered build.
 var BuildVerificationList = Type("BuildVerificationList", func() {
 	Description("Saved runs for the build containing the requested target, newest first, including runs for earlier targets in the same build.")
@@ -264,9 +275,9 @@ var BuildVerificationList = Type("BuildVerificationList", func() {
 	Attribute("runs", ArrayOf(VerificationRun), "Saved verification runs for this numbered build, in descending acceptance order.")
 	Attribute("mergeable_previous_target", VerifiedBuildTarget, "An earlier passed target the owner can explicitly approve and land while this build is open.")
 	Attribute("merged_branch", MergedBranch, "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.")
-	Attribute("unreadable_run_ids", ArrayOf(String), "Run IDs of this build whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.")
-	Attribute("approval_held", Boolean, "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.")
-	Required("runs", "unreadable_run_ids", "approval_held")
+	Attribute("unreadable_runs", ArrayOf(UnreadableRun), "Saved runs of this build whose records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.")
+	Attribute("unreadable_holds_approval", Boolean, "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.")
+	Required("runs", "unreadable_runs", "unreadable_holds_approval")
 })
 
 // BuildTargetChanged gives the owner the accepted membership to review.

@@ -429,11 +429,12 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	require.NotNil(t, approved.Approval)
 }
 
-// TestListTargetVerificationsReportsApprovalHeld checks that the build
-// history's approval_held is derived server-side from the same newer-than
-// predicate approval applies: false over a readable history, true while a
-// damaged run naming this build is newer than its newest readable run.
-func TestListTargetVerificationsReportsApprovalHeld(t *testing.T) {
+// TestListTargetVerificationsReportsUnreadableHoldsApproval checks that the
+// build history's unreadable_holds_approval is derived server-side from the
+// same newer-than predicate approval applies: false over a readable history,
+// true while a damaged run naming this build is newer than its newest
+// readable run. The unreadable run is named with its acceptance time.
+func TestListTargetVerificationsReportsUnreadableHoldsApproval(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
 	user := asCaller("alice@example.com", CallerUser)
@@ -443,8 +444,8 @@ func TestListTargetVerificationsReportsApprovalHeld(t *testing.T) {
 
 	history, err := f.cp.ListTargetVerifications(user, payload)
 	require.NoError(t, err)
-	assert.False(t, history.ApprovalHeld, "a fully readable history holds no approval")
-	assert.Empty(t, history.UnreadableRunIds)
+	assert.False(t, history.UnreadableHoldsApproval, "a fully readable history holds no approval")
+	assert.Empty(t, history.UnreadableRuns)
 
 	damagedID := verifyrun.NewRunID()
 	dir := filepath.Join(f.cfg.RunsDir, damagedID)
@@ -465,8 +466,10 @@ func TestListTargetVerificationsReportsApprovalHeld(t *testing.T) {
 
 	history, err = f.cp.ListTargetVerifications(user, payload)
 	require.NoError(t, err)
-	assert.Equal(t, []string{damagedID}, history.UnreadableRunIds)
-	assert.True(t, history.ApprovalHeld, "the newer damaged run holds approval until verification runs again")
+	require.Len(t, history.UnreadableRuns, 1)
+	assert.Equal(t, damagedID, history.UnreadableRuns[0].RunID)
+	require.NotNil(t, history.UnreadableRuns[0].AcceptedAt, "the damaged record still names its acceptance time")
+	assert.True(t, history.UnreadableHoldsApproval, "the newer damaged run holds approval until verification runs again")
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.

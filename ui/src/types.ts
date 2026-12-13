@@ -197,12 +197,12 @@ export interface BuildTargetSetup {
 }
 
 export interface BuildVerificationList {
-  approval_held: boolean;
   current_target_id?: string;
   mergeable_previous_target?: VerifiedBuildTarget;
   merged_branch?: MergedBranch;
   runs: VerificationRun[];
-  unreadable_run_ids: string[];
+  unreadable_holds_approval: boolean;
+  unreadable_runs: UnreadableRun[];
 }
 
 export interface BuildVerificationProgress {
@@ -1633,6 +1633,11 @@ export interface TraceTick {
 
 export interface UndoDesignUpdateRequestBody {
   idempotency_key: string;
+}
+
+export interface UnreadableRun {
+  accepted_at?: string;
+  run_id: string;
 }
 
 export interface UnreadableWorkspaceChange {
@@ -3970,13 +3975,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "runs",
-      "unreadable_run_ids",
-      "approval_held"
+      "unreadable_runs",
+      "unreadable_holds_approval"
     ],
     "properties": {
-      "approval_held": {
-        "type": "boolean"
-      },
       "current_target_id": {
         "type": "string"
       },
@@ -3992,10 +3994,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "$ref": "#/$defs/VerificationRun"
         }
       },
-      "unreadable_run_ids": {
+      "unreadable_holds_approval": {
+        "type": "boolean"
+      },
+      "unreadable_runs": {
         "type": "array",
         "items": {
-          "type": "string"
+          "$ref": "#/$defs/UnreadableRun"
         }
       }
     },
@@ -12167,6 +12172,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "idempotency_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "UnreadableRun": {
+    "type": "object",
+    "required": [
+      "run_id"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "run_id": {
         "type": "string"
       }
     },

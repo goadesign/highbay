@@ -327,22 +327,15 @@ export function VerdictView({
                     </WorkspaceLink>
                   </p>
                 )}
-                {history.unreadable_run_ids.length === 0 ? null : (
-                  <p className="verdict-repaired-note" role="status">
-                    <span>
-                      {history.unreadable_run_ids.length === 1
-                        ? "1 saved verification run of this build couldn't be read. "
-                        : `${history.unreadable_run_ids.length} saved verification runs of this build couldn't be read. `}
-                      {history.unreadable_run_ids.length === 1
-                        ? (history.approval_held ? "Check again to replace it before you approve." : "Check again to replace it.")
-                        : (history.approval_held ? "Check again to replace them before you approve." : "Check again to replace them.")}
-                    </span>
+                {history.unreadable_holds_approval ? (
+                  <p className="verdict-unreadable-note" role="status">
+                    <span>The latest verification run couldn't be read. Check again before you approve.</span>
                     {onCheckAgain === undefined ? null : (
                       <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
                         currentRunID={currentResult?.runID} resultRunID={result.run_id} />
                     )}
                   </p>
-                )}
+                ) : null}
 
                 {agreedFlows.length > 0 ? (
                   <section className="verification-record" aria-label="Agreed flows verified">

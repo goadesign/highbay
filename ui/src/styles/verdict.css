@@ -69,7 +69,8 @@
   transform: scaleX(1);
 }
 
-.verdict-repaired-note {
+.verdict-repaired-note,
+.verdict-unreadable-note {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

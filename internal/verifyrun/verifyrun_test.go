@@ -610,6 +610,97 @@ func TestLatestByChangeReadsEachChangesNewestRunOnly(t *testing.T) {
 	assert.Empty(t, damaged, "a record naming no change holds nothing and is not reported here; List still reports it")
 }
 
+// TestListBuildReportsOnlyDamageNamingTheBuild checks that a build's
+// damaged list contains only records whose identity names that exact build:
+// damage naming another build, a standalone run naming no build, and a torn
+// record naming nothing never appear on this build's history.
+func TestListBuildReportsOnlyDamageNamingTheBuild(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	startedAt := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	ok := `{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`
+	write := func(runID string, req Request, retired bool) {
+		t.Helper()
+		dir := filepath.Join(root, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		raw, err := json.Marshal(req)
+		require.NoError(t, err)
+		if retired {
+			raw = bytes.Replace(raw, []byte(`"plan":`), []byte(`"plan":"retired-shape","old_plan":`), 1)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(ok), 0o600))
+	}
+	base := func(runID string, number int) Request {
+		return Request{
+			RunID: runID, Owner: "alice", ChangeID: "chg-1", AcceptedAt: startedAt.Add(time.Hour),
+			Plan:         evaluatorPlan,
+			StoryContext: StoryContext{TargetID: "target-1", BuildNumber: number, BuildStartedAt: startedAt},
+		}
+	}
+	write("11111111111111111111111111111111", base("11111111111111111111111111111111", 1), false)
+	write("22222222222222222222222222222222", base("22222222222222222222222222222222", 2), true)
+	standalone := base("33333333333333333333333333333333", 0)
+	standalone.StoryContext = StoryContext{}
+	write("33333333333333333333333333333333", standalone, true)
+	tornDir := filepath.Join(root, "44444444444444444444444444444444")
+	require.NoError(t, os.MkdirAll(tornDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(tornDir, requestFile), []byte(`{not-json`), 0o600))
+
+	_, damaged, err := ListBuild(root, "alice", 1, startedAt)
+	require.NoError(t, err)
+	assert.Empty(t, damaged, "only damage naming build 1 belongs on build 1's history")
+
+	write("55555555555555555555555555555555", base("55555555555555555555555555555555", 1), true)
+	_, damaged, err = ListBuild(root, "alice", 1, startedAt)
+	require.NoError(t, err)
+	require.Len(t, damaged, 1)
+	assert.Equal(t, "55555555555555555555555555555555", damaged[0].RunID)
+	assert.Equal(t, 1, damaged[0].BuildNumber)
+}
+
+// TestDamagedReplayHoldsNothing checks that a damaged replay is skipped
+// like a readable one: replays are never primary runs, so even a newer
+// damaged replay holds neither its change nor its target.
+func TestDamagedReplayHoldsNothing(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	at := time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC)
+	ok := `{"kind":"no_report","failure":"execution_failed","stage":"build","summary":"Stopped at build."}`
+	write := func(runID string, req Request, retired bool) {
+		t.Helper()
+		dir := filepath.Join(root, runID)
+		require.NoError(t, os.MkdirAll(dir, 0o700))
+		raw, err := json.Marshal(req)
+		require.NoError(t, err)
+		if retired {
+			raw = bytes.Replace(raw, []byte(`"plan":`), []byte(`"plan":"retired-shape","old_plan":`), 1)
+		}
+		require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), raw, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, lockFile), nil, 0o600))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(ok), 0o600))
+	}
+	primary := Request{
+		RunID: "11111111111111111111111111111111", Owner: "alice", ChangeID: "chg-1", AcceptedAt: at,
+		Plan: evaluatorPlan, StoryContext: StoryContext{TargetID: "target-1"},
+	}
+	write(primary.RunID, primary, false)
+	replay := primary
+	replay.RunID = "22222222222222222222222222222222"
+	replay.AcceptedAt = at.Add(time.Hour)
+	replay.ReplaysRunID = primary.RunID
+	write(replay.RunID, replay, true)
+
+	latest, damaged, err := LatestByChange(root, "alice")
+	require.NoError(t, err)
+	assert.Empty(t, damaged, "a damaged replay is skipped, not reported")
+	assert.Equal(t, primary.RunID, latest["chg-1"].Request.RunID)
+	_, found, err := LatestTargetRequest(root, "alice", "target-1")
+	require.NoError(t, err, "a damaged replay must not refuse approval")
+	assert.True(t, found)
+}
+
 // writeListedRun saves a run under root as Start publishes it: request.json
 // naming owner, changeID, and acceptedAt, the run's lock file, and, when
 // resultBody is not empty, result.json.

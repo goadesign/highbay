@@ -65,10 +65,8 @@ func List(root, owner, changeID string) ([]Run, []DamagedRun, error) {
 }
 
 // ListBuild returns the saved runs for one exact numbered build across all its
-// targets, beside the owner's damaged records for that build: a damaged
-// record is reported when its identity names this build, or names nothing
-// because it is not valid JSON. Only matching requests have their output
-// inspected.
+// targets, beside the owner's damaged records naming that exact build.
+// Only matching requests have their output inspected.
 func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []DamagedRun, error) {
 	if owner == "" || number < 1 || startedAt.IsZero() {
 		return nil, nil, errors.New("a build owner, number and start time are required")
@@ -233,12 +231,13 @@ func damagedForChange(damaged []DamagedRun, owner, changeID string) []DamagedRun
 	})
 }
 
-// damagedForBuild narrows one owner's damage to one exact build: a record
-// naming another build is left out; one naming this build or naming nothing
-// stays.
+// damagedForBuild keeps only damage whose identity names this exact build
+// and owner. A record naming no build (a standalone run, or not valid JSON)
+// is not reported on every build's history; unattributable records are
+// still reported once by the owner's per-change lists.
 func damagedForBuild(damaged []DamagedRun, owner string, number int, startedAt time.Time) []DamagedRun {
-	return slices.DeleteFunc(damagedForOwner(damaged, owner), func(d DamagedRun) bool {
-		return d.BuildNumber != 0 && !(d.BuildNumber == number && d.BuildStartedAt.Equal(startedAt))
+	return slices.DeleteFunc(slices.Clone(damaged), func(d DamagedRun) bool {
+		return d.Owner != owner || d.BuildNumber != number || !d.BuildStartedAt.Equal(startedAt)
 	})
 }
 
@@ -267,6 +266,11 @@ func publishedRequests(root string, keep func(Request) bool) ([]Request, []Damag
 			continue
 		}
 		if err != nil {
+			// A damaged replay is skipped like a readable one: replays
+			// are never primary runs, so they hold nothing.
+			if req.ReplaysRunID != "" {
+				continue
+			}
 			// The directory name is the run's identity for listing even
 			// when the record's own run_id disagrees with it.
 			d := damagedRunOf(req, err)
