@@ -103,10 +103,14 @@ func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool)
 		daemonSpawner bool
 	)
 	// A table that could not be read leaves every lookup missing, which
-	// takes the same fallback below as one unreadable process did.
+	// takes the same fallback below as one unreadable process did; the
+	// error is not hidden there because the fallback is the handling.
 	var table map[int]project.ProcessInfo
 	if i.processTable != nil {
-		table, _ = i.processTable(inspectCtx)
+		read, err := i.processTable(inspectCtx)
+		if err == nil {
+			table = read
+		}
 	}
 	pid := i.selfPID()
 	for range maxStdioAncestorHops {
