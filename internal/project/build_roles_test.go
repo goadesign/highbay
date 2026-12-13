@@ -388,41 +388,22 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 	}
 }
 
-// TestFirstMessageNamesTheConversation checks what every started role is told
-// before its instructions: the swarm, channel and handle to join in Chorus
-// and how a managed terminal wakes, and for a worker that Highbay tells it about
-// an unread assignment.
+// TestFirstMessageNamesTheConversation checks that each launch names its
+// Chorus channel and handle and lets the join result explain how to wake it.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
 	const team = "refunds-0123456789ab"
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
-		for _, client := range []string{"codex", "claude", "antigravity", "cursor", "opencode"} {
-			t.Run(role+"/"+client, func(t *testing.T) {
-				handle := role + "-0123456789ab"
-				message := roleFirstMessage(teamRole{Role: role, Handle: handle}, team, client)
-				assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm '"+team+"', "+
-					"channel '#"+team+"', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
-				assert.Contains(t, message, "Use the assigned handle every time you join.")
-				assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
-				assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
-				assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
-
-				switch client {
-				case "codex", "claude":
-					assert.Contains(t, message, "Chorus wakes this terminal when a message is addressed to you.")
-					assert.Contains(t, message, "Finish your turn when waiting.")
-					assert.Contains(t, message, "Do not start a separate Chorus watcher.")
-					assert.NotContains(t, message, "chorus watch")
-				default:
-					assert.Equal(t, 1, strings.Count(message, "chorus watch"))
-					assert.Contains(t, message, "chorus watch "+handle+" -wait 24h -mentions=true </dev/null")
-					assert.NotContains(t, message, "Chorus wakes this terminal")
-					if client == "antigravity" {
-						assert.Contains(t, message, "WaitMsBeforeAsync")
-					} else {
-						assert.Contains(t, message, "Keep your turn open until the command returns.")
-					}
-				}
-			})
-		}
+		t.Run(role, func(t *testing.T) {
+			handle := role + "-0123456789ab"
+			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, team)
+			assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm '"+team+"', "+
+				"channel '#"+team+"', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
+			assert.Contains(t, message, "Use the assigned handle every time you join.")
+			assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
+			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
+			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
+			assert.Contains(t, message, "Follow the wake instructions in the join result.")
+			assert.NotContains(t, message, "chorus watch")
+		})
 	}
 }

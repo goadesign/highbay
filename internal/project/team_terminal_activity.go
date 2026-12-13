@@ -50,7 +50,7 @@ func foregroundChorusWatch(foreground *hc.Foreground) bool {
 // by Highbay and the observed assignment. It cannot date a state transition.
 func applyUnreportedWork(
 	now time.Time, state *genhighbay.TeamRoleState, step *roleActivity,
-	progress *roleProgress, watching bool,
+	progress *roleProgress, foregroundWait bool,
 ) {
 	if step != nil && step.pending {
 		state.State, state.Attention = "working", "none"
@@ -61,7 +61,7 @@ func applyUnreportedWork(
 	}
 	if hasRecentRoleWork(now, step, progress) {
 		state.State, state.Attention = "working", "none"
-	} else if watching || state.Role != "guide" && state.Assignment == "no_work" {
+	} else if foregroundWait || state.Role != "guide" && state.Assignment == "no_work" {
 		state.State, state.Attention = "waiting", "none"
 	}
 }

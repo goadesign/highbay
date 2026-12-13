@@ -225,21 +225,11 @@ func roleTitle(role string) string {
 // roleFirstMessage is the whole first message a role's coding agent is started
 // with: where to join the project's conversation, then the role's fixed
 // product instructions. Messages never enter saved state.
-func roleFirstMessage(role teamRole, team, client string) string {
+func roleFirstMessage(role teamRole, team string) string {
 	join := "Use the Chorus tools. Join swarm '" + team + "', channel '#" + team + "', using handle '" +
 		role.Handle + "' and role '" + roleTitle(role.Role) + "'. This channel appears as Project channel in Highbay. " +
 		"Report your exact active model when joining. Use the assigned handle every time you join. If another session still holds it, wait for it to end and retry that handle. Never pick a suffix or call leave for that session. "
-	if nativeChorusWake(client) {
-		join += "Chorus wakes this terminal when a message is addressed to you. Finish your turn when waiting. Do not start a separate Chorus watcher. "
-	} else {
-		join += "When waiting for an addressed message, run `chorus watch " + role.Handle + " -wait 24h -mentions=true </dev/null`. "
-		if client == "antigravity" {
-			join += "Start it as a background command with `WaitMsBeforeAsync`. Its completion resumes this session. "
-		} else {
-			join += "Keep your turn open until the command returns. "
-		}
-		join += "Read its returned messages and start the same command again whenever you are waiting. Keep one watcher for this handle. "
-	}
+	join += "Follow the wake instructions in the join result. "
 	if role.Role != "guide" {
 		join += "Highbay messages you there when you have an unread assignment; read your assignments when asked. " +
 			"If you cannot join Chorus or read its messages, do not stop and do not inspect, start, stop or reconfigure Chorus " +
@@ -249,12 +239,6 @@ func roleFirstMessage(role teamRole, team, client string) string {
 		"Post one question per message. Put it in its own paragraph starting with @You so that paragraph appears in Needs you. " +
 		"If the question is settled elsewhere, reply directly to your original post with what resolved it. Start that reply without @You. " +
 		roleInstructions(role.Role)
-}
-
-// nativeChorusWake selects clients verified to report both work and turn end
-// to Herdr Core, which Chorus needs to deliver messages to a waiting terminal.
-func nativeChorusWake(client string) bool {
-	return client == "codex" || client == "claude"
 }
 
 // roleInstructions owns the fixed product instructions of each role.

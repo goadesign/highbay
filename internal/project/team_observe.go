@@ -362,17 +362,13 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
-		fallbackWatch := watching && (state.Launched == nil || !nativeChorusWake(state.Launched.Client))
-		reportedWorking := state.State == "working"
+		foregroundWait := watching && foregroundChorusWatch(terminal.Foreground)
 		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
-			applyUnreportedWork(now, state, step, progress, fallbackWatch)
+			applyUnreportedWork(now, state, step, progress, foregroundWait)
 		}
-		// A fallback watcher can leave the client's turn open while it waits.
-		// A native-wake client reports the end of its turn directly.
-		parkedGuide := role.Role == "guide" && foregroundChorusWatch(terminal.Foreground) &&
-			(step == nil || !step.pending)
-		parkedWorker := reportedWorking && (role.Role == "skeptic" || workerRole(role.Role)) && state.Assignment == "no_work"
-		if state.State == "working" && fallbackWatch && (parkedGuide || parkedWorker) {
+		// A foreground watcher can keep the turn open while the agent waits.
+		if state.State == "working" && foregroundWait && (step == nil || !step.pending) &&
+			(role.Role == "guide" || state.Assignment == "no_work") {
 			state.State = "waiting"
 			since = time.Time{}
 		}
@@ -389,7 +385,7 @@ func (o *teamObservation) observeRole(
 			}
 		}
 	case state.Availability == "connected":
-		// Chorus presence says the external role is reachable. Work evidence
+		// Chorus shows the external role is connected. Work evidence
 		// can coexist with a background watcher.
 		if hasRecentRoleWork(now, step, progress) {
 			state.State = "working"

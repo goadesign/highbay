@@ -592,7 +592,7 @@ func (s *Server) runRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
 ) (err error) {
 	choice := launch.choice
-	message := roleFirstMessage(role, record.Team, choice.Client)
+	message := roleFirstMessage(role, record.Team)
 	if launch.firstTask != nil && launch.firstTask.instruction != "" {
 		message = launch.firstTask.instruction + "\n\n" + message
 	}

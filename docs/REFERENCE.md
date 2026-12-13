@@ -3773,25 +3773,22 @@ When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Highbay-started Codex and Claude Code agents finish their turn when waiting.
-Chorus wakes their terminal for an addressed message. Highbay-started
-Antigravity, Cursor, and OpenCode agents use one Chorus watch. An Architect
-you attach follows the installed Chorus skill for its wake instructions.
+When an agent joins the Project channel, Chorus tells the session how it will
+receive the next message. Highbay uses the same join instructions for all
+managed clients. Attached sessions also follow the Chorus join result.
 
-When a Skeptic, Builder, or Tester relies on a Chorus watch, Highbay shows
-**Idle** (`waiting`) if the role has no assignment and Chorus shows the same
-handle holding a watch. An attached Architect can show **Idle** when that
-terminal is running its watcher in the foreground. A generic Architect error needs
-attention when the Architect still owes design work. An explicit sign-in
-request, permission prompt, or question can need attention at any time.
-An agent can still show **Idle** after receiving an
-assignment or **Working** after finishing one until Highbay reads assignments
-again. It reads assignments after terminal or swarm changes and every 30 seconds
-otherwise. The Chorus watch view updates separately through a 60-second long
-poll.
+Highbay shows **Idle** (`waiting`) when the terminal reports a completed turn.
+It can also show **Idle** when the terminal is visibly waiting in a foreground
+Chorus watch. A watch in the background can coexist with **Working**. An
+explicit sign-in request, permission prompt, or question can need attention at
+any time. A generic Architect error needs attention when the Architect still
+owes design work.
 
-Managed terminals receive waiting instructions when started. Attached sessions
-read them from the installed `/highbay` skill.
+Assignments and terminal activity can change at different times. Highbay reads
+assignments after terminal or swarm changes and every 30 seconds otherwise.
+The Chorus view updates separately through a 60-second wait. Highbay posts
+assignment notices once the recipient has joined the Project channel so the
+notice is visible as unread and Chorus can deliver the wake.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers
