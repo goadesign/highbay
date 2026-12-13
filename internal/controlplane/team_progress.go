@@ -287,9 +287,7 @@ func retireSettledDesignWork(
 		if role.Role == "skeptic" {
 			if record, ok := byID[skepticBoundChangeID(role)]; ok && skepticReviewComplete(record) {
 				role.Progress = nil
-				role.Milestones = []*genhighbay.ProgressMilestone{{
-					Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
-				}}
+				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
 			}
 		}
 		if role.Progress != nil &&

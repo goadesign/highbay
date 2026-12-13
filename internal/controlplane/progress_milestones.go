@@ -62,9 +62,7 @@ func (c *ControlPlane) derivedProgressMilestones(
 		return c.builderProgressMilestones(handle, facts)
 	case string(CallerSkeptic):
 		if record, ok := facts.records[changeID]; ok && skepticReviewComplete(record) {
-			return []*genhighbay.ProgressMilestone{{
-				Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
-			}}
+			return []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
 		}
 	case string(CallerGuide):
 		if record, ok := facts.records[changeID]; ok && designUpdateTaken(record) {
@@ -74,6 +72,14 @@ func (c *ControlPlane) derivedProgressMilestones(
 		}
 	}
 	return nil
+}
+
+// reviewSubmittedMilestone is the one "Review submitted" row shape, shared
+// by the derivation and the settled-work retire so the wording cannot drift.
+func reviewSubmittedMilestone() *genhighbay.ProgressMilestone {
+	return &genhighbay.ProgressMilestone{
+		Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
+	}
 }
 
 // builderProgressMilestones derives a Builder's slice-check and verification
