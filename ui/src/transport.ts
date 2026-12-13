@@ -21,6 +21,12 @@ export type Transport = <K extends OperationName>(
   signal?: AbortSignal
 ) => Promise<Outcome<Operations[K]["result"]>>;
 
+// retryableRead reports a connection or server failure that can clear without
+// changing the request. Refusals that need a different request remain visible.
+export function retryableRead(read: Failure): boolean {
+  return read.kind === "network" || read.status >= 500;
+}
+
 // send validates response bodies and returns the server's typed refusal when present.
 export async function send<K extends OperationName>(
   session: string | null,

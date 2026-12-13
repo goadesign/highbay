@@ -337,6 +337,99 @@ page.close();
 `)
 }
 
+// TestViewsPageRetriesAppliedDesignUpdateRead keeps the sheet open when the
+// newer proposal's snapshot read fails and follows the saved edit on retry.
+func TestViewsPageRetriesAppliedDesignUpdateRead(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	user := asCaller(pageOwner, CallerUser)
+	guide := asCaller(pageOwner, CallerGuide)
+	files, evaluation, _, module := studioTwoServiceDesign(t)
+	const path = "docs/design/index.md"
+	const initial = "## Delivery updates\n\nNotify the customer after 5 minutes.\n"
+	const edited = "## Delivery updates\n\nNotify the customer after 10 minutes.\n"
+	files["go.mod"], files["go.sum"], files[path] = module, studioBuildSeed.goSum, initial
+	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "before-edit",
+		evaluation, files)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Explain when a customer gets an update.", &genhighbay.ProposeChangePayload{
+		ChangeID: "delivery", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	update, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+		ChangeID: card.ChangeID, Base: designRevisionBase(card.RequestRevision),
+		Path: path, Markdown: edited, IdempotencyKey: "delivery-wording",
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	ps.act("apply-edit", func() {
+		taken, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+		if !assert.NoError(t, err) {
+			return
+		}
+		applying, ok := taken.Work.AsApplying()
+		if !assert.True(t, ok) || !assert.Equal(t, update.UpdateID, applying.UpdateID) {
+			return
+		}
+		files[path] = edited
+		refreshed := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "after-edit",
+			evaluation, files)
+		_, err = cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: applying.RequestRevision, Prompt: card.Prompt,
+			RevisionNote: "Clarify the notification timing.", StoryRefreshOpID: &refreshed,
+			DesignUpdateID: &applying.UpdateID, Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision, "file": path,
+		"update": update.UpdateID, "edited": edited,
+	}, `
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, view: "document", file: input.file });
+const page = await openPage(origin, { link: input.link, search });
+const history = () => page.$$("main button").find((button) => button.textContent.startsWith("Design updates"));
+await until(() => history(), "the current design did not offer its edit history");
+page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
+const draft = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
+const words = "Notify only after the customer has opted in.";
+page.type(draft, words);
+history().click();
+const dialog = "#highbay-workspace-design-updates";
+const card = () => page.$("#design-update-" + input.update)?.closest(".request-card");
+const read = await until(() => card()?.querySelector('button[aria-expanded="false"]'), "the pending edit did not offer its saved text");
+expect(card().textContent.includes("Pending"), "the saved edit did not show its pending disposition");
+read.click();
+const text = await until(() => card()?.querySelector("pre"), "the saved Markdown did not open");
+text.focus();
+const wait = "GET /change-updates";
+const snapshot = "GET /studio/snapshot";
+await control(origin, "hold", { key: wait });
+await control(origin, "wait-held", { key: wait });
+await control(origin, "reply", { key: snapshot, status: 500,
+  body: { name: "fault", id: "x", message: "Could not read the saved design.", temporary: false, timeout: false, fault: true } });
+await control(origin, "act", { key: "apply-edit" });
+await control(origin, "release", { key: wait });
+const path = "/changes/" + input.change;
+const applied = await until(() => page.sent("GET", path).filter(({ status }) => status === 200).flatMap(({ answer }) =>
+  JSON.parse(answer).design_updates?.items ?? []).find(({ update_id, status }) => update_id === input.update && status.state === "applied"),
+  "the browser did not read the server's applied edit");
+await until(() => page.sent("GET", "/studio/snapshot").some(({ status }) => status === 500), "the snapshot read did not fail");
+await until(() => card()?.textContent.includes("Applied · Wording only"), "the open sheet stayed pending after the one failed read");
+expect(page.$(dialog).open && page.doc.activeElement === text && card().querySelector("pre") === text &&
+  text.textContent === input.edited, "the sheet lost the expanded text or its focus as the edit moved into history");
+expect(page.text(dialog + " h3") === "Earlier" && history()?.textContent === "Design updates", "the sheet and its button count disagree");
+expect(new URLSearchParams(page.win.location.search).get("revision") === applied.status.request_revision,
+  "the sheet updated before the live proposal was read");
+expect(page.$(".workspace-channel textarea")?.value === words && page.sent("POST", "/team/messages").length === 0,
+  "the retry changed or sent the draft");
+page.$(dialog + "-close").click();
+await until(() => !page.$(dialog).open, "the history sheet did not close");
+history().click();
+await until(() => page.$(dialog).open && card()?.textContent.includes("Applied · Wording only"),
+  "the applied edit did not appear when reopening the same sheet");
+page.close();
+`)
+}
+
 // runningDesignPageFixture supplies the active build's saved revision. The
 // project rows and every design read still use the actual Change Card.
 type runningDesignPageFixture struct {
