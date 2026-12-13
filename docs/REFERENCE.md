@@ -3838,10 +3838,11 @@ When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Highbay requires Chorus v1.9.0 or later. When an agent joins the Project
-channel, Chorus tells the session how it will
-receive the next message. Highbay uses the same join instructions for all
-managed clients. Attached sessions also follow the Chorus join result.
+Highbay requires the Chorus version named in
+[Prerequisites](#prerequisites). When an agent joins the Project channel,
+Chorus tells the session how it will receive the next message. Highbay
+uses the same join instructions for all managed clients. Attached
+sessions also follow the Chorus join result.
 
 Highbay shows **Idle** (`waiting`) when the terminal reports a completed turn.
 It can also show **Idle** when the terminal is visibly waiting in a foreground

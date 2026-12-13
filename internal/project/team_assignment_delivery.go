@@ -81,14 +81,13 @@ func assignmentReminder(work controlplane.AssignmentGeneration) string {
 // canRemind applies one rule to every role and client. Delivery evidence
 // is either the agent reading through the first notice posted in Project
 // channel or opening the work before any notice was posted, or the work
-// arriving in the agent's launch
-// instruction, which is itself the delivery. The agent must then have
-// stayed quiet for the whole Chorus presence window since the work was
-// first observed and since its last Highbay request, with no request in
-// flight. A terminal's turn status never qualifies or holds a reminder on
-// its own: under watcher-first delivery a running watcher keeps a turn
-// looking busy, and clients that report no turn were always judged by this
-// same evidence.
+// arriving in the agent's launch instruction, which is itself the
+// delivery. The agent must then have stayed quiet for the whole Chorus
+// presence window since the work was first observed and since its last
+// Highbay request, with no request in flight. A terminal's turn status
+// never qualifies or holds a reminder on its own: under watcher-first
+// delivery a running watcher keeps a turn looking busy, and clients that
+// report no turn were always judged by this same evidence.
 func (r assignmentRecipient) canRemind(
 	now time.Time, delivery assignmentDelivery, work controlplane.AssignmentGeneration,
 ) bool {
