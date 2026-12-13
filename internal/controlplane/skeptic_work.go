@@ -117,7 +117,7 @@ func (c *ControlPlane) skepticOutcomeAfterReview(
 	return c.buildSkepticOutcome(principal, skepticSnapshotFromRecords(records))
 }
 
-// skepticSnapshotFromRecords selects the first owed item (newest draft
+// skepticSnapshotFromRecords selects the first owed item (oldest draft
 // first) and how many owed items wait behind it.
 func skepticSnapshotFromRecords(records []storedChangeCard) skepticWorkSnapshot {
 	owed := deriveSkepticOwed(records)
@@ -145,7 +145,8 @@ func (c *ControlPlane) ownerChangeCards(owner string) ([]storedChangeCard, error
 }
 
 // deriveSkepticOwed lists everything the Skeptic owes across the given
-// records, newest draft first. The conditions mirror the supervisor scan
+// records, oldest draft first — the longest-waiting proposal is reviewed
+// first, matching the assignment-notice order. The conditions mirror the supervisor scan
 // in assignmentGenerations exactly: a waived early-agreement review whose
 // report is not yet saved; a complete latest draft whose review is pending
 // or running (a recheck when that revision carries open defects from an
@@ -191,7 +192,7 @@ func deriveSkepticOwed(records []storedChangeCard) []skepticOwedWork {
 	}
 	slices.SortFunc(owed, func(a, b skepticOwedWork) int {
 		if a.draftSeq != b.draftSeq {
-			return cmp.Compare(b.draftSeq, a.draftSeq)
+			return cmp.Compare(a.draftSeq, b.draftSeq)
 		}
 		return cmp.Compare(a.changeID, b.changeID)
 	})

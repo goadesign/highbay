@@ -723,7 +723,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	revFindings := savedSkepticFindings(t, cp, userCtx, cardB.ChangeID, cardA.RequestRevision)
+	revFindings := savedSkepticFindings(t, cp, userCtx, cardB.ChangeID, "")
 	require.Len(t, revFindings, 3)
 	assert.NotEmpty(t, revFindings[0].ID)
 	assert.False(t, revFindings[0].StaleTarget)
@@ -1023,7 +1023,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	collFindings := savedSkepticFindings(t, cp, userCtx, cardColl2.ChangeID, cardColl1.RequestRevision)
+	collFindings := savedSkepticFindings(t, cp, userCtx, cardColl2.ChangeID, "")
 	require.Len(t, collFindings, 1)
 	assert.True(t, collFindings[0].StaleTarget, "editing Flow(intake) must mark bare 'intake' finding stale even when Service(intake) is unchanged")
 
@@ -1092,7 +1092,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
-	edgeFindings := savedSkepticFindings(t, cp, userCtx, cardEdge2.ChangeID, cardEdge1.RequestRevision)
+	edgeFindings := savedSkepticFindings(t, cp, userCtx, cardEdge2.ChangeID, "")
 	require.Len(t, edgeFindings, 2)
 	assert.True(t, edgeFindings[0].StaleTarget, "switching HTTP->gRPC on read_intake must mark HTTP finding stale")
 	assert.False(t, edgeFindings[1].StaleTarget, "untouched pure visual C4 edge watch_ui must carry forward active")
@@ -1669,9 +1669,16 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
-	savedA, err := cp.GetChange(skepticCtx, &genhighbay.GetChangePayload{ChangeID: confirmedPropA.ChangeID})
-	require.NoError(t, err)
-	assert.Equal(t, skepticStatusRunning, derefStr(savedA.SkepticStatus), "valid late review of confirmed A succeeds without marking C reviewed")
+	cp.mu.RLock()
+	recA, foundA, loadErr := cp.cards.load(confirmedPropA.ChangeID)
+	proposedStatus := ""
+	if recA.proposed != nil {
+		proposedStatus = recA.proposed.skepticStatus
+	}
+	cp.mu.RUnlock()
+	require.NoError(t, loadErr)
+	require.True(t, foundA)
+	assert.Equal(t, skepticStatusRunning, proposedStatus, "valid late review of confirmed A succeeds without marking C reviewed")
 
 	// Complete card whose initial Skeptic launch failed (did_not_run) preserves
 	// did_not_run across copy-only revisions even if EnsureSkeptic later succeeds.

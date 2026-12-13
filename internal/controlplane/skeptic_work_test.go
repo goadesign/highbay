@@ -99,15 +99,20 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	}
 	assert.Empty(t, deriveSkepticOwed([]storedChangeCard{doneRecord}), "a completed review owes nothing")
 
-	// Ordering is newest draft first; the snapshot counts what waits behind.
+	// Ordering is oldest draft first: the longest-waiting proposal is
+	// reviewed first, matching the assignment-notice order. The snapshot
+	// counts what waits behind the returned item.
 	both := deriveSkepticOwed([]storedChangeCard{reviewRecord, recheckRecord})
 	require.Len(t, both, 2)
-	assert.Equal(t, "chg-recheck", both[0].changeID)
+	assert.Equal(t, "chg-review", both[0].changeID)
+	assert.Equal(t, "chg-recheck", both[1].changeID)
 	snap := skepticSnapshotFromRecords([]storedChangeCard{reviewRecord, recheckRecord})
 	require.NotNil(t, snap.owed)
 	assert.Equal(t, 1, snap.remainingOwed)
 
-	// Bound selection: owed first, else the completed-review change, else none.
+	// Bound selection: owed first (the oldest owed item the work read
+	// returns), else the completed-review change, else none.
+	assert.Equal(t, "chg-review", skepticBoundChangeIDFromRecords([]storedChangeCard{reviewRecord, recheckRecord}))
 	assert.Equal(t, "chg-review", skepticBoundChangeIDFromRecords([]storedChangeCard{reviewRecord, doneRecord}))
 	assert.Equal(t, "chg-done", skepticBoundChangeIDFromRecords([]storedChangeCard{doneRecord}))
 	assert.Equal(t, "", skepticBoundChangeIDFromRecords(nil))
@@ -116,7 +121,7 @@ func TestDeriveSkepticOwed(t *testing.T) {
 // TestGetSkepticAssignmentOutcomes proves the served read and the submit
 // envelope over the live review lifecycle: review owed, defect submitted,
 // repair owed as recheck, verdict submitted, then no work; plus the
-// no-saved-brief original and the waiting instruction per client kind.
+// no-saved-brief original and the bare no-work outcome.
 func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
@@ -166,6 +171,7 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	require.NoError(t, err)
 	_, noWork := submitted.Work.AsNoWork()
 	assert.True(t, noWork, "after the only review is submitted, the envelope says no work")
+	assert.Empty(t, submitted.NextActions, "no_work names no next call; the assignment notice wakes the Skeptic")
 
 	defectID := savedSkepticFindings(t, cp, user, card.ChangeID, "")[0].ID
 
@@ -209,6 +215,7 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	require.NoError(t, err)
 	_, noWork = verdict.Work.AsNoWork()
 	assert.True(t, noWork, "a passed recheck completes the owed work")
+	assert.Empty(t, verdict.NextActions)
 
 	// A change whose brief was never saved (a record from before saved
 	// briefs) names the request recorded on the Change Card itself.

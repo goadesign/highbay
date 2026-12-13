@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -707,10 +706,12 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	c.mu.RLock()
 	allCards, loadErr := c.cards.all()
 	if loadErr == nil {
+		var ownerCards []storedChangeCard
 		for _, rec := range allCards {
 			if rec.owner != c.team.Owner {
 				continue
 			}
+			ownerCards = append(ownerCards, rec)
 			if head := rec.pendingDesignUpdate(); head != nil {
 				if result.PendingDesignUpdates == nil {
 					result.PendingDesignUpdates = make(map[ArchitectTask]struct{})
@@ -718,16 +719,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				result.PendingDesignUpdates[ArchitectTask{
 					Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: head.Item.UpdateID,
 				}] = struct{}{}
-			}
-			for _, owed := range owedSkepticReviews(rec) {
-				studioUnread, loadErr = appendSkepticAssignment(studioUnread, owed.ChangeID, owed.DraftSeq)
-				if loadErr != nil {
-					break
-				}
-				result.SkepticHasWork = true
-			}
-			if loadErr != nil {
-				break
 			}
 			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
 				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
@@ -746,6 +737,17 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			if loadErr != nil {
 				break
+			}
+		}
+		// The Skeptic's owed assignments come from the one derivation the
+		// work read uses, so the wake-up and the read cannot disagree.
+		if loadErr == nil {
+			for _, item := range deriveSkepticOwed(ownerCards) {
+				studioUnread, loadErr = appendSkepticAssignment(studioUnread, item.changeID, item.draftSeq)
+				if loadErr != nil {
+					break
+				}
+				result.SkepticHasWork = true
 			}
 		}
 	}
