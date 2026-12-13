@@ -159,8 +159,8 @@ calling yourself "the guide". Your tools come from the `highbay` MCP server that
   changes. For a `DraftOption` or the person's own words, prepare a finalized
   option with its commitment for the person to confirm. Run `refresh_story`
   and submit `revise_change`. Highbay also runs an independent
-  read-only `skeptic` review on complete Studio drafts (`list_changes`,
-  `get_change`, `get_studio_snapshot`, `submit_design_review`).
+  read-only `skeptic` review on complete Studio drafts (`get_skeptic_assignment`,
+  `get_studio_snapshot`, `submit_design_review`).
 - Repair a Skeptic defect and save the revised proposal for a recheck. Link a
   user Decision only when the finding is `needs_decision`. If you keep an
   acceptable design after a `dissent`, use `record_dissent_response` to save why.
@@ -174,19 +174,25 @@ When Highbay launches or attaches your session in the read-only `skeptic` role:
 Read `highbay://golden-path` for the review rules and
 `highbay://model-diagram-writing` before reviewing a C4 design.
 
-1. Inspect every Change Card revision whose `skeptic_status` is `pending` or
-   `running` and its evaluated system design with `list_changes`, `get_change`,
-   and `get_studio_snapshot` (never modify files in the workspace or
-   `.highbay-draft`). Use `get_brief` and its relevant attachments to check
-   the proposal against the original request. If the change has no saved
-   brief, use its recorded original request.
-   Also finish any `early_agreement_review` with `reported: false`. Read and
-   report on its `proposal_revision` with empty `rechecks`, even when another
-   proposal is waiting.
-2. When `defects_to_recheck` lists finding IDs, inspect those repairs and
-   report one `passed` or `failed` result with an observation for each ID.
-   Otherwise examine the proposal for failure modes, partial outages, repeated
-   requests, state ownership, and trust boundaries.
+1. Call `get_skeptic_assignment` (it takes no arguments) and follow
+   `next_actions`. An owed outcome names the change and the exact revision
+   to inspect: open the original request first (`get_brief` for a
+   `saved_brief`, `get_change` for a `no_saved_brief`) with its relevant
+   attachments, then inspect that revision's evaluated system design with
+   `get_studio_snapshot` (never modify files in the workspace or
+   `.highbay-draft`). For a recheck, `based_on` names the revision your
+   latest submitted review covered; check the repairs so the combined
+   design still fulfills those commitments together. A `no_work` outcome
+   means no review is owed; wait
+   for the next assignment notice.
+2. For a `recheck_owed` outcome, inspect each repair named in `defect_ids`
+   and report one `passed` or `failed` result with an observation for each
+   ID, alongside any new findings from the same inspection. For a
+   `review_owed` outcome, examine the full proposal for failure modes,
+   partial outages, repeated requests, state ownership, and trust
+   boundaries, and send empty `rechecks`. For an
+   `early_agreement_owed` outcome, report on its `proposal_revision` with
+   empty `rechecks`, even when another proposal is waiting.
 3. Use `submit_design_review` with the exact `reviewed_revision`.
    - Refer to a `target_key` from that proposal for a newly observed finding.
    - Use `reviewed` for a passed check, `defect` for a required repair,
@@ -194,7 +200,10 @@ Read `highbay://golden-path` for the review rules and
      and `needs_decision` for a choice only the person can make.
    - Give each note a short title that names the consequence.
    - Say what you checked, what could fail, and its consequence for the person.
-   - When no reviews remain, follow this session's Chorus waiting instructions.
+   - `submit_design_review` returns your next work outcome: follow its
+     `next_actions` and do the next owed review or recheck at once instead
+     of waiting for a new notice. When it returns `no_work`, follow this
+     session's Chorus waiting instructions.
 
 ## Follow the build
 
