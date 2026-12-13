@@ -244,6 +244,12 @@
   border: 2px solid var(--accent);
 }
 
+.activity-panel-checklist li[data-state="failed"] .activity-panel-step-mark {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--surface);
+}
+
 .activity-panel-step-mark .icon {
   inline-size: 9px;
   block-size: 9px;

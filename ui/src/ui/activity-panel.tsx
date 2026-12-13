@@ -305,7 +305,8 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
                         {role.milestones.map((milestone, index) => (
                           <li key={index} data-state={milestone.status} data-milestone={milestone.kind}>
                             <span className="activity-panel-step-mark" aria-hidden="true">
-                              {milestone.status === "done" ? <Icon name="check" /> : null}
+                              {milestone.status === "done" ? <Icon name="check" />
+                                : milestone.status === "failed" ? <Icon name="close" /> : null}
                             </span>
                             <span className="highbay-visually-hidden">
                               {milestone.status === "done" ? "Done. " : milestone.status === "in_progress" ? "In progress. " : "Failed. "}

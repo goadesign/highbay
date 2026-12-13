@@ -33,7 +33,8 @@ export function ProgressChecklist({ steps, milestones, animate, label }: {
           data-animated={milestone.status === "in_progress" && animate || undefined}
           aria-current={milestone.status === "in_progress" ? "step" : undefined}>
           <span className="progress-step-mark" aria-hidden="true">
-            {milestone.status === "done" ? <Icon name="check" /> : null}
+            {milestone.status === "done" ? <Icon name="check" />
+              : milestone.status === "failed" ? <Icon name="close" /> : null}
           </span>
           <span className="progress-step-copy">
             <span>{milestone.title}</span>
