@@ -500,6 +500,19 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 	assert.Nil(t, role.Progress)
 	assert.Equal(t, wantRow, milestoneViews(role.Milestones),
 		"with no checklist the row sits under the latest complete review")
+
+	// Agreement settles A's reviewed proposal: the fallback stops
+	// binding it, so the idle Skeptic entry stays silent instead of
+	// showing the submitted row under a long-agreed change forever.
+	recordA = loadMetadataRecord(t, cp, aID)
+	recordA.card.Status = StatusConfirmed
+	agreedRevision, err := computeCanonicalRevision(recordA.card, owner, "")
+	require.NoError(t, err)
+	recordA.card.RequestRevision = agreedRevision
+	saveMetadataRecord(t, cp, recordA)
+	role = readSkeptic(nil, &bID)
+	assert.Empty(t, role.Milestones,
+		"an agreed complete review no longer binds the fallback row")
 }
 
 // TestReportProgressResultCarriesMilestones proves the report_progress

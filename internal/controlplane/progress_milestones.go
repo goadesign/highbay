@@ -321,12 +321,15 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 // when the checklist was saved, so whether the checklist retires is a
 // question about that change — is the review it describes complete? With
 // no checklist, the binding is the change of the latest complete review
-// in saved state. The server-observed active change is never a source:
-// it can name a third card that neither the checklist nor any review is
-// about. What the Skeptic owes next is a different selection
-// (deriveSkepticOwed, oldest owed first) answering what to do next; this
-// binding answers which card the entry's own record is about, so the two
-// cannot disagree about the checklist.
+// whose design is still open — once that proposal is agreed, the
+// Skeptic's work there is settled and the entry stays silent rather than
+// showing the submitted row under a long-finished change forever. The
+// server-observed active change is never a source: it can name a third
+// card that neither the checklist nor any review is about. What the
+// Skeptic owes next is a different selection (deriveSkepticOwed, oldest
+// owed first) answering what to do next; this binding answers which card
+// the entry's own record is about, so the two cannot disagree about the
+// checklist.
 func skepticBoundChangeID(
 	role *genhighbay.TeamRoleState, records map[string]storedChangeCard,
 ) string {
@@ -336,7 +339,7 @@ func skepticBoundChangeID(
 	bound := ""
 	var boundSeq uint64
 	for _, rec := range records {
-		if rec.card == nil || !skepticReviewComplete(rec) {
+		if rec.card == nil || !skepticReviewComplete(rec) || !roleHasOpenDesign(role.Role, rec) {
 			continue
 		}
 		latest := rec.latest()
