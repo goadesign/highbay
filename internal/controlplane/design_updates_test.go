@@ -67,6 +67,8 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	working, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	require.Equal(t, first.UpdateID, working.UpdateID)
+	assert.Equal(t, agreed.RequestRevision, working.RequestRevision)
+	assert.Equal(t, "refresh_story_then_revise_change", working.ApplyWith)
 	work, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
 	assert.Equal(t, ArchitectTask{}, work, "the opened brief and taken edit are no longer opening tasks")
@@ -1240,6 +1242,7 @@ func applyAssignedDesignFixture(
 	edit ...func(map[string]string),
 ) *genhighbay.ProposedRevision {
 	t.Helper()
+	assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith, "every update this fixture publishes goes through a Story refresh")
 	guide := asCaller(studioOwner, CallerGuide)
 	readDraftForTest(t, cp)
 	input, err := os.OpenRoot(work.InputDirectory)

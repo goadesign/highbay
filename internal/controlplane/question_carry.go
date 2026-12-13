@@ -12,9 +12,12 @@ import (
 )
 
 // storyQuestionCarries binds earlier answers to the exact evaluated options
-// shown for Agreement. A carry records what the Architect proposes.
+// shown for Agreement. A carry records what the Architect proposes. When
+// the revision applies a saved response to an earlier question, the carry
+// keeps that response's exact earlier answer as its source, even when a
+// newer draft answer has since been archived ahead of the confirmed one.
 func (record storedChangeCard) storyQuestionCarries(
-	prior storedRevision, evaluated *designeval.SystemEvaluation, edits []*genhighbay.AmbiguityEdit,
+	prior storedRevision, evaluated *designeval.SystemEvaluation, edits []*genhighbay.AmbiguityEdit, applying *savedDesignUpdate,
 ) ([]*genhighbay.QuestionCarry, error) {
 	carries := []*genhighbay.QuestionCarry{}
 	explicit := map[string]bool{}
@@ -25,6 +28,11 @@ func (record storedChangeCard) storyQuestionCarries(
 			continue
 		}
 		previous := record.questionAnswerForCarry(prior, edit.QuestionID)
+		if applying != nil {
+			if choice, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok && choice.Previous.QuestionID == edit.QuestionID {
+				previous = choice.Previous
+			}
+		}
 		if previous == nil {
 			return nil, fmt.Errorf("carry refers to question %q with no earlier answer to carry", edit.QuestionID)
 		}

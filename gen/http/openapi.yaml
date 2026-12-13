@@ -20127,6 +20127,13 @@ definitions:
                             type: string
                             description: Local JSON file with the person's exact accepted input.
                             example: Atque deserunt.
+                        apply_with:
+                            type: string
+                            description: 'How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.'
+                            example: refresh_story_then_revise_change
+                            enum:
+                                - revise_change
+                                - refresh_story_then_revise_change
                         input_directory:
                             type: string
                             description: Local, private folder containing the prepared source to apply in the Architect's draft.
@@ -20146,6 +20153,7 @@ definitions:
                       required:
                         - update_id
                         - request_revision
+                        - apply_with
                         - input_directory
                         - accepted_input_path
                         - state

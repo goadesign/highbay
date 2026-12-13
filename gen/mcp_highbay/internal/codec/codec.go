@@ -33293,6 +33293,11 @@ type TakeDesignUpdateResultDesignUpdateWorkApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
+	// How the Architect publishes this update: revise_change directly, or
+	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+	// Highbay derives it from the update kind and whether the current proposal has
+	// an evaluated design.
+	ApplyWith *string `json:"apply_with"`
 	// Local, private folder containing the prepared source to apply in the
 	// Architect's draft.
 	InputDirectory *string `json:"input_directory"`
@@ -33311,11 +33316,19 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ApplyWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("apply_with", "body"))
+	}
 	if value.InputDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
 	}
 	if value.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	if value.ApplyWith != nil {
+		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		}
 	}
 	return err
 }
@@ -57063,6 +57076,7 @@ func encodeDesignUpdateWorkApplyingToTakeDesignUpdateResultDesignUpdateWorkApply
 	res := &TakeDesignUpdateResultDesignUpdateWorkApplyingTransport{
 		UpdateID:          &v.UpdateID,
 		RequestRevision:   &v.RequestRevision,
+		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
 	}

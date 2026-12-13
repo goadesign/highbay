@@ -130,7 +130,7 @@ func (c *ControlPlane) ReviseChange(
 	// are the ones the caller's request_revision names; Phase 3 saves only
 	// while that is still the latest revision, so they are still its examples
 	// and questions then.
-	carries, err := record.storyQuestionCarries(latest, snapshot.systemEval, p.Analysis.QuestionEdits)
+	carries, err := record.storyQuestionCarries(latest, snapshot.systemEval, p.Analysis.QuestionEdits, applying)
 	if err != nil {
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
@@ -160,15 +160,13 @@ func (c *ControlPlane) ReviseChange(
 	}
 	if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
 		response, _ := applying.Item.Input.AsResolveQuestionAnswer()
-		if snapshot.systemEval != nil {
-			switch response.Response.Kind() {
-			case genhighbay.QuestionAnswerResponseKindKeep:
-				carry := carriedQuestion(carries, response.Previous.QuestionID)
-				if carry == nil || p.StoryRefreshOpID == nil {
+		if snapshot.systemEval != nil && response.Response.Kind() != genhighbay.QuestionAnswerResponseKindRemove {
+			carry := carriedQuestion(carries, response.Previous.QuestionID)
+			if carry == nil {
+				if response.Response.Kind() == genhighbay.QuestionAnswerResponseKindKeep {
 					return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that carries the earlier answer"))
 				}
-			case genhighbay.QuestionAnswerResponseKindChoose:
-				return nil, genhighbay.MakeUnprocessable(errors.New("implement this answer on the Change Card before carrying it into the Story"))
+				return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that implements the chosen answer"))
 			}
 		}
 		updateResult, err = record.checkQuestionAnswerResponse(*applying, revised)

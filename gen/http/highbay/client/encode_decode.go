@@ -24080,6 +24080,7 @@ func unmarshalDesignUpdateWorkApplyingResponseBodyToHighbayDesignUpdateWorkApply
 	res := &highbay.DesignUpdateWorkBranchApplying{
 		UpdateID:          *v.UpdateID,
 		RequestRevision:   *v.RequestRevision,
+		ApplyWith:         *v.ApplyWith,
 		InputDirectory:    *v.InputDirectory,
 		AcceptedInputPath: *v.AcceptedInputPath,
 	}

@@ -228,9 +228,12 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Description("The update assigned to the Architect against an exact revision.")
 			Attribute("update_id", String, "Identifier of the accepted update to apply.")
 			Attribute("request_revision", String, "Current revision on which to prepare the result.")
+			Attribute("apply_with", String, "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.", func() {
+				Enum("revise_change", "refresh_story_then_revise_change")
+			})
 			Attribute("input_directory", String, "Local, private folder containing the prepared source to apply in the Architect's draft.")
 			Attribute("accepted_input_path", String, "Local JSON file with the person's exact accepted input.")
-			Required("update_id", "request_revision", "input_directory", "accepted_input_path")
+			Required("update_id", "request_revision", "apply_with", "input_directory", "accepted_input_path")
 		})
 	})
 	Required("work")
@@ -355,7 +358,7 @@ func designUpdateMethods() {
 		})
 		Result(DesignUpdateAssignment)
 		designUpdateWriteErrors()
-		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, the accepted input file, and the request_revision and update_id that identify the result to publish. A waiting result identifies the update that needs the person's input.")
+		Tool("take_design_update", "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, the accepted input file, and the request_revision and update_id that identify the result to publish. Its apply_with field names the publishing follow-up: revise_change, or refresh_story first and pass the succeeded op_id as story_refresh_op_id. A waiting result identifies the update that needs the person's input.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-updates/take")
 			Response(StatusOK)

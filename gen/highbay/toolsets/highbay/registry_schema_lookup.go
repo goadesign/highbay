@@ -108,15 +108,15 @@ func ToolSchema(name tools.Ident) (*genregistry.ToolSchema, bool) {
 	case "highbay.take_design_update":
 		return declarations.schema5949(), true
 	case "highbay.update_dependencies":
-		return declarations.schema5968(), true
+		return declarations.schema5969(), true
 	case "highbay.update_draft":
-		return declarations.schema5979(), true
+		return declarations.schema5980(), true
 	case "highbay.verify_change":
-		return declarations.schema5996(), true
+		return declarations.schema5997(), true
 	case "highbay.wait_for_builder_assignment":
-		return declarations.schema6067(), true
+		return declarations.schema6068(), true
 	case "highbay.withdraw_question":
-		return declarations.schema6098(), true
+		return declarations.schema6099(), true
 	default:
 		return nil, false
 	}
