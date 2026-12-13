@@ -212,21 +212,34 @@ type (
 
 	// uxStepReport records one scenario milestone's transition measurements and captures.
 	uxStepReport struct {
-		StepIndex           int                     `json:"step_index"`
-		StepName            string                  `json:"step_name"`
-		Phase               string                  `json:"phase"`
-		Summary             string                  `json:"summary"`
-		WorkspaceVersion    string                  `json:"workspace_version"`
-		RouteChanged        bool                    `json:"route_changed"`
-		CLSDelta            float64                 `json:"cls_delta"`
-		StageCLSDelta       float64                 `json:"stage_cls_delta"`
-		StageScrollDelta    int                     `json:"stage_scroll_delta"`
-		DocumentScrollDelta int                     `json:"document_scroll_delta"`
-		AnchorDeltas        []uxAnchorDelta         `json:"anchor_deltas"`
-		ChecklistVanished   bool                    `json:"checklist_vanished"`
-		VanishedWorkers     []uxVanishedWorker      `json:"vanished_workers"`
-		FailureVanished     bool                    `json:"failure_vanished"`
-		TickedOver1s        bool                    `json:"ticked_over_1s"`
+		StepIndex           int                `json:"step_index"`
+		StepName            string             `json:"step_name"`
+		Phase               string             `json:"phase"`
+		Summary             string             `json:"summary"`
+		WorkspaceVersion    string             `json:"workspace_version"`
+		RouteChanged        bool               `json:"route_changed"`
+		CLSDelta            float64            `json:"cls_delta"`
+		StageCLSDelta       float64            `json:"stage_cls_delta"`
+		StageScrollDelta    int                `json:"stage_scroll_delta"`
+		BodyScrollDelta     int                `json:"body_scroll_delta"`
+		DocumentScrollDelta int                `json:"document_scroll_delta"`
+		AnchorDeltas        []uxAnchorDelta    `json:"anchor_deltas"`
+		ChecklistVanished   bool               `json:"checklist_vanished"`
+		VanishedWorkers     []uxVanishedWorker `json:"vanished_workers"`
+		FailureVanished     bool               `json:"failure_vanished"`
+		TickedOver1s        bool               `json:"ticked_over_1s"`
+		// ActivityOpenBefore/After record whether the person's Activity panel
+		// open was reserved at the transition snapshots; a change means the
+		// person (or the harness acting for them) toggled it between snapshots.
+		ActivityOpenBefore  bool                    `json:"activity_open_before"`
+		ActivityOpenAfter   bool                    `json:"activity_open_after"`
+		ViewportWidthBefore int                     `json:"viewport_width_before"`
+		PanelTogglesBefore  int                     `json:"panel_toggles_before"`
+		PanelTogglesAfter   int                     `json:"panel_toggles_after"`
+		JourneyBefore       bool                    `json:"journey_before"`
+		MainClassBefore     string                  `json:"main_class_before"`
+		WalkReadyBefore     bool                    `json:"walk_ready_before"`
+		ScrollDiagBefore    string                  `json:"scroll_diag_before"`
 		BeforeCapture       string                  `json:"before_capture,omitempty"`
 		AfterCapture        string                  `json:"after_capture,omitempty"`
 		Metrics             uxDOMMetrics            `json:"metrics"`
@@ -324,6 +337,14 @@ type (
 		Text   string `json:"text"`
 	}
 
+	// uxPanelRect is the open Activity panel's rectangle at one measure.
+	uxPanelRect struct {
+		Left   int `json:"left"`
+		Right  int `json:"right"`
+		Top    int `json:"top"`
+		Bottom int `json:"bottom"`
+	}
+
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
 		DeliveryStatus   string                  `json:"delivery_status"`
@@ -349,6 +370,23 @@ type (
 		Diagrams         []uxDiagramMetric       `json:"diagrams"`
 		OutlineCount     int                     `json:"outline_count"`
 		OpenDiagramLinks int                     `json:"open_diagram_links"`
+		// ActivityViolations accumulates every measure in this page session where
+		// the open Activity panel covered the stage column, a primary action, or
+		// the focused field, or the column moved while the panel stayed open.
+		ActivityViolations []string     `json:"activity_violations"`
+		ActivityPanel      *uxPanelRect `json:"activity_panel"`
+		// PanelToggles counts Activity panel expansion flips observed in this
+		// page session up to this measure.
+		PanelToggles      int    `json:"panel_toggles"`
+		StageScrollTop    int    `json:"stage_scroll_top"`
+		BodyScrollTop     int    `json:"body_scroll_top"`
+		DocumentScrollTop int    `json:"document_scroll_top"`
+		DockPresent       bool   `json:"dock_present"`
+		JourneyPresent    bool   `json:"journey_present"`
+		MainOverflowY     string `json:"main_overflow_y"`
+		MainClass         string `json:"main_class"`
+		WalkReady         bool   `json:"walk_ready"`
+		ScrollDiag        string `json:"scroll_diag"`
 	}
 
 	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
@@ -512,7 +550,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
 				assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
 				assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
+				assert.Empty(t, st.Metrics.ActivityViolations, "%s/%s open Activity panel covered the stage: %v", sc.Scenario, st.StepName, st.Metrics.ActivityViolations)
 				for vpName, m := range st.ViewportMetrics {
+					assert.Empty(t, m.ActivityViolations, "%s/%s (%s) open Activity panel covered the stage: %v", sc.Scenario, st.StepName, vpName, m.ActivityViolations)
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, st.StepName, vpName)
 					assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
 					assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, st.StepName, vpName)
@@ -526,6 +566,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			}
 			for _, tab := range sc.DesignTabs {
 				for vpName, m := range tab.ViewportMetrics {
+					assert.Empty(t, m.ActivityViolations, "%s/%s (%s) open Activity panel covered the stage: %v", sc.Scenario, tab.Tab, vpName, m.ActivityViolations)
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, tab.Tab, vpName)
 					assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
 					assert.Empty(t, m.RawHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, tab.Tab, vpName)
@@ -705,23 +746,43 @@ func uxScenariosForRun(t *testing.T) []string {
 
 // assertStableWorkspaceTransition checks anchor movement and layout shift on
 // the same route, including the full viewport when the Activity panel resizes.
+// When the person toggled the panel inside the window, the stage's sanctioned
+// reserve move replaces the shift budgets for that window: with exactly one
+// toggle anchors may only move toward the side the reserve vacates (left on
+// open, right on close); vertical budgets, chrome anchors, and disappearances
+// always apply.
 func assertStableWorkspaceTransition(t *testing.T, scenario string, step uxStepReport) {
 	t.Helper()
-	assert.LessOrEqual(t, step.StageCLSDelta, 0.01, "%s/%s page layout shift %.4f, sources %v", scenario, step.StepName, step.StageCLSDelta, step.Metrics.ShiftSources)
-	assert.LessOrEqual(t, step.CLSDelta, 0.1, "%s/%s full viewport layout shift %.4f, sources %v", scenario, step.StepName, step.CLSDelta, step.Metrics.ShiftSources)
+	toggles := step.PanelTogglesAfter - step.PanelTogglesBefore
+	if toggles == 0 {
+		assert.LessOrEqual(t, step.StageCLSDelta, 0.01, "%s/%s page layout shift %.4f, sources %v", scenario, step.StepName, step.StageCLSDelta, step.Metrics.ShiftSources)
+		assert.LessOrEqual(t, step.CLSDelta, 0.1, "%s/%s full viewport layout shift %.4f, sources %v", scenario, step.StepName, step.StageCLSDelta, step.Metrics.ShiftSources)
+	}
 	for _, delta := range step.AnchorDeltas {
 		// Needs you leaves the bar when its last actionable item clears.
 		if delta.Anchor == "needs_you" && delta.Disappeared {
 			continue
 		}
 		assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", scenario, step.StepName, delta.Anchor)
-		assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx (stage scroll %+d, document scroll %+d)", scenario, step.StepName, delta.Anchor, delta.DeltaY, step.StageScrollDelta, step.DocumentScrollDelta)
+		assert.LessOrEqual(t, absInt(delta.DeltaY+step.StageScrollDelta+step.DocumentScrollDelta+step.BodyScrollDelta), 4, "%s/%s anchor %s jumped vertically %dpx (top %d->%d, stage scroll %d->%d, document scroll %d->%d, body scroll %d->%d, dock=%v journey=%v overflow=%s main=%q->%q walk=%v->%v scrolldiag=%s->%s)", scenario, step.StepName, delta.Anchor, delta.DeltaY, delta.BeforeTop, delta.AfterTop, step.Metrics.StageScrollTop-step.StageScrollDelta, step.Metrics.StageScrollTop, step.Metrics.DocumentScrollTop-step.DocumentScrollDelta, step.Metrics.DocumentScrollTop, step.Metrics.BodyScrollTop-step.BodyScrollDelta, step.Metrics.BodyScrollTop, step.Metrics.DockPresent, step.Metrics.JourneyPresent, step.Metrics.MainOverflowY, step.MainClassBefore, step.Metrics.MainClass, step.WalkReadyBefore, step.Metrics.WalkReady, step.ScrollDiagBefore, step.Metrics.ScrollDiag)
 		horizontalBudget := 4
 		switch delta.Anchor {
 		case "project_name", "needs_you", "agents_toggle", "stage_stepper":
 			horizontalBudget = 0
 		}
-		assert.LessOrEqual(t, absInt(delta.DeltaX), horizontalBudget, "%s/%s anchor %s shifted horizontally %dpx", scenario, step.StepName, delta.Anchor, delta.DeltaX)
+		if toggles > 0 && horizontalBudget == 4 {
+			// Opening reserves room on the end side, so stage anchors move
+			// start-ward only; closing releases it the other way. With several
+			// toggles the net direction is meaningless and the geometry probe's
+			// no-move-while-open check carries the guarantee instead.
+			if toggles == 1 && step.ActivityOpenAfter {
+				assert.LessOrEqual(t, delta.DeltaX, horizontalBudget, "%s/%s anchor %s moved end-ward %dpx on panel open", scenario, step.StepName, delta.Anchor, delta.DeltaX)
+			} else if toggles == 1 {
+				assert.GreaterOrEqual(t, delta.DeltaX, -horizontalBudget, "%s/%s anchor %s moved start-ward %dpx on panel close", scenario, step.StepName, delta.Anchor, delta.DeltaX)
+			}
+			continue
+		}
+		assert.LessOrEqual(t, absInt(delta.DeltaX), horizontalBudget, "%s/%s anchor %s shifted horizontally %dpx (left %d->%d, viewport %d->%d, panel %v->%v)", scenario, step.StepName, delta.Anchor, delta.DeltaX, delta.BeforeLeft, delta.AfterLeft, step.ViewportWidthBefore, step.Metrics.ViewportWidth, step.ActivityOpenBefore, step.ActivityOpenAfter)
 	}
 }
 

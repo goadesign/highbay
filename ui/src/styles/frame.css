@@ -521,6 +521,46 @@ button.workspace-link:disabled {
   width: min(100%, 1200px);
 }
 
+/* Activity reserve: while the person has the Activity panel open on a wide
+   screen, the stage gives the panel's place beside the column to the column
+   itself. The start margin absorbs the overlap first, so a centered column
+   slides by the full overlap; once the margin reaches zero the column
+   narrows instead. Agent activity arriving while the panel stays open never
+   re-runs this rule, so it never moves the stage. Phones dock the panel in
+   flow instead (styles/activity-panel.css). */
+/* Percentages here resolve against the shell (this element's containing
+   block), not the viewport, so a classic scrollbar cannot push the column
+   under the panel. The split rail's grid track resolves the same variable
+   against the stage's own width instead; above very wide viewports that
+   over-narrows the rail toward its floor, which is safe (the column's
+   right edge is set by the margin and inline-size in the reserved rules
+   below, never the rail). */
+
+#highbay-workspace-view > main {
+  --activity-overlap: max(0px, calc(var(--s6) + var(--activity-panel-w) -
+      max(0px, (100% - var(--activity-col-w)) / 2)));
+}
+
+.workspace-main[data-layout="project"] { --activity-col-w: 760px; }
+.workspace-main[data-layout="split"],
+.workspace-main[data-layout="wide"] { --activity-col-w: 1200px; }
+.workspace-main[data-layout="overview"] { --activity-col-w: 1520px; }
+
+@media (min-width: 601px) {
+  #highbay-workspace-view:has(> [data-activity-reserved="true"]) > main {
+    margin-inline-start: max(0px, calc((100% - var(--activity-col-w)) / 2 - var(--activity-overlap)));
+    inline-size: min(var(--activity-col-w), calc(100% - var(--s6) - var(--activity-panel-w)));
+  }
+}
+
+@media (min-width: 861px) {
+  /* The split rail gives way before the main column's text does. */
+  #highbay-workspace-view:has(> [data-activity-reserved="true"]) >
+    main[data-layout="split"] {
+    grid-template-columns: minmax(0, 1fr) max(240px, calc(372px - var(--activity-overlap)));
+  }
+}
+
 .workspace-main[data-layout="recovery"] {
   padding-top: clamp(32px, 9vh, 84px);
 }

@@ -441,6 +441,83 @@ async function collectMetrics(tab) {
         }
       }
 
+      // Activity reserve geometry: while the person has the panel open it must
+      // never cover the stage column, a primary action, or the focused field,
+      // and agent activity arriving while it stays open must not move the
+      // column. Violations accumulate on window so an intermediate measure
+      // cannot hide a covered moment from the final report. Measures taken
+      // while the column's own open/close FLIP runs are skipped: the layout
+      // already reserves the room, only the visual flight lags behind it.
+      const activityViolations = [];
+      let activityPanel = null;
+      const panelEl = document.querySelector(".workspace-activity-panel[data-expanded='true']");
+      const panelAny = document.querySelector(".workspace-activity-panel");
+      const panelReservedNow = document.querySelector("[data-activity-reserved='true']") !== null;
+      if (window.__highbayPanelReserved !== undefined && window.__highbayPanelReserved !== panelReservedNow) {
+        window.__highbayPanelToggles = (window.__highbayPanelToggles || 0) + 1;
+        window.__highbayActivityColumn = undefined;
+      }
+      window.__highbayPanelReserved = panelReservedNow;
+      const mainEl = document.querySelector("#highbay-workspace-view > main");
+      const settling = mainEl && typeof mainEl.getAnimations === "function" &&
+        mainEl.getAnimations().some((animation) => animation.id === "live-item-position");
+      if (panelAny && (panelEl || panelReservedNow)) {
+        const presenceRect = panelAny.getBoundingClientRect();
+        activityPanel = {
+          left: Math.round(presenceRect.left), right: Math.round(presenceRect.right),
+          top: Math.round(presenceRect.top), bottom: Math.round(presenceRect.bottom),
+          reserved: panelReservedNow,
+        };
+      }
+      if (panelEl && visible(panelEl) && !settling) {
+        const pr = panelEl.getBoundingClientRect();
+        const overlaps = (r) => r.left < pr.right && r.right > pr.left && r.top < pr.bottom && r.bottom > pr.top;
+        const geom = " viewport=" + window.innerWidth + "x" + window.innerHeight +
+          " panelLeft=" + Math.round(pr.left) + " panelTop=" + Math.round(pr.top);
+        if (mainEl) {
+          const mr = mainEl.getBoundingClientRect();
+          if (mr.top < pr.bottom && mr.bottom > pr.top && mr.right > pr.left + 1) {
+            activityViolations.push("stage column right edge " + Math.round(mr.right) +
+              " crosses open Activity panel left edge " + Math.round(pr.left) + geom);
+          }
+          const columnKey = window.innerWidth + "x" + window.innerHeight + "|" + location.pathname;
+          const recorded = window.__highbayActivityColumn;
+          if (recorded && recorded.key === columnKey &&
+              (Math.abs(recorded.left - mr.left) > 1 || Math.abs(recorded.width - mr.width) > 1)) {
+            activityViolations.push("stage column moved while Activity panel stayed open without a toggle");
+          }
+          window.__highbayActivityColumn = { key: columnKey, left: mr.left, width: mr.width };
+        }
+        // Intersect with the stage's own box first: an element scrolled out of
+        // the stage scrollport is clipped there, not covered by the panel.
+        const visiblePart = (el) => {
+          const r = el.getBoundingClientRect();
+          if (!mainEl) return r;
+          const mr = mainEl.getBoundingClientRect();
+          return {
+            left: Math.max(r.left, mr.left), right: Math.min(r.right, mr.right),
+            top: Math.max(r.top, mr.top), bottom: Math.min(r.bottom, mr.bottom),
+          };
+        };
+        for (const el of document.querySelectorAll("main [data-primary-action='true']")) {
+          if (visible(el) && overlaps(visiblePart(el))) {
+            const r = el.getBoundingClientRect();
+            activityViolations.push("primary action covered by open Activity panel: " +
+              clean(el.textContent).slice(0, 40) + " right=" + Math.round(r.right) + geom);
+          }
+        }
+        const focused = document.activeElement;
+        if (focused && typeof focused.matches === "function" &&
+            focused.matches("input, textarea, select, [contenteditable='true'], [role='textbox']") &&
+            visible(focused) && overlaps(visiblePart(focused))) {
+          activityViolations.push("focused field covered by open Activity panel" + geom);
+        }
+      } else if (!panelReservedNow) {
+        window.__highbayActivityColumn = undefined;
+      }
+      const accumulatedViolations = window.__highbayActivityViolations || (window.__highbayActivityViolations = []);
+      accumulatedViolations.push(...activityViolations);
+
       // Per-worker live checklist step counts keyed by card heading so settled
       // roles leaving the build do not create false positives for active workers.
       const checklistsByWorker = {};
@@ -651,6 +728,8 @@ async function collectMetrics(tab) {
         shift_sources: shifts.slice(-4).map((shift) =>
           (shift.value || 0).toFixed(4) + " " + (shift.sources || []).join(", ")),
         stage_scroll_top: Math.round(document.querySelector("main")?.scrollTop || 0),
+        body_scroll_top: (document.body && document.body !== document.scrollingElement &&
+          document.body.scrollTop !== document.scrollingElement?.scrollTop) ? Math.round(document.body.scrollTop || 0) : 0,
         document_scroll_top: Math.round(document.scrollingElement?.scrollTop || 0),
         checklist_steps: checklistSteps,
         build_stage_rows: buildStageRows,
@@ -669,6 +748,18 @@ async function collectMetrics(tab) {
         diagrams,
         outline_count: outlineCount,
         open_diagram_links: openDiagramLinks,
+        activity_violations: accumulatedViolations.slice(),
+        activity_panel: activityPanel,
+        panel_toggles: window.__highbayPanelToggles || 0,
+        dock_present: document.querySelector(".ui-dock") !== null,
+        journey_present: document.querySelector(".workspace-journey") !== null,
+        main_overflow_y: mainEl ? getComputedStyle(mainEl).overflowY : "",
+        main_class: mainEl ? mainEl.className : "",
+        walk_ready: document.querySelector(".walk-ready-main") !== null,
+        scroll_diag: [document.scrollingElement?.tagName, document.scrollingElement?.scrollTop,
+          document.body?.scrollTop, document.documentElement?.scrollTop,
+          document.getElementById("highbay-workspace-root")?.scrollTop,
+          window.visualViewport?.offsetTop, window.visualViewport?.scale].join("/"),
       };
     })()`
   );
@@ -4992,12 +5083,23 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       cls_delta: clsDelta,
       stage_cls_delta: stageCLSDelta,
       stage_scroll_delta: beforeSnapshot ? metrics.stage_scroll_top - beforeSnapshot.stage_scroll_top : 0,
+      body_scroll_delta: beforeSnapshot ? metrics.body_scroll_top - beforeSnapshot.body_scroll_top : 0,
       document_scroll_delta: beforeSnapshot ? metrics.document_scroll_top - beforeSnapshot.document_scroll_top : 0,
       anchor_deltas: anchorDeltas,
       checklist_vanished: checklistVanished,
       vanished_workers: vanishedWorkers,
       failure_vanished: failureVanished,
       ticked_over_1s: tickedOverOneSecond,
+      activity_open_before: beforeSnapshot ? beforeSnapshot.activity_panel?.reserved === true : false,
+      activity_open_after: metrics.activity_panel?.reserved === true,
+      viewport_width_before: beforeSnapshot ? beforeSnapshot.viewport_width : 0,
+      panel_toggles_before: beforeSnapshot ? beforeSnapshot.panel_toggles : 0,
+      panel_toggles_after: metrics.panel_toggles,
+      journey_before: beforeSnapshot ? beforeSnapshot.journey_present : false,
+      main_class_before: beforeSnapshot ? beforeSnapshot.main_class : "",
+      walk_ready_before: beforeSnapshot ? beforeSnapshot.walk_ready : false,
+      scroll_diag_before: beforeSnapshot ? beforeSnapshot.scroll_diag : "",
+
       before_capture: beforeCapture || undefined,
       after_capture: afterCapture || undefined,
       metrics,
