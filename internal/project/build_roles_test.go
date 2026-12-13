@@ -252,7 +252,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
-				operation == "apply_with" || operation == "needs_decision" || operation == "last_merge") {
+				operation == "needs_decision" || operation == "last_merge") {
 				continue
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
@@ -325,7 +325,6 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"call begin_change with the person's exact words, then open its returned change with get_brief",
 			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
 			"Call update_draft before each new change",
-			"call take_design_update for the change it names",
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
@@ -389,6 +388,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 					"Work through the Story", "pin every open", "Decision pins", "2–4 plain sentences",
 				} {
 					assert.NotContains(t, message, obsolete)
+				}
+				if tc.role == "guide" {
+					assert.NotContains(t, message, "when told a design file changed")
 				}
 				return
 			}
