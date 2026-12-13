@@ -313,7 +313,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_writer_assignment highbay
-            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.
+            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Serving assignment material, a verdict, a drop, or a replacement records the read for that cycle.
             operationId: highbay#get_test_writer_assignment
             responses:
                 "200":
@@ -502,7 +502,7 @@ paths:
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
-                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment for its change.
+                        assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_test_writer_assignment.
 
                         conflict: request_revision is not the revision of your test assignment (read it again with get_test_writer_assignment), or no test writer is used because the project has stored verification settings. Nothing changed.
                     content:
@@ -96563,23 +96563,14 @@ components:
                                 type: string
                                 enum:
                                     - reported
-                            while_waiting:
-                                type: string
-                                description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                                example: finish_turn
-                                enum:
-                                    - finish_turn
-                                    - read_again
                           example:
                             change_id: Consectetur eaque harum labore eos minus.
                             report: 9075016742607624297
                             request_revision: Repudiandae quo.
-                            while_waiting: finish_turn
                           required:
                             - change_id
                             - request_revision
                             - report
-                            - while_waiting
                             - state
                         - type: object
                           properties:
@@ -98945,13 +98936,6 @@ components:
                                 example: 0sr
                                 minLength: 1
                                 maxLength: 512
-                            while_waiting:
-                                type: string
-                                description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                                example: finish_turn
-                                enum:
-                                    - finish_turn
-                                    - read_again
                           example:
                             change_id: Pariatur mollitia dolor ipsa expedita blanditiis ipsum.
                             checked_at: "1980-10-26T04:29:41Z"
@@ -98959,7 +98943,6 @@ components:
                             report: 50285731138760163
                             request_revision: Possimus repudiandae.
                             step: 0sr
-                            while_waiting: finish_turn
                           required:
                             - change_id
                             - request_revision
@@ -98967,7 +98950,6 @@ components:
                             - reason
                             - step
                             - checked_at
-                            - while_waiting
                             - state
                         - type: object
                           properties:
@@ -98989,23 +98971,14 @@ components:
                                 type: string
                                 enum:
                                     - dropped
-                            while_waiting:
-                                type: string
-                                description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
-                                example: finish_turn
-                                enum:
-                                    - finish_turn
-                                    - read_again
                           example:
                             change_id: Dolore molestiae atque sapiente.
                             report: 8357328531549277005
                             request_revision: Perspiciatis et omnis assumenda pariatur pariatur odit.
-                            while_waiting: finish_turn
                           required:
                             - change_id
                             - request_revision
                             - report
-                            - while_waiting
                             - state
                         - type: object
                           properties:
@@ -99078,19 +99051,10 @@ components:
                                 type: string
                                 enum:
                                     - no_work
-                            while_waiting:
-                                type: string
-                                description: Finish the turn or read again while waiting, as the launch record of this client decides.
-                                example: finish_turn
-                                enum:
-                                    - finish_turn
-                                    - read_again
                           example:
                             reason: none_yet
-                            while_waiting: finish_turn
                           required:
                             - reason
-                            - while_waiting
                             - state
             description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.
             example:

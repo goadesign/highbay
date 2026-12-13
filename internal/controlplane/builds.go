@@ -466,9 +466,7 @@ func writtenTests(held heldBuild) genhighbay.AcceptedTestSnapshot {
 // testWriterHasWork reports whether held needs the test writer: only when the
 // build uses Highbay's test writer and its tests are not yet accepted.
 func testWriterHasWork(held heldBuild) bool {
-	return !held.storedEvaluator &&
-		(held.file.Roles == buildRolesBuilderAndTestWriter || held.file.Roles == buildRolesTestWriterOnly) &&
-		held.file.TestWriter.State != testsAccepted
+	return testerBuildUsesWriter(held.file, held.storedEvaluator) && held.file.TestWriter.State != testsAccepted
 }
 
 // acceptedTests renders the test writer's saved acceptance, which every

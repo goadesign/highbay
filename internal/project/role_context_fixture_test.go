@@ -22,7 +22,7 @@ const roleQuestionRevision = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 // judgment after those reads without running a workspace or executing tools.
 func roleQuestionTranscript(example roleQuestionCase) ([]*model.Message, error) {
 	role := teamRole{Role: example.role, Handle: example.role + "-0123456789ab"}
-	first := roleFirstMessage(role, "role-eval-0123456789ab", "codex")
+	first := roleFirstMessage(role, "role-eval-0123456789ab")
 	var messages []*model.Message
 	instruction := "Review the supplied design excerpt against the saved brief. " +
 		"Return findings about its decisions and verification setup in plain English."

@@ -11,6 +11,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
+	"github.com/goadesign/highbay/internal/designeval"
 )
 
 // TestStudioDraftOptionUsesCurrentCommitment checks a renamed option and an
@@ -68,9 +69,195 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 	}
 }
 
+// TestConfirmIntentRecordsAppliedFinalizedCommitment checks that an
+// exploratory draft answer settled by the Architect's finalized option
+// records no commitment at refresh, and that confirming intent after a
+// second revision records the newest finalized wording.
+func TestConfirmIntentRecordsAppliedFinalizedCommitment(t *testing.T) {
+	t.Parallel()
+
+	const (
+		decisionKey   = "expired_invitation"
+		chosen        = "Delete expired invitations"
+		firstPromise  = "An expired invitation is deleted."
+		secondPromise = "An expired invitation is deleted at once."
+	)
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(pageOwner, CallerGuide)
+	user := asCaller(pageOwner, CallerUser)
+	files, _, _, mod := studioTwoServiceDesign(t)
+	files["go.mod"], files["go.sum"] = mod, studioBuildSeed.goSum
+	seed := func(digit, note string, option *genhighbay.StudioDecisionOption) string {
+		t.Helper()
+		evaluation := baseStudioSystemEval()
+		evaluation.Decisions = []*genhighbay.StudioDecision{{
+			Key: decisionKey, FlowKey: evaluation.Flows[0].Key, Prompt: "What happens to expired invitations?",
+			Options: []*genhighbay.StudioDecisionOption{
+				{
+					Label: "Keep expired invitations", Commitment: new("Staff can read expired invitations."),
+					NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+				},
+				option,
+			},
+		}}
+		files["docs/design/invitations.md"] = "# Invitations\n\n" + note + "\n"
+		return seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat(digit, 32), note, evaluation, files)
+	}
+	initialOp := seed("1", "Staff can read expired invitations.", &genhighbay.StudioDecisionOption{
+		Label: chosen, Draft: true, Deltas: []*genhighbay.StudioProposedDelta{},
+	})
+	initial, err := proposeWithBriefFixture(t, cp, guide, "Decide how to handle expired invitations.", &genhighbay.ProposeChangePayload{
+		ChangeID: "applied-promise", StoryRefreshOpID: &initialOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: initial.ChangeID, RequestRevision: initial.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(chosen),
+		}},
+	})
+	require.NoError(t, err)
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: initial.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	revise := func(parent *genhighbay.ChangeCard, digit, note, promise string, updateID *string) *genhighbay.ChangeCard {
+		t.Helper()
+		op := seed(digit, note, &genhighbay.StudioDecisionOption{
+			Label: chosen, Commitment: new(promise), NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+		})
+		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: parent.ChangeID, RequestRevision: parent.RequestRevision, Prompt: parent.Prompt,
+			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: updateID,
+			Analysis: studioCP1RevisionAnalysis(parent.Examples),
+		})
+		require.NoError(t, err)
+		return result
+	}
+	applied := revise(initial, "2", "The draft deletes expired invitations.", firstPromise, &work.UpdateID)
+	appliedAnswer := findAnswerByKey(readDecisionSnapshot(t, cp, user, applied.ChangeID, applied.RequestRevision).DecisionAnswers, decisionKey)
+	assert.Equal(t, decisionStatusDraft, appliedAnswer.Status)
+	assert.Nil(t, appliedAnswer.Commitment, "refresh never writes the finalized commitment")
+	second := revise(applied, "3", "The draft deletes expired invitations at once.", secondPromise, nil)
+	confirmed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: second.ChangeID, RequestRevision: second.RequestRevision,
+		Answers: second.Answers, Examples: second.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	agreed := findAnswerByKey(readDecisionSnapshot(t, cp, user, confirmed.ChangeID, confirmed.RequestRevision).DecisionAnswers, decisionKey)
+	require.NotNil(t, agreed.Commitment)
+	assert.Equal(t, secondPromise, *agreed.Commitment, "confirming intent records the newest finalized wording")
+	assert.Equal(t, decisionStatusConfirmed, agreed.Status)
+}
+
+// TestAssessAppliedFinalizedDraftAnswer checks which saved answers the
+// Architect's finalized option settles: only an exploratory draft answer
+// whose exact label the finalized option carries, never a reworded label,
+// custom words, or an empty commitment. A saved commitment settles by its
+// exact wording instead, independent of the label.
+func TestAssessAppliedFinalizedDraftAnswer(t *testing.T) {
+	t.Parallel()
+
+	const key = "expired_invitation"
+	promise := "An expired invitation is deleted."
+	finalized := &genhighbay.StudioDecisionOption{
+		Label: "Delete expired invitations", Commitment: new(promise),
+		NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+	}
+	keep := &genhighbay.StudioDecisionOption{
+		Label: "Keep expired invitations", Commitment: new("Staff can read expired invitations."),
+		NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+	}
+	tests := []struct {
+		name        string
+		options     []*genhighbay.StudioDecisionOption
+		answer      *genhighbay.DecisionAnswerState
+		wantApplied bool
+		wantBlocks  bool
+	}{
+		{
+			name:    "finalized same label settles the draft answer",
+			options: []*genhighbay.StudioDecisionOption{keep, finalized},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Delete expired invitations", Status: decisionStatusDraft,
+			},
+			wantApplied: true,
+		},
+		{
+			name: "still a draft option does not settle",
+			options: []*genhighbay.StudioDecisionOption{keep, {
+				Label: "Delete expired invitations", Draft: true,
+				Deltas: []*genhighbay.StudioProposedDelta{},
+			}},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Delete expired invitations", Status: decisionStatusDraft,
+			},
+			wantBlocks: true,
+		},
+		{
+			name: "reworded label does not settle",
+			options: []*genhighbay.StudioDecisionOption{keep, {
+				Label: "Remove expired invitations", Commitment: new(promise),
+				NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+			}},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Delete expired invitations", Status: decisionStatusDraft,
+			},
+			wantBlocks: true,
+		},
+		{
+			name:    "custom words never settle",
+			options: []*genhighbay.StudioDecisionOption{keep, finalized},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Delete expired invitations", Status: decisionStatusPendingArchitect,
+			},
+			wantBlocks: true,
+		},
+		{
+			name: "empty commitment does not settle",
+			options: []*genhighbay.StudioDecisionOption{keep, {
+				Label: "Delete expired invitations", Commitment: new(""),
+				NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+			}},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Delete expired invitations", Status: decisionStatusDraft,
+			},
+			wantBlocks: true,
+		},
+		{
+			name:    "saved commitment settles by exact wording, not by label",
+			options: []*genhighbay.StudioDecisionOption{keep, finalized},
+			answer: &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Answer: "Remove them", Commitment: new(promise), Status: decisionStatusConfirmed,
+			},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			decision := &genhighbay.StudioDecision{
+				Key: key, FlowKey: "expired", Prompt: "What happens to expired invitations?",
+				Options: test.options,
+			}
+			assessment := (decisionBasis{}).assess("chg", &designeval.SystemEvaluation{
+				Decisions: []*genhighbay.StudioDecision{decision},
+			}, []*genhighbay.DecisionAnswerState{test.answer})
+			applied := assessment.appliedInDraft(decision)
+			if test.wantApplied {
+				assert.Same(t, finalized, applied)
+				assert.Same(t, finalized, assessment.inDraft[key])
+			} else {
+				assert.Nil(t, applied)
+			}
+			assert.False(t, assessment.question(key), "no case waits for the person here")
+			assert.Equal(t, test.wantBlocks, assessment.blocks(decision))
+		})
+	}
+}
+
 // TestViewsPageStudioDraftOptionTracksAppliedAnswer reads the draft option
-// before, during, and after the Architect applies a choice and reopens the
-// question through the browser.
+// before and after the Architect applies a choice. The applied choice stays
+// settled on its finalized promise.
 func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 	t.Parallel()
 
@@ -141,21 +328,22 @@ func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 		Label: chosen, Commitment: new(commitment), NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
 	}, &work.UpdateID)
 	assert.Empty(t, readDecisionSnapshot(t, cp, user, applied.ChangeID, applied.RequestRevision).Diagnostics)
-	t.Run("reopened question identifies the draft choice", func(t *testing.T) {
+	t.Run("applied choice stays settled on its finalized promise", func(t *testing.T) {
 		ps := startPageServer(t, cp)
 		runPageScript(t, ps, map[string]any{
-			"change": applied.ChangeID, "revision": applied.RequestRevision, "decision": decisionKey,
-			"chosen": chosen, "previous": existing,
+			"change": applied.ChangeID, "revision": applied.RequestRevision,
+			"chosen": chosen, "promise": commitment,
 		}, `
-const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision, decision: input.decision });
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision });
 const page = await openPage(origin, { search, link: input.link });
-await until(() => page.text(".ui-question-card").includes("Your earlier choice"), "the applied choice did not reopen");
-const options = page.$$(".ui-question-option");
-const chosen = options.find(option => option.textContent.includes(input.chosen));
-const previous = options.find(option => option.textContent.includes(input.previous));
-expect(chosen?.textContent.includes("In this draft"), "the applied choice did not carry the draft badge");
-expect(previous && !previous.textContent.includes("In this draft"), "the former choice still carried the draft badge");
-expect(page.text(".ui-question-card").includes("is now modeled in this draft"), "the reopened answer did not invite confirmation");
+await until(() => page.$$("button").some(button => button.textContent.includes("answer")), "the recorded answers entry did not appear");
+const trigger = page.$$("button").find(button => button.textContent.includes("answer"));
+if (trigger === undefined) throw new Error("buttons: " + page.$$("button").map(button => JSON.stringify(button.textContent)).join(" | "));
+trigger.click();
+await until(() => page.$("#workspace-proposal-answers")?.open === true, "the recorded answers dialog did not open");
+expect(page.text("body").includes(input.chosen), "the chosen label was not shown");
+expect(page.text("body").includes("This draft promises: " + input.promise), "the finalized promise was not shown");
+expect(!page.text("body").includes("is now modeled in this draft"), "the settled choice reopened for confirmation");
 page.close();
 `)
 	})
@@ -166,7 +354,9 @@ page.close();
 	before := readDecisionSnapshot(t, cp, user, initial.ChangeID, initial.RequestRevision)
 	modeled := readDecisionSnapshot(t, cp, user, applied.ChangeID, applied.RequestRevision)
 	current := readDecisionSnapshot(t, cp, user, renamed.ChangeID, renamed.RequestRevision)
-	assert.Equal(t, decisionStatusOptionsUpdated, findAnswerByKey(modeled.DecisionAnswers, decisionKey).Status)
+	modeledAnswer := findAnswerByKey(modeled.DecisionAnswers, decisionKey)
+	assert.Equal(t, decisionStatusDraft, modeledAnswer.Status, "an applied draft answer stays settled, never reopened")
+	assert.Nil(t, modeledAnswer.Commitment, "refresh writes no commitment; confirm intent records it")
 
 	for _, test := range []struct {
 		name     string

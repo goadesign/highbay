@@ -113,6 +113,7 @@ var scenarios = map[string][]step{
 		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
 		{name: "answers-taken", run: takeAnswerFlow},
 		{name: "answers-applied", run: publishAnswerFlow},
+		{name: "answers-finalized", run: finalizeAnswerFlow},
 	},
 }
 
@@ -156,6 +157,9 @@ func prepareReopenedArchitect(ctx context.Context, ws *workspace) error {
 	if err := postArchitectQuestion(ctx, ws); err != nil {
 		return err
 	}
+	if err := ws.team.SetWatching(ws.guideHandle, true); err != nil {
+		return err
+	}
 	terminal, ok := ws.team.Terminal(ws.guideHandle)
 	if !ok {
 		return fmt.Errorf("the original Architect has no terminal to end")
@@ -192,7 +196,7 @@ func observeReplacementLaunch(ctx context.Context, ws *workspace) error {
 	if !ok || terminal.Address == ws.run.endedArchitect || terminal.Labels["highbay.managed"] != "true" {
 		return fmt.Errorf("one reply reached Chorus but Highbay did not start a replacement Architect")
 	}
-	if err := ws.team.StopWatching(ws.guideHandle); err != nil {
+	if err := ws.team.SetWatching(ws.guideHandle, false); err != nil {
 		return err
 	}
 	ws.run.summary = "The reply launched a replacement Architect."
