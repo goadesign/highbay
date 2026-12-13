@@ -2135,7 +2135,9 @@ whose variant says what is owed, and `next_actions`, the calls that are valid
 next. Follow `next_actions` in each result. Owed outcomes also carry
 `remaining_owed`: how many other owed reviews, defect rechecks, and
 early-agreement reviews wait behind this one across the project (zero when it
-is the only owed work).
+is the only owed work). Undelivered answers to this Skeptic's `ask_person`
+questions ride in `answers` on every outcome, oldest first and empty when none
+await delivery.
 
 | Outcome (`work`) | What it means |
 | --- | --- |
