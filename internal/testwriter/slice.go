@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -36,6 +37,10 @@ const (
 	// working copy nor the branch ref was modified.
 	SliceRebaseConflict
 )
+
+// ErrSliceReplayInterrupted means Git stopped or reached the deadline
+// while replaying commits, before this rebase updated the working copy.
+var ErrSliceReplayInterrupted = errors.New("Git stopped during slice replay")
 
 // TransplantOntoBase replays the commits between oldBase and tipCommit onto
 // newBase purely in Git's object store, returning the resulting commit ID on
@@ -500,6 +505,18 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	generated := generatedReplay{prefix: cleanPrefix, service: service, tester: role == TestsRole}
 	newTip, conflict, err := transplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead, generated)
 	if err != nil {
+		// CommandContext can report a killed process without its context
+		// error. Keep both and distinguish the stopped replay from a caller
+		// that already canceled the read.
+		var exit *exec.ExitError
+		switch cause := ctx.Err(); {
+		case cause == context.DeadlineExceeded:
+			err = fmt.Errorf("%w: %w: %w", ErrSliceReplayInterrupted, cause, err)
+		case cause != nil:
+			err = errors.Join(err, cause)
+		case errors.As(err, &exit) && exit.ExitCode() == -1:
+			err = fmt.Errorf("%w: %w", ErrSliceReplayInterrupted, err)
+		}
 		return 0, "", CopyFacts{}, err
 	}
 	if len(conflict) > 0 {

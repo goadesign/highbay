@@ -45,7 +45,7 @@ paths:
                     description: |-
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
-                        working_copy_busy: The Builder's copy is in use, changed during the operation, or awaits review by the project owner.
+                        working_copy_busy: The Builder's copy is in use, changed during preparation, or awaits review by the project owner. This also covers Git stopping or timing out before checkout preparation finishes. The message gives the next action.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
                     schema:
@@ -5799,6 +5799,7 @@ paths:
                     $ref: '#/definitions/AskPersonPayload'
                     required:
                         - question
+                        - context
             responses:
                 "201":
                     description: Created response.
@@ -9475,16 +9476,22 @@ definitions:
         title: AskPersonPayload
         type: object
         properties:
+            context:
+                type: string
+                description: Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.
+                example: 46k
+                maxLength: 3698
             question:
                 type: string
-                description: The exact question to ask the person, in Markdown.
+                description: 'The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: "Should expired drafts be archived or deleted?" Background belongs in context.'
                 example: rh
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 minLength: 1
-                maxLength: 3500
+                maxLength: 300
             subject:
                 $ref: '#/definitions/PersonQuestionSubject'
         example:
+            context: 46k
             question: rh
             subject:
                 subject:
@@ -9492,6 +9499,7 @@ definitions:
                     value: axc
         required:
             - question
+            - context
     AskPersonResult:
         title: AskPersonResult
         type: object
@@ -43654,7 +43662,7 @@ definitions:
                 $ref: '#/definitions/TeamMessageRef'
             question:
                 type: string
-                description: The exact question the agent asked.
+                description: 'The exact question the agent asked, with none of its context: Needs you shows this text.'
                 example: Ut sit.
             question_id:
                 type: string

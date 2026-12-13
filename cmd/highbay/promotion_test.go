@@ -336,7 +336,7 @@ func (f *workflowTeamFixture) DismissNotice(context.Context, string) error { ret
 
 // AskPersonQuestion completes the test-only question save without side effects.
 func (f *workflowTeamFixture) AskPersonQuestion(
-	context.Context, string, string, string, *genhighbay.PersonQuestionSubject,
+	context.Context, string, string, string, string, *genhighbay.PersonQuestionSubject,
 ) (*genhighbay.AskPersonResult, error) {
 	return &genhighbay.AskPersonResult{Answers: []*genhighbay.PersonQuestionAnswer{}}, nil
 }

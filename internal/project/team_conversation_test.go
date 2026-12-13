@@ -425,7 +425,7 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 				// The stopped Skeptic's question is a saved person question;
 				// replying to its post resolves the Skeptic as the asker.
 				asked, err := server.AskPersonQuestion(t.Context(), "skeptic", author,
-					"Should approval expire?", projectSubject())
+					"Should approval expire?", "", projectSubject())
 				require.NoError(t, err)
 				seq = asked.Message.Seq
 			}

@@ -73,13 +73,16 @@ func TestAskPersonGuideSubjectValidation(t *testing.T) {
 	assert.Empty(t, team.asked)
 
 	result, err := cp.AskPerson(guide, &genhighbay.AskPersonPayload{
-		Question: "Which amount?", Subject: personQuestionChangeSubjectOf(card.ChangeID),
+		Question: "Which amount?", Context: "  Branches differ today.  ",
+		Subject: personQuestionChangeSubjectOf(card.ChangeID),
 	})
 	require.NoError(t, err)
 	assert.Equal(t, card.ChangeID, askedChangeID(team.asked[0]))
 	assert.Equal(t, "guide", team.asked[0].role)
 	assert.Equal(t, "guide-1", team.asked[0].handle)
 	assert.Equal(t, "Which amount?", team.asked[0].question)
+	assert.Equal(t, "Branches differ today.", team.asked[0].context,
+		"context reaches the team owner trimmed at the edge, beside the question")
 	assert.Equal(t, "q-fixture-1", result.QuestionID)
 
 	_, err = cp.AskPerson(guide, &genhighbay.AskPersonPayload{
@@ -87,6 +90,7 @@ func TestAskPersonGuideSubjectValidation(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "", askedChangeID(team.asked[1]), "the project subject carries no change")
+	assert.Empty(t, team.asked[1].context, "no context asked means an empty context, never an absent one")
 }
 
 // TestAskPersonDerivedSubjects verifies non-Architect roles must omit the

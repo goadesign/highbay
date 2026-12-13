@@ -333,8 +333,17 @@ type ReportProgressRequestBody struct {
 // AskPersonRequestBody is the type of the "highbay" service "ask_person"
 // endpoint HTTP request body.
 type AskPersonRequestBody struct {
-	// The exact question to ask the person, in Markdown.
+	// The question the person must answer, in Markdown, with no background before
+	// it: Needs you shows exactly this text. One short decision, at most 300
+	// characters; for example: "Should expired drafts be archived or deleted?"
+	// Background belongs in context.
 	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// Background the person needs before the question, in Markdown, posted before
+	// the question in Project channel and never shown in Needs you. Empty string
+	// when the question needs none. At its 3698-character maximum, context plus a
+	// maximum question and their blank-line separator exactly fill one
+	// 4000-character Project channel post.
+	Context *string `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 	// What the question is about. Required from the Architect; refused from every
 	// other role, whose subject Highbay derives.
 	Subject *PersonQuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
@@ -13490,9 +13499,10 @@ type PersonQuestionRequestResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Saved change or whole project the question is about.
 	Subject *PersonQuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
-	// The exact question the agent asked.
+	// The exact question the agent asked, with none of its context: Needs you
+	// shows this text.
 	Question string `form:"question" json:"question" xml:"question"`
-	// Exact Project channel service post carrying the question.
+	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
 	// When the agent asked the question.
 	AskedAt string `form:"asked_at" json:"asked_at" xml:"asked_at"`
@@ -42500,6 +42510,7 @@ func NewReportProgressPayload(body *ReportProgressRequestBody) *highbay.ReportPr
 func NewAskPersonPayload(body *AskPersonRequestBody) *highbay.AskPersonPayload {
 	v := &highbay.AskPersonPayload{
 		Question: *body.Question,
+		Context:  *body.Context,
 	}
 	if body.Subject != nil {
 		v.Subject = unmarshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(body.Subject)
@@ -43901,13 +43912,21 @@ func ValidateAskPersonRequestBody(body *AskPersonRequestBody) (err error) {
 	if body.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
 	}
+	if body.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
+	}
 	if body.Question != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*body.Question) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
 		}
-		if utf8.RuneCountInString(*body.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
+		if utf8.RuneCountInString(*body.Question) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 300, false))
+		}
+	}
+	if body.Context != nil {
+		if utf8.RuneCountInString(*body.Context) > 3698 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.context", *body.Context, utf8.RuneCountInString(*body.Context), 3698, false))
 		}
 	}
 	if body.Subject != nil {

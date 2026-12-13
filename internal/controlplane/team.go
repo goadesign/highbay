@@ -59,7 +59,8 @@ type (
 		// to Project channel as a service message, and returns every answer to
 		// this agent's earlier questions that no earlier result delivered.
 		AskPersonQuestion(
-			ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+			ctx context.Context, role, handle, question, context string,
+			subject *genhighbay.PersonQuestionSubject,
 		) (*genhighbay.AskPersonResult, error)
 		// WithdrawPersonQuestion withdraws the calling agent's own open
 		// question and returns the agent's undelivered answers.

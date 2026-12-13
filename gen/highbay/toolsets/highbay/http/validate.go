@@ -204,13 +204,21 @@ func ValidateAskPersonPayloadTransport(body *AskPersonPayloadTransport) (err err
 	if body.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
 	}
+	if body.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
+	}
 	if body.Question != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*body.Question) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
 		}
-		if utf8.RuneCountInString(*body.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
+		if utf8.RuneCountInString(*body.Question) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 300, false))
+		}
+	}
+	if body.Context != nil {
+		if utf8.RuneCountInString(*body.Context) > 3698 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.context", *body.Context, utf8.RuneCountInString(*body.Context), 3698, false))
 		}
 	}
 	if body.Subject != nil {

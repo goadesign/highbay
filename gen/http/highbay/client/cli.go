@@ -1389,14 +1389,17 @@ func BuildAskPersonPayload(highbayAskPersonBody *string) (*highbay.AskPersonPayl
 		}
 		err = json.Unmarshal([]byte(*highbayAskPersonBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"context\": \"46k\",\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(body.Question) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 1, true))
 		}
-		if utf8.RuneCountInString(body.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 3500, false))
+		if utf8.RuneCountInString(body.Question) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 300, false))
+		}
+		if utf8.RuneCountInString(body.Context) > 3698 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.context", body.Context, utf8.RuneCountInString(body.Context), 3698, false))
 		}
 		if body.Subject != nil {
 			if err2 := validatePersonQuestionSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
@@ -1409,6 +1412,7 @@ func BuildAskPersonPayload(highbayAskPersonBody *string) (*highbay.AskPersonPayl
 	}
 	v := &highbay.AskPersonPayload{
 		Question: body.Question,
+		Context:  body.Context,
 	}
 	if body.Subject != nil {
 		v.Subject = marshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(body.Subject)

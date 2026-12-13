@@ -43,7 +43,7 @@ const (
 // error and the post stands in the channel without a record; the agent
 // never learned the question_id, so nothing references the missing record.
 func (s *Server) AskPersonQuestion(
-	ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+	ctx context.Context, role, handle, question, context string, subject *genhighbay.PersonQuestionSubject,
 ) (*genhighbay.AskPersonResult, error) {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
@@ -65,6 +65,7 @@ func (s *Server) AskPersonQuestion(
 		ServiceKey: agent.ServiceKey,
 		ChangeID:   personQuestionChangeOf(subject),
 		Question:   question,
+		Context:    context,
 		State:      personQuestionOpen,
 		AskedAt:    now,
 	}
@@ -73,7 +74,7 @@ func (s *Server) AskPersonQuestion(
 	// Saving first would strand a record with no post identity if the
 	// process died before the identity was recorded — a record nobody
 	// could list, answer, or delete.
-	posted, err := s.postPersonQuestion(ctx, record, role, entry.ServiceKey, question)
+	posted, err := s.postPersonQuestion(ctx, record, role, entry.ServiceKey, entry.Context, entry.Question)
 	if err != nil {
 		return nil, err
 	}
@@ -180,21 +181,27 @@ func (s *Server) saveAskedPersonQuestion(
 
 // postPersonQuestion posts one question to Project channel from the asking
 // role's own Highbay service sender (a Builder's sender names its service),
-// with that role as the post's author role and the bare question as its
-// body. The asking agent is not mentioned, so it is not woken by its own
-// question. Only the server can post from a service sender, so no agent
-// can appear under another role's name this way.
+// with that role as the post's author role. The body is the context (when
+// the agent sent any) and then the question, so the person reading the
+// channel gets the background Needs you never shows. The asking agent is
+// not mentioned, so it is not woken by its own question. Only the server
+// can post from a service sender, so no agent can appear under another
+// role's name this way.
 func (s *Server) postPersonQuestion(
-	ctx context.Context, record Record, role, serviceKey, question string,
+	ctx context.Context, record Record, role, serviceKey, contextText, question string,
 ) (*genchorus.PostMessageResult, error) {
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
 	title := roleTitle(role)
+	body := question
+	if contextText != "" {
+		body = contextText + "\n\n" + question
+	}
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: roleServiceHandle(record, role, serviceKey), Kind: "service", Role: &title,
-		To: "#" + record.Team, Text: question,
+		To: "#" + record.Team, Text: body,
 	})
 	if err != nil {
 		s.team.chorus.forget(chorus)
