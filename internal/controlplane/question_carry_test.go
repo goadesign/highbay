@@ -97,6 +97,7 @@ func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, work.UpdateID)
+	assert.Equal(t, "refresh_story_then_revise_change", work.ApplyWith)
 
 	op = seedStudioRefreshOp(t, cp, agreedOwner, "55667788556677885566778855667788", "carry-notice", evaluation)
 	_, err = revise(proposal.RequestRevision, &queued.UpdateID)
@@ -147,6 +148,113 @@ view.close();
 	settled, ok := basis.assess("chg-later", evaluation, nil).standing[noticeDecision].AsSettledInPredecessor()
 	require.True(t, ok)
 	assert.Equal(t, noticePromise, settled.Commitment)
+}
+
+// TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory saves a new
+// option for an earlier question on a proposal without a design, then
+// applies it after a Story refresh evaluated a design: revise_change
+// accepts the op with a carry naming the Story option that implements
+// the chosen answer, and refuses the same revision without that carry.
+// Before A10 every refreshed snapshot refused choose outright.
+func TestChooseWithRefreshedDesignCarriesTheChosenAnswerIntoStory(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Examples: card.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: "Nobody"},
+	})
+	require.NoError(t, err)
+
+	questions := answerQuestions(payoutDraft)
+	questions[1].Question = "Who hears about the refund?"
+	offer, err := reviseAnswered(cp, agreed.RequestRevision, reviseQuestionEdit(notice, questions[1]))
+	require.NoError(t, err)
+	revised := offer.ProposedRevision
+	require.NotNil(t, revised)
+
+	const (
+		payoutDecision = "payment_method"
+		giftCardOption = "Refund as a gift card"
+	)
+	widened := answerQuestions(payoutDraft, "Gift card")
+	offer, err = reviseAnswered(cp, revised.RequestRevision, reviseQuestionEdit(payout, widened[0]))
+	require.NoError(t, err)
+	proposal := offer.ProposedRevision
+	require.NotNil(t, proposal)
+	require.Len(t, proposal.EarlierAnswerReviews, 1)
+	assert.Equal(t, "new_options", proposal.EarlierAnswerReviews[0].Change)
+	assert.Equal(t, payoutDraft, proposal.EarlierAnswerReviews[0].Previous.Answer)
+
+	receipt, err := cp.AnswerDecisions(agreedUser, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: payout,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption("Gift card")),
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, receipt.Receipts, 1)
+	queued, ok := receipt.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+
+	assignment, err := cp.TakeDesignUpdate(agreedGuide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, work.UpdateID)
+	assert.Equal(t, proposal.RequestRevision, work.RequestRevision)
+	// The proposal has no evaluated design, so the assignment names
+	// revise_change; the Architect still refreshes below, which is the
+	// designed-snapshot path this journey proves.
+	assert.Equal(t, "revise_change", work.ApplyWith)
+
+	evaluation := baseStudioSystemEval()
+	evaluation.ModelJSON = ""
+	decision := evaluation.Decisions[0]
+	decision.Key, decision.Prompt = payoutDecision, payoutQuestion
+	decision.Options = []*genhighbay.StudioDecisionOption{
+		{
+			Label: "Refund the original payment method", Commitment: new("Send an instant refund to the original payment method."),
+			NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+		},
+		{
+			Label: giftCardOption, Commitment: new("Send the refund as a gift card."),
+			NoStructuralChange: true, Deltas: []*genhighbay.StudioProposedDelta{},
+		},
+	}
+	op := seedStudioRefreshOp(t, cp, agreedOwner, "33333333333333333333333333333333", "choose-refreshed", evaluation)
+	revise := func(edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
+		p := answerRevision(proposal.RequestRevision, edits...)
+		p.StoryRefreshOpID, p.DesignUpdateID = &op, &queued.UpdateID
+		return cp.ReviseChange(agreedGuide, p)
+	}
+	_, err = revise(removeQuestionEdit(payout), removeQuestionEdit(notice))
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "implements the chosen answer")
+
+	updated, err := revise(carryQuestionEdit(payout, payoutDecision, giftCardOption), removeQuestionEdit(notice))
+	require.NoError(t, err)
+	next := updated.ProposedRevision
+	require.NotNil(t, next)
+	for _, review := range next.EarlierAnswerReviews {
+		assert.NotEqual(t, payout, review.Previous.QuestionID, "the payout review clears once the chosen answer is carried")
+	}
+	require.Len(t, next.QuestionCarries, 1)
+	carry := next.QuestionCarries[0]
+	assert.Equal(t, payout, carry.Previous.QuestionID)
+	assert.Equal(t, payoutDraft, carry.Previous.Answer, "the carry attributes the earlier answer, not the chosen one")
+	assert.Equal(t, agreed.RequestRevision, carry.Previous.Source.RequestRevision)
+	assert.Equal(t, payoutDecision, carry.DecisionKey)
+	assert.Equal(t, giftCardOption, carry.Option)
+	current := readChange(t, cp)
+	if assert.NotNil(t, current.DesignUpdates) {
+		for _, item := range current.DesignUpdates.Items {
+			if item.UpdateID == queued.UpdateID {
+				assert.Equal(t, genhighbay.DesignUpdateStateKindApplied, item.Status.Kind())
+			}
+		}
+	}
 }
 
 // carryQuestionEdit names the Story option that now implements an earlier answer.

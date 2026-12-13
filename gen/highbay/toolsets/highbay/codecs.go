@@ -42243,6 +42243,17 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("apply_with")},
+		JSONType:    "string",
+		Description: "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "applying",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("input_directory")},
 		JSONType:    "string",
 		Description: "Local, private folder containing the prepared source to apply in the Architect's draft.",
@@ -76319,6 +76330,13 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
+		case "apply_with":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.",
+			); err != nil {
+				return err
+			}
 		case "input_directory":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -76343,6 +76361,7 @@ func validateTakeDesignUpdateResultDesignUpdateWorkApplyingTransportJSONValue(pa
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_input_path",
+				"apply_with",
 				"input_directory",
 				"request_revision",
 				"update_id",
@@ -84713,6 +84732,7 @@ func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *toolht
 	res := &DesignUpdateWorkApplying{
 		UpdateID:          *v.UpdateID,
 		RequestRevision:   *v.RequestRevision,
+		ApplyWith:         *v.ApplyWith,
 		InputDirectory:    *v.InputDirectory,
 		AcceptedInputPath: *v.AcceptedInputPath,
 	}
@@ -84735,6 +84755,7 @@ func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *Design
 	res := &toolhttp.DesignUpdateWorkApplyingTransport{
 		UpdateID:          &v.UpdateID,
 		RequestRevision:   &v.RequestRevision,
+		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
 	}

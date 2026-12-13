@@ -15502,6 +15502,11 @@ type DesignUpdateWorkApplyingResponseBody struct {
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// How the Architect publishes this update: revise_change directly, or
+	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+	// Highbay derives it from the update kind and whether the current proposal has
+	// an evaluated design.
+	ApplyWith *string `form:"apply_with,omitempty" json:"apply_with,omitempty" xml:"apply_with,omitempty"`
 	// Local, private folder containing the prepared source to apply in the
 	// Architect's draft.
 	InputDirectory *string `form:"input_directory,omitempty" json:"input_directory,omitempty" xml:"input_directory,omitempty"`
@@ -73443,11 +73448,19 @@ func ValidateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.ApplyWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("apply_with", "body"))
+	}
 	if body.InputDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	if body.ApplyWith != nil {
+		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		}
 	}
 	return
 }
@@ -73461,11 +73474,19 @@ func validateDesignUpdateWorkApplyingResponseBody(body *DesignUpdateWorkApplying
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
 	}
+	if body.ApplyWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("apply_with", path))
+	}
 	if body.InputDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", path))
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", path))
+	}
+	if body.ApplyWith != nil {
+		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		}
 	}
 	return
 }

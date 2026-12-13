@@ -697,7 +697,7 @@ func designUpdateForRevision(record storedChangeCard, p *genhighbay.ReviseChange
 	if p.DesignUpdateID == nil || first.Item.UpdateID != *p.DesignUpdateID || first.AppliedFrom != p.RequestRevision {
 		return nil, genhighbay.MakeConflict(errors.New("finish the assigned Design update on its current revision before replacing the proposal"))
 	}
-	if p.StoryRefreshOpID == nil && first.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+	if p.StoryRefreshOpID == nil && designUpdateNeedsStoryRefresh(record, *first) {
 		return nil, genhighbay.MakeUnprocessable(errors.New("run refresh_story against the update's completed draft before proposing the result"))
 	}
 	return first, nil
@@ -815,6 +815,16 @@ func (record storedChangeCard) checkQuestionAnswerResponse(
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("restore the earlier answer for question %q before recording this update", previous.QuestionID))
 		}
 	case genhighbay.QuestionAnswerResponseKindChoose:
+		if carry := carriedQuestion(revised.QuestionCarries, previous.QuestionID); carry != nil {
+			// The chosen answer reaches the Story through this carry, whose
+			// option was verified against the refreshed evaluation when the
+			// carries were built. The carry must still attribute the exact
+			// earlier answer the person reviewed.
+			if !reflect.DeepEqual(carry.Previous, previous) {
+				return nil, genhighbay.MakeConflict(errors.New("the Story does not carry the exact earlier answer being replaced"))
+			}
+			break
+		}
 		newChoice, _ := choice.Response.AsChoose()
 		if current == nil || !acceptsAnswer(current, newChoice.Answer) {
 			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("implement the accepted answer for question %q before recording this update", previous.QuestionID))
