@@ -620,7 +620,13 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "load build")
 	}
-	if held.file.AttemptID != owned.file.AttemptID || held.file.LastRepairedRunID != repair.runID {
+	if held.file.AttemptID != owned.file.AttemptID {
+		c.mu.Unlock()
+		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+			"Highbay started a new build in your working folder; call get_builder_assignment again.",
+		)), "load build")
+	}
+	if held.file.LastRepairedRunID != repair.runID {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
 			"Highbay changed your Builder assignment; call get_builder_assignment again.",
