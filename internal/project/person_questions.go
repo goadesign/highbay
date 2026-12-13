@@ -178,8 +178,10 @@ func (s *Server) saveAskedPersonQuestion(
 }
 
 // postPersonQuestion posts one question to Project channel as a service
-// message attributed to the asking role. The asking agent is not mentioned,
-// so it is not woken by its own question.
+// message whose author role is the asking role and whose body is the
+// question itself. The asking agent is not mentioned, so it is not woken
+// by its own question. The server sends it from the Highbay service
+// handle, so no agent can post under another role's name this way.
 func (s *Server) postPersonQuestion(
 	ctx context.Context, record Record, role, question string,
 ) (*genchorus.PostMessageResult, error) {
@@ -187,11 +189,10 @@ func (s *Server) postPersonQuestion(
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
 	}
-	title := "Highbay"
-	text := roleTitle(role) + " asks: " + question
+	title := roleTitle(role)
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
 		Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
-		To: "#" + record.Team, Text: text,
+		To: "#" + record.Team, Text: question,
 	})
 	if err != nil {
 		s.team.chorus.forget(chorus)

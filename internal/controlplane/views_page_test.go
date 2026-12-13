@@ -1102,7 +1102,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Sender:     "skeptic-1",
 			SenderRole: "skeptic",
 			Target:     fixtureTeamChannel,
-			Text:       "Skeptic asks: Should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
+			Text:       "Should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
 			Mentions:   []*genhighbay.TeamMessageMention{},
 			SentAtMs:   1_700_000_002_000,
 		},

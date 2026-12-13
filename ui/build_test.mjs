@@ -653,7 +653,7 @@ test("TeamMessageRef helpers identify exact message refs", () => {
 
   const questionPost = {
     id: "#proj:2", seq: 2, target: "#proj", sender: "highbay", sender_role: "service",
-    text: "Architect asks: should canary rollback require approval?", mentions: [],
+    text: "Should canary rollback require approval?", mentions: [],
     sent_at_ms: 2000,
   };
   const ref = teamMessageToRef(questionPost);
@@ -3063,9 +3063,9 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
   };
   const first = {
     id: target + ":1", seq: 1, target, sender: "highbay-1", sender_role: "service",
-    text: "Builder asks: Which amount is allowed?", mentions: [], sent_at_ms: 1000,
+    text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
   };
-  const second = { ...first, id: target + ":2", seq: 2, text: "Builder asks: May I reuse the endpoint?", sent_at_ms: 1500 };
+  const second = { ...first, id: target + ":2", seq: 2, text: "May I reuse the endpoint?", sent_at_ms: 1500 };
   const update = {
     id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
     text: "@all The demo moved.", mentions: [], sent_at_ms: 2000,
@@ -3079,7 +3079,7 @@ test("silent dismissal calls dismiss_person_question without posting to Chorus a
         role: role.role,
         handle: role.handle,
         subject: { subject: { type: "project", value: {} } },
-        question: message.text.slice("Builder asks: ".length),
+        question: message.text,
         asked_at: "2026-01-01T00:00:00Z",
         message: { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms },
       },
@@ -9374,7 +9374,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     // service post (visible in the channel through its question key).
     longMessages[4] = {
       id: "#proj:5", seq: 5, target: "#proj", sender: "highbay-1", sender_role: "service",
-      text: "Architect asks: Confirm the retention window?", mentions: [],
+      text: "Confirm the retention window?", mentions: [],
       sent_at_ms: now + 5000,
     };
     longMessages[23] = {
@@ -9438,7 +9438,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
     });
     // Quote of #proj:5 renders the person question's service post.
     const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
-    assert.ok(quoteText.includes("Architect asks:") && quoteText.includes("Confirm the retention window?"),
+    assert.ok(quoteText.includes("Confirm the retention window?"),
       `quoted reply renders the question post: ${quoteText}`);
     assert.equal(quoteText.includes("@You"), false, "person question posts carry no @You addressing");
 
@@ -11102,7 +11102,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         target: "#shop",
         sender: "highbay-1",
         sender_role: "service",
-        text: "Architect asks: Should reservations expire at closing time?",
+        text: "Should reservations expire at closing time?",
         mentions: [],
         sent_at_ms: 1733800000000,
       }],
@@ -11744,12 +11744,12 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
               messages: [
                 {
                   id: "#shop:1", seq: 1, target: "#shop", sender: "highbay-1", sender_role: "service",
-                  text: "Builder asks: Older builder question?", mentions: [],
+                  text: "Older builder question?", mentions: [],
                   sent_at_ms: 1700000001000,
                 },
                 {
                   id: "#shop:7", seq: 7, target: "#shop", sender: "highbay-1", sender_role: "service",
-                  text: "Architect asks: Newest question?", mentions: [],
+                  text: "Newest question?", mentions: [],
                   sent_at_ms: 1700000007000,
                 },
               ],
@@ -11814,7 +11814,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const recentGuideReq = personQuestion("q-7", "Newest question?", recentGuideRef);
     const recentGuideMsg = {
       id: "#shop:7", seq: 7, target: "#shop", sender: "highbay-1", sender_role: "service",
-      text: "Architect asks: Newest question?", mentions: [],
+      text: "Newest question?", mentions: [],
       sent_at_ms: 1700000007000,
     };
     const teamWithRolledOutBuilder = {
@@ -12121,7 +12121,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const dismissedIDs = [];
     const chanMsg = {
       id: "#shop:1", seq: 1, target: "#shop", sender: "highbay-1", sender_role: "service",
-      text: "Architect asks: Confirm checkout hold window?", mentions: [],
+      text: "Confirm checkout hold window?", mentions: [],
       sent_at_ms: 1700000001000,
     };
     await React.act(async () => {

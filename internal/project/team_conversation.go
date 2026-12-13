@@ -493,6 +493,17 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 	case message.Human != nil && !*message.Human || kind == "service":
 		if message.Sender == highbayHandle(record) {
 			role = "service"
+			// A person question post shows its asker as its author. The
+			// asker comes from the saved record Highbay wrote at ask time,
+			// matched by the post's exact seq and sent time, never from
+			// the post itself, so no Chorus participant can claim another
+			// role's label this way.
+			for _, question := range record.PersonQuestions {
+				if question.Seq == message.Seq && question.SentAtMs == message.SentAtMs {
+					role = question.Role
+					break
+				}
+			}
 		}
 	case message.Human != nil || kind == "human":
 		if message.Sender == owner {

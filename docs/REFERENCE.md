@@ -4079,9 +4079,11 @@ the question (`message`: `TeamMessageRef`), and `answers`: every answer to
 this agent's earlier questions that no earlier result delivered, each with
 `question_id`, `question`, `answer`, and `answered_at`.
 
-Highbay saves the question, then posts it to Project channel as a service
-message attributed to the asking role (for example, “Architect asks: …”)
-without mentioning the asking agent. If the post fails, nothing is saved.
+Highbay posts the question to Project channel as a service message whose
+author is the asking role — the channel shows that role as the post's
+author and the body is the question itself — without mentioning the asking
+agent. It then saves the question record with that post's identity. If the
+post fails, nothing is saved.
 The person answers by replying to that post in Project channel; replying
 through Highbay records the answer on the saved question and wakes the
 asker. A reply posted outside Highbay (for example from the Chorus

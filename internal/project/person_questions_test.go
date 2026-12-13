@@ -60,7 +60,9 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	require.Len(t, posts, 1)
 	assert.Equal(t, "service", posts[0].Kind)
 	assert.Equal(t, highbayHandle(record), posts[0].Sender)
-	assert.Equal(t, "Architect asks: Which amount is allowed?", posts[0].Text)
+	assert.Equal(t, "Which amount is allowed?", posts[0].Text, "the body is the bare question, with no role prefix")
+	require.NotNil(t, posts[0].Role)
+	assert.Equal(t, "Architect", *posts[0].Role, "the post's author role is the asking role")
 	assert.NotContains(t, posts[0].Text, "@"+guide, "the asker must not be mentioned by its own question")
 
 	questions := server.state.Record.PersonQuestions
@@ -75,6 +77,14 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	assert.Equal(t, result.QuestionID, workspace.PersonQuestions[0].QuestionID)
 	assert.Equal(t, "Which amount is allowed?", workspace.PersonQuestions[0].Question)
 	assert.Equal(t, "guide", workspace.PersonQuestions[0].Role)
+
+	saved, roles := server.currentTeam()
+	labelled := teamMessage("#"+record.Team, &genchorus.Message{
+		Seq: result.Message.Seq, SentAtMs: result.Message.SentAtMs,
+		Sender: highbayHandle(saved), Human: new(false), Text: "Which amount is allowed?",
+	}, saved, roles)
+	assert.Equal(t, "guide", labelled.SenderRole,
+		"the channel label comes from the saved record's asker, set by the server")
 }
 
 // TestAskPersonChangeSubject verifies a change subject is stored on the

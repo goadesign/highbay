@@ -588,14 +588,14 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 				require.NotNil(t, sc.ReplyAction)
 				assert.Equal(t, "arrival_toast", sc.ReplyAction.Opened, "first Architect question reply opens from ArrivalToast")
-				assert.Equal(t, "Highbay", sc.ReplyAction.Sender, "the question post is a service post labeled Highbay; its text attributes it to the Architect")
+				assert.Equal(t, "Architect", sc.ReplyAction.Sender, "the question post shows its asker as its author")
 				assert.True(t, sc.ReplyAction.ReplyPrebound, "Reply must pre-bind reply_to automatically")
 				assert.True(t, sc.ReplyAction.ComposerFocused, "Reply must focus the Project channel composer immediately")
 				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
 
 				require.NotNil(t, sc.ReplacementReply)
 				assert.Equal(t, "needs_you", sc.ReplacementReply.Opened)
-				assert.Equal(t, "Highbay", sc.ReplacementReply.Sender, "the restarted Architect's question is still a Highbay service post")
+				assert.Equal(t, "Architect", sc.ReplacementReply.Sender, "the restarted Architect's question still shows the Architect as its author")
 				assert.True(t, sc.ReplacementReply.ReplyPrebound, "NeedsYouTray Reply must pre-bind reply_to automatically")
 				assert.True(t, sc.ReplacementReply.ComposerFocused, "NeedsYouTray Reply must focus the Project channel composer immediately")
 				assert.True(t, sc.ReplacementReply.Sent, "the restarted Architect receives a reply to its own question")
@@ -617,7 +617,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "reopen-architect-delivery":
 				require.NotNil(t, sc.ReplyAction)
 				assert.Equal(t, "needs_you", sc.ReplyAction.Opened)
-				assert.Equal(t, "Highbay", sc.ReplyAction.Sender, "the question post is a service post labeled Highbay; its text attributes it to the Architect (label choice pending lead ruling, #8055)")
+				assert.Equal(t, "Architect", sc.ReplyAction.Sender, "the reopened Architect question shows the Architect as its author")
 				assert.True(t, sc.ReplyAction.ReplyPrebound)
 				assert.True(t, sc.ReplyAction.ComposerFocused)
 				assert.True(t, sc.ReplyAction.Sent)
