@@ -1845,9 +1845,10 @@ Decision answers:
   or `intervening_edit`. See
   [`answer_decisions`](#answer_decisions).
 
-  Studio identifies the option shown as **In this draft** from the applied
-  answer on the displayed revision. If someone selects an exploratory option,
-  keep its label when finalizing it so Studio can identify the choice.
+  Studio shows **In this draft** on the option the displayed revision implements.
+  Confirming the current option marks it even if the person originally answered
+  in their own words. If someone selects an exploratory option, keep its label
+  when finalizing it so Studio can identify the choice.
 
 | Refusal | When |
 | --- | --- |
@@ -2063,7 +2064,10 @@ implements it. A `queued` receipt names the exact Design update to follow in
 An intervening document edit or restore keeps its place. A reply to a Decision
 blocking an assigned edit resumes that edit and returns its update ID. Highbay
 verifies an authorized option's structural changes before Agreement. When a
-new proposal changes the commitment, the person chooses again.
+new proposal asks the person to revisit a choice, selecting an option already
+implemented in that proposal records a fresh confirmation. Selecting an
+option that still requires structural changes queues a Design update for the
+Architect.
 
 | Refusal | When |
 | --- | --- |

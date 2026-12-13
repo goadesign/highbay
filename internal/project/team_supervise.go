@@ -48,6 +48,10 @@ const (
 	// teamAssignmentInterval is how often assignments are read when nothing
 	// else prompts a read.
 	teamAssignmentInterval = 30 * time.Second
+	// processSnapshotTimeout bounds one OS process-table read. A snapshot
+	// that cannot be taken marks the fact unknown for one refresh round;
+	// waiting is then judged from terminal facts alone.
+	processSnapshotTimeout = 5 * time.Second
 	// chorusViewWait is how long one Chorus read waits for the swarm to
 	// change, in seconds.
 	chorusViewWait = 60
@@ -299,6 +303,7 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
 	for {
+		s.refreshProcesses(ctx)
 		assignments, ok := s.refreshAssignments(ctx, read)
 		if ok {
 			s.resumeManagedWorkers(ctx, read, assignments)
@@ -310,6 +315,22 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 		case <-ticker.C:
 		}
 	}
+}
+
+// refreshProcesses snapshots the local OS process table so role state can
+// prove a terminal's only running job is its Chorus watcher. A failed
+// snapshot records the fact as unknown for this round and the loop tries
+// again at the next refresh; it never blocks assignment work.
+func (s *Server) refreshProcesses(ctx context.Context) {
+	snapshotCtx, cancel := context.WithTimeout(ctx, processSnapshotTimeout)
+	defer cancel()
+	processes, err := s.team.dependencies.Processes.Snapshot(snapshotCtx)
+	if err != nil {
+		teamOutage(ctx, "highbay.team.process_snapshot", "process_table", err)
+		s.team.observed.processesRead(nil, false)
+		return
+	}
+	s.team.observed.processesRead(processes, true)
 }
 
 // refreshAssignments records current work, ends workers of merged or dropped

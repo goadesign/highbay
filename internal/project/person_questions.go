@@ -9,6 +9,7 @@ package project
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -72,7 +73,7 @@ func (s *Server) AskPersonQuestion(
 	// Saving first would strand a record with no post identity if the
 	// process died before the identity was recorded — a record nobody
 	// could list, answer, or delete.
-	posted, err := s.postPersonQuestion(ctx, record, role, question)
+	posted, err := s.postPersonQuestion(ctx, record, role, entry.ServiceKey, question)
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +179,13 @@ func (s *Server) saveAskedPersonQuestion(
 }
 
 // postPersonQuestion posts one question to Project channel from the asking
-// role's own Highbay service sender, with that role as the post's author
-// role and the bare question as its body. The asking agent is not
-// mentioned, so it is not woken by its own question. Only the server can
-// post from a service sender, so no agent can appear under another role's
-// name this way.
+// role's own Highbay service sender (a Builder's sender names its service),
+// with that role as the post's author role and the bare question as its
+// body. The asking agent is not mentioned, so it is not woken by its own
+// question. Only the server can post from a service sender, so no agent
+// can appear under another role's name this way.
 func (s *Server) postPersonQuestion(
-	ctx context.Context, record Record, role, question string,
+	ctx context.Context, record Record, role, serviceKey, question string,
 ) (*genchorus.PostMessageResult, error) {
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
@@ -192,7 +193,7 @@ func (s *Server) postPersonQuestion(
 	}
 	title := roleTitle(role)
 	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
-		Swarm: record.Team, Sender: roleServiceHandle(record, role), Kind: "service", Role: &title,
+		Swarm: record.Team, Sender: roleServiceHandle(record, role, serviceKey), Kind: "service", Role: &title,
 		To: "#" + record.Team, Text: question,
 	})
 	if err != nil {
@@ -205,31 +206,79 @@ func (s *Server) postPersonQuestion(
 // roleServiceHandle returns the Highbay-owned Chorus sender one role's
 // person questions post from, derived per project the same way the plain
 // Highbay handle is (teamName("highbay", id)): for example
-// teamName("highbay-architect", id) for the Architect. One fixed sender
-// per role per project, so a question post's author lives in the post
-// itself for exactly as long as the post does, with no stored state.
-// teamName bounds every handle to Chorus's 32-character limit by
-// construction. Agent handles never carry the highbay- prefix, so these
-// cannot collide with them.
-func roleServiceHandle(record Record, role string) string {
+// teamName("highbay-architect", id) for the Architect. A Builder's
+// questions instead post from a sender naming its service
+// (builderServiceHandle), so a follow-up reply after the question record
+// was deleted can still address exactly that service's Builder. One fixed
+// sender per role (and service) per project, so a question post's author
+// lives in the post itself for exactly as long as the post does, with no
+// stored state. teamName bounds every handle to Chorus's 32-character
+// limit by construction. Agent handles never carry the highbay- prefix,
+// so these cannot collide with them.
+func roleServiceHandle(record Record, role, serviceKey string) string {
+	if role == "builder" {
+		return builderServiceHandle(record, serviceKey)
+	}
 	slug := strings.ReplaceAll(strings.ToLower(roleTitle(role)), " ", "-")
 	return teamName("highbay-"+slug, record.ID)
 }
 
+// builderServiceHandle returns the Highbay-owned Chorus sender one
+// service's Builder questions post from:
+// highbay-builder-<project id prefix>-<short stable digest of the service
+// key>, within Chorus's 32-character handle limit. The digest is stable,
+// so the sender is recomputed — never stored — wherever a question post's
+// author must map back to its service.
+func builderServiceHandle(record Record, serviceKey string) string {
+	sum := sha256.Sum256([]byte(serviceKey))
+	return builderServicePrefix(record) + hex.EncodeToString(sum[:])[:6]
+}
+
+// builderServicePrefix is the fixed opening every per-service Builder
+// sender for this project carries: highbay-builder-<id prefix>-. The
+// sender builder and the shape check in isBuilderServiceSender share it
+// so the two cannot drift.
+func builderServicePrefix(record Record) string {
+	return "highbay-builder-" + record.ID[:min(8, len(record.ID))] + "-"
+}
+
 // serviceSenderRole maps a Highbay service sender handle back to the role
 // it posts as: the plain Highbay handle is "service" (ordinary notices),
-// a per-role handle is that role. The second result is false for every
-// other sender.
+// a per-role handle is that role, and a Builder's per-service handle is
+// "builder". A Builder sender is recognized by its fixed shape rather
+// than through the live roster, so a Builder's question posts keep their
+// author label after the Builder retires at the end of its build; only
+// reply resolution needs the roster, to pick the live Builder. The
+// second result is false for every other sender.
 func serviceSenderRole(record Record, sender string) (string, bool) {
 	if sender == highbayHandle(record) {
 		return "service", true
 	}
-	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"} {
-		if roleServiceHandle(record, role) == sender {
+	for _, role := range []string{"guide", "skeptic", "test_writer", "test_repair", "legacy_cleanup"} {
+		if roleServiceHandle(record, role, "") == sender {
 			return role, true
 		}
 	}
+	if isBuilderServiceSender(record, sender) {
+		return "builder", true
+	}
 	return "", false
+}
+
+// isBuilderServiceSender reports whether sender has a Builder service
+// sender's shape for this project: builderServicePrefix followed by the
+// 6-hex service digest.
+func isBuilderServiceSender(record Record, sender string) bool {
+	digest, ok := strings.CutPrefix(sender, builderServicePrefix(record))
+	if !ok || len(digest) != 6 {
+		return false
+	}
+	for _, c := range digest {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // PendingPersonAnswers returns one handle's answered questions whose

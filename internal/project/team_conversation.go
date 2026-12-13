@@ -128,20 +128,21 @@ func (s *Server) SendMessage(
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
 	user := userHandle(record)
-	repliedAgent := s.team.observed.replyAgent(channel, record, p.ReplyTo)
-	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, answers, planned)
+	repliedAgent, repliesWake := s.team.observed.replyAgent(channel, record, effectiveRoles, p.ReplyTo)
+	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, repliesWake, answers, planned)
 	if err != nil {
 		return nil, err
 	}
 	broadcast := slices.Contains(mentions, "all")
-	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
+	if broadcast || slices.Contains(mentions, guide.Handle) ||
+		repliesWake && repliedAgent == guide.Handle {
 		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	}
-	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
-		slices.Contains(mentions, skeptic.Handle) {
+	if _, registered := skepticRole(roles); broadcast && registered ||
+		slices.Contains(mentions, skeptic.Handle) || repliesWake && repliedAgent == skeptic.Handle {
 		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
 			return nil, err
 		}
@@ -241,13 +242,16 @@ func validateMessageTarget(p *genhighbay.SendTeamMessagePayload, roles []teamRol
 // anyone other than guide, a message for a worker role that no build has
 // registered, an empty message without attachments, and a message that
 // outgrows what Chorus stores. An unaddressed team message mentions the
-// Architect unless Chorus will address a present agent through the reply.
-// The returned handles let the caller start the addressed design roles.
+// Architect, and a reply mention-addresses the agent it is for (see
+// replyAgent) when Chorus will not wake that agent through the reply
+// itself; a reply Chorus does wake through gets no added mention. The
+// returned handles let the caller start the addressed design roles.
 func messageText(
 	p *genhighbay.SendTeamMessagePayload,
 	guide, skeptic teamRole,
 	roles []teamRole,
 	repliedAgent string,
+	repliesWake bool,
 	answers []controlplane.RequestedAnswer,
 	saved []savedAttachment,
 ) (string, []string, error) {
@@ -258,7 +262,10 @@ func messageText(
 	var target string
 	switch p.To {
 	case "team":
-		if len(mentions) == 0 && repliedAgent == "" {
+		switch {
+		case repliedAgent != "" && !repliesWake:
+			target = repliedAgent
+		case len(mentions) == 0 && repliedAgent == "":
 			target = guide.Handle
 		}
 	case "guide":
@@ -867,49 +874,88 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 	return o.view
 }
 
-// replyAgent returns the agent a reply to the given channel post addresses:
-// the asking agent when the post carries a person question, otherwise the
-// subscribed agent Chorus wakes from reply_to.
-func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int) string {
+// replyAgent returns the agent a reply to the given channel post is for
+// and whether Chorus wakes that agent through the reply itself. While a
+// question record exists, the reply is for its exact asker, whom Chorus
+// does not wake (the question post's author is a service sender, and
+// Chorus wakes a reply's author or its @mentions), so the caller
+// addresses it by mention. After delivery deleted the record, a
+// follow-up reply resolves the same way from the post's author: a role
+// service sender maps to that role's current agent — for a Builder, the
+// one whose per-service sender the post came from — again without a
+// Chorus wake. A reply to a subscribed agent's own post is for that
+// agent, and Chorus does wake it through the reply. Every other reply
+// has no agent.
+func (o *teamObservation) replyAgent(
+	channel string, record Record, roles []teamRole, replyTo *int,
+) (string, bool) {
 	if replyTo == nil {
-		return ""
+		return "", false
 	}
 	for _, question := range record.PersonQuestions {
 		if question.Seq == *replyTo {
-			return question.Handle
+			return question.Handle, false
 		}
+	}
+	author, model := o.replyAuthor(channel, replyTo)
+	if author == "" {
+		return "", false
+	}
+	if role, ok := serviceSenderRole(record, author); ok && role != "service" {
+		var handle string
+		for _, candidate := range roles {
+			if candidate.Role != role {
+				continue
+			}
+			if role == "builder" && roleServiceHandle(record, role, candidate.ServiceKey) != author {
+				continue
+			}
+			if handle != "" && handle != candidate.Handle {
+				return "", false
+			}
+			handle = candidate.Handle
+		}
+		return handle, false
+	}
+	if model != nil && (*model == "human" || *model == "service") {
+		return "", false
 	}
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.chorusConnected || o.view == nil {
-		return ""
+		return "", false
 	}
-	var author string
-	var model *string
+	for _, agent := range o.view.Agents {
+		if strings.EqualFold(agent.Handle, author) && slices.Contains(agent.Channels, channel) &&
+			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
+			return agent.Handle, true
+		}
+	}
+	return "", false
+}
+
+// replyAuthor returns the sender handle and model kind of one channel post
+// from the last Chorus view read, or empty when the view has no such post.
+// A pinned post wins over the message list, matching replyAgent.
+func (o *teamObservation) replyAuthor(channel string, replyTo *int) (string, *string) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.chorusConnected || o.view == nil {
+		return "", nil
+	}
 	for _, conversation := range o.view.Channels {
 		if conversation.Name != channel {
 			continue
 		}
 		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
-			author, model = pin.Sender, pin.Model
-			break
+			return pin.Sender, pin.Model
 		}
 		for _, message := range conversation.Messages {
 			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
-				author, model = message.Sender, message.Model
-				break
+				return message.Sender, message.Model
 			}
 		}
 		break
 	}
-	if author == "" || model != nil && (*model == "human" || *model == "service") {
-		return ""
-	}
-	for _, agent := range o.view.Agents {
-		if strings.EqualFold(agent.Handle, author) && slices.Contains(agent.Channels, channel) &&
-			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
-			return agent.Handle
-		}
-	}
-	return ""
+	return "", nil
 }
