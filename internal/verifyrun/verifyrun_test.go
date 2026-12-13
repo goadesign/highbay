@@ -633,6 +633,31 @@ func writeListedRun(t *testing.T, root, runID, owner, changeID string, acceptedA
 	}
 }
 
+// TestLatestTargetRequestRefusesOwnerDamage pins the approval boundary: a
+// damaged record that may be the owner's refuses the newest-request read
+// instead of falling back to an older readable run, because the damaged
+// record may be the newer accepted request that superseded it.
+func TestLatestTargetRequestRefusesOwnerDamage(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	readableID := NewRunID()
+	writeListedRun(t, root, readableID, "alice", "chg-1", time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC), "")
+
+	req, found, err := LatestTargetRequest(root, "alice", "")
+	require.NoError(t, err)
+	require.True(t, found)
+	assert.Equal(t, readableID, req.RunID)
+
+	corruptID := NewRunID()
+	dir := filepath.Join(root, corruptID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, requestFile), []byte(`{}`), 0o600))
+
+	_, found, err = LatestTargetRequest(root, "alice", "")
+	assert.ErrorContains(t, err, "does not match directory")
+	assert.False(t, found, "owner-matching damage refuses rather than falling back to the older readable run")
+}
+
 func TestStartCleansUpRunDirectoryWhenSupervisorFailsToStart(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()

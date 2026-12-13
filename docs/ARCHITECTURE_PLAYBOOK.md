@@ -846,7 +846,10 @@ The Tester submits stated scenario coverage of the built answers and
 examples, including the examples declared on flows, with its report. The
 control plane validates those requirement IDs before report mutation, checks
 scenario IDs using the program's existing listing, and saves statements with
-the matching report and accepted commit. The build read exposes accepted
+the matching report and accepted commit. Saved records are judged when they
+are accepted; reading them back checks only their shape and identity, so a
+record accepted under an earlier rule still reads after the rule changes.
+The build read exposes accepted
 statements only. Verification selects the report and its tests commit in the
 same locked read and copies the agreed basis and statements into its immutable
 request. Approval reads that snapshot; it never substitutes today's card or newer

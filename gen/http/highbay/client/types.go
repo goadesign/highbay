@@ -1404,6 +1404,10 @@ type ListVerificationsResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*VerificationRunResponseBody `form:"runs,omitempty" json:"runs,omitempty" xml:"runs,omitempty"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids,omitempty" json:"unreadable_run_ids,omitempty" xml:"unreadable_run_ids,omitempty"`
 }
 
 // ApproveMergeResponseBody is the type of the "highbay" service
@@ -3056,6 +3060,10 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
+	// Run IDs of this build whose saved records could not be read and are
+	// therefore missing from runs, in run ID order. Empty when every started run
+	// of this build was read: a non-empty list means this history is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids,omitempty" json:"unreadable_run_ids,omitempty" xml:"unreadable_run_ids,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -13946,8 +13954,8 @@ type ChangeSummaryResponseBody struct {
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
 	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record; absent or false when the newest
-	// run's record reads normally or none was started.
+	// change to replace the unreadable record. False when the newest run's record
+	// reads normally or none was started.
 	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
@@ -32390,6 +32398,10 @@ func NewListVerificationsVerificationListResultOK(body *ListVerificationsRespons
 		}
 		v.Runs[i] = unmarshalVerificationRunResponseBodyToHighbayVerificationRun(val)
 	}
+	v.UnreadableRunIds = make([]string, len(body.UnreadableRunIds))
+	for i, val := range body.UnreadableRunIds {
+		v.UnreadableRunIds[i] = val
+	}
 
 	return v
 }
@@ -39750,6 +39762,10 @@ func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificat
 	if body.MergedBranch != nil {
 		v.MergedBranch = unmarshalMergedBranchResponseBodyToHighbayMergedBranch(body.MergedBranch)
 	}
+	v.UnreadableRunIds = make([]string, len(body.UnreadableRunIds))
+	for i, val := range body.UnreadableRunIds {
+		v.UnreadableRunIds[i] = val
+	}
 
 	return v
 }
@@ -43517,6 +43533,9 @@ func ValidateListVerificationsResponseBody(body *ListVerificationsResponseBody) 
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
+	if body.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
 	for _, e := range body.Runs {
 		if e != nil {
 			if err2 := validateVerificationRunResponseBody(e, "body.runs[*]"); err2 != nil {
@@ -47257,6 +47276,9 @@ func ValidateVerifyBuildTargetResponseBody(body *VerifyBuildTargetResponseBody) 
 func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsResponseBody) (err error) {
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
+	}
+	if body.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
 	}
 	if body.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", *body.CurrentTargetID, "^[0-9a-f]{32}$"))
@@ -69256,6 +69278,9 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
+	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
 	}
@@ -69294,6 +69319,9 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", path))
 	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", path))

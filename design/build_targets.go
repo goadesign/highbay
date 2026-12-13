@@ -264,7 +264,8 @@ var BuildVerificationList = Type("BuildVerificationList", func() {
 	Attribute("runs", ArrayOf(VerificationRun), "Saved verification runs for this numbered build, in descending acceptance order.")
 	Attribute("mergeable_previous_target", VerifiedBuildTarget, "An earlier passed target the owner can explicitly approve and land while this build is open.")
 	Attribute("merged_branch", MergedBranch, "Branch, commit, and passed run of the selected target when Highbay can observe its exact merge.")
-	Required("runs")
+	Attribute("unreadable_run_ids", ArrayOf(String), "Run IDs of this build whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run of this build was read: a non-empty list means this history is partial.")
+	Required("runs", "unreadable_run_ids")
 })
 
 // BuildTargetChanged gives the owner the accepted membership to review.

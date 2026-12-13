@@ -1404,6 +1404,10 @@ type ListVerificationsResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*VerificationRunResponseBody `form:"runs" json:"runs" xml:"runs"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids" json:"unreadable_run_ids" xml:"unreadable_run_ids"`
 }
 
 // ApproveMergeResponseBody is the type of the "highbay" service
@@ -3056,6 +3060,10 @@ type ListTargetVerificationsResponseBody struct {
 	// Branch, commit, and passed run of the selected target when Highbay can
 	// observe its exact merge.
 	MergedBranch *MergedBranchResponseBody `form:"merged_branch,omitempty" json:"merged_branch,omitempty" xml:"merged_branch,omitempty"`
+	// Run IDs of this build whose saved records could not be read and are
+	// therefore missing from runs, in run ID order. Empty when every started run
+	// of this build was read: a non-empty list means this history is partial.
+	UnreadableRunIds []string `form:"unreadable_run_ids" json:"unreadable_run_ids" xml:"unreadable_run_ids"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -13946,9 +13954,9 @@ type ChangeSummaryResponseBody struct {
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
 	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record; absent or false when the newest
-	// run's record reads normally or none was started.
-	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
+	// change to replace the unreadable record. False when the newest run's record
+	// reads normally or none was started.
+	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -30635,6 +30643,14 @@ func NewListVerificationsResponseBody(res *highbay.VerificationListResult) *List
 	} else {
 		body.Runs = []*VerificationRunResponseBody{}
 	}
+	if res.UnreadableRunIds != nil {
+		body.UnreadableRunIds = make([]string, len(res.UnreadableRunIds))
+		for i, val := range res.UnreadableRunIds {
+			body.UnreadableRunIds[i] = val
+		}
+	} else {
+		body.UnreadableRunIds = []string{}
+	}
 	return body
 }
 
@@ -33830,6 +33846,14 @@ func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) 
 	}
 	if res.MergedBranch != nil {
 		body.MergedBranch = marshalHighbayMergedBranchToMergedBranchResponseBody(res.MergedBranch)
+	}
+	if res.UnreadableRunIds != nil {
+		body.UnreadableRunIds = make([]string, len(res.UnreadableRunIds))
+		for i, val := range res.UnreadableRunIds {
+			body.UnreadableRunIds[i] = val
+		}
+	} else {
+		body.UnreadableRunIds = []string{}
 	}
 	return body
 }

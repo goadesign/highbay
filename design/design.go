@@ -777,7 +777,8 @@ var VerificationListResult = Type("VerificationListResult", func() {
 	Description("All Checkpoint 4 verification runs started by the owner for one Change Card, ordered newest first by accepted_at (tie-broken by run_id).")
 	Attribute("change_id", String, "Change Card identifier.")
 	Attribute("runs", ArrayOf(VerificationRun), "Verification runs for change_id in newest-first order.")
-	Required("change_id", "runs")
+	Attribute("unreadable_run_ids", ArrayOf(String), "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.")
+	Required("change_id", "runs", "unreadable_run_ids")
 })
 
 var _ = Service("highbay", func() {

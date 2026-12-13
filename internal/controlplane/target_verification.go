@@ -71,7 +71,7 @@ func (c *ControlPlane) ListTargetVerifications(
 	if buildNumber == 0 {
 		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown target %q", p.TargetID))
 	}
-	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}}
+	list := &genhighbay.BuildVerificationList{Runs: []*genhighbay.VerificationRun{}, UnreadableRunIds: []string{}}
 	if current != nil {
 		id := genhighbay.BuildTargetID(current.newestAcceptedTarget().ID)
 		list.CurrentTargetID = &id
@@ -83,9 +83,10 @@ func (c *ControlPlane) ListTargetVerifications(
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
 	}
+	list.UnreadableRunIds = damagedRunIDs(damaged)
 	if len(damaged) > 0 {
 		// The readable runs are listed; the damaged record stays off the
-		// list and on this span.
+		// list, named in unreadable_run_ids, and on this span.
 		span.RecordError(damaged[0].Err)
 		span.SetStatus(codes.Error, "read verification runs")
 	}

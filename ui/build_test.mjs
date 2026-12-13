@@ -4609,7 +4609,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
           story_context: { state: "not_recorded" },
         },
       },
-      history: { runs: [] },
+      history: { unreadable_run_ids: [], runs: [] },
     },
     verdictError: null,
     verdictActionError: undefined,
@@ -5221,7 +5221,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
         approval: { state: "blocked", reason: "Earlier run." },
       },
     },
-    history: { current_target_id: "t".repeat(32), runs: [currentFailSameCommit, earlierPass] },
+    history: { unreadable_run_ids: [], current_target_id: "t".repeat(32), runs: [currentFailSameCommit, earlierPass] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "failed-now" },
     onNavigate: () => {},
     pending: false,
@@ -7149,7 +7149,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const newRun = makeVerdictRun("run-new", true, true);
   const olderEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: oldRun,
-    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [newRun, oldRun] },
     address: { kind: "verdict", id: "chg-orders", runID: "run-old", tab: "evidence", evidenceRunID: "run-old" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
@@ -7160,7 +7160,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
   const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: newRun,
-    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [newRun, oldRun] },
     address: { kind: "verdict", id: "chg-orders", runID: "run-new", tab: "evidence", evidenceRunID: "run-new" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
@@ -10856,7 +10856,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const evalOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: evalSuiteResult,
-    history: { current_target_id: "tgt-1", runs: [evalSuiteResult] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [evalSuiteResult] },
     onNavigate: () => {},
     pending: false,
   }));
@@ -10886,7 +10886,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const overviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     branch: "main",
     branchCommit: "1".repeat(40),
@@ -10922,7 +10922,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const fifteenHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: fifteenResult,
-    history: { current_target_id: "tgt-1", runs: [fifteenResult] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [fifteenResult] },
     branch: "main",
     branchCommit: "1".repeat(40),
     liveTrial: liveTrialStub,
@@ -10942,7 +10942,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
     result: passedResult,
     evidenceResult: earlierFailed,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     liveTrial: liveTrialStub,
     onNavigate: () => {},
@@ -10955,7 +10955,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" },
     result: passedResult,
     evidenceResult: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
     liveTrial: liveTrialStub,
     onNavigate: () => {},
@@ -10968,7 +10968,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const mergedHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [passedResult] },
     merged: { branch: "main", head_commit: "abcdef1234567890", run_id: "run-2", merged_agreements: passedResult.agreements },
     onNavigate: () => {},
     pending: false,
@@ -10987,7 +10987,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   const tryTabHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" },
     result: passedResult,
-    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
     liveTrial: {
       ...liveTrialStub,
       nextModel: { connection: { kind: "none" } },
@@ -11313,7 +11313,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const failedOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-9", runID: "run-9" },
     result: sampleRun,
-    history: { current_target_id: "tgt-9", runs: [sampleRun] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-9", runs: [sampleRun] },
     buildAddress: { kind: "build" },
     repairing: true,
     onNavigate: () => {},
@@ -11334,7 +11334,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const evidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-9", runID: "run-9", tab: "evidence" },
     result: sampleRun,
-    history: { current_target_id: "tgt-9", runs: [sampleRun] },
+    history: { unreadable_run_ids: [], current_target_id: "tgt-9", runs: [sampleRun] },
     onNavigate: () => {},
     pending: false,
   }));

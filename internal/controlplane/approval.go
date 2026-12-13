@@ -58,6 +58,10 @@ type (
 	// never expose evaluator filesystem paths to HTTP or MCP clients.
 	studioRunReadError struct {
 		err error
+		// message is the path-free text a caller may show the person. It
+		// names the affected change and the recovery when the refusal site
+		// knows them; empty means the generic text below.
+		message string
 	}
 )
 
@@ -96,7 +100,7 @@ func (c *ControlPlane) ApproveMerge(
 			span.RecordError(runErr.err)
 			span.SetStatus(codes.Error, "read Studio verification runs")
 			span.End()
-			return nil, errors.New("verification runs could not be read while checking Studio approval")
+			return nil, runErr
 		}
 		return nil, err
 	}
@@ -144,6 +148,9 @@ func (c *ControlPlane) ApproveMerge(
 
 // Error returns a path-free failure for callers; the cause belongs on spans.
 func (e *studioRunReadError) Error() string {
+	if e.message != "" {
+		return e.message
+	}
 	return "saved verification runs could not be read"
 }
 

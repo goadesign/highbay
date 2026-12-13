@@ -32950,7 +32950,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
 		JSONType:    "boolean",
-		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.",
+		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -33846,6 +33846,16 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 				Value:         "written_tests",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_run_ids")},
+		JSONType:    "array",
+		Description: "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_run_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
 	},
 }
 var openViewsPayloadFields = []tools.FieldMetadata{
@@ -58683,6 +58693,10 @@ func MarshalListVerificationsResult(v *ListVerificationsResult) ([]byte, error) 
 		}
 		out.Runs[i] = encodeVerificationRunToVerificationRunTransport(val)
 	}
+	out.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+	for i, val := range in.UnreadableRunIds {
+		out.UnreadableRunIds[i] = val
+	}
 	return json.Marshal(out)
 }
 
@@ -58716,6 +58730,10 @@ func UnmarshalListVerificationsResult(data []byte) (*ListVerificationsResult, er
 			continue
 		}
 		out.Runs[i] = decodeVerificationRunTransportToVerificationRun(val)
+	}
+	out.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+	for i, val := range in.UnreadableRunIds {
+		out.UnreadableRunIds[i] = val
 	}
 	return out, nil
 }
@@ -69947,10 +69965,18 @@ func validateListVerificationsResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "unreadable_run_ids":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Run IDs whose saved records could not be read and are therefore missing from runs, in run ID order. Empty when every started run was read: a non-empty list means this listing is partial.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"runs",
+				"unreadable_run_ids",
 			})
 		}
 	}
@@ -72668,7 +72694,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "verification_unreadable":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.",
+				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.",
 			); err != nil {
 				return err
 			}
@@ -91820,7 +91846,7 @@ func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransp
 		Summary:                *v.Summary,
 		Status:                 *v.Status,
 		RequestRevision:        *v.RequestRevision,
-		VerificationUnreadable: v.VerificationUnreadable,
+		VerificationUnreadable: *v.VerificationUnreadable,
 		ProposedRevision:       v.ProposedRevision,
 		SavedAt:                *v.SavedAt,
 	}
@@ -91927,7 +91953,7 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.Cha
 		Summary:                &v.Summary,
 		Status:                 &v.Status,
 		RequestRevision:        &v.RequestRevision,
-		VerificationUnreadable: v.VerificationUnreadable,
+		VerificationUnreadable: &v.VerificationUnreadable,
 		ProposedRevision:       v.ProposedRevision,
 		SavedAt:                &v.SavedAt,
 	}

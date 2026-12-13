@@ -387,6 +387,36 @@ func reviewApprovalPayload(f reviewFixture) *genhighbay.ApproveMergePayload {
 		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID), RunID: f.req.RunID}
 }
 
+// TestApproveMergeRefusesWhenNewerRunIsDamaged checks that approval refuses
+// rather than falling back to the older readable passed run when a newer
+// saved run of the same owner cannot be read: the refusal names the change
+// and the recovery (run verification again), and no approval is persisted.
+func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+
+	damagedID := verifyrun.NewRunID()
+	dir := filepath.Join(f.cfg.RunsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":      verifyrun.NewRunID(),
+		"owner":       f.req.Owner,
+		"change_id":   f.card.ChangeID,
+		"accepted_at": f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+
+	_, err = f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.Error(t, err, "a damaged newer run must refuse approval, not fall back to the older passed run")
+	assert.Contains(t, err.Error(), f.card.ChangeID, "the refusal names the change")
+	assert.Contains(t, err.Error(), "Run verification again", "the refusal names the recovery")
+	card, err := f.cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, card.Approval, "the refused approval persists nothing")
+}
+
 // changeReviewAgreement changes a real confirmed example while retaining identity.
 func changeReviewAgreement(t *testing.T, f reviewFixture) {
 	t.Helper()

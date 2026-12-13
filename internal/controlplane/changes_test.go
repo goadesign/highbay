@@ -131,11 +131,10 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	require.Equal(t, "chg-b", healthy.ChangeID)
 	require.NotNil(t, healthy.LatestVerification, "the healthy change keeps its latest run")
 	assert.Equal(t, "22222222222222222222222222222222", healthy.LatestVerification.RunID)
-	assert.Nil(t, healthy.VerificationUnreadable)
+	assert.False(t, healthy.VerificationUnreadable)
 	marked := list.Changes[1]
 	require.Equal(t, "chg-a", marked.ChangeID)
-	require.NotNil(t, marked.VerificationUnreadable, "the damaged change is marked")
-	assert.True(t, *marked.VerificationUnreadable)
+	assert.True(t, marked.VerificationUnreadable, "the damaged change is marked")
 	assert.Nil(t, marked.LatestVerification, "no latest run is claimed from a damaged record")
 
 	var listed []sdktrace.ReadOnlySpan
@@ -154,6 +153,35 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 		}
 	}
 	assert.Contains(t, cause, "does not match directory", "the span keeps why the record could not be read")
+}
+
+// TestListVerificationsMarksUnreadableRuns checks that list_verifications
+// lists the readable runs of a change beside the IDs of its damaged runs in
+// unreadable_run_ids, and reports an empty (non-nil) list when complete.
+func TestListVerificationsMarksUnreadableRuns(t *testing.T) {
+	t.Parallel()
+	runsDir := t.TempDir()
+	cp := newControlPlane(t, Options{RunsDir: runsDir})
+	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
+	card := mustPropose(t, cp, alice, "chg-a", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	writeListedRun(t, runsDir, "alice@example.com", card, "22222222222222222222222222222222", time.Date(2026, 10, 2, 9, 0, 0, 0, time.UTC), true)
+
+	complete, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg-a"})
+	require.NoError(t, err)
+	require.Len(t, complete.Runs, 1)
+	assert.NotNil(t, complete.UnreadableRunIds, "a complete listing encodes an empty list, not an absent one")
+	assert.Empty(t, complete.UnreadableRunIds)
+
+	damagedID := "33333333333333333333333333333333"
+	dir := filepath.Join(runsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"),
+		[]byte(`{"run_id":"44444444444444444444444444444444","owner":"alice@example.com","change_id":"chg-a","accepted_at":"2026-10-03T09:00:00Z"}`), 0o600))
+
+	partial, err := cp.ListVerifications(alice, &genhighbay.ListVerificationsPayload{ChangeID: "chg-a"})
+	require.NoError(t, err, "one damaged run no longer refuses the whole list")
+	require.Len(t, partial.Runs, 1, "the readable run still lists")
+	assert.Equal(t, []string{damagedID}, partial.UnreadableRunIds, "the damaged run is named, so the listing reads as partial")
 }
 
 // TestListChangesSaysWhetherApprovalIsAvailable lists the same empty project

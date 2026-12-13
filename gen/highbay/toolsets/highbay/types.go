@@ -1121,6 +1121,10 @@ type (
 		ChangeID string
 		// Verification runs for change_id in newest-first order.
 		Runs []*VerificationRun
+		// Run IDs whose saved records could not be read and are therefore missing from
+		// runs, in run ID order. Empty when every started run was read: a non-empty
+		// list means this listing is partial.
+		UnreadableRunIds []string
 	}
 	// OpenViewsPayload defines the JSON payload for the highbay.open_views tool.
 	OpenViewsPayload = struct {
@@ -2498,9 +2502,9 @@ type (
 		// True when this Change Card has saved verification runs but the newest run's
 		// saved record cannot be read because it is damaged, so latest_verification is
 		// absent although verification was started. Run verification again for this
-		// change to replace the unreadable record; absent or false when the newest
-		// run's record reads normally or none was started.
-		VerificationUnreadable *bool
+		// change to replace the unreadable record. False when the newest run's record
+		// reads normally or none was started.
+		VerificationUnreadable bool
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own
 		// result.

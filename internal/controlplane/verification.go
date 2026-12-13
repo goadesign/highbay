@@ -530,10 +530,11 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 			return nil, fmt.Errorf("list verifications for %q: saved verification records could not be read", p.ChangeID)
 		}
 		if len(damaged) > 0 {
-			// Readable runs are listed; a damaged record has no user-side
-			// recovery, so refusing would brick this change's list forever.
-			// The damage stays on this span, and reading that one run by
-			// ID still fails.
+			// Readable runs are listed and the damaged IDs are named in
+			// unreadable_run_ids: running verification again replaces the
+			// unreadable record. Refusing would brick this change's list
+			// forever. The damage also stays on this span, and reading
+			// that one run by ID still fails.
 			span.RecordError(damaged[0].Err)
 			span.SetStatus(codes.Error, "list verification runs")
 		}
@@ -561,8 +562,9 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 				c.verificationInputsCurrent(record, build, buildFound, r.Request), binariesDir))
 		}
 		return &genhighbay.VerificationListResult{
-			ChangeID: p.ChangeID,
-			Runs:     out,
+			ChangeID:         p.ChangeID,
+			Runs:             out,
+			UnreadableRunIds: damagedRunIDs(damaged),
 		}, nil
 	}
 	c.mu.RUnlock()

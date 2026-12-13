@@ -68,6 +68,8 @@ func TestCoverageScenarioMembership(t *testing.T) {
 
 // TestStoredCoverageUsesTheBuiltAgreement checks the storage boundary, including
 // old omission, without imposing new wire presence rules on historical records.
+// Candidate membership is not judged here: a build saved before the candidate
+// rule existed must still decode; acceptance judges membership instead.
 func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -87,7 +89,7 @@ func TestStoredCoverageUsesTheBuiltAgreement(t *testing.T) {
 		{name: "accepted structure", edit: func(*buildFile) {}},
 		{name: "null row", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0] = nil }, want: "stored coverage statement"},
 		{name: "empty explanation", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].Explanation = "" }, want: "stored coverage statement"},
-		{name: "foreign example", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].ExampleIds[0] = "foreign" }, want: `scenario "refund_over_limit" names example "foreign" outside its candidate Example IDs in the assignment`},
+		{name: "foreign example still decodes", edit: func(saved *buildFile) { saved.TestWriter.CoverageStatements[0].ExampleIds[0] = "foreign" }},
 		{name: "invalid answer basis", edit: func(saved *buildFile) { saved.Answers = []*genhighbay.ConfirmedAnswer{nil} }, want: "stored coverage answer"},
 		{name: "invalid example basis", edit: func(saved *buildFile) { saved.Examples = []*genhighbay.AcceptanceExample{nil} }, want: "stored coverage example"},
 		{name: "unreported statements", edit: func(saved *buildFile) { saved.ReportNumber, saved.TestWriter.State = 0, testsAssigned }, want: "unreported or builder-only"},

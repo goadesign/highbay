@@ -286,7 +286,7 @@ func decodeOpenBuild(data []byte) (buildFile, error) {
 	if err := validateOpenBuild(saved); err != nil {
 		return buildFile{}, err
 	}
-	if err := validateStoredCoverage(saved); err != nil {
+	if err := validateStoredCoverageShape(saved); err != nil {
 		return buildFile{}, err
 	}
 	if err := validateBuildTargets(saved); err != nil {
@@ -535,7 +535,7 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateOpenBuild(*state.Current); err != nil {
 		return err
 	}
-	if err := validateStoredCoverage(*state.Current); err != nil {
+	if err := validateStoredCoverageShape(*state.Current); err != nil {
 		return err
 	}
 	if err := state.Current.validateBuilderCopyReviews(); err != nil {

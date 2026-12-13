@@ -179,6 +179,16 @@ func (c *ControlPlane) recordDamagedRuns(
 	span.End()
 }
 
+// damagedRunIDs returns the IDs of damaged runs in listing order, always
+// a non-nil slice so a complete listing encodes an empty list.
+func damagedRunIDs(damaged []verifyrun.DamagedRun) []string {
+	ids := make([]string, 0, len(damaged))
+	for _, run := range damaged {
+		ids = append(ids, run.RunID)
+	}
+	return ids
+}
+
 // readProjectChanges reads the owner's cards and canonical get_build renderings in one
 // read lock, deriving each newest run's input match from the same build rendering
 // and keeping only build digests for the version. It reads the newest verification
@@ -259,7 +269,11 @@ func (c *ControlPlane) readProjectChanges(
 		submissions[id] = brief.SubmittedAt
 		return false
 	})
-	projectBuild, err := c.cards.loadProjectBuilds()
+	projectBuild, buildsErr := c.cards.loadProjectBuilds()
+	// The project build history is one file per project, so a damaged file
+	// cannot be attributed to one Change Card. Continue with no build
+	// history and show one unattributed unreadable row below rather than
+	// refusing every change listing.
 	var saved buildFile
 	found := projectBuild.Current != nil
 	if found {
@@ -268,16 +282,25 @@ func (c *ControlPlane) readProjectChanges(
 	var (
 		provenance    madeFromRecord
 		madeFromFound bool
+		madeFromErr   error
 	)
-	if err == nil {
-		provenance, madeFromFound, err = c.cards.loadMadeFrom()
+	if buildsErr == nil {
+		provenance, madeFromFound, madeFromErr = c.cards.loadMadeFrom()
 	}
 	activeFound := found && !buildDropped(provenance, saved)
 	c.mu.RUnlock()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "read builds")
-		return nil, errors.New("list changes: saved builds could not be read")
+	if buildsErr != nil {
+		span.RecordError(buildsErr)
+		span.SetStatus(codes.Error, "saved build history could not be read")
+		projectBuild = projectBuilds{}
+		saved = buildFile{}
+		found = false
+		activeFound = false
+	}
+	if madeFromErr != nil {
+		span.RecordError(madeFromErr)
+		span.SetStatus(codes.Error, "read made-from records")
+		return nil, errors.New("list changes: saved made-from records could not be read")
 	}
 	slices.SortFunc(records, func(a, b storedChangeCard) int {
 		return submissions.compare(a.card.ChangeID, b.card.ChangeID)
@@ -322,20 +345,17 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		item := &genhighbay.ChangeSummary{
-			ChangeID:        record.card.ChangeID,
-			Summary:         record.card.Summary,
-			Status:          record.card.Status,
-			RequestRevision: record.card.RequestRevision,
-			SavedAt:         record.savedAt.UTC().Format(time.RFC3339Nano),
+			ChangeID:               record.card.ChangeID,
+			Summary:                record.card.Summary,
+			Status:                 record.card.Status,
+			RequestRevision:        record.card.RequestRevision,
+			VerificationUnreadable: damagedChanges[record.card.ChangeID],
+			SavedAt:                record.savedAt.UTC().Format(time.RFC3339Nano),
 		}
 		if run, ok := latest[record.card.ChangeID]; ok {
 			item.LatestVerification = latestVerification(
 				run, c.verificationInputsCurrent(record, saved, activeFound, run.Request),
 			)
-		}
-		if damagedChanges[record.card.ChangeID] {
-			unreadable := true
-			item.VerificationUnreadable = &unreadable
 		}
 		if record.proposed != nil {
 			item.ProposedRevision = &record.proposed.card.RequestRevision
@@ -449,9 +469,13 @@ func (c *ControlPlane) readProjectChanges(
 			briefOutcomes[brief.ChangeID] = brief.Outcomes.Revision
 		}
 	}
-	unknown := make([]*genhighbay.UnreadableWorkspaceChange, 0, len(unreadable)+len(briefs.unreadable))
+	unknown := make([]*genhighbay.UnreadableWorkspaceChange, 0, len(unreadable)+len(briefs.unreadable)+1)
 	var unreadableNames []string
 	if owner == c.team.Owner {
+		if buildsErr != nil {
+			unreadableNames = append(unreadableNames, openBuildRecordFile)
+			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{})
+		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)
 			row := &genhighbay.UnreadableWorkspaceChange{}

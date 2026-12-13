@@ -104,8 +104,10 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 }
 
 // TestChangeVersionReadsOnlyOwnersBuilds checks that another owner's saves and
-// unreadable build do not affect this owner, while this owner's unreadable build
-// fails both list and wait and keeps the cause on the operation's span.
+// unreadable build do not affect this owner, while this owner's unreadable
+// project build history (one file per project, so no single change can be
+// blamed) no longer refuses the list: the changes still list, one
+// unattributed unreadable row appears, and the span keeps the cause.
 func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
@@ -125,10 +127,16 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	assert.Equal(t, before, after)
 
 	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true}`), 0o600))
-	_, err = cp.ListChanges(user)
-	assert.EqualError(t, err, "list changes: saved builds could not be read")
+	damaged, err := cp.ListChanges(user)
+	require.NoError(t, err, "an unreadable build history no longer refuses the whole list")
+	require.Len(t, damaged.Changes, 1)
+	assert.Equal(t, "chg", damaged.Changes[0].ChangeID, "the readable change still lists")
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, workspace.Unreadable, 1, "one unattributed unreadable row names the lost build history")
+	assert.Nil(t, workspace.Unreadable[0].ChangeID, "the project build file cannot be attributed to one change")
 	_, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: before.Version})
-	assert.EqualError(t, err, "list changes: saved builds could not be read")
+	require.NoError(t, err)
 	spans := exporter.GetSpans().Snapshots()
 	failed := spans[len(spans)-1]
 	assert.Equal(t, codes.Error, failed.Status().Code)

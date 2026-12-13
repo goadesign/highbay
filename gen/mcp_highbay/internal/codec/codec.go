@@ -23513,9 +23513,9 @@ type ListChangesResultChangeSummaryTransport struct {
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
 	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record; absent or false when the newest
-	// run's record reads normally or none was started.
-	VerificationUnreadable *bool `json:"verification_unreadable,omitempty"`
+	// change to replace the unreadable record. False when the newest run's record
+	// reads normally or none was started.
+	VerificationUnreadable *bool `json:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -23544,6 +23544,9 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	}
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if value.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))
@@ -24326,6 +24329,10 @@ type ListVerificationsResultTransport struct {
 	ChangeID *string `json:"change_id"`
 	// Verification runs for change_id in newest-first order.
 	Runs []*ListVerificationsResultVerificationRunTransport `json:"runs"`
+	// Run IDs whose saved records could not be read and are therefore missing from
+	// runs, in run ID order. Empty when every started run was read: a non-empty
+	// list means this listing is partial.
+	UnreadableRunIds []string `json:"unreadable_run_ids"`
 }
 
 // ValidateListVerificationsResultTransport checks decoded JSON before it becomes a service value.
@@ -24338,6 +24345,9 @@ func ValidateListVerificationsResultTransport(value *ListVerificationsResultTran
 	}
 	if value.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
+	}
+	if value.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
 	}
 	for _, e := range value.Runs {
 		if e != nil {
@@ -54930,6 +54940,10 @@ func EncodeListVerificationsResult(in *highbay.VerificationListResult) ([]byte, 
 			}
 			body.Runs[i] = encodeVerificationRunToListVerificationsResultVerificationRunTransport(val)
 		}
+		body.UnreadableRunIds = make([]string, len(in.UnreadableRunIds))
+		for i, val := range in.UnreadableRunIds {
+			body.UnreadableRunIds[i] = val
+		}
 	}
 	if err := ValidateListVerificationsResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ListVerificationsResult JSON: %w", err)
@@ -60456,7 +60470,7 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 		Summary:                &v.Summary,
 		Status:                 &v.Status,
 		RequestRevision:        &v.RequestRevision,
-		VerificationUnreadable: v.VerificationUnreadable,
+		VerificationUnreadable: &v.VerificationUnreadable,
 		ProposedRevision:       v.ProposedRevision,
 		SavedAt:                &v.SavedAt,
 	}

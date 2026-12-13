@@ -2052,6 +2052,9 @@ func ValidateListVerificationsResultTransport(body *ListVerificationsResultTrans
 	if body.Runs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("runs", "body"))
 	}
+	if body.UnreadableRunIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
 	for _, e := range body.Runs {
 		if e != nil {
 			if err2 := ValidateVerificationRunTransport(e); err2 != nil {
@@ -5050,6 +5053,9 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.VerificationUnreadable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_unreadable", "body"))
 	}
 	if body.SavedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("saved_at", "body"))

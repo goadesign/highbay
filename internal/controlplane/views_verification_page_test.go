@@ -647,8 +647,9 @@ func (fixture *verificationPageFixture) ListTargetVerifications(
 	fixture.mu.Lock()
 	defer fixture.mu.Unlock()
 	list := &genhighbay.BuildVerificationList{
-		Runs:         []*genhighbay.VerificationRun{pageRunSummary(fixture.current), pageRunSummary(fixture.earlier)},
-		MergedBranch: fixture.merged, MergeablePreviousTarget: fixture.previous,
+		Runs:             []*genhighbay.VerificationRun{pageRunSummary(fixture.current), pageRunSummary(fixture.earlier)},
+		UnreadableRunIds: []string{},
+		MergedBranch:     fixture.merged, MergeablePreviousTarget: fixture.previous,
 	}
 	if fixture.merged == nil {
 		list.CurrentTargetID = &fixture.current.TargetID

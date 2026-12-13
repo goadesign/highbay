@@ -201,6 +201,7 @@ export interface BuildVerificationList {
   mergeable_previous_target?: VerifiedBuildTarget;
   merged_branch?: MergedBranch;
   runs: VerificationRun[];
+  unreadable_run_ids: string[];
 }
 
 export interface BuildVerificationProgress {
@@ -3967,7 +3968,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "BuildVerificationList": {
     "type": "object",
     "required": [
-      "runs"
+      "runs",
+      "unreadable_run_ids"
     ],
     "properties": {
       "current_target_id": {
@@ -3983,6 +3985,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/VerificationRun"
+        }
+      },
+      "unreadable_run_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
         }
       }
     },

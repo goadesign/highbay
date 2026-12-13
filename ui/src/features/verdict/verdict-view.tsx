@@ -327,6 +327,13 @@ export function VerdictView({
                     </WorkspaceLink>
                   </p>
                 )}
+                {history.unreadable_run_ids.length === 0 ? null : (
+                  <p className="verdict-repaired-note" role="status">
+                    {history.unreadable_run_ids.length === 1
+                      ? "1 saved verification run of this build could not be read, so this history is incomplete. Run verification again to replace it."
+                      : `${history.unreadable_run_ids.length} saved verification runs of this build could not be read, so this history is incomplete. Run verification again to replace them.`}
+                  </p>
+                )}
 
                 {agreedFlows.length > 0 ? (
                   <section className="verification-record" aria-label="Agreed flows verified">
