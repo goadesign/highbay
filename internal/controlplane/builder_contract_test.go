@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -31,6 +30,11 @@ import (
 type refusalContractService struct {
 	genhighbay.Service
 	refusal error
+}
+
+// BeginOperation completes the observer for this transport-only fixture.
+func (refusalContractService) BeginOperation(principal Principal) func() {
+	return ignoreOperation(principal)
 }
 
 // AddToBuild returns the test's named refusal without changing a build.
@@ -180,7 +184,7 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 			defer func() { assert.NoError(t, provider.Shutdown(t.Context())) }()
 			endpoint := authorizeOperation("get_builder_assignment",
 				func(context.Context, any) (any, error) { return nil, tc.err },
-				provider.Tracer("test"), nil)
+				provider.Tracer("test"), nil, ignoreOperation)
 			_, err := endpoint(asCaller("alice@example.com", CallerBuilder), nil)
 			assert.ErrorIs(t, err, tc.err)
 			spans := exporter.GetSpans()
@@ -211,12 +215,13 @@ func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
 	assert.True(t, read.Read)
 }
 
-// TestBuilderReadDeliversReplacementBeforeJoining checks that a new build
-// ends the earlier assignment while the replacement is still preparing.
+// TestBuilderReadDeliversReplacementBeforeJoining compares each worker's
+// notice and direct read while the same replacement is paused or preparing.
 func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	builder := asCaller("alice@example.com", CallerBuilder)
+	tester := asCaller("alice@example.com", CallerTestWriter)
 	first := buildableChange(t, cp, "first")
 	second := buildableChange(t, cp, "second")
 	initial := saveAssignedBuildFixture(t, cp, first)
@@ -227,11 +232,12 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	replacement := fixtureOpenBuild(t, cp, second, buildRolesBuilderAndTestWriter)
 	replacement.Number = initial.Number + 1
 	replacement.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
-	cp.assignmentWait = 100 * time.Millisecond
 	cp.mu.Lock()
 	state, readErr := cp.cards.loadProjectBuilds()
 	var saveErr error
 	if readErr == nil {
+		state.Current.TestWriter = testWriterAssignment{State: testsReported}
+		state.Current.ReportNumber = 1
 		state.finishCurrentBuild(nil)
 		state.Current = &replacement
 		saveErr = cp.cards.saveProjectBuilds(state)
@@ -240,29 +246,86 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	require.NoError(t, readErr)
 	require.NoError(t, saveErr)
 
-	replaced, err := cp.GetBuilderAssignment(builder)
-	require.NoError(t, err)
-	work, ok := replaced.Work.AsReplaced()
-	require.True(t, ok, "Builder outcome: %s", replaced.Work.Kind())
-	assert.Equal(t, first.ChangeID, work.ChangeID)
-	assert.Equal(t, first.RequestRevision, work.RequestRevision)
-	assert.Equal(t, second.ChangeID, work.ReplacementChangeID)
-	assert.Equal(t, second.RequestRevision, work.ReplacementRequestRevision)
-	assert.Equal(t, []genhighbay.BuilderNextAction{"get_builder_assignment"}, replaced.NextActions)
+	for _, tc := range []struct {
+		reason string
+		paused bool
+	}{
+		{reason: workerWaitTargetSetup},
+		{reason: workerWaitOwner, paused: true},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			current := replacement
+			if tc.paused {
+				current.Paused = true
+				current.TargetSetup = buildTargetSetup{State: "ready"}
+			}
+			frozen := state
+			frozen.Current = &current
+			cp.mu.Lock()
+			saveErr := cp.cards.saveProjectBuilds(frozen)
+			cp.mu.Unlock()
+			require.NoError(t, saveErr)
 
-	waiting, err := cp.GetBuilderAssignment(builder)
-	require.NoError(t, err)
-	blocked, ok := waiting.Work.AsWaiting()
-	require.True(t, ok, "Builder outcome: %s", waiting.Work.Kind())
-	assert.Equal(t, second.ChangeID, blocked.ChangeID)
-	assert.Equal(t, second.RequestRevision, blocked.RequestRevision)
-	assert.Equal(t, "target_setup", blocked.Reason)
-	assert.Empty(t, waiting.NextActions)
-	assert.Equal(t, old.Branch, productionBuildGit(t, old.WorkingFolder, "symbolic-ref", "--short", "HEAD"),
-		"the replacement notice and waiting read leave the previous working copy in place")
+			notices, err := cp.assignmentGenerations(t.Context())
+			require.NoError(t, err)
+			require.Len(t, notices.Unread, 2)
+			assert.Equal(t, "builder", notices.Unread[0].Role)
+			assert.Equal(t, NoticeBuilderBuildEnded, notices.Unread[0].NoticeKind)
+			assert.Equal(t, "test_writer", notices.Unread[1].Role)
+			assert.False(t, notices.Unread[0].Owed())
+			assert.False(t, notices.Unread[1].Owed())
+			assert.Empty(t, notices.Opened)
+			again, err := cp.assignmentGenerations(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, notices.Unread, again.Unread, "observing work does not consume either generation")
+
+			replaced, err := cp.GetBuilderAssignment(builder)
+			require.NoError(t, err)
+			work, ok := replaced.Work.AsReplaced()
+			require.True(t, ok, "Builder outcome: %s", replaced.Work.Kind())
+			assert.Equal(t, first.ChangeID, work.ChangeID)
+			assert.Equal(t, first.RequestRevision, work.RequestRevision)
+			assert.Equal(t, second.ChangeID, work.ReplacementChangeID)
+			assert.Equal(t, second.RequestRevision, work.ReplacementRequestRevision)
+			assert.Equal(t, []genhighbay.BuilderNextAction{"get_builder_assignment"}, replaced.NextActions)
+			afterBuilder, err := cp.assignmentGenerations(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, notices.Unread[1:], afterBuilder.Unread, "the Builder consumes only its own notice")
+
+			testReplacement := testWriterOutcome(t, cp, tester)
+			testWork, ok := testReplacement.Work.AsReplaced()
+			require.True(t, ok, "Tester outcome: %s", testReplacement.Work.Kind())
+			assert.Equal(t, second.ChangeID, testWork.ReplacementChangeID)
+			assert.Equal(t, []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}, testReplacement.NextActions)
+			consumed, err := cp.assignmentGenerations(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, consumed.Unread, "reading both notices leaves no material to announce")
+
+			// Compare the next derived outcomes on the frozen build. Bounded
+			// polling itself is exercised by the assignment-wait tests.
+			waitingState, err := builderStateForTest(cp, builder)
+			require.NoError(t, err)
+			waiting := builderOutcome(waitingState, nil)
+			blocked, ok := waiting.Work.AsWaiting()
+			require.True(t, ok, "Builder outcome: %s", waiting.Work.Kind())
+			assert.Equal(t, second.ChangeID, blocked.ChangeID)
+			assert.Equal(t, second.RequestRevision, blocked.RequestRevision)
+			assert.Equal(t, tc.reason, blocked.Reason)
+			assert.Empty(t, waiting.NextActions)
+			testerPrincipal, ok := PrincipalFromContext(tester)
+			require.True(t, ok)
+			testWaiting, err := cp.deriveTestWriterWork(testerPrincipal)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.TestWriterWorkKindWaiting, testWaiting.kind)
+			assert.Equal(t, tc.reason, testWaiting.waitingReason)
+			assert.Equal(t, old.Branch, productionBuildGit(t, old.WorkingFolder, "symbolic-ref", "--short", "HEAD"),
+				"reading the outcomes leaves the previous working copy in place")
+		})
+	}
 
 	ready := mustOpenBuildFile(t, cp)
 	assert.False(t, ready.Builder.Read)
+	ready.Paused = false
 	ready.TargetSetup = buildTargetSetup{State: "ready"}
 	cp.mu.Lock()
 	err = cp.cards.saveOpenBuild(ready)
@@ -274,6 +337,7 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	assert.Equal(t, second.ChangeID, current.ChangeID)
 	assert.Equal(t, testwriter.BuilderRole.Branch(replacement.Number), current.Branch)
 	assert.True(t, current.Read)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, testWriterOutcome(t, cp, tester).Work.Kind())
 }
 
 // TestBuilderCopyOperationsKeepTheirRoles proves that Drop reports no open

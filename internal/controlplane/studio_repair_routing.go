@@ -181,6 +181,7 @@ func studioVerificationRepairUnread(
 			Handle:     ws.Handle,
 			Generation: gen,
 			NoticeKind: noticeKind,
+			Delivery:   AssignmentUnreadWork,
 		})
 	}
 	return out, nil

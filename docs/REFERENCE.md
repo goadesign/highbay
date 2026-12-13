@@ -2096,10 +2096,10 @@ accepted update whose words it edited. Retrying the same save returns the
 original update. An outside editor copy keeps its own base, even if the person
 opens a fresh copy after accepting newer words.
 
-Highbay announces each pending queue head. When an Architect with a tracked
-terminal finishes a later turn and the update is still pending, Highbay sends
-one reminder. An Architect attached through Chorus alone receives the first
-notice.
+Highbay announces the first pending update on each change. Taking it keeps
+the same work owed until the Architect applies it or asks the person for
+input. The [team reminder rules](#team-supervision) apply before and after
+the Architect takes the update.
 
 The Architect calls `take_design_update` and receives the prepared source,
 accepted input and the exact assignment: the update's `update_id`, the
@@ -3856,6 +3856,16 @@ assignments after terminal or swarm changes and every 30 seconds otherwise.
 The Chorus view updates separately through a 60-second wait. Highbay posts
 assignment notices once the recipient has joined the Project channel so the
 notice is visible as unread and Chorus can deliver the wake.
+
+Reading a notice or opening a checkout can leave the assignment unfinished.
+Highbay can post one reminder per unfinished assignment during a server run.
+For a terminal that reports turns, Highbay waits for an idle or done terminal
+after a completed turn. For a joined session without turn status, Highbay
+waits until the session has read through the first notice or has already
+opened the work before it was announced. The session must also go five
+minutes without a Highbay operation. A reminder points the agent to its
+current work read. Chorus decides whether it can wake the session for the
+message.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers

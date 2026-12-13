@@ -146,6 +146,7 @@ func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
 	builds, err := cp.cards.loadProjectBuilds()
 	cp.mu.RUnlock()
 	require.NoError(t, err)
+	builds.Current.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
 	builds.Finished = []finishedBuild{{
 		Number: 1, ChangeID: card.ChangeID, StartedAt: second.StartedAt.Add(-time.Hour),
 		TestWriterState: testsReported, TestWriterRevision: card.RequestRevision,
@@ -167,6 +168,7 @@ func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
 	})
 	require.NotEqual(t, -1, replacementIndex, "the Tester is owed notice of the replacement")
 	replacementNotice := owed.Unread[replacementIndex]
+	assert.False(t, replacementNotice.Owed(), "the replacement is news before checkout material is ready")
 	ctx := asCaller("alice@example.com", CallerTestWriter)
 	outcome := testWriterOutcome(t, cp, ctx)
 	assert.Equal(t, genhighbay.TestWriterWorkKindReplaced, outcome.Work.Kind())
@@ -187,6 +189,12 @@ func TestTestWriterWorkReplacedReportsOnce(t *testing.T) {
 	afterRead, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.NotContains(t, afterRead.Unread, replacementNotice)
+	ready := mustOpenBuildFile(t, cp)
+	ready.TargetSetup = buildTargetSetup{State: "ready"}
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(ready)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 	next := testWriterOutcome(t, cp, ctx)
 	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, next.Work.Kind())
 }

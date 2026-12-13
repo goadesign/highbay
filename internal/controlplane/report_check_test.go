@@ -883,6 +883,11 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	assert.True(t, owed.BuilderHasWork)
 	assert.True(t, owed.TestWriterHasWork)
 	assert.Empty(t, owed.Unread)
+	require.Len(t, owed.Opened, 2)
+	for i, opened := range owed.Opened {
+		assert.Equal(t, unread.Unread[i].Generation, opened.Generation)
+		assert.True(t, opened.Owed(), "opening the checkout leaves the same work owed")
+	}
 
 	reportTests(t, cp, revision)
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
@@ -894,6 +899,7 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, duringPause.TestWriterHasWork)
 	assert.Empty(t, duringPause.Unread, "the build cannot serve findings while paused")
+	assert.Empty(t, duringPause.Opened)
 
 	saveBuild(findings)
 	afterFindings, err := cp.assignmentGenerations(t.Context())
@@ -915,6 +921,39 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	assert.Equal(t, "builder", afterAcceptance.Unread[0].Role)
 	assert.Equal(t, "test_writer", afterAcceptance.Unread[1].Role)
 	assert.NotEqual(t, unread.Unread[0].Generation, afterAcceptance.Unread[0].Generation)
+
+	// The verdict alone stays readable even though no checkout can be opened.
+	paused = mustOpenBuildFile(t, cp)
+	paused.Paused = true
+	saveBuild(paused)
+	pausedAcceptance, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, pausedAcceptance.Unread, 1)
+	assert.Equal(t, afterAcceptance.Unread[1:], pausedAcceptance.Unread)
+	assert.False(t, pausedAcceptance.Unread[0].Owed())
+	tester := asCaller("alice@example.com", CallerTestWriter)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, testWriterOutcome(t, cp, tester).Work.Kind())
+	afterAcceptedRead, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, afterAcceptedRead.Unread)
+
+	paused.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
+	paused.Paused = false
+	paused.TestWriter.State = testsCouldNotRun
+	paused.TestWriter.Commit = ""
+	paused.TestWriter.OutcomeRead = false
+	paused.TestWriter.Reason = "The test check could not start."
+	paused.TestWriter.Step = "Fix the test check."
+	saveBuild(paused)
+	preparingVerdict, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, preparingVerdict.Unread, 1)
+	assert.Equal(t, "test_writer", preparingVerdict.Unread[0].Role)
+	assert.False(t, preparingVerdict.Unread[0].Owed())
+	assert.Equal(t, genhighbay.TestWriterWorkKindCouldNotRun, testWriterOutcome(t, cp, tester).Work.Kind())
+	afterFailureRead, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, afterFailureRead.Unread)
 }
 
 // TestARecordWithAnOnBranchLockRetriesOnlyRecord verifies that when an

@@ -959,8 +959,14 @@ func newControlPlaneFixture(opts Options) (*ControlPlane, error) {
 	if opts.ObserveWorkspace == nil {
 		opts.ObserveWorkspace = observeEstablishedTestWorkspace
 	}
+	if opts.OperationObserver == nil {
+		opts.OperationObserver = ignoreOperation
+	}
 	return New(opts)
 }
+
+// ignoreOperation completes transport lifetimes in fixtures with no project server.
+func ignoreOperation(Principal) func() { return func() {} }
 
 // observeEstablishedTestWorkspace models the ready workspace that ordinary
 // control-plane fixtures use before testing design or build.

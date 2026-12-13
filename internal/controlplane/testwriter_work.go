@@ -140,10 +140,10 @@ func (s testWriterWorkSnapshot) waiting() bool {
 	return false
 }
 
-// notice identifies an unread assignment or outcome that the project server
-// can announce. The same saved cycle can move to a new verdict or be dropped;
-// each change gets a different generation until the Tester reads it.
+// notice identifies an unread outcome or a cycle that still needs the Tester.
+// Reading a checkout leaves its generation in place until the Tester reports.
 func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
+	delivery := AssignmentNoticeOnly
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindReported,
 		genhighbay.TestWriterWorkKindWaiting:
@@ -151,6 +151,11 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	case genhighbay.TestWriterWorkKindDropped, genhighbay.TestWriterWorkKindCouldNotRun:
 		if s.cycle.outcomeRead {
 			return AssignmentGeneration{}, nil
+		}
+	case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
+		delivery = AssignmentUnreadWork
+		if s.cycle.read {
+			delivery = AssignmentOpenedWork
 		}
 	default:
 		if s.cycle.read {
@@ -171,7 +176,7 @@ func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	if err != nil {
 		return AssignmentGeneration{}, err
 	}
-	return AssignmentGeneration{Role: "test_writer", Generation: generation}, nil
+	return AssignmentGeneration{Role: "test_writer", Generation: generation, Delivery: delivery}, nil
 }
 
 // cycleFromBuild snapshots a build file's test writer cycle.

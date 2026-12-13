@@ -1149,7 +1149,7 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 	list, err := cp.ListChanges(user)
 	require.NoError(t, err)
 	endpoints := genhighbay.NewEndpoints(cp)
-	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity)
+	applyOperationPolicy(endpoints, cp.tracer("test"), cp.beginOperationActivity, cp.BeginOperation)
 	for _, tc := range []struct {
 		name string
 		// change replaces one fact of the fixture while its lock is held.

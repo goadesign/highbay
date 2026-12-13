@@ -126,6 +126,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	assert.Contains(t, resumed.Unread, AssignmentGeneration{
 		Role: "builder", Handle: "builder", ChangeID: card.ChangeID,
 		Generation: "copy-review-" + string(block.ID), NoticeKind: NoticeBuilderCopyReady,
+		Delivery: AssignmentUnreadWork,
 	})
 	_, err = cp.CheckBuildWorkingCopy(user, recheck)
 	require.NoError(t, err)

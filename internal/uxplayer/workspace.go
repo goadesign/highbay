@@ -127,13 +127,14 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 	}
 	opts := controlplane.Options{
 		CardsDir: ws.state.CardsDir(), WorkspaceDir: ws.dir,
-		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Team:             &controlplane.TeamBinding{Owner: ws.owner, Service: server},
-		Checker:          candidate.NewContainerRunner(),
-		CheckHelper:      checkCommand(p.config.Executable),
-		CheckTimeout:     30 * time.Second,
-		BuildCacheDir:    p.config.BuildCache,
-		RunsDir:          filepath.Join(filepath.Dir(ws.dir), "runs"),
+		ObserveWorkspace:  controlplane.ObserveLocalWorkspace,
+		Team:              &controlplane.TeamBinding{Owner: ws.owner, Service: server},
+		OperationObserver: server.BeginOperation,
+		Checker:           candidate.NewContainerRunner(),
+		CheckHelper:       checkCommand(p.config.Executable),
+		CheckTimeout:      30 * time.Second,
+		BuildCacheDir:     p.config.BuildCache,
+		RunsDir:           filepath.Join(filepath.Dir(ws.dir), "runs"),
 		WrittenTestRuns: &controlplane.WrittenTestRuns{
 			ReportDir: filepath.Join(filepath.Dir(ws.dir), "reports"), Command: []string{p.config.Executable},
 			Timeout: 75 * time.Second,

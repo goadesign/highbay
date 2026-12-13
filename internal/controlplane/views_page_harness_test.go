@@ -120,7 +120,7 @@ func requirePageTools(t *testing.T) string {
 }
 
 // startPageServer serves svc behind the page session for one test.
-func startPageServer(t *testing.T, svc genhighbay.Service) *pageServer {
+func startPageServer(t *testing.T, svc ObservedService) *pageServer {
 	t.Helper()
 	ps := &pageServer{t: t, usedLinks: map[string]bool{}, gates: map[string]*pageGate{}, replies: map[string][]pageReply{}, actions: map[string]func(){}}
 	mux := http.NewServeMux()

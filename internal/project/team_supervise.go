@@ -24,10 +24,10 @@ type (
 	// pendingNoticeBatch groups unnotified assignment generations that resolve to
 	// the same Chorus recipient handle and wakeup text within one supervisor pass.
 	pendingNoticeBatch struct {
-		handle string
-		role   string
+		worker teamRole
 		text   string
-		owed   []controlplane.AssignmentGeneration
+		repeat bool
+		work   []controlplane.AssignmentGeneration
 	}
 )
 
@@ -93,6 +93,8 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 		return "Highbay: design review is waiting. Call get_skeptic_assignment: it names the exact change and revision you owe, the defect repairs to verdict when the work is a recheck, and, for a recheck, the earlier revision in based_on. Use submit_design_review on that exact reviewed_revision. " + skepticReviewChannelUpdate + "When no reviews remain, wait for the next assignment in Project channel. Highbay does not read replies to this assignment notice."
 	case "builder":
 		switch owed.NoticeKind {
+		case controlplane.NoticeBuilderBuildEnded:
+			return "Highbay: your build stopped or was replaced. Call get_builder_assignment before continuing."
 		case controlplane.NoticeBuilderCopyReady:
 			return "Highbay: your working copy passed the owner's recheck. Call get_builder_assignment to continue."
 		case controlplane.NoticeVerificationRepair:
@@ -144,20 +146,6 @@ func waitTeamRetry(ctx context.Context) bool {
 	case <-timer.C:
 		return true
 	}
-}
-
-// owedNoticeKey distinguishes per-handle Studio Builder notices from role-wide notices.
-func owedNoticeKey(owed controlplane.AssignmentGeneration) string {
-	if owed.Handle != "" {
-		return owed.Role + "/" + owed.Handle
-	}
-	return owed.Role
-}
-
-// owedGenerationKey pairs owedNoticeKey with owed.Generation so overlapping
-// Change Card reviews track independent notification state per revision.
-func owedGenerationKey(owed controlplane.AssignmentGeneration) [2]string {
-	return [2]string{owedNoticeKey(owed), owed.Generation}
 }
 
 // followTerminals keeps a subscription to this project's terminals open,
@@ -310,11 +298,9 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
-	designNotices := make(map[controlplane.ArchitectTask]designUpdateNotice)
 	for {
 		assignments, ok := s.refreshAssignments(ctx, read)
 		if ok {
-			s.notifyDesignUpdates(ctx, assignments.PendingDesignUpdates, designNotices)
 			s.resumeManagedWorkers(ctx, read, assignments)
 		}
 		select {
@@ -346,59 +332,90 @@ func (s *Server) refreshAssignments(
 	return assignments, true
 }
 
-// notifyAssignments posts at most one Chorus message per recipient and notice
-// text across newly owed generations. Chorus wakes an idle agent for a mention.
-// A recipient becomes eligible when it joins the channel.
+// notifyAssignments delivers first notices and at most one reminder per exact
+// generation. A batch shares one Chorus message for the same role and text.
 func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane.TeamAssignments) {
 	record, roles := s.currentTeam()
 	channel := "#" + record.Team
+	guide := s.guide(record, roles)
+	s.team.observed.retainRoleRequests(guide.Handle, roles)
 	var batches []pendingNoticeBatch
-	for _, owed := range assignments.Unread {
+	for work := range assignments.Generations {
 		var worker teamRole
-		if owed.Role == "guide" {
-			worker = s.guide(record, roles)
+		if work.Role == "guide" {
+			worker = guide
 		} else {
 			for _, role := range roles {
-				if role.Role == owed.Role && (owed.Handle == "" || role.Handle == owed.Handle) {
+				if role.Role == work.Role && (work.Handle == "" || role.Handle == work.Handle) {
 					worker = role
+					break
 				}
 			}
 		}
-		text := assignmentNotice(owed)
-		if worker.Handle == "" || text == "" || s.team.observed.notifiedOf(owed) || !s.team.observed.listening(worker.Handle, channel) {
+		if work.DesignUpdate != nil && work.Unread() && !s.team.observed.notifiedOf(work) {
+			started := s.now()
+			turn, seq, err := s.wakeArchitect(ctx, *work.DesignUpdate, nil)
+			if err != nil {
+				if ctx.Err() == nil {
+					teamOutage(ctx, "highbay.team.design_update_notice", "team", err)
+				}
+			} else {
+				s.team.observed.assignmentPosted(work, false, started, turn, seq)
+			}
+			continue
+		}
+		recipient, joined := s.team.observed.assignmentRecipient(worker, channel, s.team.dependencies.Shell)
+		if !joined {
+			continue
+		}
+		now := s.now()
+		delivery := s.team.observed.observeAssignment(work, recipient, now)
+		repeat := delivery.announced || !work.Unread()
+		text := assignmentNotice(work)
+		if repeat {
+			if !recipient.canRemind(now, delivery, work) {
+				continue
+			}
+			text = assignmentReminder(work)
+		}
+		if text == "" {
 			continue
 		}
 		merged := false
 		for i := range batches {
-			if batches[i].handle == worker.Handle && batches[i].role == owed.Role && batches[i].text == text {
-				batches[i].owed = append(batches[i].owed, owed)
+			if batches[i].worker.Handle == worker.Handle && batches[i].text == text {
+				batches[i].work = append(batches[i].work, work)
 				merged = true
 				break
 			}
 		}
 		if !merged {
 			batches = append(batches, pendingNoticeBatch{
-				handle: worker.Handle,
-				role:   owed.Role,
+				worker: worker,
 				text:   text,
-				owed:   []controlplane.AssignmentGeneration{owed},
+				repeat: repeat,
+				work:   []controlplane.AssignmentGeneration{work},
 			})
 		}
 	}
 	for _, batch := range batches {
-		chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
-		if err != nil {
-			return
+		// An earlier batch can take time to post. Read live membership, turn
+		// and request activity again immediately before deciding to send.
+		recipient, joined := s.team.observed.assignmentRecipient(batch.worker, channel, s.team.dependencies.Shell)
+		if !joined {
+			continue
 		}
-		title := "Highbay"
-		_, err = chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
-			Swarm: record.Team, Sender: highbayHandle(record), Kind: "service", Role: &title,
-			To: channel, Text: "@" + batch.handle + " " + batch.text,
-		})
-		_, span := otel.Tracer("highbay/project").Start(ctx, "highbay.team.assignment_notice")
-		span.SetAttributes(attribute.String("team.role", batch.role))
+		now := s.now()
+		if batch.repeat {
+			batch.work = s.team.observed.currentReminders(now, recipient, batch.work)
+			if len(batch.work) == 0 {
+				continue
+			}
+		}
+		postCtx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.team.assignment_notice")
+		span.SetAttributes(attribute.String("team.role", batch.worker.Role), attribute.Bool("team.reminder", batch.repeat))
+		seq, err := s.postAssignmentNotice(postCtx, record, batch.worker.Handle, batch.text)
 		if err != nil {
-			s.team.chorus.forget(chorus)
 			// Chorus's own text stays out of the span.
 			span.RecordError(errors.New("assignment notice could not be posted"))
 			span.SetStatus(codes.Error, "post assignment notice")
@@ -406,7 +423,9 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 			return
 		}
 		span.End()
-		s.team.observed.markNotified(batch.owed...)
+		for _, work := range batch.work {
+			s.team.observed.assignmentPosted(work, batch.repeat, now, recipient.turn, seq)
+		}
 	}
 }
 
@@ -415,23 +434,4 @@ func (o *teamObservation) terminalsSeen() bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	return o.terminalsKnown
-}
-
-// notifiedOf reports whether Highbay already posted a notice for owed.
-func (o *teamObservation) notifiedOf(owed controlplane.AssignmentGeneration) bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.notified[owedGenerationKey(owed)]
-}
-
-// markNotified records that Highbay posted a notice covering owed.
-func (o *teamObservation) markNotified(owed ...controlplane.AssignmentGeneration) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	if o.notified == nil {
-		o.notified = make(map[[2]string]bool, len(owed))
-	}
-	for _, item := range owed {
-		o.notified[owedGenerationKey(item)] = true
-	}
 }

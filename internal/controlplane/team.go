@@ -3,9 +3,6 @@ package controlplane
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -200,13 +197,9 @@ type (
 		Owner   string
 		Service Team
 	}
-	// TeamAssignments reports which worker roles currently have work on the open
-	// build and which unread assignment generations they owe. Unread holds a role
-	// only while that role has work and has not read its current assignment.
+	// TeamAssignments reports which workers have work and the exact work or
+	// outcomes that can be announced to them.
 	TeamAssignments struct {
-		// PendingDesignUpdates identifies each change's first unfinished update
-		// only while an Architect can take it.
-		PendingDesignUpdates map[ArchitectTask]struct{}
 		// BuildIdentity selects the currently observed saved build, including a dropped one.
 		BuildIdentity *BuildIdentity
 		// Target is the latest accepted build target, with its saved setup and pause.
@@ -218,6 +211,9 @@ type (
 		Dropped bool
 		// Paused means the user stopped new work on the saved build.
 		Paused bool
+		// WorkerWorkBlocked means the current build temporarily cannot serve
+		// material. Its delivery history still belongs to the same build.
+		WorkerWorkBlocked bool
 		// ReportCheckInFlight prevents another test-writer invocation while its report is checked.
 		ReportCheckInFlight bool
 		// VerificationInFlight prevents a builder invocation while verification runs.
@@ -240,8 +236,11 @@ type (
 		// WorkerTasks identifies current work by the same role or Builder slot
 		// key used to store a worker's reported checklist.
 		WorkerTasks map[string]BuildWork
-		// Unread holds the existing worker assignments and Architect review notes that need a wakeup.
+		// Unread holds outcomes and work not yet read.
 		Unread []AssignmentGeneration
+		// Opened holds unfinished work already read. Each generation belongs
+		// to only one of these lists.
+		Opened []AssignmentGeneration
 	}
 	// BuildIdentity distinguishes rebuilds of the same change without exposing work content.
 	BuildIdentity struct {
@@ -264,7 +263,7 @@ type (
 		// ReportNumber distinguishes cycles of the Tester's assignment.
 		ReportNumber int
 	}
-	// AssignmentGeneration names one currently owed read. Handle is non-empty
+	// AssignmentGeneration names one work item or outcome. Handle is non-empty
 	// when a specific Studio Builder worker slot owes the read. Generation is
 	// opaque to the team owner and contains no work text, identifiers or findings.
 	// NoticeKind selects the fixed wakeup wording for the kind of work owed.
@@ -273,13 +272,29 @@ type (
 		Handle     string
 		Generation string
 		NoticeKind string
+		// Delivery says whether an initial notice or unfinished action remains.
+		Delivery AssignmentDelivery
 		// ChangeID identifies the change whose review needs the Architect.
 		ChangeID string
+		// DesignUpdate names the Architect's initial wake task when this
+		// generation belongs to a saved Design update.
+		DesignUpdate *ArchitectTask
 	}
-	// AssignmentReader returns the bound owner's current worker work and unread
+	// AssignmentDelivery describes what the owning read still expects.
+	AssignmentDelivery uint8
+	// AssignmentReader returns the bound owner's current worker work and
 	// assignment generations. An error means unknown, neither no_work nor an
 	// empty owed set. Reading never marks work read.
 	AssignmentReader func(context.Context) (TeamAssignments, error)
+)
+
+const (
+	// AssignmentNoticeOnly is an unread outcome that requires no further action.
+	AssignmentNoticeOnly AssignmentDelivery = iota
+	// AssignmentUnreadWork can be announced and still needs the agent to act.
+	AssignmentUnreadWork
+	// AssignmentOpenedWork was already opened and still needs the agent to act.
+	AssignmentOpenedWork
 )
 
 const (
@@ -295,7 +310,40 @@ const (
 	NoticeVerificationHoldout = "verification_holdout"
 	// NoticeBuilderCopyReady wakes a Builder whose copy passed the owner's recheck.
 	NoticeBuilderCopyReady = "builder_copy_ready"
+	// NoticeBuilderBuildEnded wakes the exact Builder who owes a closure read.
+	NoticeBuilderBuildEnded = "builder_build_ended"
 )
+
+// Unread reports whether the generation can be announced for the first time.
+func (g AssignmentGeneration) Unread() bool {
+	return g.Delivery != AssignmentOpenedWork
+}
+
+// Owed reports whether the agent still needs to act on the generation.
+func (g AssignmentGeneration) Owed() bool {
+	return g.Delivery == AssignmentUnreadWork || g.Delivery == AssignmentOpenedWork
+}
+
+// Generations visits every currently deliverable generation. Reading this
+// projection does not change whether the owning agent has opened the work.
+func (a TeamAssignments) Generations(yield func(AssignmentGeneration) bool) {
+	for _, group := range [2][]AssignmentGeneration{a.Unread, a.Opened} {
+		for _, generation := range group {
+			if !yield(generation) {
+				return
+			}
+		}
+	}
+}
+
+// addGeneration keeps the initial notice and already opened work disjoint.
+func (a *TeamAssignments) addGeneration(g AssignmentGeneration) {
+	if g.Unread() {
+		a.Unread = append(a.Unread, g)
+	} else {
+		a.Opened = append(a.Opened, g)
+	}
+}
 
 // HasWork reports whether the named team role ("skeptic", "builder", or
 // "test_writer") currently has pending work.
@@ -563,31 +611,6 @@ func postTeamMessage(
 	return message, err
 }
 
-// assignmentGeneration returns the hex SHA-256 of identity's JSON form.
-func assignmentGeneration(identity any) (string, error) {
-	raw, err := json.Marshal(identity)
-	if err != nil {
-		return "", err
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
-}
-
-// appendSkepticAssignment keeps one wake identity for the pass through
-// summary edits and early agreement. A newly assigned pass has a new draft sequence.
-func appendSkepticAssignment(
-	unread []AssignmentGeneration, changeID string, draftSeq uint64,
-) ([]AssignmentGeneration, error) {
-	generation, err := assignmentGeneration(struct {
-		Change   string
-		DraftSeq uint64
-	}{Change: changeID, DraftSeq: draftSeq})
-	if err != nil {
-		return nil, err
-	}
-	return append(unread, AssignmentGeneration{Role: "skeptic", Generation: generation}), nil
-}
-
 // buildFolders seals the Studio slice-builders case to this package.
 func (SliceBuilders) buildFolders() {}
 
@@ -671,11 +694,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	if err := ctx.Err(); err != nil {
 		return TeamAssignments{}, err
 	}
-	var builds []heldBuild
+	var open *heldBuild
 	result := TeamAssignments{
 		Unread: make([]AssignmentGeneration, 0, 2),
 	}
-	var studioUnread []AssignmentGeneration
+	var studioWork []AssignmentGeneration
 	// Dropped builds no longer appear in work lists, but their exact identity
 	// must remain visible to lifecycle cleanup until a later build replaces it.
 	c.mu.RLock()
@@ -687,16 +710,17 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				continue
 			}
 			ownerCards = append(ownerCards, rec)
-			if head := rec.pendingDesignUpdate(); head != nil {
-				if result.PendingDesignUpdates == nil {
-					result.PendingDesignUpdates = make(map[ArchitectTask]struct{})
-				}
-				result.PendingDesignUpdates[ArchitectTask{
-					Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: head.Item.UpdateID,
-				}] = struct{}{}
+			designWork, err := designUpdateGeneration(rec)
+			if err != nil {
+				loadErr = err
+				break
+			}
+			if designWork.Generation != "" {
+				// Keep design work separate from any build that ends below.
+				studioWork = append(studioWork, designWork)
 			}
 			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
+				studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
 				if loadErr != nil {
 					break
 				}
@@ -708,7 +732,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			switch latest.skepticStatus {
 			case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
-				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, latest.skepticFindings)
+				studioWork, loadErr = appendSkepticFollowupNotices(studioWork, rec.card.ChangeID, latest.skepticFindings)
 			}
 			if loadErr != nil {
 				break
@@ -718,7 +742,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		// work read uses, so the wake-up and the read cannot disagree.
 		if loadErr == nil {
 			for _, item := range deriveSkepticOwed(ownerCards) {
-				studioUnread, loadErr = appendSkepticAssignment(studioUnread, item.changeID, item.draftSeq)
+				studioWork, loadErr = appendSkepticAssignment(studioWork, item.changeID, item.draftSeq)
 				if loadErr != nil {
 					break
 				}
@@ -756,25 +780,37 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.BuildIdentity = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 			result.Dropped = hasProvenance && buildDropped(provenance, saved)
 			result.Paused = saved.Paused
+			result.WorkerWorkBlocked = saved.workerWaitReason() != ""
 			result.ReportCheckInFlight = !result.Dropped && saved.TestWriter.State == testsReported
 			target := saved.newestAcceptedTarget()
 			if target != nil {
 				result.Target = buildTargetResult(target)
 				result.TargetReady = saved.targetSetupAcceptsWork()
 			}
-			if !result.Dropped && saved.workerWaitReason() == "" && c.usableBuild(saved) {
-				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
-			}
+			open = &heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
 		}
 	}
+	var builderOutcomes []AssignmentGeneration
 	if loadErr == nil {
 		testWork = c.testWriterWork(buildState, provenance, hasProvenance)
+		prior := lastClosedBuilderBuild(buildState)
+		if prior != nil {
+			owned, err := c.ownsClosedBuilderBuild(prior, c.team.Owner)
+			loadErr = err
+			if !owned {
+				prior = nil
+			}
+		}
+		if loadErr == nil {
+			builderOutcomes, loadErr = c.builderOutcomeGenerations(open, result.Dropped, prior)
+		}
 	}
 	c.mu.RUnlock()
 	if loadErr != nil {
 		return TeamAssignments{}, loadErr
 	}
-	for _, build := range builds {
+	if open != nil && !result.Dropped && !result.WorkerWorkBlocked && c.usableBuild(open.file) {
+		build := *open
 		saved := build.file
 		var runs []verifyrun.Run
 		anyPassed := false
@@ -855,9 +891,16 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.BuilderHasWork = true
 			if saved.StudioBuild && !saved.TestWriterOnly {
 				if len(repairUnread) > 0 {
-					result.Unread = append(result.Unread, repairUnread...)
+					for _, repair := range repairUnread {
+						if !hasBuilderOutcome(builderOutcomes, repair.Handle) {
+							result.addGeneration(repair)
+						}
+					}
 				} else {
 					for _, ws := range saved.WorkerSlots {
+						if hasBuilderOutcome(builderOutcomes, ws.Handle) {
+							continue
+						}
 						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
 						if activeIdx >= 0 {
 							if review, held := saved.copyReview(ws.Slot); held {
@@ -867,21 +910,21 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 								continue
 							}
 							sl := saved.Slices[activeIdx]
-							if !sl.Read || sl.PendingBaseGen != nil {
-								owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
-								if gErr != nil {
-									return TeamAssignments{}, gErr
-								}
-								result.Unread = append(result.Unread, owed)
+							owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
+							if gErr != nil {
+								return TeamAssignments{}, gErr
 							}
+							result.addGeneration(owed)
 						}
 					}
 				}
+			} else if hasBuilderOutcome(builderOutcomes, saved.Builder.LegacyHandle) {
+				// The replacement notice takes precedence over any checkout.
 			} else if review, held := saved.copyReview(0); held {
 				if review.Resumed {
 					result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
 				}
-			} else if !saved.Builder.Read {
+			} else {
 				generation, err := assignmentGeneration(struct {
 					Change, Revision string
 					Started          time.Time
@@ -890,7 +933,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				if err != nil {
 					return TeamAssignments{}, err
 				}
-				result.Unread = append(result.Unread, AssignmentGeneration{Role: "builder", Generation: generation})
+				delivery := AssignmentUnreadWork
+				if saved.Builder.Read {
+					delivery = AssignmentOpenedWork
+				}
+				result.addGeneration(AssignmentGeneration{Role: "builder", Generation: generation, Delivery: delivery})
 			}
 		}
 		if testWriterHasWork(build) {
@@ -918,21 +965,22 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			clear(result.WorkerHasWork)
 			clear(result.WorkerTasks)
 			result.Unread = nil
+			result.Opened = nil
 		}
 	}
-	// A build without a Tester revokes the role's access. A paused build
-	// announces no work until it resumes. Finished cycles can still owe news.
-	if !found || (testerBuildUsesWriter(saved, c.storedEvaluator()) &&
-		(result.Dropped || (!result.Merged && len(builds) > 0))) {
-		notice, err := testWork.notice()
-		if err != nil {
-			return TeamAssignments{}, err
-		}
-		if notice.Generation != "" {
-			result.Unread = append(result.Unread, notice)
-		}
+	result.Unread = append(result.Unread, builderOutcomes...)
+	// The Tester's owning work read decides material readiness after its
+	// outcome-only news. A merged build can still owe news, but no checkout.
+	notice, err := testWork.notice()
+	if err != nil {
+		return TeamAssignments{}, err
+	}
+	if notice.Generation != "" && (!result.Merged || !notice.Owed()) {
+		result.addGeneration(notice)
 	}
 	// Studio review work is independent of the open build and survives its completion.
-	result.Unread = append(result.Unread, studioUnread...)
+	for _, generation := range studioWork {
+		result.addGeneration(generation)
+	}
 	return result, nil
 }

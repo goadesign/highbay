@@ -54,7 +54,7 @@ type (
 	// viewsWorkspacePageFixture overrides team, ticket, restart, and update
 	// answers so jsdom tests can verify UI digest probing and per-role restarts.
 	viewsWorkspacePageFixture struct {
-		genhighbay.Service
+		controlplane.ObservedService
 		mu            sync.Mutex
 		version       string
 		uiBuild       string
@@ -388,10 +388,10 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 	guide := vp.agent(t, "guide")
 	server := vp.server.Load()
 	fixture := &viewsWorkspacePageFixture{
-		Service:      vp.cp.Load(),
-		version:      "v0.4.0",
-		uiBuild:      controlplane.ViewsPageScriptSHA256,
-		ticketCounts: map[string]int{},
+		ObservedService: vp.cp.Load(),
+		version:         "v0.4.0",
+		uiBuild:         controlplane.ViewsPageScriptSHA256,
+		ticketCounts:    map[string]int{},
 	}
 
 	appMux := http.NewServeMux()
@@ -563,7 +563,7 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
 
 // GetWorkspace supplies two managed terminals in an otherwise real project overview.
 func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceOverview, error) {
-	overview, err := f.Service.GetWorkspace(ctx)
+	overview, err := f.ObservedService.GetWorkspace(ctx)
 	if err != nil {
 		return nil, err
 	}

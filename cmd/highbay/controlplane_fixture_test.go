@@ -15,6 +15,9 @@ func newControlPlaneFixture(opts controlplane.Options) (*controlplane.ControlPla
 	if opts.ObserveWorkspace == nil {
 		opts.ObserveWorkspace = observeEstablishedFixtureWorkspace
 	}
+	if opts.OperationObserver == nil {
+		opts.OperationObserver = func(controlplane.Principal) func() { return func() {} }
+	}
 	return controlplane.New(opts)
 }
 
@@ -26,11 +29,15 @@ func observeEstablishedFixtureWorkspace(context.Context, string) (controlplane.W
 
 // fixtureProjectOptions binds the workspace and owner from the same state the CLI attaches to.
 func fixtureProjectOptions(state *project.State, team controlplane.Team) controlplane.Options {
-	return controlplane.Options{
+	opts := controlplane.Options{
 		CardsDir:     state.CardsDir(),
 		WorkspaceDir: state.Record.Directory,
 		Team:         &controlplane.TeamBinding{Owner: state.Record.Owner, Service: team},
 	}
+	if server, ok := team.(*project.Server); ok {
+		opts.OperationObserver = server.BeginOperation
+	}
+	return opts
 }
 
 // openFixtureProjectCards holds the real writer lock when a scripted HTTP peer

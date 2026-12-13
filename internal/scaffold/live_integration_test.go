@@ -110,7 +110,8 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				ObserveWorkspace: func(context.Context, string) (controlplane.WorkspaceObservation, error) {
 					return controlplane.WorkspaceObservation{Established: true}, nil
 				},
-				Team: &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
+				Team:              &controlplane.TeamBinding{Owner: "alice@example.com", Service: team},
+				OperationObserver: func(controlplane.Principal) func() { return func() {} },
 				Verification: &controlplane.VerificationConfig{
 					RunsDir: runsDir,
 					Plan:    plan,
