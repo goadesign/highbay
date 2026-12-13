@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
@@ -40,10 +41,38 @@ func TestAutomaticWorkerResume(t *testing.T) {
 		Target: &genhighbay.BuildTarget{ID: "target"}, TargetReady: true,
 		WorkerHasWork: map[string]bool{first: true, second: true},
 		Unread: []controlplane.AssignmentGeneration{
-			{Role: "builder", Handle: first, Generation: "repair-a"},
-			{Role: "builder", Handle: second, Generation: "repair-a"},
+			{Role: "builder", Handle: first, Generation: "repair-a", Delivery: controlplane.AssignmentUnreadWork},
+			{Role: "builder", Handle: second, Generation: "repair-a", Delivery: controlplane.AssignmentUnreadWork},
 		},
 	}
+	news := current
+	news.Paused, news.WorkerWorkBlocked = true, true
+	news.Unread = []controlplane.AssignmentGeneration{
+		{Role: "builder", Handle: first, Generation: "closed-a", NoticeKind: controlplane.NoticeBuilderBuildEnded},
+		{Role: "builder", Handle: second, Generation: "closed-b", NoticeKind: controlplane.NoticeBuilderBuildEnded},
+	}
+	channel := "#" + record.Team
+	fakes.chorus.set(func(view *genchorus.SwarmView) {
+		view.Agents = []*genchorus.Agent{{Handle: second, Channels: []string{channel}}}
+	})
+	observeChorus(t, server, fakes)
+	readNews := func(context.Context) (controlplane.TeamAssignments, error) { return news, nil }
+	paused, known := server.refreshAssignments(t.Context(), readNews)
+	require.True(t, known)
+	server.resumeManagedWorkers(t.Context(), readNews, paused)
+	posted := fakes.chorus.posted()
+	require.Len(t, posted, 1, "an attached, listening Builder gets the closure while the build is paused")
+	assert.Contains(t, posted[0].Text, "@"+second+" Highbay: your build stopped or was replaced")
+	assert.Empty(t, fakes.core.runs, "news cannot start the ended managed Builder")
+	news.Paused, news.WorkerWorkBlocked = false, false
+	ready, known := server.refreshAssignments(t.Context(), readNews)
+	require.True(t, known)
+	server.resumeManagedWorkers(t.Context(), readNews, ready)
+	assert.Empty(t, fakes.core.runs, "the same news still cannot start a Builder when the build becomes ready")
+	stopped, found := fakes.core.record("ended-builder")
+	require.True(t, found)
+	assert.Equal(t, hc.StateFinished, stopped.State)
+
 	latest := current
 	read := func(context.Context) (controlplane.TeamAssignments, error) { return latest, nil }
 	server.team.observed.assignmentsRead(current, true)
@@ -63,7 +92,7 @@ func TestAutomaticWorkerResume(t *testing.T) {
 	observed, err = server.ReadWorkspaceTeam(t.Context())
 	require.NoError(t, err)
 	assert.NotContains(t, observed.RestartingWorkers, first, "a failed launch needs manual recovery")
-	_, found := fakes.core.record("ended-builder")
+	_, found = fakes.core.record("ended-builder")
 	assert.True(t, found, "a failed launch leaves the ended managed session visible")
 
 	fakes.core.runErr = nil
@@ -83,8 +112,8 @@ func TestAutomaticWorkerResume(t *testing.T) {
 	}})
 	observeCore(t, server, fakes)
 	current.Unread = []controlplane.AssignmentGeneration{
-		{Role: "builder", Handle: first, Generation: "repair-b"},
-		{Role: "test_writer", Generation: "test-repair"},
+		{Role: "builder", Handle: first, Generation: "repair-b", Delivery: controlplane.AssignmentUnreadWork},
+		{Role: "test_writer", Generation: "test-repair", Delivery: controlplane.AssignmentUnreadWork},
 	}
 	current.TestWriterHasWork = true
 	latest = current

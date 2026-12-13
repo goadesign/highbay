@@ -931,6 +931,11 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	require.Len(t, pausedAcceptance.Unread, 1)
 	assert.Equal(t, afterAcceptance.Unread[1:], pausedAcceptance.Unread)
 	assert.False(t, pausedAcceptance.Unread[0].Owed())
+	tester := asCaller("alice@example.com", CallerTestWriter)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, testWriterOutcome(t, cp, tester).Work.Kind())
+	afterAcceptedRead, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, afterAcceptedRead.Unread)
 
 	paused.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
 	paused.Paused = false
@@ -945,6 +950,10 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	require.Len(t, preparingVerdict.Unread, 1)
 	assert.Equal(t, "test_writer", preparingVerdict.Unread[0].Role)
 	assert.False(t, preparingVerdict.Unread[0].Owed())
+	assert.Equal(t, genhighbay.TestWriterWorkKindCouldNotRun, testWriterOutcome(t, cp, tester).Work.Kind())
+	afterFailureRead, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, afterFailureRead.Unread)
 }
 
 // TestARecordWithAnOnBranchLockRetriesOnlyRecord verifies that when an

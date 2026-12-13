@@ -112,14 +112,15 @@ func (s *Server) resumeWorker(
 	return attempt, s.removeTerminal(ctx, client, terminals[0])
 }
 
-// unreadWorkerGeneration selects a registered worker's notice, including the
-// role-wide notices of singleton workers.
+// unreadWorkerGeneration selects an unread assignment the worker can act on.
+// A closure or verdict is news for an existing listener, never a reason to
+// start a program.
 func unreadWorkerGeneration(assignments controlplane.TeamAssignments, role teamRole) string {
 	if !assignments.HasWorkForWorker(role.Role, role.Handle) {
 		return ""
 	}
 	for _, owed := range assignments.Unread {
-		if owed.Role == role.Role && (owed.Handle == "" || owed.Handle == role.Handle) {
+		if owed.Owed() && owed.Role == role.Role && (owed.Handle == "" || owed.Handle == role.Handle) {
 			return owed.Generation
 		}
 	}
