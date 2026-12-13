@@ -21,7 +21,7 @@ import {
 import {
   Alert, Badge, BuildScopeCard, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  animateLiveLayout, renderMessageMarkdown,
+  animateLiveLayout, finishLiveLayout, renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -359,7 +359,7 @@ export function BuildView({
   const detailRef = useRef<HTMLElement | null>(null);
   const detailRequested = useRef(false);
   const railRef = useRef<HTMLDivElement | null>(null);
-  const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
+  const railLayout = useRef<{ targetID: string | undefined; width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -369,8 +369,15 @@ export function BuildView({
     const positions = new Map<HTMLElement, number>();
     for (const item of items) positions.set(item, item.offsetTop);
     const width = rail.offsetWidth;
-    railLayout.current = { width, positions };
-    if (previous === undefined || previous.width !== width) return;
+    railLayout.current = { targetID, width, positions };
+    if (previous === undefined || previous.targetID !== targetID || previous.width !== width) {
+      // A different build reuses this rail's card elements, so positions
+      // saved for the previous build say nothing about this build's layout.
+      // Cancel any slide still running on a reused card instead of letting
+      // it keep displacing the card in the new build.
+      finishLiveLayout(rail);
+      return;
+    }
     // Keep each part of the rail readable when a proposal arrives or leaves.
     animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
   });

@@ -4013,6 +4013,86 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   return observed;
 }
 
+// checkAddToBuildRail adds the agreed change to this build through the real
+// button, then samples the sidebar: no stage button or card may cover its
+// neighbour, and no card may keep a live-layout transform, once the
+// transition should have settled. A brief slide may cross a neighbour; a
+// displacement that persists across samples is the defect.
+async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
+  const membership = 'section[aria-label="In this build"]';
+  const railGeometry = `(() => {
+    const rail = document.querySelector(".build-sidebar");
+    if (rail === null) return { covered: [], items: [] };
+    const items = Array.from(rail.querySelectorAll(".build-list > li, .build-waiting > h2, .build-proposal-card, .build-agreement-card"))
+      .map(element => ({
+        name: element.querySelector("strong, h2, h3")?.textContent?.trim() ?? element.className,
+        rect: element.getBoundingClientRect().toJSON(),
+        transform: getComputedStyle(element).transform,
+        animations: element.getAnimations().map(animation => ({
+          id: animation.id, playState: animation.playState, currentTime: animation.currentTime,
+        })),
+      }));
+    const covered = [];
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        const a = items[i].rect, b = items[j].rect;
+        if (a.top < b.bottom - 1 && b.top < a.bottom - 1) covered.push([items[i].name, items[j].name]);
+      }
+    }
+    return { covered, items };
+  })()`;
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  const ready = await until(tab, `Array.from(document.querySelectorAll("main button"))
+    .some(button => button.innerText.trim() === "Add to this build now" && !button.disabled)`, 30000);
+  if (ready.timed_out) {
+    await evaluate(tab, `Array.from(document.querySelectorAll("a, button"))
+      .find(element => element.innerText?.trim() === "Open build")?.click()`);
+    const reopened = await until(tab, `Array.from(document.querySelectorAll("main button"))
+      .some(button => button.innerText.trim() === "Add to this build now" && !button.disabled)`, 30000);
+    if (reopened.timed_out) throw new Error("add-to-build: no enabled Add to this build now button in the build rail");
+  }
+  const agreedTitle = await evaluate(tab, `document.querySelector('[data-proposal-arrival^="agreed:"] a')?.textContent?.trim() ?? ""`);
+  if (captureDir !== "") {
+    await capturePNG(tab, path.join(captureDir, "build-turn-pause", "proposal-agreed-before-add.png"));
+  }
+  await evaluate(tab, `Array.from(document.querySelectorAll("main button"))
+    .find(button => button.innerText.trim() === "Add to this build now")?.click()`);
+  const clickedAt = Date.now();
+  const moved = await until(tab, `(() => {
+    const scope = document.querySelector(${JSON.stringify(membership)});
+    return scope !== null && !document.querySelector('[data-proposal-arrival^="agreed:"]') &&
+      scope.innerText.includes(${JSON.stringify(agreedTitle)});
+  })()`);
+  if (moved.timed_out) {
+    const stuck = await evaluate(tab, `(() => ({
+      agreed: document.querySelector('[data-proposal-arrival^="agreed:"]')?.innerText ?? null,
+      scope: document.querySelector(${JSON.stringify(membership)})?.innerText ?? null,
+    }))()`);
+    throw new Error(`add-to-build: the agreed change did not join this build: ${JSON.stringify(stuck)}`);
+  }
+  await waitForFiniteAnimations(tab, "document.querySelector('.build-sidebar').getAnimations({ subtree: true })", "add-to-build");
+  const samples = [];
+  for (let i = 0; i < 10; i++) {
+    samples.push({ at: Date.now() - clickedAt, geometry: await evaluate(tab, railGeometry) });
+    if (i < 9) await sleep(250);
+  }
+  if (captureDir !== "") {
+    fs.writeFileSync(path.join(captureDir, "build-turn-pause", "add-to-build-rail-samples.json"),
+      JSON.stringify(samples, null, 2));
+    await capturePNG(tab, path.join(captureDir, "build-turn-pause", "proposal-agreed-added.png"));
+    await measureAndCaptureViewports(tab, captureDir, "build-turn-pause", "proposal-agreed-added", viewports, themes);
+  }
+  const persistentCover = samples.some((sample, index) =>
+    sample.geometry.covered.length > 0 && samples.slice(index).some((later, offset) =>
+      later.geometry.covered.length > 0 && later.at - sample.at >= 750));
+  const stuckTransform = samples.filter(sample => sample.at >= 1500)
+    .flatMap(sample => sample.geometry.items.filter(item => item.transform !== "none")
+      .map(item => ({ at: sample.at, name: item.name, transform: item.transform })));
+  if (persistentCover || stuckTransform.length > 0) {
+    throw new Error(`add-to-build: sidebar items cover each other or keep a transform after the transition: ${JSON.stringify({ persistentCover, stuckTransform, samples: samples.map(s => ({ at: s.at, covered: s.geometry.covered })) })}`);
+  }
+}
+
 // setQuestionActivity sets the same Activity preference a reader would choose.
 async function setQuestionActivity(tab, expanded, inlineAllowed = false) {
   const ready = await until(tab, `(() => {
@@ -5756,6 +5836,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
   }
 
+  if (scenarioName === "build-turn-pause") {
+    await checkAddToBuildRail(tab, viewports, themes, captureDir);
+  }
   if (scenarioName === "answer-receipt") {
     const showsApplied = `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
       Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&
