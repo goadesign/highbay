@@ -389,6 +389,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				} {
 					assert.NotContains(t, message, obsolete)
 				}
+				if tc.role == "guide" {
+					assert.NotContains(t, message, "when told a design file changed")
+				}
 				return
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
