@@ -6,6 +6,8 @@ package project
 
 import (
 	"maps"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -50,6 +52,13 @@ type (
 		notices map[assignmentNoticeKey]assignmentDelivery
 		// requests records the activity of authenticated assignment recipients.
 		requests map[string]roleRequests
+		// processes is the latest OS process snapshot by process ID, and
+		// children its parent-to-children index. processesKnown is false
+		// when the last snapshot could not be taken; the snapshot then says
+		// nothing and waiting is judged from terminal facts alone.
+		processes      map[int]ProcessInfo
+		children       map[int][]int
+		processesKnown bool
 		// guideClient records the coding-agent client family reported by the
 		// most recently attached or started guide session.
 		guideClient string
@@ -94,6 +103,10 @@ const (
 	// teamSilentBound is how long a started agent may run without reporting
 	// any status before the user is told it may need them.
 	teamSilentBound = 60 * time.Second
+	// clientHelperAge bounds how long after the client itself a direct child
+	// may start and still count as the client's own helper rather than a
+	// later job.
+	clientHelperAge = 10
 	// chorusOnlineWindow is how long after its last Chorus call an agent
 	// without a terminal still counts as present. It equals Chorus's own
 	// window for keeping a registration.
@@ -207,6 +220,147 @@ func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool) 
 		o.view = view
 	}
 	o.chorusConnected = connected
+}
+
+// processesRead records the latest OS process snapshot. A failed snapshot
+// (known false) keeps no stale table: the fact then says nothing, and
+// waiting falls back to the foreground-watcher rule alone.
+func (o *teamObservation) processesRead(processes map[int]ProcessInfo, known bool) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.processesKnown = known
+	if !known {
+		o.processes, o.children = nil, nil
+		return
+	}
+	o.processes = processes
+	o.children = make(map[int][]int, len(processes))
+	for pid, info := range processes {
+		o.children[info.PPID] = append(o.children[info.PPID], pid)
+	}
+}
+
+// clientProcessRoot finds the coding client process in a terminal's process
+// tree. The terminal's own program is normally the client; when a shell or a
+// launcher wrapper started it, the foreground leader below it is. A shell
+// root serves no client. Zero means no client process was identified.
+// o.mu is held.
+func (o *teamObservation) clientProcessRoot(terminal observedTerminal, shell string) int {
+	terminalPID := int(terminal.PID)
+	if foreground := terminal.Foreground; foreground != nil && foreground.PID > 0 &&
+		int(foreground.PID) != terminalPID {
+		if info, found := o.processes[int(foreground.PID)]; found && !hc.IsShell(processProgram(info.Args), shell) {
+			return int(foreground.PID)
+		}
+	}
+	if info, found := o.processes[terminalPID]; found && !hc.IsShell(processProgram(info.Args), shell) {
+		return terminalPID
+	}
+	return 0
+}
+
+// watcherOnlyRunning reports whether the terminal's only running job is the
+// role's own Chorus watcher: the client process's descendants contain a
+// `chorus watch <handle>` process and nothing else that runs work. A shell
+// whose whole subtree is that watcher (possibly through nested shells) is
+// the watcher's launcher. A direct child of the client that started within
+// clientHelperAge of the client itself is a client helper such as an MCP
+// stdio server, and its subtree is ignored; the same process started later
+// is a job, because a shell given one command replaces itself with it, so a
+// real command can sit exactly where a helper sits. Anything else — a
+// non-watcher command under a shell, a watcher for another handle, a deeper
+// stray process — is a job and keeps the agent working. The caller has
+// already established the status-age and request-quiet guards. o.mu is held.
+func (o *teamObservation) watcherOnlyRunning(terminal observedTerminal, shell, handle string) bool {
+	if !o.processesKnown || terminal.PID == 0 {
+		return false
+	}
+	root := o.clientProcessRoot(terminal, shell)
+	if root == 0 {
+		return false
+	}
+	rootAge := o.processes[root].AgeSeconds
+	found := false
+	seen := map[int]bool{root: true}
+	var shellSubtree func(pid int) bool
+	shellSubtree = func(pid int) bool {
+		if seen[pid] {
+			return false
+		}
+		seen[pid] = true
+		for _, child := range o.children[pid] {
+			info := o.processes[child]
+			switch {
+			case isChorusWatchFor(info.Args, handle):
+				found = true
+			case hc.IsShell(processProgram(info.Args), shell):
+				if !shellSubtree(child) {
+					return false
+				}
+			default:
+				return false
+			}
+		}
+		return true
+	}
+	for _, child := range o.children[root] {
+		info := o.processes[child]
+		switch {
+		case isChorusWatchFor(info.Args, handle):
+			found = true
+		case hc.IsShell(processProgram(info.Args), shell):
+			if !shellSubtree(child) {
+				return false
+			}
+		case clientHelperStarted(rootAge, info.AgeSeconds):
+			// A client helper such as an MCP stdio server; its own
+			// subtree belongs to the helper, not to a job.
+		default:
+			return false
+		}
+	}
+	return found
+}
+
+// clientHelperStarted reports whether a process that started at ageSeconds
+// began within clientHelperAge of the client, which started at clientAge.
+func clientHelperStarted(clientAge, ageSeconds int) bool {
+	return ageSeconds >= clientAge-clientHelperAge && ageSeconds <= clientAge+2
+}
+
+// isChorusWatchFor reports whether a command line is a Chorus watch for the
+// exact handle, so another agent's watcher never counts as this one's.
+func isChorusWatchFor(args, handle string) bool {
+	fields := strings.Fields(args)
+	if len(fields) < 3 || filepath.Base(fields[0]) != "chorus" || fields[1] != "watch" {
+		return false
+	}
+	return fields[2] == handle ||
+		len(fields) > 3 && fields[2] == "-agent" && fields[3] == handle
+}
+
+// processProgram returns the program (first word) of a command line.
+func processProgram(args string) string {
+	if program, _, found := strings.Cut(args, " "); found {
+		return program
+	}
+	return args
+}
+
+// statusUnchangedFor reports whether Herdr's last status change for the
+// terminal is at least one quiet bound old. A client that keeps
+// re-reporting never reaches the bound and simply keeps today's behaviour.
+func statusUnchangedFor(now time.Time, terminal observedTerminal) bool {
+	return terminal.StatusMS != 0 && now.Sub(terminalTime(terminal.StatusMS)) >= teamSilentBound
+}
+
+// noRecentRoleRequest reports whether the agent made no Highbay request in
+// the last quiet bound and has none in flight, using the same request
+// activity the reminder rule reads. o.mu is held.
+func (o *teamObservation) noRecentRoleRequest(now time.Time, handle string) bool {
+	requests := o.requests[handle]
+	return requests.active == 0 &&
+		(requests.lastActivity.IsZero() || now.Sub(requests.lastActivity) >= teamSilentBound)
 }
 
 // assignmentsRead drops delivery records that the owner no longer reports.
@@ -369,12 +523,20 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
+		// A foreground watcher blocks the terminal itself, so it proves the
+		// wait at once. A background watcher proves it only when the process
+		// tree shows no other job, the reported status has been unchanged
+		// for a full quiet bound, and the agent made no Highbay request in
+		// that window; an agent silently generating between tool calls can
+		// otherwise match the watcher-only shape for a few seconds.
 		foregroundWait := watching && foregroundChorusWatch(terminal.Foreground)
+		backgroundWait := watching && o.watcherOnlyRunning(terminal, shell, role.Handle) &&
+			statusUnchangedFor(now, terminal) && o.noRecentRoleRequest(now, role.Handle)
 		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
 			applyUnreportedWork(now, state, step, progress, watching)
 		}
-		// A foreground watcher can keep the turn open while the agent waits.
-		if state.State == "working" && foregroundWait && (step == nil || !step.pending) &&
+		// A watcher can keep the turn open while the agent waits.
+		if state.State == "working" && (foregroundWait || backgroundWait) && (step == nil || !step.pending) &&
 			(role.Role == "guide" || state.Assignment == "no_work") {
 			state.State = "waiting"
 			since = time.Time{}
