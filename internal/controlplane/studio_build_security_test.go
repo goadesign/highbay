@@ -1102,7 +1102,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		var runs []verifyrun.Run
 		require.Eventually(t, func() bool {
 			var listErr error
-			runs, listErr = verifyrun.List(runsDir, studioOwner, card.ChangeID)
+			runs, _, listErr = verifyrun.List(runsDir, studioOwner, card.ChangeID)
 			return listErr == nil && len(runs) == 1
 		}, 60*time.Second, 25*time.Millisecond, "restarted server must reconcile and start exactly one verification run")
 
@@ -1114,7 +1114,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 
 		// A second reconcile call must dedupe cleanly and keep exactly one run.
 		cp.reconcileAutoVerification(t.Context())
-		after, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		after, _, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
 		require.NoError(t, listErr)
 		assert.Len(t, after, 1)
 	})
@@ -1140,7 +1140,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		for range workers {
 			<-done
 		}
-		runs, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		runs, _, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
 		require.NoError(t, listErr)
 		if len(runs) != 1 {
 			cur := mustOpenBuildFile(t, cp)
@@ -1184,7 +1184,7 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		defer func() { assert.NoError(t, cp2.Close()) }()
 
 		cp2.reconcileAutoVerification(t.Context())
-		runsWhileFailed, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		runsWhileFailed, _, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
 		require.NoError(t, listErr)
 		assert.Empty(t, runsWhileFailed, "reconcile must not auto-retry while AutoVerifyFailure matches AssembledCommit")
 

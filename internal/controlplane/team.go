@@ -816,7 +816,9 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		anyPassed := false
 		if c.runsDir != "" {
 			var err error
-			runs, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
+			// Damaged runs do not count as in-flight or passed below;
+			// assignments are still delivered from the readable runs.
+			runs, _, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
 			}

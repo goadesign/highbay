@@ -248,7 +248,7 @@ func (c *ControlPlane) progressMilestoneFacts(
 		changeIDs = append(changeIDs, build.ChangeID)
 	}
 	if buildFound && c.runsDir != "" {
-		runs, err := verifyrun.ListBuild(c.runsDir, c.team.Owner, build.Number, build.StartedAt)
+		runs, damaged, err := verifyrun.ListBuild(c.runsDir, c.team.Owner, build.Number, build.StartedAt)
 		if err != nil {
 			_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_verification_runs_for_milestones")
 			span.RecordError(err)
@@ -256,6 +256,7 @@ func (c *ControlPlane) progressMilestoneFacts(
 			span.End()
 		} else {
 			facts.runs = runs
+			c.recordDamagedRuns(ctx, "highbay.controlplane.read_verification_runs_for_milestones", build.ChangeID, damaged)
 		}
 	}
 	seen := make(map[string]bool, len(changeIDs))

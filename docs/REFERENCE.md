@@ -1487,7 +1487,8 @@ otherwise. While `changes` is empty and `initializing_phase` is omitted,
 Change Card exists. Each item has `change_id`, `summary`, `status`
 (`needs_confirmation` or `confirmed`), the `request_revision` in force,
 `proposed_revision` while a proposed revision waits, `saved_at`, and
-`latest_verification`, absent when no run was started. A running summary carries
+`latest_verification`, absent when no run was started or while
+`verification_unreadable` is true. A running summary carries
 the [current verification progress](#get_verification), and a new stage
 changes the version returned by `wait_for_changes`. `last_merge` names the
 revision and exact verification run of the latest landing Highbay recorded.
@@ -1513,7 +1514,9 @@ or HEAD is detached, and also when reading it fails; the error is then
 recorded on the read's span and the merge reads the branch again itself.
 `version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, agreement placement or `open_build` changes, and also when a build, the
 team, the Story evaluation or the live target changes. An unreadable card,
-original brief, build, or run fails the call.
+original brief, or build fails the call. An unreadable saved verification
+run does not: its change is listed with `verification_unreadable` true and
+no `latest_verification` until verification runs again for that change.
 
 `latest_verification` describes the change's most recently accepted run:
 

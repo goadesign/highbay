@@ -2217,8 +2217,14 @@ type ChangeSummary struct {
 	// Current request_revision of the Change Card.
 	RequestRevision string
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *VerificationRunSummary
+	// True when this Change Card has saved verification runs but the newest run's
+	// saved record cannot be read because it is damaged, so latest_verification is
+	// absent although verification was started. Run verification again for this
+	// change to replace the unreadable record; absent or false when the newest
+	// run's record reads normally or none was started.
+	VerificationUnreadable *bool
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -11779,8 +11785,14 @@ type jsonChangeSummaryTransport struct {
 	// Current request_revision of the Change Card.
 	RequestRevision *string `json:"request_revision"`
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *jsonVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+	// True when this Change Card has saved verification runs but the newest run's
+	// saved record cannot be read because it is damaged, so latest_verification is
+	// absent although verification was started. Run verification again for this
+	// change to replace the unreadable record; absent or false when the newest
+	// run's record reads normally or none was started.
+	VerificationUnreadable *bool `json:"verification_unreadable,omitempty"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.
@@ -55528,12 +55540,13 @@ func EncodeChangeSummary(in *ChangeSummary) ([]byte, error) {
 	var body *jsonChangeSummaryTransport
 	{
 		body = &jsonChangeSummaryTransport{
-			ChangeID:         &in.ChangeID,
-			Summary:          &in.Summary,
-			Status:           &in.Status,
-			RequestRevision:  &in.RequestRevision,
-			ProposedRevision: in.ProposedRevision,
-			SavedAt:          &in.SavedAt,
+			ChangeID:               &in.ChangeID,
+			Summary:                &in.Summary,
+			Status:                 &in.Status,
+			RequestRevision:        &in.RequestRevision,
+			VerificationUnreadable: in.VerificationUnreadable,
+			ProposedRevision:       in.ProposedRevision,
+			SavedAt:                &in.SavedAt,
 		}
 		if in.LatestVerification != nil {
 			body.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(in.LatestVerification)
@@ -55570,12 +55583,13 @@ func ValidateChangeSummaryValue(in *ChangeSummary) error {
 	var body *jsonChangeSummaryTransport
 	{
 		body = &jsonChangeSummaryTransport{
-			ChangeID:         &in.ChangeID,
-			Summary:          &in.Summary,
-			Status:           &in.Status,
-			RequestRevision:  &in.RequestRevision,
-			ProposedRevision: in.ProposedRevision,
-			SavedAt:          &in.SavedAt,
+			ChangeID:               &in.ChangeID,
+			Summary:                &in.Summary,
+			Status:                 &in.Status,
+			RequestRevision:        &in.RequestRevision,
+			VerificationUnreadable: in.VerificationUnreadable,
+			ProposedRevision:       in.ProposedRevision,
+			SavedAt:                &in.SavedAt,
 		}
 		if in.LatestVerification != nil {
 			body.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(in.LatestVerification)
@@ -55616,12 +55630,13 @@ func DecodeChangeSummary(data []byte) (out *ChangeSummary, err error) {
 	}
 	{
 		out = &ChangeSummary{
-			ChangeID:         *body.ChangeID,
-			Summary:          *body.Summary,
-			Status:           *body.Status,
-			RequestRevision:  *body.RequestRevision,
-			ProposedRevision: body.ProposedRevision,
-			SavedAt:          *body.SavedAt,
+			ChangeID:               *body.ChangeID,
+			Summary:                *body.Summary,
+			Status:                 *body.Status,
+			RequestRevision:        *body.RequestRevision,
+			VerificationUnreadable: body.VerificationUnreadable,
+			ProposedRevision:       body.ProposedRevision,
+			SavedAt:                *body.SavedAt,
 		}
 		if body.LatestVerification != nil {
 			out.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(body.LatestVerification)
@@ -94533,12 +94548,13 @@ func decodeChangeRevisionTransportToChangeRevision(v *jsonChangeRevisionTranspor
 
 func decodeChangeSummaryTransportToChangeSummary(v *jsonChangeSummaryTransport) *ChangeSummary {
 	res := &ChangeSummary{
-		ChangeID:         *v.ChangeID,
-		Summary:          *v.Summary,
-		Status:           *v.Status,
-		RequestRevision:  *v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          *v.SavedAt,
+		ChangeID:               *v.ChangeID,
+		Summary:                *v.Summary,
+		Status:                 *v.Status,
+		RequestRevision:        *v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestVerification)
@@ -100810,12 +100826,13 @@ func encodeChangeRevisionToChangeRevisionTransport2(v *ChangeRevision) *jsonChan
 
 func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *jsonChangeSummaryTransport {
 	res := &jsonChangeSummaryTransport{
-		ChangeID:         &v.ChangeID,
-		Summary:          &v.Summary,
-		Status:           &v.Status,
-		RequestRevision:  &v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          &v.SavedAt,
+		ChangeID:               &v.ChangeID,
+		Summary:                &v.Summary,
+		Status:                 &v.Status,
+		RequestRevision:        &v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                &v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)
@@ -120971,7 +120988,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 		case "latest_verification":
 			if err := validateChangeListJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Change Card's most recently accepted verification run; absent when none was started.",
+				typed[key], "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 			); err != nil {
 				return err
 			}
@@ -121010,6 +121027,13 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 			); err != nil {
 				return err
 			}
+		case "verification_unreadable":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -121020,6 +121044,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 				"saved_at",
 				"status",
 				"summary",
+				"verification_unreadable",
 			})
 		}
 	}

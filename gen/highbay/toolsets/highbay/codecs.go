@@ -32857,7 +32857,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification")},
 		JSONType:    "object",
-		Description: "The Change Card's most recently accepted verification run; absent when none was started.",
+		Description: "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("run_id")},
@@ -32946,6 +32946,11 @@ var listChangesResultFields = []tools.FieldMetadata{
 				Value:         "running_scenarios",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
+		JSONType:    "boolean",
+		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -72621,7 +72626,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "latest_verification":
 			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The Change Card's most recently accepted verification run; absent when none was started.",
+				typed[key], "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.",
 			); err != nil {
 				return err
 			}
@@ -72660,6 +72665,13 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "verification_unreadable":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -72670,6 +72682,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 				"saved_at",
 				"status",
 				"summary",
+				"verification_unreadable",
 			})
 		}
 	}
@@ -91803,12 +91816,13 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 }
 func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransport) *ChangeSummary {
 	res := &ChangeSummary{
-		ChangeID:         *v.ChangeID,
-		Summary:          *v.Summary,
-		Status:           *v.Status,
-		RequestRevision:  *v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          *v.SavedAt,
+		ChangeID:               *v.ChangeID,
+		Summary:                *v.Summary,
+		Status:                 *v.Status,
+		RequestRevision:        *v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestVerification)
@@ -91909,12 +91923,13 @@ func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSumm
 }
 func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.ChangeSummaryTransport {
 	res := &toolhttp.ChangeSummaryTransport{
-		ChangeID:         &v.ChangeID,
-		Summary:          &v.Summary,
-		Status:           &v.Status,
-		RequestRevision:  &v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          &v.SavedAt,
+		ChangeID:               &v.ChangeID,
+		Summary:                &v.Summary,
+		Status:                 &v.Status,
+		RequestRevision:        &v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                &v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)

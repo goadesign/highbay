@@ -29,7 +29,8 @@ var ChangeSummary = Type("ChangeSummary", func() {
 		Enum("needs_confirmation", "confirmed")
 	})
 	Attribute("request_revision", String, "Current request_revision of the Change Card.")
-	Attribute("latest_verification", VerificationRunSummary, "The Change Card's most recently accepted verification run; absent when none was started.")
+	Attribute("latest_verification", VerificationRunSummary, "The Change Card's most recently accepted verification run; absent when none was started, and absent while verification_unreadable is true.")
+	Attribute("verification_unreadable", Boolean, "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record; absent or false when the newest run's record reads normally or none was started.")
 	Attribute("last_merge", MergedChange, "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.")
 	Attribute("proposed_revision", String, "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.")
 	Attribute("saved_at", String, "When the Change Card was last saved. It is not part of request_revision.", func() {

@@ -31,7 +31,7 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 	if c.runsDir == "" {
 		return nil, nil
 	}
-	runs, err := verifyrun.ListBuild(c.runsDir, owner, saved.Number, saved.StartedAt)
+	runs, damaged, err := verifyrun.ListBuild(c.runsDir, owner, saved.Number, saved.StartedAt)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
@@ -43,6 +43,9 @@ func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved bu
 		span.End()
 		return nil, errors.New("saved verification records could not be read")
 	}
+	// Damaged runs are never eligible below; with no readable eligible run
+	// the build still cannot be taken, without hiding the readable history.
+	c.recordDamagedRuns(ctx, "highbay.controlplane.read_build_runs", saved.ChangeID, damaged)
 	return runs, nil
 }
 

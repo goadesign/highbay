@@ -21045,12 +21045,13 @@ func unmarshalLegacyCleanupCandidateResponseBodyToHighbayLegacyCleanupCandidate(
 // type *highbay.ChangeSummary from a value of type *ChangeSummaryResponseBody.
 func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryResponseBody) *highbay.ChangeSummary {
 	res := &highbay.ChangeSummary{
-		ChangeID:         *v.ChangeID,
-		Summary:          *v.Summary,
-		Status:           *v.Status,
-		RequestRevision:  *v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          *v.SavedAt,
+		ChangeID:               *v.ChangeID,
+		Summary:                *v.Summary,
+		Status:                 *v.Status,
+		RequestRevision:        *v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                *v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestVerification)

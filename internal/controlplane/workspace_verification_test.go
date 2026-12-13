@@ -410,7 +410,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 				assert.NotContains(t, failure, "git restore")
 				assert.NotContains(t, failure, "git rm")
 			}
-			runs, err := verifyrun.List(runsDir, "alice@example.com", "chg")
+			runs, _, err := verifyrun.List(runsDir, "alice@example.com", "chg")
 			require.NoError(t, err)
 			assert.Empty(t, runs, "no run is accepted")
 

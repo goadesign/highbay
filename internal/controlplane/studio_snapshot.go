@@ -513,7 +513,8 @@ func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error
 		return false, nil
 	}
 	if c.runsDir != "" {
-		latest, err := verifyrun.LatestByChange(c.runsDir, owner)
+		// Damaged runs never verify a head: only a readable passing run counts.
+		latest, _, err := verifyrun.LatestByChange(c.runsDir, owner)
 		if err != nil {
 			return false, err
 		}

@@ -13941,8 +13941,14 @@ type ChangeSummaryResponseBody struct {
 	// Current request_revision of the Change Card.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// The Change Card's most recently accepted verification run; absent when none
-	// was started.
+	// was started, and absent while verification_unreadable is true.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// True when this Change Card has saved verification runs but the newest run's
+	// saved record cannot be read because it is damaged, so latest_verification is
+	// absent although verification was started. Run verification again for this
+	// change to replace the unreadable record; absent or false when the newest
+	// run's record reads normally or none was started.
+	VerificationUnreadable *bool `form:"verification_unreadable,omitempty" json:"verification_unreadable,omitempty" xml:"verification_unreadable,omitempty"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
 	// result.

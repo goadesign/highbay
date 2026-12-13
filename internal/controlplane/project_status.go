@@ -177,7 +177,7 @@ func (c *ControlPlane) projectChangeStage(
 		return "build", "", nil
 	}
 
-	runs, err := verifyrun.List(c.runsDir, record.owner, record.card.ChangeID)
+	runs, damaged, err := verifyrun.List(c.runsDir, record.owner, record.card.ChangeID)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
@@ -189,6 +189,9 @@ func (c *ControlPlane) projectChangeStage(
 		span.End()
 		return "", "", errors.New("saved verification records could not be read")
 	}
+	// Damaged runs simply do not count as passing below; the stage stays at
+	// the build step until a readable run passes.
+	c.recordDamagedRuns(ctx, "highbay.controlplane.read_project_runs", record.card.ChangeID, damaged)
 	stage, attention := "build", ""
 	var passed []verifyrun.Run
 	for _, run := range runs {

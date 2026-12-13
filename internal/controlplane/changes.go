@@ -162,6 +162,23 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	return state.list, nil
 }
 
+// recordDamagedRuns records the first damaged saved verification run on a
+// short span. Callers that contain damaged runs (listing the readable ones)
+// still report the failure instead of dropping the record silently.
+func (c *ControlPlane) recordDamagedRuns(
+	ctx context.Context, name, changeID string, damaged []verifyrun.DamagedRun,
+) {
+	if len(damaged) == 0 {
+		return
+	}
+	_, span := c.tracer("highbay/controlplane").Start(
+		ctx, name, trace.WithAttributes(attribute.String("highbay.change_id", changeID)),
+	)
+	span.RecordError(damaged[0].Err)
+	span.SetStatus(codes.Error, "read verification runs")
+	span.End()
+}
+
 // readProjectChanges reads the owner's cards and canonical get_build renderings in one
 // read lock, deriving each newest run's input match from the same build rendering
 // and keeping only build digests for the version. It reads the newest verification
@@ -169,8 +186,10 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 // The version also covers approval availability, the owner's team and Story
 // evaluation, and the live target.
 // A card or pending brief that cannot be read stays in the version and outside the readable
-// list. An unavailable promotion target leaves approvals unavailable, and the
-// span records the cause.
+// list. A change whose saved verification runs include a damaged record
+// stays listed with verification_unreadable set and no latest_verification;
+// the span records the damage. An unavailable promotion target leaves
+// approvals unavailable, and the span records the cause.
 func (c *ControlPlane) readProjectChanges(
 	ctx context.Context, span trace.Span, owner string,
 ) (*projectChanges, error) {
@@ -179,13 +198,25 @@ func (c *ControlPlane) readProjectChanges(
 	c.initGate.RLock()
 	defer c.initGate.RUnlock()
 	var latest map[string]verifyrun.Run
+	var damagedChanges map[string]bool
 	if runsDir := c.runsDir; runsDir != "" {
 		var err error
-		latest, err = verifyrun.LatestByChange(runsDir, owner)
+		var damaged []verifyrun.DamagedRun
+		latest, damaged, err = verifyrun.LatestByChange(runsDir, owner)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read verification runs")
 			return nil, errors.New("list changes: saved verification records could not be read")
+		}
+		if len(damaged) > 0 {
+			span.RecordError(damaged[0].Err)
+			span.SetStatus(codes.Error, "read verification runs")
+			damagedChanges = make(map[string]bool, len(damaged))
+			for _, d := range damaged {
+				if d.ChangeID != "" {
+					damagedChanges[d.ChangeID] = true
+				}
+			}
 		}
 	}
 	c.mu.RLock()
@@ -301,6 +332,10 @@ func (c *ControlPlane) readProjectChanges(
 			item.LatestVerification = latestVerification(
 				run, c.verificationInputsCurrent(record, saved, activeFound, run.Request),
 			)
+		}
+		if damagedChanges[record.card.ChangeID] {
+			unreadable := true
+			item.VerificationUnreadable = &unreadable
 		}
 		if record.proposed != nil {
 			item.ProposedRevision = &record.proposed.card.RequestRevision

@@ -79,9 +79,15 @@ func (c *ControlPlane) ListTargetVerifications(
 	if c.runsDir == "" {
 		return list, nil
 	}
-	runs, err := verifyrun.ListBuild(c.runsDir, principal.ID, buildNumber, startedAt)
+	runs, damaged, err := verifyrun.ListBuild(c.runsDir, principal.ID, buildNumber, startedAt)
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)
+	}
+	if len(damaged) > 0 {
+		// The readable runs are listed; the damaged record stays off the
+		// list and on this span.
+		span.RecordError(damaged[0].Err)
+		span.SetStatus(codes.Error, "read verification runs")
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()

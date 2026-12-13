@@ -101,9 +101,11 @@ func TestListChangesKeepsBriefOrder(t *testing.T) {
 	assert.Equal(t, relisted.Version, again.Version, "an unchanged list keeps its version")
 }
 
-// TestListChangesRecordsWhyARunCouldNotBeRead damages one saved run and
-// checks that the list fails with a message naming only the kind of record
-// that could not be read, while the span keeps the cause.
+// TestListChangesRecordsWhyARunCouldNotBeRead damages one change's saved run
+// and checks that the list still returns every change: the damaged change is
+// marked verification_unreadable with no latest_verification, the healthy
+// change keeps its latest run, and the span keeps why the record could not
+// be read.
 func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	t.Parallel()
 	exporter := tracetest.NewInMemoryExporter()
@@ -113,13 +115,29 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 	cp := newControlPlane(t, Options{TracerProvider: provider, RunsDir: runsDir})
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "guide", Kind: CallerGuide})
 	mustPropose(t, cp, alice, "chg-a", "Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	second := mustPropose(t, cp, alice, "chg-b", "Refunds over $50 wait for a manager.", refundAnalysis("Refunds over $50 wait for a manager."))
+	writeListedRun(t, runsDir, "alice@example.com", second, "22222222222222222222222222222222", time.Date(2026, 10, 2, 9, 0, 0, 0, time.UTC), true)
+	// chg-a's saved run names another run ID than its folder: damaged, but
+	// still attributable to chg-a from its partially decoded request.
 	damaged := filepath.Join(runsDir, "33333333333333333333333333333333")
 	require.NoError(t, os.MkdirAll(damaged, 0o700))
-	require.NoError(t, os.WriteFile(filepath.Join(damaged, "request.json"), []byte(`{"secret_host_path":"/var/lib/secret`), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(damaged, "request.json"),
+		[]byte(`{"run_id":"44444444444444444444444444444444","owner":"alice@example.com","change_id":"chg-a","accepted_at":"2026-10-03T09:00:00Z"}`), 0o600))
 
-	_, err := cp.ListChanges(alice)
-	require.Error(t, err)
-	assert.Equal(t, "list changes: saved verification records could not be read", err.Error())
+	list, err := cp.ListChanges(alice)
+	require.NoError(t, err, "one damaged run no longer refuses the whole list")
+	require.Len(t, list.Changes, 2)
+	healthy := list.Changes[0]
+	require.Equal(t, "chg-b", healthy.ChangeID)
+	require.NotNil(t, healthy.LatestVerification, "the healthy change keeps its latest run")
+	assert.Equal(t, "22222222222222222222222222222222", healthy.LatestVerification.RunID)
+	assert.Nil(t, healthy.VerificationUnreadable)
+	marked := list.Changes[1]
+	require.Equal(t, "chg-a", marked.ChangeID)
+	require.NotNil(t, marked.VerificationUnreadable, "the damaged change is marked")
+	assert.True(t, *marked.VerificationUnreadable)
+	assert.Nil(t, marked.LatestVerification, "no latest run is claimed from a damaged record")
+
 	var listed []sdktrace.ReadOnlySpan
 	for _, span := range exporter.GetSpans().Snapshots() {
 		if span.Name() == "highbay.controlplane.list_changes" {
@@ -135,7 +153,7 @@ func TestListChangesRecordsWhyARunCouldNotBeRead(t *testing.T) {
 			cause = attr.Value.AsString()
 		}
 	}
-	assert.Contains(t, cause, "decode run request", "the span keeps why the record could not be read")
+	assert.Contains(t, cause, "does not match directory", "the span keeps why the record could not be read")
 }
 
 // TestListChangesSaysWhetherApprovalIsAvailable lists the same empty project

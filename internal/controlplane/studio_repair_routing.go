@@ -455,7 +455,7 @@ func (c *ControlPlane) readStudioVerificationRuns(
 	if c.runsDir == "" {
 		return nil, nil
 	}
-	runs, err := verifyrun.List(c.runsDir, owner, changeID)
+	runs, damaged, err := verifyrun.List(c.runsDir, owner, changeID)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,
@@ -467,6 +467,8 @@ func (c *ControlPlane) readStudioVerificationRuns(
 		span.End()
 		return nil, errors.New("saved verification records could not be read")
 	}
+	// A damaged run is never selected for repair below; readable runs proceed.
+	c.recordDamagedRuns(ctx, "highbay.controlplane.read_studio_failed_runs", changeID, damaged)
 	return runs, nil
 }
 

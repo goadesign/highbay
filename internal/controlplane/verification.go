@@ -267,7 +267,9 @@ func (c *ControlPlane) hasCurrentVerificationRunLocked(principal Principal, curr
 	if c.runsDir == "" {
 		return false, nil
 	}
-	runs, err := verifyrun.List(c.runsDir, principal.ID, current.ChangeID)
+	// A damaged run cannot prove a current run exists, so only readable
+	// runs take part in the dedup check.
+	runs, _, err := verifyrun.List(c.runsDir, principal.ID, current.ChangeID)
 	if err != nil {
 		return false, fmt.Errorf("read verification runs before automatic verification: %w", err)
 	}
@@ -520,12 +522,20 @@ func (c *ControlPlane) ListVerifications(ctx context.Context, p *genhighbay.List
 			span.SetStatus(codes.Error, "read verification inputs")
 			return nil, fmt.Errorf("list verifications for %q: saved verification inputs could not be read", p.ChangeID)
 		}
-		runs, listErr := verifyrun.List(runsDir, principal.ID, p.ChangeID)
+		runs, damaged, listErr := verifyrun.List(runsDir, principal.ID, p.ChangeID)
 		c.mu.RUnlock()
 		if listErr != nil {
 			span.RecordError(listErr)
 			span.SetStatus(codes.Error, "list verification runs")
 			return nil, fmt.Errorf("list verifications for %q: saved verification records could not be read", p.ChangeID)
+		}
+		if len(damaged) > 0 {
+			// Readable runs are listed; a damaged record has no user-side
+			// recovery, so refusing would brick this change's list forever.
+			// The damage stays on this span, and reading that one run by
+			// ID still fails.
+			span.RecordError(damaged[0].Err)
+			span.SetStatus(codes.Error, "list verification runs")
 		}
 		showBinaries := false
 		for _, run := range runs {

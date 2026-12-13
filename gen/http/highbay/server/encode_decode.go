@@ -16259,12 +16259,13 @@ func marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(v 
 // type *ChangeSummaryResponseBody from a value of type *highbay.ChangeSummary.
 func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSummary) *ChangeSummaryResponseBody {
 	res := &ChangeSummaryResponseBody{
-		ChangeID:         v.ChangeID,
-		Summary:          v.Summary,
-		Status:           v.Status,
-		RequestRevision:  v.RequestRevision,
-		ProposedRevision: v.ProposedRevision,
-		SavedAt:          v.SavedAt,
+		ChangeID:               v.ChangeID,
+		Summary:                v.Summary,
+		Status:                 v.Status,
+		RequestRevision:        v.RequestRevision,
+		VerificationUnreadable: v.VerificationUnreadable,
+		ProposedRevision:       v.ProposedRevision,
+		SavedAt:                v.SavedAt,
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
