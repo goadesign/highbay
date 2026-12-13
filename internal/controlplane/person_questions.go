@@ -156,26 +156,19 @@ func (c *ControlPlane) personQuestionSubject(
 }
 
 // oldestOwedSkepticChange returns the change of the Skeptic's oldest owed
-// review, ordered by the global draft sequence over the one owed-reviews
-// derivation assignmentGenerations also uses. The caller holds c.mu.
+// review: the first item of the one derivation the Skeptic work read and
+// assignmentGenerations also use, which returns owed work oldest draft
+// first. The caller holds c.mu.
 func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
-	cards, err := c.cards.all()
+	records, err := c.ownerChangeCards(c.team.Owner)
 	if err != nil {
 		return "", false, err
 	}
-	var best string
-	var bestSeq uint64
-	for _, rec := range cards {
-		if rec.owner != c.team.Owner {
-			continue
-		}
-		for _, owed := range owedSkepticReviews(rec) {
-			if best == "" || owed.DraftSeq < bestSeq {
-				best, bestSeq = owed.ChangeID, owed.DraftSeq
-			}
-		}
+	owed := deriveSkepticOwed(records)
+	if len(owed) == 0 {
+		return "", false, nil
 	}
-	return best, best != "", nil
+	return owed[0].changeID, true, nil
 }
 
 // personQuestionChangeSubject builds the subject naming one saved change.

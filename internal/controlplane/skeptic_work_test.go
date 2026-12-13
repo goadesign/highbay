@@ -243,6 +243,48 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 	assert.NotContains(t, outcome.NextActions, genhighbay.SkepticNextAction("get_brief"))
 }
 
+// TestSkepticAssignmentAndAskPersonSubjectNameOldestOwedChange proves
+// the work read, remaining_owed, and the Skeptic's ask_person subject all
+// name the same change when two reviews are owed: the oldest draft first.
+func TestSkepticAssignmentAndAskPersonSubjectNameOldestOwedChange(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: team}})
+	guide := asCaller(studioOwner, CallerGuide)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	cp.assignmentWait, cp.assignmentPoll = 10*time.Second, 5*time.Millisecond
+
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	proposeOwed := func(changeID, opID, dir string) *genhighbay.ChangeCard {
+		op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, opID, dir, design, map[string]string{
+			"docs/design/commander.md": "# Approval\nA late response can approve the rollback.\n",
+		})
+		card, err := proposeWithBriefFixture(t, cp, guide, "An approval must expire before a rollback can run late.", &genhighbay.ProposeChangePayload{
+			ChangeID:         changeID,
+			StoryRefreshOpID: &op,
+			Analysis:         studioCP1Analysis(),
+		})
+		require.NoError(t, err)
+		return card
+	}
+	oldest := proposeOwed("chg-skeptic-oldest", strings.Repeat("3", 32), "3")
+	proposeOwed("chg-skeptic-newer", strings.Repeat("4", 32), "4")
+
+	outcome, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	reviewOwed, ok := outcome.Work.AsReviewOwed()
+	require.True(t, ok, "two pending proposals owe reviews")
+	assert.Equal(t, oldest.ChangeID, reviewOwed.ChangeID, "the longest-waiting proposal is returned first")
+	assert.Equal(t, 1, reviewOwed.RemainingOwed, "the newer review waits behind it")
+
+	_, err = cp.AskPerson(skeptic, &genhighbay.AskPersonPayload{Question: "Which rollback window?"})
+	require.NoError(t, err)
+	require.Len(t, team.asked, 1)
+	assert.Equal(t, oldest.ChangeID, askedChangeID(team.asked[0]),
+		"the ask_person subject names the same change the work read returned")
+}
+
 // TestGetSkepticAssignmentNoWorkIsBare proves the waiting read returns the
 // bare truthful outcome after its bounded wait: no waiting instruction and
 // no next actions, so the Skeptic waits for its assignment notice instead
