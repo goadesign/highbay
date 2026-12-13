@@ -371,15 +371,16 @@ func (c *ControlPlane) readTestWriterAssignment(
 			span.SetStatus(codes.Error, "prepare required tests")
 		}
 		var saveErr error
-		held, saveErr = c.saveBuildPreparation(work, held.file, prepErr)
+		held, outcome, saveErr = c.saveBuildPreparation(work, held.file, prepErr)
 		if saveErr != nil {
 			span.RecordError(errors.New("saved build preparation could not be recorded"))
 			span.SetStatus(codes.Error, "record build preparation")
 			return nil, saveErr
 		}
+	} else {
+		outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
 	}
 
-	outcome = cycleFromBuild(held.file).work(held.file.workerWaitReason())
 	if !outcome.carriesAssignment() {
 		return &testWriterAssignmentRead{work: outcome}, nil
 	}

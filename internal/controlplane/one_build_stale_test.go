@@ -71,7 +71,7 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 			assert.False(t, saved)
 		}},
 		{name: "late preparation", run: func(t *testing.T) {
-			_, err := cp.saveBuildPreparation(context.Background(), old, errors.New("old generation stopped"))
+			_, _, err := cp.saveBuildPreparation(context.Background(), old, errors.New("old generation stopped"))
 			assert.ErrorContains(t, err, "replaced")
 		}},
 	}
