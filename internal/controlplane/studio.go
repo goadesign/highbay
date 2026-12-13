@@ -325,9 +325,12 @@ func setRevisionDecision(
 
 // SubmitDesignReview saves the Skeptic's observations on the inspected
 // revision and applies rechecks only to the proposal currently on offer.
+// Every path returns the Skeptic's next work outcome, derived from the
+// saved state after the submission (or unchanged, on an exact replay), so
+// the caller learns the next owed review or recheck from this result.
 func (c *ControlPlane) SubmitDesignReview(
 	ctx context.Context, p *genhighbay.SubmitDesignReviewPayload,
-) (*genhighbay.SubmitDesignReviewResult, error) {
+) (*genhighbay.SkepticAssignmentOutcome, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -385,7 +388,7 @@ func (c *ControlPlane) SubmitDesignReview(
 	}
 	if early := record.earlyAgreementReview; early.ProposalRevision == p.ReviewedRevision && len(p.Rechecks) == 0 &&
 		(early.ReportDigest == "" || early.ReportDigest == submitted || !current || latest.skepticStatus == skepticStatusWaivedWhileRunning) {
-		return c.submitEarlyAgreementReview(ctx, record, p, reviewedTargets, submitted, reviewedStatus)
+		return c.submitEarlyAgreementReview(ctx, principal, record, p, reviewedTargets, submitted, reviewedStatus)
 	}
 
 	// Retain the exact evidence of the accepted submission. A retry returns
@@ -408,10 +411,7 @@ func (c *ControlPlane) SubmitDesignReview(
 		if !matches {
 			return nil, genhighbay.MakeConflict(fmt.Errorf("revision %q does not have a pending review for this submission", p.ReviewedRevision))
 		}
-		return &genhighbay.SubmitDesignReviewResult{
-			ChangeID: p.ChangeID, RequestRevision: latestRev,
-			SkepticStatus: status, Findings: nonNilSlice(findings),
-		}, nil
+		return c.skepticOutcomeAfterReview(principal)
 	}
 
 	// Apply the assigned rechecks before appending new findings. A defect
@@ -449,10 +449,7 @@ func (c *ControlPlane) SubmitDesignReview(
 		span.SetStatus(codes.Error, "save skeptic design review")
 		return nil, err
 	}
-	return &genhighbay.SubmitDesignReviewResult{
-		ChangeID: p.ChangeID, RequestRevision: latestRev,
-		SkepticStatus: status, Findings: nonNilSlice(findings),
-	}, nil
+	return c.skepticOutcomeAfterReview(principal)
 }
 
 // skepticReviewDigest identifies the evidence accepted for one review pass.

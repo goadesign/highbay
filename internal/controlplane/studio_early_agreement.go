@@ -26,14 +26,16 @@ func earlyAgreementReviewItem(waived savedEarlyAgreementReview) *genhighbay.Earl
 
 // submitEarlyAgreementReview saves the report on the agreement that waived it.
 // When a successor proposal already waits, its copy can be repaired and
-// rechecked independently. The caller holds the Change Card write lock.
+// rechecked independently. The caller holds the Change Card write lock and
+// the caller's principal, whose next work outcome the result returns.
 func (c *ControlPlane) submitEarlyAgreementReview(
 	ctx context.Context,
+	principal Principal,
 	record storedChangeCard,
 	report *genhighbay.SubmitDesignReviewPayload,
 	reviewedTargets map[string]string,
 	submitted, reviewedStatus string,
-) (*genhighbay.SubmitDesignReviewResult, error) {
+) (*genhighbay.SkepticAssignmentOutcome, error) {
 	waived := &record.earlyAgreementReview
 	switch waived.ReportDigest {
 	case submitted:
@@ -56,15 +58,7 @@ func (c *ControlPlane) submitEarlyAgreementReview(
 	default:
 		return nil, genhighbay.MakeConflict(errors.New("a different report was already accepted for the waived review"))
 	}
-	latest := record.latest()
-	findings := latest.skepticFindings
-	if record.proposed == nil {
-		findings = slices.Concat(findings, waived.Findings)
-	}
-	return &genhighbay.SubmitDesignReviewResult{
-		ChangeID: report.ChangeID, RequestRevision: latest.card.RequestRevision,
-		SkepticStatus: latest.skepticStatus, Findings: nonNilSlice(cloneSkepticFindings(findings)),
-	}, nil
+	return c.skepticOutcomeAfterReview(principal)
 }
 
 // carryEarlyReviewToProposal applies the same observations to the draft's own

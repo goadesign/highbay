@@ -214,9 +214,28 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else subject.presented.push(item);
   }
   const shownGroups = expanded ? [...bySubject.values()] : groups;
-  const selectedGroup = shownGroups[0];
+  // A settled entry (the server's idle state: only derived completed
+  // rows, such as a submitted Skeptic review) never decides the panel's
+  // resting form. At rest the presented set is live entries only, at
+  // every live count, so groups, the status line, and size match the
+  // panel with no settled entry present. Settled entries join the
+  // presented set only when the person opens the panel: beside several
+  // live entries, or focused on that entry. Beside exactly one live
+  // entry an opened-by-preference panel still rests as the one-line
+  // pill (the panel's summary form overrides the preference, as on
+  // main), so there the settled entry waits for the focused open.
+  const liveCount = shownGroups.reduce((count, group) =>
+    count + group.presented.filter(({ role }) => !role.settled).length, 0);
+  const includeSettled = focusHandle !== null || (expanded && liveCount !== 1);
+  const panelGroups = shownGroups
+    .map((group) => ({
+      ...group,
+      presented: group.presented.filter(({ role }) => includeSettled || !role.settled),
+    }))
+    .filter((group) => group.presented.length > 0);
+  const selectedGroup = panelGroups[0];
   const first = selectedGroup?.presented[0];
-  const workingAgents = shownGroups.reduce((count, group) =>
+  const workingAgents = panelGroups.reduce((count, group) =>
     count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
@@ -226,7 +245,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       address.kind === "project" ? undefined : selectedGroup?.title,
     ].filter(Boolean).join(" · "),
   };
-  const details: ActivityPanelGroup[] = shownGroups.map((group) => ({
+  const details: ActivityPanelGroup[] = panelGroups.map((group) => ({
     id: group.id, title: group.title,
     roles: group.presented.map(({ role }) => role),
   }));
@@ -343,6 +362,13 @@ function describeAgent(
       else agents.openQuickMessage({ to: "team" });
     },
   };
+  const roleView: ActivityPanelRole = {
+    handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
+    steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, messages,
+    working: tone === "working",
+    error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
+    actions: [recovery, terminal, message].filter((item) => item !== undefined),
+  };
   return {
     row: {
       title: name,
@@ -351,13 +377,10 @@ function describeAgent(
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
-    role: {
-      handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
-      steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, messages,
-      working: tone === "working",
-      error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
-      actions: [recovery, terminal, message].filter((item) => item !== undefined),
-    },
+    // A settled entry is the server's idle state (not working, surviving
+    // only on derived completed rows); marking it keeps its later
+    // completion path from being mistaken for lost live work.
+    role: { ...roleView, settled: state.type === "idle" && roleView.error == null },
   };
 }
 

@@ -667,7 +667,7 @@ var _ = Service("orders", func() {
 		"list_traces", "refresh_story", "get_story_refresh", "update_draft", "list_changes", "decline_revision",
 		"get_build", "get_builder_assignment",
 		"get_test_writer_assignment", "report_tests_finished",
-		"get_studio_snapshot", "submit_design_review", "record_dissent_response",
+		"get_studio_snapshot", "get_skeptic_assignment", "submit_design_review", "record_dissent_response",
 		"take_design_update", "report_design_update_attention", "report_progress",
 		"ask_person", "withdraw_question",
 	}, toolNames)

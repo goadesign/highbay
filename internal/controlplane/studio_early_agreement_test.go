@@ -82,15 +82,16 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	}
 	late, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	require.Len(t, late.Findings, 1)
+	_, lateNoWork := late.Work.AsNoWork()
+	assert.True(t, lateNoWork, "the waived_while_running successor owes the Skeptic nothing yet; its carried defect is follow-up work for the Architect")
 	work, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	require.Len(t, work.Unread, 1, "the Architect learns about the repair on the waiting proposal")
 	assert.Equal(t, NoticeSkepticFollowup, work.Unread[0].NoticeKind)
 	after := verdict()
 	assert.True(t, after.EarlyAgreementReview.Reported)
-	require.Len(t, after.EarlyAgreementReview.LateFindings, 1)
-	assert.Equal(t, late.Findings[0].ID, after.EarlyAgreementReview.LateFindings[0].ID)
+	savedFindings := after.EarlyAgreementReview.LateFindings
+	require.Len(t, savedFindings, 1)
 
 	_, err = cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
 		ChangeID: agreed.ChangeID, RequestRevision: newer.ProposedRevision.RequestRevision,
@@ -100,15 +101,15 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	read, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, agreed.RequestRevision, read.RequestRevision)
-	assert.Equal(t, late.Findings, read.SkepticFindings)
+	assert.Equal(t, savedFindings, read.SkepticFindings)
 	studio, err := cp.GetStudioSnapshot(user, &genhighbay.GetStudioSnapshotPayload{
 		ChangeID: &agreed.ChangeID, RequestRevision: &agreed.RequestRevision,
 	})
 	require.NoError(t, err)
-	assert.Equal(t, late.Findings, studio.SkepticFindings)
+	assert.Equal(t, savedFindings, studio.SkepticFindings)
 	replayed, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	assert.Equal(t, late.Findings, replayed.Findings)
+	assert.Equal(t, late.Work, replayed.Work)
 	assert.Equal(t, after, verdict())
 	replacement, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
 		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: agreed.Prompt,
@@ -117,7 +118,7 @@ func TestEarlyAgreementVerdictKeepsTheLateFinding(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, replacement.ProposedRevision)
 	require.Len(t, replacement.ProposedRevision.SkepticFindings, 1)
-	assert.Equal(t, late.Findings[0].ID, replacement.ProposedRevision.SkepticFindings[0].ID)
+	assert.Equal(t, savedFindings[0].ID, replacement.ProposedRevision.SkepticFindings[0].ID)
 
 	held.inForce = false
 	replaced, err := startedBuild(held, taking)
@@ -211,7 +212,8 @@ func TestEarlyAgreementEmptyReviewReportsCompletion(t *testing.T) {
 	}
 	saved, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	assert.Empty(t, saved.Findings)
+	_, savedNoWork := saved.Work.AsNoWork()
+	assert.True(t, savedNoWork, "the declined successor leaves no further Skeptic work")
 	record := loadMetadataRecord(t, cp, agreed.ChangeID)
 	view, err := startedBuild(heldBuild{record: record, inForce: true},
 		genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{RunID: "passing-build"}))
@@ -335,7 +337,8 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	}}
 	delayed, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	require.Len(t, delayed.Findings, 1)
+	_, delayedNoWork := delayed.Work.AsNoWork()
+	assert.True(t, delayedNoWork, "the deferred finding waits for the next proposal")
 	current, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, current.EarlyAgreementReview)
@@ -348,7 +351,7 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, next.ProposedRevision)
 	require.Len(t, next.ProposedRevision.SkepticFindings, 1)
-	assert.Equal(t, delayed.Findings[0].ID, next.ProposedRevision.SkepticFindings[0].ID)
+	assert.NotEmpty(t, next.ProposedRevision.SkepticFindings[0].ID)
 	assert.Equal(t, first.RequestRevision, next.ProposedRevision.SkepticFindings[0].ReviewedRevision)
 	assert.True(t, next.ProposedRevision.SkepticFindings[0].StaleTarget)
 }

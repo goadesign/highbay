@@ -706,18 +706,6 @@ var RecordDissentResponsePayload = Type("RecordDissentResponsePayload", func() {
 	Required("change_id", "request_revision", "finding_id", "reason")
 })
 
-// SubmitDesignReviewResult reports the recorded Skeptic findings and status.
-var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
-	Description("Recorded Skeptic review state and findings on the Change Card.")
-	Attribute("change_id", String, "Change Card identifier.")
-	Attribute("request_revision", String, "Current latest request_revision on the Change Card.")
-	Attribute("skeptic_status", String, "Updated skeptic_status.", func() {
-		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
-	})
-	Attribute("findings", ArrayOf(SkepticFinding), "Active findings after carry-forward.")
-	Required("change_id", "request_revision", "skeptic_status", "findings")
-})
-
 // DecisionSubmission pairs one Decision key with the person's selected option or custom answer.
 var DecisionSubmission = Type("DecisionSubmission", func() {
 	Description("One Decision key paired with the person's selected option or custom answer.")
@@ -911,14 +899,24 @@ func studioMethods() {
 		})
 	})
 
+	Method("get_skeptic_assignment", func() {
+		Description("Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.")
+		Result(SkepticAssignmentOutcome)
+		Tool("get_skeptic_assignment", "Read your current work outcome; it takes no arguments and Highbay derives the work from your session. The result's work says exactly one of: review_owed (inspect reviewed_revision with get_studio_snapshot, then submit_design_review for that revision), recheck_owed (check each repair named in defect_ids on reviewed_revision and submit exactly one passed or failed verdict per defect ID, with any new findings in the same submission), early_agreement_owed (inspect proposal_revision and submit its review with empty rechecks), or no_work. next_actions names the valid next calls; follow it. original_brief says how to reach the original request: saved_brief opens with get_brief, no_saved_brief reads it with get_change.")
+		HTTP(func() {
+			GET("/assignments/skeptic")
+			Response(StatusOK)
+		})
+	})
+
 	Method("submit_design_review", func() {
-		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.")
+		Description("Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic's next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.")
 		Payload(SubmitDesignReviewPayload)
-		Result(SubmitDesignReviewResult)
+		Result(SkepticAssignmentOutcome)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
 		Error("conflict", ErrorResult, "The recheck names an earlier proposal or no review is outstanding for this submission.")
 		Error("unprocessable", ErrorResult, "A finding target or recheck does not match the reviewed proposal or assignment.")
-		Tool("submit_design_review", "Record the review of the exact proposal you inspected. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck.")
+		Tool("submit_design_review", "Record the review of the exact proposal you inspected. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck. It returns your next work outcome: follow its next_actions, and when it names another owed review or recheck, do that work next without waiting for a new notice.")
 		HTTP(func() {
 			POST("/changes/{change_id}/design-review")
 			Response(StatusOK)

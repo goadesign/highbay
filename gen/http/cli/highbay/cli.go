@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|get-skeptic-assignment|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -412,6 +412,8 @@ func ParseEndpoint(
 		highbayExportAgreedDesignViewFlags    = flag.NewFlagSet("export-agreed-design-view", flag.ExitOnError)
 		highbayExportAgreedDesignViewBodyFlag = new(cliStringFlag)
 
+		highbayGetSkepticAssignmentFlags = flag.NewFlagSet("get-skeptic-assignment", flag.ExitOnError)
+
 		highbaySubmitDesignReviewFlags        = flag.NewFlagSet("submit-design-review", flag.ExitOnError)
 		highbaySubmitDesignReviewBodyFlag     = new(cliStringFlag)
 		highbaySubmitDesignReviewChangeIDFlag = new(cliStringFlag)
@@ -712,6 +714,7 @@ func ParseEndpoint(
 	highbayAnswerDecisionsFlags.Usage = highbayAnswerDecisionsUsage
 	highbayChangeDesignAnswerFlags.Usage = highbayChangeDesignAnswerUsage
 	highbayExportAgreedDesignViewFlags.Usage = highbayExportAgreedDesignViewUsage
+	highbayGetSkepticAssignmentFlags.Usage = highbayGetSkepticAssignmentUsage
 	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
 	highbayRecordDissentResponseFlags.Usage = highbayRecordDissentResponseUsage
 	highbaySaveDiagramLayoutFlags.Usage = highbaySaveDiagramLayoutUsage
@@ -1101,6 +1104,9 @@ func ParseEndpoint(
 			case "export-agreed-design-view":
 				epf = highbayExportAgreedDesignViewFlags
 
+			case "get-skeptic-assignment":
+				epf = highbayGetSkepticAssignmentFlags
+
 			case "submit-design-review":
 				epf = highbaySubmitDesignReviewFlags
 
@@ -1474,6 +1480,8 @@ func ParseEndpoint(
 			case "export-agreed-design-view":
 				endpoint = c.ExportAgreedDesignView()
 				data, err = highbayc.BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBodyFlag.value)
+			case "get-skeptic-assignment":
+				endpoint = c.GetSkepticAssignment()
 			case "submit-design-review":
 				endpoint = c.SubmitDesignReview()
 				data, err = highbayc.BuildSubmitDesignReviewPayload(highbaySubmitDesignReviewBodyFlag.value, highbaySubmitDesignReviewChangeIDFlag.value)
@@ -1829,7 +1837,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    answer-decisions: Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
 	fmt.Fprintln(os.Stderr, `    change-design-answer: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.`)
 	fmt.Fprintln(os.Stderr, `    export-agreed-design-view: Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.`)
-	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
+	fmt.Fprintln(os.Stderr, `    get-skeptic-assignment: Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.`)
+	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic's next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
 	fmt.Fprintln(os.Stderr, `    save-diagram-layout: Save C4 element coordinates, edge bend points, and deleted flags for view_key into the Change Card's server-owned layout map (merged key-by-key at merge_change) or into baseline_layout.json when viewing repository HEAD.`)
 	fmt.Fprintln(os.Stderr, `    write-baseline-layout: Write saved repository HEAD ViewLayout entries (coordinates, bend points, and deleted flags) from baseline_layout.json into diagram/layout.json when the project working tree is clean.`)
@@ -3687,6 +3696,22 @@ func highbayExportAgreedDesignViewUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay export-agreed-design-view --body '{\n      \"change_id\": \"1x8\",\n      \"presentation\": \"spatial\",\n      \"request_revision\": \"zs\",\n      \"view_key\": \"fh\"\n   }'")
 }
 
+func highbayGetSkepticAssignmentUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-skeptic-assignment", os.Args[0])
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Return the Skeptic's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.`)
+
+	// Flags list
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-skeptic-assignment")
+}
+
 func highbaySubmitDesignReviewUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay submit-design-review", os.Args[0])
@@ -3696,7 +3721,7 @@ func highbaySubmitDesignReviewUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
+	fmt.Fprintln(os.Stderr, `Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic's next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

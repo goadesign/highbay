@@ -753,12 +753,24 @@ type Service interface {
 	// earlier agreement. Spatial views use the saved arrangement and flow views
 	// can render as sequences. Export does not change the design.
 	ExportAgreedDesignView(context.Context, *ExportAgreedDesignViewPayload) (res *ExportAgreedDesignViewResult, err error)
+	// Return the Skeptic's current work outcome and the calls valid from it,
+	// derived by Highbay from the caller's authenticated Skeptic session; it takes
+	// no payload. The call returns at once when a review, defect recheck, or
+	// waived early-agreement review is owed, and otherwise waits up to about 30
+	// seconds for work to appear before returning the current outcome. The outcome
+	// is derived from the saved proposals and submitted reviews alone: reading it
+	// marks nothing read, and every owed outcome carries the change, the exact
+	// revision to inspect, and how the original request is reached.
+	GetSkepticAssignment(context.Context) (res *SkepticAssignmentOutcome, err error)
 	// Save the Skeptic's findings and assigned defect rechecks for the revision
 	// inspected. The server issues IDs for new findings and retains the original
 	// observations. Only a passed recheck on the current proposal can close a
 	// defect. A report on a proposal whose review was waived is recorded against
-	// the agreement that adopted it.
-	SubmitDesignReview(context.Context, *SubmitDesignReviewPayload) (res *SubmitDesignReviewResult, err error)
+	// the agreement that adopted it. The result returns the Skeptic's next work
+	// outcome, the same envelope get_skeptic_assignment returns, derived from the
+	// saved state after this submission: the next owed review or recheck, or
+	// no_work when none remains.
+	SubmitDesignReview(context.Context, *SubmitDesignReviewPayload) (res *SkepticAssignmentOutcome, err error)
 	// Record the Architect's reason for keeping a proposal after a dissent. The
 	// saved finding keeps the Skeptic's original observation.
 	RecordDissentResponse(context.Context, *RecordDissentResponsePayload) (res *SkepticFinding, err error)
@@ -815,7 +827,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [113]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [114]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "get_skeptic_assignment", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3576,6 +3588,13 @@ type ModelSettings struct {
 type NewService struct {
 }
 
+// No brief was saved for this change: the original request is the one recorded
+// on the Change Card itself, read with get_change.
+type NoSavedBrief struct {
+	// Change Card identifier whose recorded request to read.
+	ChangeID string
+}
+
 // A stale drop_build request that returns the build currently shown by the
 // project. Nothing changed.
 type OpenBuildRefusal struct {
@@ -3633,6 +3652,13 @@ type OpenViewsResult struct {
 // The run used the operator's evaluator: the one stored with highbay
 // verification set, or the one named on highbay verify's command line.
 type OperatorEvaluatorTests struct {
+}
+
+// How to reach the original request for a change under review: a brief the
+// person saved, or the request recorded on the Change Card when none was saved.
+type OriginalBrief struct {
+	// Where the original request for this change lives.
+	Origin OriginalBriefOrigin
 }
 
 // PauseBuildPayload is the payload type of the highbay service pause_build
@@ -4666,6 +4692,13 @@ type SaveDiagramLayoutResult struct {
 	BaselineLayoutDirty bool
 }
 
+// The person saved a brief for this change: open it with get_brief for the
+// original request and its attachments before reviewing.
+type SavedBrief struct {
+	// Change Card identifier the saved brief belongs to.
+	ChangeID string
+}
+
 // SendBriefToArchitectPayload is the payload type of the highbay service
 // send_brief_to_architect method.
 type SendBriefToArchitectPayload struct {
@@ -4724,6 +4757,18 @@ type SetTeamAgentChoicePayload struct {
 	Choice *RoleAgentChoice
 }
 
+// SkepticAssignmentOutcome is the result type of the highbay service
+// get_skeptic_assignment method.
+type SkepticAssignmentOutcome struct {
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work SkepticWork
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []SkepticNextAction
+}
+
 // The Architect's reason for keeping the design as proposed in response to a
 // dissent.
 type SkepticDissentResponse struct {
@@ -4731,6 +4776,25 @@ type SkepticDissentResponse struct {
 	RequestRevision string
 	// Why the Architect kept the proposal.
 	Reason string
+}
+
+// The design was agreed while its review was waived; the Skeptic still owes
+// that review. Inspect proposal_revision and submit the review for exactly
+// that revision with empty rechecks. It stays owed while a newer proposal
+// waits.
+type SkepticEarlyAgreementOwed struct {
+	// Change Card identifier of the agreed design.
+	ChangeID string
+	// Exact request_revision of the waived proposal to review, read with
+	// get_studio_snapshot.
+	ProposalRevision string
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed int
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBrief
 }
 
 // SkepticFinding is the result type of the highbay service
@@ -4768,6 +4832,20 @@ type SkepticFinding struct {
 // finding needs a linked choice from the person.
 type SkepticFindingKind string
 
+// One valid next call for the Skeptic, computed by Highbay from the same saved
+// state that derived the work outcome: read the work again, open the proposal
+// snapshot or the original brief, update the progress checklist the person
+// sees, or submit the review.
+type SkepticNextAction string
+
+// No Skeptic work is owed: every open proposal has its submitted review (or
+// none is open), and no waived review or defect recheck waits. This is a
+// waiting outcome, not an error: the bounded read already waited for work to
+// appear, and Highbay's assignment notice wakes this session when a review
+// becomes owed.
+type SkepticNoWork struct {
+}
+
 // A saved result of a Skeptic recheck of this finding on one exact proposal.
 type SkepticRecheck struct {
 	// Proposal revision inspected by the Skeptic.
@@ -4781,6 +4859,51 @@ type SkepticRecheck struct {
 // A passed recheck confirms the repair addresses the original defect. A failed
 // recheck leaves the defect open.
 type SkepticRecheckOutcome string
+
+// The Skeptic owes verdicts on carried defect repairs: defects from an earlier
+// review were repaired into this proposal revision, and each defect in
+// defect_ids needs exactly one passed or failed recheck in the submission for
+// reviewed_revision. New findings from inspecting the revision ride in the
+// same submission.
+type SkepticRecheckOwed struct {
+	// Change Card identifier of the proposal carrying the repairs.
+	ChangeID string
+	// Exact request_revision carrying the repairs, inspected with
+	// get_studio_snapshot and submitted against.
+	ReviewedRevision string
+	// IDs of the open defects to recheck, in the order Highbay recorded them. The
+	// submission must carry one recheck result for each.
+	DefectIds []string
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed int
+	// Request revision of the Skeptic's latest submitted review on this change —
+	// the earlier design these repairs are checked against.
+	BasedOn string
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBrief
+}
+
+// The Skeptic owes a review of this proposal revision: no submitted review
+// covers it, and no carried defect repair from an earlier review awaits a
+// verdict on it. Inspect the whole revision and submit the review for exactly
+// that revision.
+type SkepticReviewOwed struct {
+	// Change Card identifier of the proposal to review.
+	ChangeID string
+	// Exact request_revision to inspect with get_studio_snapshot and submit
+	// against.
+	ReviewedRevision string
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed int
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBrief
+}
 
 // SkipLegacyCleanupPayload is the payload type of the highbay service
 // skip_legacy_cleanup method.
@@ -5899,19 +6022,6 @@ type SubmitDesignReviewPayload struct {
 	// Results for the defects assigned on this proposal. Empty when no defects
 	// were assigned.
 	Rechecks []*ReportedSkepticRecheck
-}
-
-// SubmitDesignReviewResult is the result type of the highbay service
-// submit_design_review method.
-type SubmitDesignReviewResult struct {
-	// Change Card identifier.
-	ChangeID string
-	// Current latest request_revision on the Change Card.
-	RequestRevision string
-	// Updated skeptic_status.
-	SkepticStatus string
-	// Active findings after carry-forward.
-	Findings []*SkepticFinding
 }
 
 // SubmitDesignUpdatePayload is the payload type of the highbay service
@@ -15589,6 +15699,23 @@ func validatejsonNewServiceTransport(value *jsonNewServiceTransport) (err error)
 	return err
 }
 
+// jsonNoSavedBriefTransport stores JSON fields until they have been validated.
+type jsonNoSavedBriefTransport struct {
+	// Change Card identifier whose recorded request to read.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonNoSavedBriefTransport checks decoded JSON before it becomes a service value.
+func validatejsonNoSavedBriefTransport(value *jsonNoSavedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
 // jsonOpenBuildRefusalTransport stores JSON fields until they have been validated.
 type jsonOpenBuildRefusalTransport struct {
 	// Error name.
@@ -15718,6 +15845,44 @@ func validatejsonOperatorEvaluatorTestsTransport(value *jsonOperatorEvaluatorTes
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// jsonOriginalBriefTransport stores JSON fields until they have been validated.
+type jsonOriginalBriefTransport struct {
+	// Where the original request for this change lives.
+	Origin *jsonOriginalBriefOriginTransport `json:"origin,omitempty"`
+}
+
+// validatejsonOriginalBriefTransport checks decoded JSON before it becomes a service value.
+func validatejsonOriginalBriefTransport(value *jsonOriginalBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Origin != nil {
+
+		if err2 := value.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := value.Origin.AsSavedBrief()
+				if actual != nil {
+					if err2 := validatejsonSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_saved_brief":
+				actual, _ := value.Origin.AsNoSavedBrief()
+				if actual != nil {
+					if err2 := validatejsonNoSavedBriefTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return err
 }
 
@@ -18340,6 +18505,23 @@ func validatejsonSaveDiagramLayoutResultTransport(value *jsonSaveDiagramLayoutRe
 	return err
 }
 
+// jsonSavedBriefTransport stores JSON fields until they have been validated.
+type jsonSavedBriefTransport struct {
+	// Change Card identifier the saved brief belongs to.
+	ChangeID *string `json:"change_id"`
+}
+
+// validatejsonSavedBriefTransport checks decoded JSON before it becomes a service value.
+func validatejsonSavedBriefTransport(value *jsonSavedBriefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return err
+}
+
 // jsonSendTeamMessagePayloadTransport stores JSON fields until they have been validated.
 type jsonSendTeamMessagePayloadTransport struct {
 	// Recipient target: team posts to the primary #channel; guide, skeptic,
@@ -18459,6 +18641,72 @@ func validatejsonSendTeamMessagePayloadTransport(value *jsonSendTeamMessagePaylo
 	return err
 }
 
+// jsonSkepticAssignmentOutcomeTransport stores JSON fields until they have been validated.
+type jsonSkepticAssignmentOutcomeTransport struct {
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work *jsonSkepticWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []*jsonSkepticNextActionTransport `json:"next_actions"`
+}
+
+// validatejsonSkepticAssignmentOutcomeTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticAssignmentOutcomeTransport(value *jsonSkepticAssignmentOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "review_owed":
+				actual, _ := value.Work.AsReviewOwed()
+				if actual != nil {
+					if err2 := validatejsonSkepticReviewOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_owed":
+				actual, _ := value.Work.AsRecheckOwed()
+				if actual != nil {
+					if err2 := validatejsonSkepticRecheckOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "early_agreement_owed":
+				actual, _ := value.Work.AsEarlyAgreementOwed()
+				if actual != nil {
+					if err2 := validatejsonSkepticEarlyAgreementOwedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	return err
+}
+
 // jsonSkepticDissentResponseTransport stores JSON fields until they have been validated.
 type jsonSkepticDissentResponseTransport struct {
 	// Proposal revision the Architect decided to keep.
@@ -18486,6 +18734,55 @@ func validatejsonSkepticDissentResponseTransport(value *jsonSkepticDissentRespon
 	if value.Reason != nil {
 		if utf8.RuneCountInString(*value.Reason) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonSkepticEarlyAgreementOwedTransport stores JSON fields until they have been validated.
+type jsonSkepticEarlyAgreementOwedTransport struct {
+	// Change Card identifier of the agreed design.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision of the waived proposal to review, read with
+	// get_studio_snapshot.
+	ProposalRevision *string `json:"proposal_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *skepticAssignmentOutcomeIntTransport `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *jsonOriginalBriefTransport `json:"original_brief"`
+}
+
+// validatejsonSkepticEarlyAgreementOwedTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticEarlyAgreementOwedTransport(value *jsonSkepticEarlyAgreementOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *value.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if int(*value.RemainingOwed) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", int(*value.RemainingOwed), 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := validatejsonOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -18608,6 +18905,30 @@ func validatejsonSkepticFindingTransport(value *jsonSkepticFindingTransport) (er
 	return err
 }
 
+// jsonSkepticNextActionTransport stores JSON fields until they have been validated.
+type jsonSkepticNextActionTransport string
+
+// validatejsonSkepticNextActionTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticNextActionTransport(value jsonSkepticNextActionTransport) (err error) {
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+	}
+	return err
+}
+
+// jsonSkepticNoWorkTransport stores JSON fields until they have been validated.
+type jsonSkepticNoWorkTransport struct {
+}
+
+// validatejsonSkepticNoWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticNoWorkTransport(value *jsonSkepticNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // jsonSkepticRecheckOutcomeTransport stores JSON fields until they have been validated.
 type jsonSkepticRecheckOutcomeTransport string
 
@@ -18615,6 +18936,75 @@ type jsonSkepticRecheckOutcomeTransport string
 func validatejsonSkepticRecheckOutcomeTransport(value jsonSkepticRecheckOutcomeTransport) (err error) {
 	if !(string(value) == "passed" || string(value) == "failed") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"passed", "failed"}))
+	}
+	return err
+}
+
+// jsonSkepticRecheckOwedTransport stores JSON fields until they have been validated.
+type jsonSkepticRecheckOwedTransport struct {
+	// Change Card identifier of the proposal carrying the repairs.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision carrying the repairs, inspected with
+	// get_studio_snapshot and submitted against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// IDs of the open defects to recheck, in the order Highbay recorded them. The
+	// submission must carry one recheck result for each.
+	DefectIds []*string `json:"defect_ids"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *skepticAssignmentOutcomeIntTransport `json:"remaining_owed"`
+	// Request revision of the Skeptic's latest submitted review on this change —
+	// the earlier design these repairs are checked against.
+	BasedOn *string `json:"based_on"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *jsonOriginalBriefTransport `json:"original_brief"`
+}
+
+// validatejsonSkepticRecheckOwedTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticRecheckOwedTransport(value *jsonSkepticRecheckOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range value.DefectIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.defect_ids", "[*]"))
+		}
+	}
+	if value.RemainingOwed != nil {
+		if int(*value.RemainingOwed) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", int(*value.RemainingOwed), 0, true))
+		}
+	}
+	if value.BasedOn != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.based_on", *value.BasedOn, "^[0-9a-f]{64}$"))
+	}
+	if value.OriginalBrief != nil {
+		if err2 := validatejsonOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -18656,6 +19046,55 @@ func validatejsonSkepticRecheckTransport(value *jsonSkepticRecheckTransport) (er
 	if value.Observation != nil {
 		if utf8.RuneCountInString(*value.Observation) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observation", *value.Observation, utf8.RuneCountInString(*value.Observation), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonSkepticReviewOwedTransport stores JSON fields until they have been validated.
+type jsonSkepticReviewOwedTransport struct {
+	// Change Card identifier of the proposal to review.
+	ChangeID *string `json:"change_id"`
+	// Exact request_revision to inspect with get_studio_snapshot and submit
+	// against.
+	ReviewedRevision *string `json:"reviewed_revision"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *skepticAssignmentOutcomeIntTransport `json:"remaining_owed"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *jsonOriginalBriefTransport `json:"original_brief"`
+}
+
+// validatejsonSkepticReviewOwedTransport checks decoded JSON before it becomes a service value.
+func validatejsonSkepticReviewOwedTransport(value *jsonSkepticReviewOwedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if value.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if value.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	if value.RemainingOwed != nil {
+		if int(*value.RemainingOwed) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", int(*value.RemainingOwed), 0, true))
+		}
+	}
+	if value.OriginalBrief != nil {
+		if err2 := validatejsonOriginalBriefTransport(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -21896,50 +22335,6 @@ func validatejsonSubmitDesignReviewPayloadTransport(value *jsonSubmitDesignRevie
 		}
 		if e != nil {
 			if err2 := validatejsonReportedSkepticRecheckTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// jsonSubmitDesignReviewResultTransport stores JSON fields until they have been validated.
-type jsonSubmitDesignReviewResultTransport struct {
-	// Change Card identifier.
-	ChangeID *string `json:"change_id"`
-	// Current latest request_revision on the Change Card.
-	RequestRevision *string `json:"request_revision"`
-	// Updated skeptic_status.
-	SkepticStatus *string `json:"skeptic_status"`
-	// Active findings after carry-forward.
-	Findings []*jsonSkepticFindingTransport `json:"findings"`
-}
-
-// validatejsonSubmitDesignReviewResultTransport checks decoded JSON before it becomes a service value.
-func validatejsonSubmitDesignReviewResultTransport(value *jsonSubmitDesignReviewResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.SkepticStatus == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
-	}
-	if value.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
-	}
-	if value.SkepticStatus != nil {
-		if !(*value.SkepticStatus == "pending" || *value.SkepticStatus == "running" || *value.SkepticStatus == "reviewed" || *value.SkepticStatus == "same_model_family" || *value.SkepticStatus == "waived_while_running" || *value.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-		}
-	}
-	for _, e := range value.Findings {
-		if e != nil {
-			if err2 := validatejsonSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -26757,6 +27152,26 @@ func ValidatesendTeamMessagePayloadIntTransport(value sendTeamMessagePayloadIntT
 	return err
 }
 
+// skepticAssignmentOutcomeIntTransport stores JSON fields until they have been validated.
+type skepticAssignmentOutcomeIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *skepticAssignmentOutcomeIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode skepticAssignmentOutcomeIntTransport integer: %w", err)
+	}
+	*value = skepticAssignmentOutcomeIntTransport(number)
+	return nil
+}
+
+// ValidateskepticAssignmentOutcomeIntTransport checks decoded JSON before it becomes a service value.
+func ValidateskepticAssignmentOutcomeIntTransport(value skepticAssignmentOutcomeIntTransport) (err error) {
+
+	return err
+}
+
 // storyRefreshIntTransport stores JSON fields until they have been validated.
 type storyRefreshIntTransport int
 
@@ -31503,6 +31918,18 @@ func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
 	return err
 }
 
+// validateOriginalBriefOriginal checks the original typed value before JSON conversion.
+func validateOriginalBriefOriginal(value *OriginalBrief) (err error) {
+
+	if value.Origin.Kind() != "" {
+		if err2 := value.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+
+	return err
+}
+
 // validatePersonQuestionRequestOriginal checks the original typed value before JSON conversion.
 func validatePersonQuestionRequestOriginal(value *PersonQuestionRequest) (err error) {
 	if value.Subject == nil {
@@ -32114,10 +32541,118 @@ func validateStoryFlowRefOriginal(value *StoryFlowRef) (err error) {
 	return err
 }
 
+// validateSkepticAssignmentOutcomeOriginal checks the original typed value before JSON conversion.
+func validateSkepticAssignmentOutcomeOriginal(value *SkepticAssignmentOutcome) (err error) {
+	if value.Work.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "value"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
+	}
+
+	if err2 := value.Work.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Work.Kind()) {
+		case "review_owed":
+			actual, _ := value.Work.AsReviewOwed()
+			if actual != nil {
+				if err2 := validateSkepticReviewOwedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "recheck_owed":
+			actual, _ := value.Work.AsRecheckOwed()
+			if actual != nil {
+				if err2 := validateSkepticRecheckOwedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "early_agreement_owed":
+			actual, _ := value.Work.AsEarlyAgreementOwed()
+			if actual != nil {
+				if err2 := validateSkepticEarlyAgreementOwedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	for _, e := range value.NextActions {
+		if !(string(e) == "get_skeptic_assignment" || string(e) == "get_studio_snapshot" || string(e) == "get_change" || string(e) == "get_brief" || string(e) == "report_progress" || string(e) == "submit_design_review") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+		}
+	}
+	return err
+}
+
+// validateSkepticReviewOwedOriginal checks the original typed value before JSON conversion.
+func validateSkepticReviewOwedOriginal(value *SkepticReviewOwed) (err error) {
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reviewed_revision", value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	if value.RemainingOwed < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
+	}
+	if value.OriginalBrief != nil {
+		if err2 := validateOriginalBriefOriginal(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateSkepticRecheckOwedOriginal checks the original typed value before JSON conversion.
+func validateSkepticRecheckOwedOriginal(value *SkepticRecheckOwed) (err error) {
+	if value.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", "value"))
+	}
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reviewed_revision", value.ReviewedRevision, "^[0-9a-f]{64}$"))
+	if value.RemainingOwed < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.based_on", value.BasedOn, "^[0-9a-f]{64}$"))
+	if value.OriginalBrief != nil {
+		if err2 := validateOriginalBriefOriginal(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateSkepticEarlyAgreementOwedOriginal checks the original typed value before JSON conversion.
+func validateSkepticEarlyAgreementOwedOriginal(value *SkepticEarlyAgreementOwed) (err error) {
+	if value.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "value"))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.proposal_revision", value.ProposalRevision, "^[0-9a-f]{64}$"))
+	if value.RemainingOwed < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.remaining_owed", value.RemainingOwed, 0, true))
+	}
+	if value.OriginalBrief != nil {
+		if err2 := validateOriginalBriefOriginal(value.OriginalBrief); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // validateSkepticFindingKindOriginal checks the original typed value before JSON conversion.
 func validateSkepticFindingKindOriginal(value SkepticFindingKind) (err error) {
 	if !(string(value) == "reviewed" || string(value) == "defect" || string(value) == "dissent" || string(value) == "needs_decision") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"reviewed", "defect", "dissent", "needs_decision"}))
+	}
+	return err
+}
+
+// validateSkepticNextActionOriginal checks the original typed value before JSON conversion.
+func validateSkepticNextActionOriginal(value SkepticNextAction) (err error) {
+	if !(string(value) == "get_skeptic_assignment" || string(value) == "get_studio_snapshot" || string(value) == "get_change" || string(value) == "get_brief" || string(value) == "report_progress" || string(value) == "submit_design_review") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 	}
 	return err
 }
@@ -33422,24 +33957,6 @@ func validateSubmitDesignReviewPayloadOriginal(value *SubmitDesignReviewPayload)
 		}
 		if e != nil {
 			if err2 := validateReportedSkepticRecheckOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// validateSubmitDesignReviewResultOriginal checks the original typed value before JSON conversion.
-func validateSubmitDesignReviewResultOriginal(value *SubmitDesignReviewResult) (err error) {
-	if value.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "value"))
-	}
-	if !(value.SkepticStatus == "pending" || value.SkepticStatus == "running" || value.SkepticStatus == "reviewed" || value.SkepticStatus == "same_model_family" || value.SkepticStatus == "waived_while_running" || value.SkepticStatus == "did_not_run") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.skeptic_status", value.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
-	}
-	for _, e := range value.Findings {
-		if e != nil {
-			if err2 := validateSkepticFindingOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -40314,6 +40831,155 @@ func (u *jsonModelEndpointTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonOriginalBriefOriginTransport stores exactly one selected Goa OneOf branch.
+type jsonOriginalBriefOriginTransport struct {
+	kind         jsonOriginalBriefOriginTransportKind
+	SavedBrief   *jsonSavedBriefTransport
+	NoSavedBrief *jsonNoSavedBriefTransport
+}
+
+// jsonOriginalBriefOriginTransportKind identifies the selected branch of jsonOriginalBriefOriginTransport.
+type jsonOriginalBriefOriginTransportKind string
+
+const (
+	jsonOriginalBriefOriginTransportKindSavedBrief   jsonOriginalBriefOriginTransportKind = "saved_brief"
+	jsonOriginalBriefOriginTransportKindNoSavedBrief jsonOriginalBriefOriginTransportKind = "no_saved_brief"
+)
+
+// Kind returns the selected branch.
+func (u jsonOriginalBriefOriginTransport) Kind() jsonOriginalBriefOriginTransportKind {
+	return u.kind
+}
+
+// newjsonOriginalBriefOriginTransportSavedBrief creates jsonOriginalBriefOriginTransport with its saved_brief branch selected.
+func newjsonOriginalBriefOriginTransportSavedBrief(value *jsonSavedBriefTransport) jsonOriginalBriefOriginTransport {
+	return jsonOriginalBriefOriginTransport{kind: jsonOriginalBriefOriginTransportKindSavedBrief, SavedBrief: value}
+}
+
+// AsSavedBrief returns the saved_brief branch when it is selected.
+func (u jsonOriginalBriefOriginTransport) AsSavedBrief() (_ *jsonSavedBriefTransport, ok bool) {
+	if u.kind != jsonOriginalBriefOriginTransportKindSavedBrief {
+		return
+	}
+	return u.SavedBrief, true
+}
+
+// SetSavedBrief selects the saved_brief branch.
+func (u *jsonOriginalBriefOriginTransport) SetSavedBrief(value *jsonSavedBriefTransport) {
+	u.kind = jsonOriginalBriefOriginTransportKindSavedBrief
+	u.SavedBrief = value
+}
+
+// newjsonOriginalBriefOriginTransportNoSavedBrief creates jsonOriginalBriefOriginTransport with its no_saved_brief branch selected.
+func newjsonOriginalBriefOriginTransportNoSavedBrief(value *jsonNoSavedBriefTransport) jsonOriginalBriefOriginTransport {
+	return jsonOriginalBriefOriginTransport{kind: jsonOriginalBriefOriginTransportKindNoSavedBrief, NoSavedBrief: value}
+}
+
+// AsNoSavedBrief returns the no_saved_brief branch when it is selected.
+func (u jsonOriginalBriefOriginTransport) AsNoSavedBrief() (_ *jsonNoSavedBriefTransport, ok bool) {
+	if u.kind != jsonOriginalBriefOriginTransportKindNoSavedBrief {
+		return
+	}
+	return u.NoSavedBrief, true
+}
+
+// SetNoSavedBrief selects the no_saved_brief branch.
+func (u *jsonOriginalBriefOriginTransport) SetNoSavedBrief(value *jsonNoSavedBriefTransport) {
+	u.kind = jsonOriginalBriefOriginTransportKindNoSavedBrief
+	u.NoSavedBrief = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonOriginalBriefOriginTransport) Validate() error {
+	switch u.kind {
+	case jsonOriginalBriefOriginTransportKindSavedBrief:
+		if u.SavedBrief == nil {
+			return goa.MissingFieldError("value", "jsonOriginalBriefOriginTransport")
+		}
+		return nil
+	case jsonOriginalBriefOriginTransportKindNoSavedBrief:
+		if u.NoSavedBrief == nil {
+			return goa.MissingFieldError("value", "jsonOriginalBriefOriginTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "jsonOriginalBriefOriginTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonOriginalBriefOriginTransportKindSavedBrief), string(jsonOriginalBriefOriginTransportKindNoSavedBrief)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonOriginalBriefOriginTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonOriginalBriefOriginTransportKindSavedBrief:
+		value = u.SavedBrief
+	case jsonOriginalBriefOriginTransportKindNoSavedBrief:
+		value = u.NoSavedBrief
+	default:
+		return nil, fmt.Errorf("unexpected jsonOriginalBriefOriginTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"state"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonOriginalBriefOriginTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"state"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonOriginalBriefOriginTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("state", "jsonOriginalBriefOriginTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonOriginalBriefOriginTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonOriginalBriefOriginTransportKindSavedBrief):
+		var value *jsonSavedBriefTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonOriginalBriefOriginTransportKindSavedBrief
+		u.SavedBrief = value
+	case string(jsonOriginalBriefOriginTransportKindNoSavedBrief):
+		var value *jsonNoSavedBriefTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonOriginalBriefOriginTransportKindNoSavedBrief
+		u.NoSavedBrief = value
+	default:
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonOriginalBriefOriginTransportKindSavedBrief), string(jsonOriginalBriefOriginTransportKindNoSavedBrief)})
+	}
+	return u.Validate()
+}
+
 // jsonPreservedReviewResponseTransport stores exactly one selected Goa OneOf branch.
 type jsonPreservedReviewResponseTransport struct {
 	kind   jsonPreservedReviewResponseTransportKind
@@ -42110,6 +42776,245 @@ func (u *jsonRunTestCoverageEvidenceTransport) UnmarshalJSON(data []byte) error 
 		u.NotRecorded = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonRunTestCoverageEvidenceTransportKindRecorded), string(jsonRunTestCoverageEvidenceTransportKindNotRecorded)})
+	}
+	return u.Validate()
+}
+
+// jsonSkepticWorkTransport stores exactly one selected Goa OneOf branch.
+type jsonSkepticWorkTransport struct {
+	kind               jsonSkepticWorkTransportKind
+	ReviewOwed         *jsonSkepticReviewOwedTransport
+	RecheckOwed        *jsonSkepticRecheckOwedTransport
+	EarlyAgreementOwed *jsonSkepticEarlyAgreementOwedTransport
+	NoWork             *jsonSkepticNoWorkTransport
+}
+
+// jsonSkepticWorkTransportKind identifies the selected branch of jsonSkepticWorkTransport.
+type jsonSkepticWorkTransportKind string
+
+const (
+	jsonSkepticWorkTransportKindReviewOwed         jsonSkepticWorkTransportKind = "review_owed"
+	jsonSkepticWorkTransportKindRecheckOwed        jsonSkepticWorkTransportKind = "recheck_owed"
+	jsonSkepticWorkTransportKindEarlyAgreementOwed jsonSkepticWorkTransportKind = "early_agreement_owed"
+	jsonSkepticWorkTransportKindNoWork             jsonSkepticWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u jsonSkepticWorkTransport) Kind() jsonSkepticWorkTransportKind {
+	return u.kind
+}
+
+// newjsonSkepticWorkTransportReviewOwed creates jsonSkepticWorkTransport with its review_owed branch selected.
+func newjsonSkepticWorkTransportReviewOwed(value *jsonSkepticReviewOwedTransport) jsonSkepticWorkTransport {
+	return jsonSkepticWorkTransport{kind: jsonSkepticWorkTransportKindReviewOwed, ReviewOwed: value}
+}
+
+// AsReviewOwed returns the review_owed branch when it is selected.
+func (u jsonSkepticWorkTransport) AsReviewOwed() (_ *jsonSkepticReviewOwedTransport, ok bool) {
+	if u.kind != jsonSkepticWorkTransportKindReviewOwed {
+		return
+	}
+	return u.ReviewOwed, true
+}
+
+// SetReviewOwed selects the review_owed branch.
+func (u *jsonSkepticWorkTransport) SetReviewOwed(value *jsonSkepticReviewOwedTransport) {
+	u.kind = jsonSkepticWorkTransportKindReviewOwed
+	u.ReviewOwed = value
+}
+
+// newjsonSkepticWorkTransportRecheckOwed creates jsonSkepticWorkTransport with its recheck_owed branch selected.
+func newjsonSkepticWorkTransportRecheckOwed(value *jsonSkepticRecheckOwedTransport) jsonSkepticWorkTransport {
+	return jsonSkepticWorkTransport{kind: jsonSkepticWorkTransportKindRecheckOwed, RecheckOwed: value}
+}
+
+// AsRecheckOwed returns the recheck_owed branch when it is selected.
+func (u jsonSkepticWorkTransport) AsRecheckOwed() (_ *jsonSkepticRecheckOwedTransport, ok bool) {
+	if u.kind != jsonSkepticWorkTransportKindRecheckOwed {
+		return
+	}
+	return u.RecheckOwed, true
+}
+
+// SetRecheckOwed selects the recheck_owed branch.
+func (u *jsonSkepticWorkTransport) SetRecheckOwed(value *jsonSkepticRecheckOwedTransport) {
+	u.kind = jsonSkepticWorkTransportKindRecheckOwed
+	u.RecheckOwed = value
+}
+
+// newjsonSkepticWorkTransportEarlyAgreementOwed creates jsonSkepticWorkTransport with its early_agreement_owed branch selected.
+func newjsonSkepticWorkTransportEarlyAgreementOwed(value *jsonSkepticEarlyAgreementOwedTransport) jsonSkepticWorkTransport {
+	return jsonSkepticWorkTransport{kind: jsonSkepticWorkTransportKindEarlyAgreementOwed, EarlyAgreementOwed: value}
+}
+
+// AsEarlyAgreementOwed returns the early_agreement_owed branch when it is selected.
+func (u jsonSkepticWorkTransport) AsEarlyAgreementOwed() (_ *jsonSkepticEarlyAgreementOwedTransport, ok bool) {
+	if u.kind != jsonSkepticWorkTransportKindEarlyAgreementOwed {
+		return
+	}
+	return u.EarlyAgreementOwed, true
+}
+
+// SetEarlyAgreementOwed selects the early_agreement_owed branch.
+func (u *jsonSkepticWorkTransport) SetEarlyAgreementOwed(value *jsonSkepticEarlyAgreementOwedTransport) {
+	u.kind = jsonSkepticWorkTransportKindEarlyAgreementOwed
+	u.EarlyAgreementOwed = value
+}
+
+// newjsonSkepticWorkTransportNoWork creates jsonSkepticWorkTransport with its no_work branch selected.
+func newjsonSkepticWorkTransportNoWork(value *jsonSkepticNoWorkTransport) jsonSkepticWorkTransport {
+	return jsonSkepticWorkTransport{kind: jsonSkepticWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u jsonSkepticWorkTransport) AsNoWork() (_ *jsonSkepticNoWorkTransport, ok bool) {
+	if u.kind != jsonSkepticWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *jsonSkepticWorkTransport) SetNoWork(value *jsonSkepticNoWorkTransport) {
+	u.kind = jsonSkepticWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonSkepticWorkTransport) Validate() error {
+	switch u.kind {
+	case jsonSkepticWorkTransportKindReviewOwed:
+		if u.ReviewOwed == nil {
+			return goa.MissingFieldError("value", "jsonSkepticWorkTransport")
+		}
+		return nil
+	case jsonSkepticWorkTransportKindRecheckOwed:
+		if u.RecheckOwed == nil {
+			return goa.MissingFieldError("value", "jsonSkepticWorkTransport")
+		}
+		return nil
+	case jsonSkepticWorkTransportKindEarlyAgreementOwed:
+		if u.EarlyAgreementOwed == nil {
+			return goa.MissingFieldError("value", "jsonSkepticWorkTransport")
+		}
+		return nil
+	case jsonSkepticWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "jsonSkepticWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "jsonSkepticWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonSkepticWorkTransportKindReviewOwed), string(jsonSkepticWorkTransportKindRecheckOwed), string(jsonSkepticWorkTransportKindEarlyAgreementOwed), string(jsonSkepticWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonSkepticWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonSkepticWorkTransportKindReviewOwed:
+		value = u.ReviewOwed
+	case jsonSkepticWorkTransportKindRecheckOwed:
+		value = u.RecheckOwed
+	case jsonSkepticWorkTransportKindEarlyAgreementOwed:
+		value = u.EarlyAgreementOwed
+	case jsonSkepticWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected jsonSkepticWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("jsonSkepticWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonSkepticWorkTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "jsonSkepticWorkTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonSkepticWorkTransportKindReviewOwed):
+		var value *jsonSkepticReviewOwedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSkepticWorkTransportKindReviewOwed
+		u.ReviewOwed = value
+	case string(jsonSkepticWorkTransportKindRecheckOwed):
+		var value *jsonSkepticRecheckOwedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSkepticWorkTransportKindRecheckOwed
+		u.RecheckOwed = value
+	case string(jsonSkepticWorkTransportKindEarlyAgreementOwed):
+		var value *jsonSkepticEarlyAgreementOwedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSkepticWorkTransportKindEarlyAgreementOwed
+		u.EarlyAgreementOwed = value
+	case string(jsonSkepticWorkTransportKindNoWork):
+		var value *jsonSkepticNoWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonSkepticWorkTransportKindNoWork
+		u.NoWork = value
+	default:
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonSkepticWorkTransportKindReviewOwed), string(jsonSkepticWorkTransportKindRecheckOwed), string(jsonSkepticWorkTransportKindEarlyAgreementOwed), string(jsonSkepticWorkTransportKindNoWork)})
 	}
 	return u.Validate()
 }
@@ -64333,6 +65238,83 @@ func DecodeNewService(data []byte) (out *NewService, err error) {
 	return out, nil
 }
 
+// EncodeNoSavedBrief turns a service value into JSON using the field names in the Goa design.
+func EncodeNoSavedBrief(in *NoSavedBrief) ([]byte, error) {
+	if err := checkNoSavedBriefValue(in); err != nil {
+		return nil, fmt.Errorf("encode NoSavedBrief JSON: %w", err)
+	}
+	var body *jsonNoSavedBriefTransport
+	{
+		body = &jsonNoSavedBriefTransport{
+			ChangeID: &in.ChangeID,
+		}
+	}
+	if err := validatejsonNoSavedBriefTransport(body); err != nil {
+		return nil, fmt.Errorf("validate NoSavedBrief JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode NoSavedBrief JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateNoSavedBriefValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateNoSavedBriefValue(in *NoSavedBrief) error {
+	if err := checkNoSavedBriefValue(in); err != nil {
+		return fmt.Errorf("validate NoSavedBrief value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "NoSavedBrief")
+	}
+
+	var body *jsonNoSavedBriefTransport
+	{
+		body = &jsonNoSavedBriefTransport{
+			ChangeID: &in.ChangeID,
+		}
+	}
+	if err := validatejsonNoSavedBriefTransport(body); err != nil {
+		return fmt.Errorf("validate NoSavedBrief value: %w", err)
+	}
+	return nil
+}
+
+// DecodeNoSavedBrief checks JSON field names from the Goa design and returns a service value.
+func DecodeNoSavedBrief(data []byte) (out *NoSavedBrief, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode NoSavedBrief JSON: %w", err)
+	}
+	if err := validateNoSavedBriefJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode NoSavedBrief JSON: %w", err)
+	}
+	var body *jsonNoSavedBriefTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode NoSavedBrief JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode NoSavedBrief JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode NoSavedBrief JSON after first value: %w", err)
+	}
+	if err := validatejsonNoSavedBriefTransport(body); err != nil {
+		return out, fmt.Errorf("validate NoSavedBrief JSON: %w", err)
+	}
+	{
+		out = &NoSavedBrief{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
 // EncodeOpenBuildRefusal turns a service value into JSON using the field names in the Goa design.
 func EncodeOpenBuildRefusal(in *OpenBuildRefusal) ([]byte, error) {
 	if err := checkOpenBuildRefusalValue(in); err != nil {
@@ -64741,6 +65723,153 @@ func DecodeOperatorEvaluatorTests(data []byte) (out *OperatorEvaluatorTests, err
 	}
 	{
 		out = &OperatorEvaluatorTests{}
+	}
+	return out, nil
+}
+
+// EncodeOriginalBrief turns a service value into JSON using the field names in the Goa design.
+func EncodeOriginalBrief(in *OriginalBrief) ([]byte, error) {
+	if err := checkOriginalBriefValue(in); err != nil {
+		return nil, fmt.Errorf("encode OriginalBrief JSON: %w", err)
+	}
+	if err := validateOriginalBriefOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate OriginalBrief value: %w", err)
+	}
+	var body *jsonOriginalBriefTransport
+	{
+		body = &jsonOriginalBriefTransport{}
+		if in.Origin.Kind() != "" {
+			var originValue jsonOriginalBriefOriginTransport
+			switch string(in.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := in.Origin.AsSavedBrief()
+				var obj *jsonSavedBriefTransport
+				if actual != nil {
+					obj = encodeSavedBriefToSavedBriefTransport(actual)
+				}
+				u := originValue
+				u.SetSavedBrief((*jsonSavedBriefTransport)(obj))
+				originValue = u
+			case "no_saved_brief":
+				actual, _ := in.Origin.AsNoSavedBrief()
+				var obj *jsonNoSavedBriefTransport
+				if actual != nil {
+					obj = encodeNoSavedBriefToNoSavedBriefTransport(actual)
+				}
+				u := originValue
+				u.SetNoSavedBrief((*jsonNoSavedBriefTransport)(obj))
+				originValue = u
+			}
+			body.Origin = &originValue
+		}
+	}
+	if err := validatejsonOriginalBriefTransport(body); err != nil {
+		return nil, fmt.Errorf("validate OriginalBrief JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode OriginalBrief JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateOriginalBriefValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateOriginalBriefValue(in *OriginalBrief) error {
+	if err := checkOriginalBriefValue(in); err != nil {
+		return fmt.Errorf("validate OriginalBrief value: %w", err)
+	}
+	if err := validateOriginalBriefOriginal(in); err != nil {
+		return fmt.Errorf("validate OriginalBrief value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "OriginalBrief")
+	}
+
+	var body *jsonOriginalBriefTransport
+	{
+		body = &jsonOriginalBriefTransport{}
+		if in.Origin.Kind() != "" {
+			var originValue jsonOriginalBriefOriginTransport
+			switch string(in.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := in.Origin.AsSavedBrief()
+				var obj *jsonSavedBriefTransport
+				if actual != nil {
+					obj = encodeSavedBriefToSavedBriefTransport(actual)
+				}
+				u := originValue
+				u.SetSavedBrief((*jsonSavedBriefTransport)(obj))
+				originValue = u
+			case "no_saved_brief":
+				actual, _ := in.Origin.AsNoSavedBrief()
+				var obj *jsonNoSavedBriefTransport
+				if actual != nil {
+					obj = encodeNoSavedBriefToNoSavedBriefTransport(actual)
+				}
+				u := originValue
+				u.SetNoSavedBrief((*jsonNoSavedBriefTransport)(obj))
+				originValue = u
+			}
+			body.Origin = &originValue
+		}
+	}
+	if err := validatejsonOriginalBriefTransport(body); err != nil {
+		return fmt.Errorf("validate OriginalBrief value: %w", err)
+	}
+	return nil
+}
+
+// DecodeOriginalBrief checks JSON field names from the Goa design and returns a service value.
+func DecodeOriginalBrief(data []byte) (out *OriginalBrief, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode OriginalBrief JSON: %w", err)
+	}
+	if err := validateOriginalBriefJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode OriginalBrief JSON: %w", err)
+	}
+	var body *jsonOriginalBriefTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode OriginalBrief JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode OriginalBrief JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode OriginalBrief JSON after first value: %w", err)
+	}
+	if err := validatejsonOriginalBriefTransport(body); err != nil {
+		return out, fmt.Errorf("validate OriginalBrief JSON: %w", err)
+	}
+	{
+		out = &OriginalBrief{}
+		if body.Origin != nil {
+			switch string(body.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := body.Origin.AsSavedBrief()
+				var obj *SavedBrief
+				if actual != nil {
+					obj = decodeSavedBriefTransportToSavedBrief(actual)
+				}
+				u := out.Origin
+				u.SetSavedBrief((*SavedBrief)(obj))
+				out.Origin = u
+			case "no_saved_brief":
+				actual, _ := body.Origin.AsNoSavedBrief()
+				var obj *NoSavedBrief
+				if actual != nil {
+					obj = decodeNoSavedBriefTransportToNoSavedBrief(actual)
+				}
+				u := out.Origin
+				u.SetNoSavedBrief((*NoSavedBrief)(obj))
+				out.Origin = u
+			}
+		}
 	}
 	return out, nil
 }
@@ -71105,6 +72234,83 @@ func DecodeSaveDiagramLayoutResult(data []byte) (out *SaveDiagramLayoutResult, e
 	return out, nil
 }
 
+// EncodeSavedBrief turns a service value into JSON using the field names in the Goa design.
+func EncodeSavedBrief(in *SavedBrief) ([]byte, error) {
+	if err := checkSavedBriefValue(in); err != nil {
+		return nil, fmt.Errorf("encode SavedBrief JSON: %w", err)
+	}
+	var body *jsonSavedBriefTransport
+	{
+		body = &jsonSavedBriefTransport{
+			ChangeID: &in.ChangeID,
+		}
+	}
+	if err := validatejsonSavedBriefTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SavedBrief JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SavedBrief JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSavedBriefValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSavedBriefValue(in *SavedBrief) error {
+	if err := checkSavedBriefValue(in); err != nil {
+		return fmt.Errorf("validate SavedBrief value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SavedBrief")
+	}
+
+	var body *jsonSavedBriefTransport
+	{
+		body = &jsonSavedBriefTransport{
+			ChangeID: &in.ChangeID,
+		}
+	}
+	if err := validatejsonSavedBriefTransport(body); err != nil {
+		return fmt.Errorf("validate SavedBrief value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSavedBrief checks JSON field names from the Goa design and returns a service value.
+func DecodeSavedBrief(data []byte) (out *SavedBrief, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SavedBrief JSON: %w", err)
+	}
+	if err := validateOriginalBriefJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SavedBrief JSON: %w", err)
+	}
+	var body *jsonSavedBriefTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SavedBrief JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SavedBrief JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SavedBrief JSON after first value: %w", err)
+	}
+	if err := validatejsonSavedBriefTransport(body); err != nil {
+		return out, fmt.Errorf("validate SavedBrief JSON: %w", err)
+	}
+	{
+		out = &SavedBrief{
+			ChangeID: *body.ChangeID,
+		}
+	}
+	return out, nil
+}
+
 // EncodeSendTeamMessagePayload turns a service value into JSON using the field names in the Goa design.
 func EncodeSendTeamMessagePayload(in *SendTeamMessagePayload) ([]byte, error) {
 	if err := checkSendTeamMessagePayloadValue(in); err != nil {
@@ -71396,6 +72602,217 @@ func DecodeSendTeamMessagePayload(data []byte) (out *SendTeamMessagePayload, err
 	return out, nil
 }
 
+// EncodeSkepticAssignmentOutcome turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticAssignmentOutcome(in *SkepticAssignmentOutcome) ([]byte, error) {
+	if err := checkSkepticAssignmentOutcomeValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticAssignmentOutcome JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticAssignmentOutcome value: %w", err)
+	}
+	var body *jsonSkepticAssignmentOutcomeTransport
+	{
+		body = &jsonSkepticAssignmentOutcomeTransport{}
+		var workValue jsonSkepticWorkTransport
+		switch string(in.Work.Kind()) {
+		case "review_owed":
+			actual, _ := in.Work.AsReviewOwed()
+			var obj *jsonSkepticReviewOwedTransport
+			if actual != nil {
+				obj = encodeSkepticReviewOwedToSkepticReviewOwedTransport(actual)
+			}
+			u := workValue
+			u.SetReviewOwed((*jsonSkepticReviewOwedTransport)(obj))
+			workValue = u
+		case "recheck_owed":
+			actual, _ := in.Work.AsRecheckOwed()
+			var obj *jsonSkepticRecheckOwedTransport
+			if actual != nil {
+				obj = encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(actual)
+			}
+			u := workValue
+			u.SetRecheckOwed((*jsonSkepticRecheckOwedTransport)(obj))
+			workValue = u
+		case "early_agreement_owed":
+			actual, _ := in.Work.AsEarlyAgreementOwed()
+			var obj *jsonSkepticEarlyAgreementOwedTransport
+			if actual != nil {
+				obj = encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(actual)
+			}
+			u := workValue
+			u.SetEarlyAgreementOwed((*jsonSkepticEarlyAgreementOwedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *jsonSkepticNoWorkTransport
+			if actual != nil {
+				obj = encodeSkepticNoWorkToSkepticNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*jsonSkepticNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*jsonSkepticNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonSkepticNextActionTransport
+			transformed = jsonSkepticNextActionTransport(val)
+			body.NextActions[i] = &transformed
+		}
+	}
+	if err := validatejsonSkepticAssignmentOutcomeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticAssignmentOutcome JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticAssignmentOutcome JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticAssignmentOutcomeValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticAssignmentOutcomeValue(in *SkepticAssignmentOutcome) error {
+	if err := checkSkepticAssignmentOutcomeValue(in); err != nil {
+		return fmt.Errorf("validate SkepticAssignmentOutcome value: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticAssignmentOutcome value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticAssignmentOutcome")
+	}
+
+	var body *jsonSkepticAssignmentOutcomeTransport
+	{
+		body = &jsonSkepticAssignmentOutcomeTransport{}
+		var workValue jsonSkepticWorkTransport
+		switch string(in.Work.Kind()) {
+		case "review_owed":
+			actual, _ := in.Work.AsReviewOwed()
+			var obj *jsonSkepticReviewOwedTransport
+			if actual != nil {
+				obj = encodeSkepticReviewOwedToSkepticReviewOwedTransport(actual)
+			}
+			u := workValue
+			u.SetReviewOwed((*jsonSkepticReviewOwedTransport)(obj))
+			workValue = u
+		case "recheck_owed":
+			actual, _ := in.Work.AsRecheckOwed()
+			var obj *jsonSkepticRecheckOwedTransport
+			if actual != nil {
+				obj = encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(actual)
+			}
+			u := workValue
+			u.SetRecheckOwed((*jsonSkepticRecheckOwedTransport)(obj))
+			workValue = u
+		case "early_agreement_owed":
+			actual, _ := in.Work.AsEarlyAgreementOwed()
+			var obj *jsonSkepticEarlyAgreementOwedTransport
+			if actual != nil {
+				obj = encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(actual)
+			}
+			u := workValue
+			u.SetEarlyAgreementOwed((*jsonSkepticEarlyAgreementOwedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *jsonSkepticNoWorkTransport
+			if actual != nil {
+				obj = encodeSkepticNoWorkToSkepticNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*jsonSkepticNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*jsonSkepticNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonSkepticNextActionTransport
+			transformed = jsonSkepticNextActionTransport(val)
+			body.NextActions[i] = &transformed
+		}
+	}
+	if err := validatejsonSkepticAssignmentOutcomeTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticAssignmentOutcome value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticAssignmentOutcome checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticAssignmentOutcome(data []byte) (out *SkepticAssignmentOutcome, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticAssignmentOutcome JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticAssignmentOutcome JSON: %w", err)
+	}
+	var body *jsonSkepticAssignmentOutcomeTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticAssignmentOutcome JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticAssignmentOutcome JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticAssignmentOutcome JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticAssignmentOutcomeTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticAssignmentOutcome JSON: %w", err)
+	}
+	{
+		out = &SkepticAssignmentOutcome{}
+		switch string(body.Work.Kind()) {
+		case "review_owed":
+			actual, _ := body.Work.AsReviewOwed()
+			var obj *SkepticReviewOwed
+			if actual != nil {
+				obj = decodeSkepticReviewOwedTransportToSkepticReviewOwed(actual)
+			}
+			u := out.Work
+			u.SetReviewOwed((*SkepticReviewOwed)(obj))
+			out.Work = u
+		case "recheck_owed":
+			actual, _ := body.Work.AsRecheckOwed()
+			var obj *SkepticRecheckOwed
+			if actual != nil {
+				obj = decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(actual)
+			}
+			u := out.Work
+			u.SetRecheckOwed((*SkepticRecheckOwed)(obj))
+			out.Work = u
+		case "early_agreement_owed":
+			actual, _ := body.Work.AsEarlyAgreementOwed()
+			var obj *SkepticEarlyAgreementOwed
+			if actual != nil {
+				obj = decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(actual)
+			}
+			u := out.Work
+			u.SetEarlyAgreementOwed((*SkepticEarlyAgreementOwed)(obj))
+			out.Work = u
+		case "no_work":
+			actual, _ := body.Work.AsNoWork()
+			var obj *SkepticNoWork
+			if actual != nil {
+				obj = decodeSkepticNoWorkTransportToSkepticNoWork(actual)
+			}
+			u := out.Work
+			u.SetNoWork((*SkepticNoWork)(obj))
+			out.Work = u
+		}
+		out.NextActions = make([]SkepticNextAction, len(body.NextActions))
+		for i, val := range body.NextActions {
+			out.NextActions[i] = SkepticNextAction(*val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeSkepticDissentResponse turns a service value into JSON using the field names in the Goa design.
 func EncodeSkepticDissentResponse(in *SkepticDissentResponse) ([]byte, error) {
 	if err := checkSkepticDissentResponseValue(in); err != nil {
@@ -71478,6 +72895,100 @@ func DecodeSkepticDissentResponse(data []byte) (out *SkepticDissentResponse, err
 			RequestRevision: *body.RequestRevision,
 			Reason:          *body.Reason,
 		}
+	}
+	return out, nil
+}
+
+// EncodeSkepticEarlyAgreementOwed turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticEarlyAgreementOwed(in *SkepticEarlyAgreementOwed) ([]byte, error) {
+	if err := checkSkepticEarlyAgreementOwedValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	if err := validateSkepticEarlyAgreementOwedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticEarlyAgreementOwed value: %w", err)
+	}
+	var body *jsonSkepticEarlyAgreementOwedTransport
+	{
+		body = &jsonSkepticEarlyAgreementOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ProposalRevision: &in.ProposalRevision,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticEarlyAgreementOwedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticEarlyAgreementOwedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticEarlyAgreementOwedValue(in *SkepticEarlyAgreementOwed) error {
+	if err := checkSkepticEarlyAgreementOwedValue(in); err != nil {
+		return fmt.Errorf("validate SkepticEarlyAgreementOwed value: %w", err)
+	}
+	if err := validateSkepticEarlyAgreementOwedOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticEarlyAgreementOwed value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticEarlyAgreementOwed")
+	}
+
+	var body *jsonSkepticEarlyAgreementOwedTransport
+	{
+		body = &jsonSkepticEarlyAgreementOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ProposalRevision: &in.ProposalRevision,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticEarlyAgreementOwedTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticEarlyAgreementOwed value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticEarlyAgreementOwed checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticEarlyAgreementOwed(data []byte) (out *SkepticEarlyAgreementOwed, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	var body *jsonSkepticEarlyAgreementOwedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticEarlyAgreementOwedTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticEarlyAgreementOwed JSON: %w", err)
+	}
+	{
+		out = &SkepticEarlyAgreementOwed{
+			ChangeID:         *body.ChangeID,
+			ProposalRevision: *body.ProposalRevision,
+			RemainingOwed:    int(*body.RemainingOwed),
+		}
+		out.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(body.OriginalBrief)
 	}
 	return out, nil
 }
@@ -71694,6 +73205,150 @@ func DecodeSkepticFindingKind(data []byte) (out SkepticFindingKind, err error) {
 	return out, nil
 }
 
+// EncodeSkepticNextAction turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticNextAction(in SkepticNextAction) ([]byte, error) {
+	if err := checkSkepticNextActionValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticNextAction JSON: %w", err)
+	}
+	if err := validateSkepticNextActionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticNextAction value: %w", err)
+	}
+	var body jsonSkepticNextActionTransport
+	{
+		body = jsonSkepticNextActionTransport(in)
+	}
+	if err := validatejsonSkepticNextActionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticNextAction JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticNextAction JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticNextActionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticNextActionValue(in SkepticNextAction) error {
+	if err := checkSkepticNextActionValue(in); err != nil {
+		return fmt.Errorf("validate SkepticNextAction value: %w", err)
+	}
+	if err := validateSkepticNextActionOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticNextAction value: %w", err)
+	}
+
+	var body jsonSkepticNextActionTransport
+	{
+		body = jsonSkepticNextActionTransport(in)
+	}
+	if err := validatejsonSkepticNextActionTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticNextAction value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticNextAction checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticNextAction(data []byte) (out SkepticNextAction, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticNextAction JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticNextAction JSON: %w", err)
+	}
+	var body jsonSkepticNextActionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticNextAction JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticNextAction JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticNextAction JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticNextActionTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticNextAction JSON: %w", err)
+	}
+	{
+		out = SkepticNextAction(body)
+	}
+	return out, nil
+}
+
+// EncodeSkepticNoWork turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticNoWork(in *SkepticNoWork) ([]byte, error) {
+	if err := checkSkepticNoWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticNoWork JSON: %w", err)
+	}
+	var body *jsonSkepticNoWorkTransport
+	{
+		body = &jsonSkepticNoWorkTransport{}
+	}
+	if err := validatejsonSkepticNoWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticNoWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticNoWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticNoWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticNoWorkValue(in *SkepticNoWork) error {
+	if err := checkSkepticNoWorkValue(in); err != nil {
+		return fmt.Errorf("validate SkepticNoWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticNoWork")
+	}
+
+	var body *jsonSkepticNoWorkTransport
+	{
+		body = &jsonSkepticNoWorkTransport{}
+	}
+	if err := validatejsonSkepticNoWorkTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticNoWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticNoWork checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticNoWork(data []byte) (out *SkepticNoWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticNoWork JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticNoWork JSON: %w", err)
+	}
+	var body *jsonSkepticNoWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticNoWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticNoWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticNoWork JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticNoWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticNoWork JSON: %w", err)
+	}
+	{
+		out = &SkepticNoWork{}
+	}
+	return out, nil
+}
+
 // EncodeSkepticRecheck turns a service value into JSON using the field names in the Goa design.
 func EncodeSkepticRecheck(in *SkepticRecheck) ([]byte, error) {
 	if err := checkSkepticRecheckValue(in); err != nil {
@@ -71854,6 +73509,213 @@ func DecodeSkepticRecheckOutcome(data []byte) (out SkepticRecheckOutcome, err er
 	}
 	{
 		out = SkepticRecheckOutcome(body)
+	}
+	return out, nil
+}
+
+// EncodeSkepticRecheckOwed turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticRecheckOwed(in *SkepticRecheckOwed) ([]byte, error) {
+	if err := checkSkepticRecheckOwedValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckOwed JSON: %w", err)
+	}
+	if err := validateSkepticRecheckOwedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckOwed value: %w", err)
+	}
+	var body *jsonSkepticRecheckOwedTransport
+	{
+		body = &jsonSkepticRecheckOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ReviewedRevision: &in.ReviewedRevision,
+			BasedOn:          &in.BasedOn,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.DefectIds = make([]*string, len(in.DefectIds))
+		for i, val := range in.DefectIds {
+			var transformed string
+			transformed = val
+			body.DefectIds[i] = &transformed
+		}
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticRecheckOwedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticRecheckOwed JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticRecheckOwed JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticRecheckOwedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticRecheckOwedValue(in *SkepticRecheckOwed) error {
+	if err := checkSkepticRecheckOwedValue(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOwed value: %w", err)
+	}
+	if err := validateSkepticRecheckOwedOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOwed value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticRecheckOwed")
+	}
+
+	var body *jsonSkepticRecheckOwedTransport
+	{
+		body = &jsonSkepticRecheckOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ReviewedRevision: &in.ReviewedRevision,
+			BasedOn:          &in.BasedOn,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.DefectIds = make([]*string, len(in.DefectIds))
+		for i, val := range in.DefectIds {
+			var transformed string
+			transformed = val
+			body.DefectIds[i] = &transformed
+		}
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticRecheckOwedTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticRecheckOwed value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticRecheckOwed checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticRecheckOwed(data []byte) (out *SkepticRecheckOwed, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOwed JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOwed JSON: %w", err)
+	}
+	var body *jsonSkepticRecheckOwedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticRecheckOwed JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticRecheckOwed JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticRecheckOwed JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticRecheckOwedTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticRecheckOwed JSON: %w", err)
+	}
+	{
+		out = &SkepticRecheckOwed{
+			ChangeID:         *body.ChangeID,
+			ReviewedRevision: *body.ReviewedRevision,
+			RemainingOwed:    int(*body.RemainingOwed),
+			BasedOn:          *body.BasedOn,
+		}
+		out.DefectIds = make([]string, len(body.DefectIds))
+		for i, val := range body.DefectIds {
+			out.DefectIds[i] = *val
+		}
+		out.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(body.OriginalBrief)
+	}
+	return out, nil
+}
+
+// EncodeSkepticReviewOwed turns a service value into JSON using the field names in the Goa design.
+func EncodeSkepticReviewOwed(in *SkepticReviewOwed) ([]byte, error) {
+	if err := checkSkepticReviewOwedValue(in); err != nil {
+		return nil, fmt.Errorf("encode SkepticReviewOwed JSON: %w", err)
+	}
+	if err := validateSkepticReviewOwedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate SkepticReviewOwed value: %w", err)
+	}
+	var body *jsonSkepticReviewOwedTransport
+	{
+		body = &jsonSkepticReviewOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ReviewedRevision: &in.ReviewedRevision,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticReviewOwedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate SkepticReviewOwed JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode SkepticReviewOwed JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateSkepticReviewOwedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateSkepticReviewOwedValue(in *SkepticReviewOwed) error {
+	if err := checkSkepticReviewOwedValue(in); err != nil {
+		return fmt.Errorf("validate SkepticReviewOwed value: %w", err)
+	}
+	if err := validateSkepticReviewOwedOriginal(in); err != nil {
+		return fmt.Errorf("validate SkepticReviewOwed value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "SkepticReviewOwed")
+	}
+
+	var body *jsonSkepticReviewOwedTransport
+	{
+		body = &jsonSkepticReviewOwedTransport{
+			ChangeID:         &in.ChangeID,
+			ReviewedRevision: &in.ReviewedRevision,
+		}
+		remainingOwed := skepticAssignmentOutcomeIntTransport(in.RemainingOwed)
+		body.RemainingOwed = &remainingOwed
+		body.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(in.OriginalBrief)
+	}
+	if err := validatejsonSkepticReviewOwedTransport(body); err != nil {
+		return fmt.Errorf("validate SkepticReviewOwed value: %w", err)
+	}
+	return nil
+}
+
+// DecodeSkepticReviewOwed checks JSON field names from the Goa design and returns a service value.
+func DecodeSkepticReviewOwed(data []byte) (out *SkepticReviewOwed, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode SkepticReviewOwed JSON: %w", err)
+	}
+	if err := validateSkepticAssignmentOutcomeJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode SkepticReviewOwed JSON: %w", err)
+	}
+	var body *jsonSkepticReviewOwedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode SkepticReviewOwed JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode SkepticReviewOwed JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode SkepticReviewOwed JSON after first value: %w", err)
+	}
+	if err := validatejsonSkepticReviewOwedTransport(body); err != nil {
+		return out, fmt.Errorf("validate SkepticReviewOwed JSON: %w", err)
+	}
+	{
+		out = &SkepticReviewOwed{
+			ChangeID:         *body.ChangeID,
+			ReviewedRevision: *body.ReviewedRevision,
+			RemainingOwed:    int(*body.RemainingOwed),
+		}
+		out.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(body.OriginalBrief)
 	}
 	return out, nil
 }
@@ -79317,119 +81179,6 @@ func DecodeSubmitDesignReviewPayload(data []byte) (out *SubmitDesignReviewPayloa
 				continue
 			}
 			out.Rechecks[i] = decodeReportedSkepticRecheckTransportToReportedSkepticRecheck(val)
-		}
-	}
-	return out, nil
-}
-
-// EncodeSubmitDesignReviewResult turns a service value into JSON using the field names in the Goa design.
-func EncodeSubmitDesignReviewResult(in *SubmitDesignReviewResult) ([]byte, error) {
-	if err := checkSubmitDesignReviewResultValue(in); err != nil {
-		return nil, fmt.Errorf("encode SubmitDesignReviewResult JSON: %w", err)
-	}
-	if err := validateSubmitDesignReviewResultOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate SubmitDesignReviewResult value: %w", err)
-	}
-	var body *jsonSubmitDesignReviewResultTransport
-	{
-		body = &jsonSubmitDesignReviewResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   &in.SkepticStatus,
-		}
-		body.Findings = make([]*jsonSkepticFindingTransport, len(in.Findings))
-		for i, val := range in.Findings {
-			if val == nil {
-				body.Findings[i] = nil
-				continue
-			}
-			body.Findings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
-		}
-	}
-	if err := validatejsonSubmitDesignReviewResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate SubmitDesignReviewResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode SubmitDesignReviewResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateSubmitDesignReviewResultValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateSubmitDesignReviewResultValue(in *SubmitDesignReviewResult) error {
-	if err := checkSubmitDesignReviewResultValue(in); err != nil {
-		return fmt.Errorf("validate SubmitDesignReviewResult value: %w", err)
-	}
-	if err := validateSubmitDesignReviewResultOriginal(in); err != nil {
-		return fmt.Errorf("validate SubmitDesignReviewResult value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "SubmitDesignReviewResult")
-	}
-
-	var body *jsonSubmitDesignReviewResultTransport
-	{
-		body = &jsonSubmitDesignReviewResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			SkepticStatus:   &in.SkepticStatus,
-		}
-		body.Findings = make([]*jsonSkepticFindingTransport, len(in.Findings))
-		for i, val := range in.Findings {
-			if val == nil {
-				body.Findings[i] = nil
-				continue
-			}
-			body.Findings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
-		}
-	}
-	if err := validatejsonSubmitDesignReviewResultTransport(body); err != nil {
-		return fmt.Errorf("validate SubmitDesignReviewResult value: %w", err)
-	}
-	return nil
-}
-
-// DecodeSubmitDesignReviewResult checks JSON field names from the Goa design and returns a service value.
-func DecodeSubmitDesignReviewResult(data []byte) (out *SubmitDesignReviewResult, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode SubmitDesignReviewResult JSON: %w", err)
-	}
-	if err := validateSubmitDesignReviewResultJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode SubmitDesignReviewResult JSON: %w", err)
-	}
-	var body *jsonSubmitDesignReviewResultTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode SubmitDesignReviewResult JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode SubmitDesignReviewResult JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode SubmitDesignReviewResult JSON after first value: %w", err)
-	}
-	if err := validatejsonSubmitDesignReviewResultTransport(body); err != nil {
-		return out, fmt.Errorf("validate SubmitDesignReviewResult JSON: %w", err)
-	}
-	{
-		out = &SubmitDesignReviewResult{
-			ChangeID:        *body.ChangeID,
-			RequestRevision: *body.RequestRevision,
-			SkepticStatus:   *body.SkepticStatus,
-		}
-		out.Findings = make([]*SkepticFinding, len(body.Findings))
-		for i, val := range body.Findings {
-			if val == nil {
-				out.Findings[i] = nil
-				continue
-			}
-			out.Findings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
 		}
 	}
 	return out, nil
@@ -93683,6 +95432,14 @@ func decodeNewServiceTransportToNewService(v *jsonNewServiceTransport) *NewServi
 	return res
 }
 
+func decodeNoSavedBriefTransportToNoSavedBrief(v *jsonNoSavedBriefTransport) *NoSavedBrief {
+	res := &NoSavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
 func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *jsonOpenBuildSummaryTransport) *OpenBuildSummary {
 	res := &OpenBuildSummary{
 		ChangeID:        *v.ChangeID,
@@ -93701,6 +95458,34 @@ func decodeOpenDecisionTransportToOpenDecision(v *jsonOpenDecisionTransport) *Op
 
 func decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(v *jsonOperatorEvaluatorTestsTransport) *OperatorEvaluatorTests {
 	res := &OperatorEvaluatorTests{}
+
+	return res
+}
+
+func decodeOriginalBriefTransportToOriginalBrief(v *jsonOriginalBriefTransport) *OriginalBrief {
+	res := &OriginalBrief{}
+	if v.Origin != nil {
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SavedBrief
+			if actual != nil {
+				obj = decodeSavedBriefTransportToSavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetSavedBrief((*SavedBrief)(obj))
+			res.Origin = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *NoSavedBrief
+			if actual != nil {
+				obj = decodeNoSavedBriefTransportToNoSavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetNoSavedBrief((*NoSavedBrief)(obj))
+			res.Origin = u
+		}
+	}
 
 	return res
 }
@@ -94579,11 +96364,30 @@ func decodeRunningLiveTargetTransportToRunningLiveTarget(v *jsonRunningLiveTarge
 	return res
 }
 
+func decodeSavedBriefTransportToSavedBrief(v *jsonSavedBriefTransport) *SavedBrief {
+	res := &SavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
 func decodeSkepticDissentResponseTransportToSkepticDissentResponse(v *jsonSkepticDissentResponseTransport) *SkepticDissentResponse {
 	res := &SkepticDissentResponse{
 		RequestRevision: *v.RequestRevision,
 		Reason:          *v.Reason,
 	}
+
+	return res
+}
+
+func decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(v *jsonSkepticEarlyAgreementOwedTransport) *SkepticEarlyAgreementOwed {
+	res := &SkepticEarlyAgreementOwed{
+		ChangeID:         *v.ChangeID,
+		ProposalRevision: *v.ProposalRevision,
+		RemainingOwed:    int(*v.RemainingOwed),
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
 
 	return res
 }
@@ -94614,12 +96418,45 @@ func decodeSkepticFindingTransportToSkepticFinding(v *jsonSkepticFindingTranspor
 	return res
 }
 
+func decodeSkepticNoWorkTransportToSkepticNoWork(v *jsonSkepticNoWorkTransport) *SkepticNoWork {
+	res := &SkepticNoWork{}
+
+	return res
+}
+
+func decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(v *jsonSkepticRecheckOwedTransport) *SkepticRecheckOwed {
+	res := &SkepticRecheckOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    int(*v.RemainingOwed),
+		BasedOn:          *v.BasedOn,
+	}
+	res.DefectIds = make([]string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		res.DefectIds[i] = *val
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+
 func decodeSkepticRecheckTransportToSkepticRecheck(v *jsonSkepticRecheckTransport) *SkepticRecheck {
 	res := &SkepticRecheck{
 		ReviewedRevision: *v.ReviewedRevision,
 		Outcome:          SkepticRecheckOutcome(*v.Outcome),
 		Observation:      *v.Observation,
 	}
+
+	return res
+}
+
+func decodeSkepticReviewOwedTransportToSkepticReviewOwed(v *jsonSkepticReviewOwedTransport) *SkepticReviewOwed {
+	res := &SkepticReviewOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    int(*v.RemainingOwed),
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
 
 	return res
 }
@@ -100223,6 +102060,14 @@ func encodeNewServiceToNewServiceTransport(v *NewService) *jsonNewServiceTranspo
 	return res
 }
 
+func encodeNoSavedBriefToNoSavedBriefTransport(v *NoSavedBrief) *jsonNoSavedBriefTransport {
+	res := &jsonNoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
 func encodeOpenBuildSummaryToOpenBuildSummaryTransport(v *OpenBuildSummary) *jsonOpenBuildSummaryTransport {
 	res := &jsonOpenBuildSummaryTransport{
 		ChangeID:        &v.ChangeID,
@@ -100241,6 +102086,36 @@ func encodeOpenDecisionToOpenDecisionTransport(v *OpenDecision) *jsonOpenDecisio
 
 func encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(v *OperatorEvaluatorTests) *jsonOperatorEvaluatorTestsTransport {
 	res := &jsonOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOriginalBriefToOriginalBriefTransport(v *OriginalBrief) *jsonOriginalBriefTransport {
+	res := &jsonOriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue jsonOriginalBriefOriginTransport
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *jsonSavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*jsonSavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *jsonNoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToNoSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*jsonNoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
 
 	return res
 }
@@ -101530,11 +103405,31 @@ func encodeRunningLiveTargetToRunningLiveTargetTransport(v *RunningLiveTarget) *
 	return res
 }
 
+func encodeSavedBriefToSavedBriefTransport(v *SavedBrief) *jsonSavedBriefTransport {
+	res := &jsonSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+
 func encodeSkepticDissentResponseToSkepticDissentResponseTransport(v *SkepticDissentResponse) *jsonSkepticDissentResponseTransport {
 	res := &jsonSkepticDissentResponseTransport{
 		RequestRevision: &v.RequestRevision,
 		Reason:          &v.Reason,
 	}
+
+	return res
+}
+
+func encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(v *SkepticEarlyAgreementOwed) *jsonSkepticEarlyAgreementOwedTransport {
+	res := &jsonSkepticEarlyAgreementOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ProposalRevision: &v.ProposalRevision,
+	}
+	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
+	res.RemainingOwed = &remainingOwed
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
 
 	return res
 }
@@ -101566,6 +103461,31 @@ func encodeSkepticFindingToSkepticFindingTransport(v *SkepticFinding) *jsonSkept
 	return res
 }
 
+func encodeSkepticNoWorkToSkepticNoWorkTransport(v *SkepticNoWork) *jsonSkepticNoWorkTransport {
+	res := &jsonSkepticNoWorkTransport{}
+
+	return res
+}
+
+func encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(v *SkepticRecheckOwed) *jsonSkepticRecheckOwedTransport {
+	res := &jsonSkepticRecheckOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		BasedOn:          &v.BasedOn,
+	}
+	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
+	res.RemainingOwed = &remainingOwed
+	res.DefectIds = make([]*string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		var transformed string
+		transformed = val
+		res.DefectIds[i] = &transformed
+	}
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+
 func encodeSkepticRecheckToSkepticRecheckTransport(v *SkepticRecheck) *jsonSkepticRecheckTransport {
 	res := &jsonSkepticRecheckTransport{
 		ReviewedRevision: &v.ReviewedRevision,
@@ -101573,6 +103493,18 @@ func encodeSkepticRecheckToSkepticRecheckTransport(v *SkepticRecheck) *jsonSkept
 	}
 	outcome := jsonSkepticRecheckOutcomeTransport(v.Outcome)
 	res.Outcome = &outcome
+
+	return res
+}
+
+func encodeSkepticReviewOwedToSkepticReviewOwedTransport(v *SkepticReviewOwed) *jsonSkepticReviewOwedTransport {
+	res := &jsonSkepticReviewOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+	}
+	remainingOwed := skepticAssignmentOutcomeIntTransport(v.RemainingOwed)
+	res.RemainingOwed = &remainingOwed
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
 
 	return res
 }
@@ -124159,6 +126091,42 @@ func validateModelSettingsJSONValue3(path string, value any, description string)
 	return nil
 }
 
+// validateNoSavedBriefJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateNoSavedBriefJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier whose recorded request to read.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
 // validateOpenBuildRefusalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateOpenBuildRefusalJSONValue(path string, value any, description string) error {
 	field := path
@@ -124281,6 +126249,114 @@ func validateOpenViewsResultJSONValue(path string, value any, description string
 				"message",
 				"opened",
 				"team",
+			})
+		}
+	}
+	return nil
+}
+
+// validateOriginalBriefJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOriginalBriefJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "origin":
+			if err := validateOriginalBriefJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the original request for this change lives.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"origin",
+			})
+		}
+	}
+	return nil
+}
+
+// validateOriginalBriefJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOriginalBriefJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "state" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"state", "value"})
+		}
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "saved_brief":
+		return validateOriginalBriefJSONValue3(generatedJSONChildPath(path, "value", false), branch, "")
+	case "no_saved_brief":
+		return validateNoSavedBriefJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateOriginalBriefJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateOriginalBriefJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier the saved brief belongs to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
 			})
 		}
 	}
@@ -126687,6 +128763,358 @@ func validateSendTeamMessagePayloadJSONValue6(path string, value any, descriptio
 				"flow_key",
 				"story",
 			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "next_actions":
+			if err := validateSkepticAssignmentOutcomeJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The calls valid from this outcome, computed by the same saved state that derived it.",
+			); err != nil {
+				return err
+			}
+		case "work":
+			if err := validateSkepticAssignmentOutcomeJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"next_actions",
+				"work",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "review_owed":
+		return validateSkepticAssignmentOutcomeJSONValue4(path, branch, "")
+	case "recheck_owed":
+		return validateSkepticAssignmentOutcomeJSONValue5(path, branch, "")
+	case "early_agreement_owed":
+		return validateSkepticAssignmentOutcomeJSONValue7(path, branch, "")
+	case "no_work":
+		return validateSkepticAssignmentOutcomeJSONValue8(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateSkepticAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the proposal to review.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateOriginalBriefJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision to inspect with get_studio_snapshot and submit against.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"original_brief",
+				"remaining_owed",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "based_on":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Request revision of the Skeptic's latest submitted review on this change — the earlier design these repairs are checked against.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the proposal carrying the repairs.",
+			); err != nil {
+				return err
+			}
+		case "defect_ids":
+			if err := validateSkepticAssignmentOutcomeJSONValue6(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateOriginalBriefJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"based_on",
+				"change_id",
+				"defect_ids",
+				"original_brief",
+				"remaining_owed",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the agreed design.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateOriginalBriefJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "proposal_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"original_brief",
+				"proposal_revision",
+				"remaining_owed",
+			})
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -132571,93 +134999,6 @@ func validateSubmitDesignReviewPayloadJSONValue3(path string, value any, descrip
 	}
 	for index, item := range typed {
 		if err := validateReportedSkepticRecheckJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateSubmitDesignReviewResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSubmitDesignReviewResultJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card identifier.",
-			); err != nil {
-				return err
-			}
-		case "findings":
-			if err := validateSubmitDesignReviewResultJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Active findings after carry-forward.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Current latest request_revision on the Change Card.",
-			); err != nil {
-				return err
-			}
-		case "skeptic_status":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Updated skeptic_status.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"findings",
-				"request_revision",
-				"skeptic_status",
-			})
-		}
-	}
-	return nil
-}
-
-// validateSubmitDesignReviewResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSubmitDesignReviewResultJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeBuildJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -147873,6 +150214,36 @@ func checkNewServiceValue(in *NewService) error {
 	return nil
 }
 
+// checkNoSavedBriefValue checks text and cycles before conversion.
+func checkNoSavedBriefValue(in *NoSavedBrief) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkNoSavedBriefNoSavedBriefValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkNoSavedBriefNoSavedBriefValue checks one generated value on the active path.
+func checkNoSavedBriefNoSavedBriefValue(in *NoSavedBrief, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+	}
+	return nil
+}
+
 // checkOpenBuildRefusalValue checks text and cycles before conversion.
 func checkOpenBuildRefusalValue(in *OpenBuildRefusal) error {
 	if in == nil {
@@ -147983,6 +150354,63 @@ func checkOperatorEvaluatorTestsValue(in *OperatorEvaluatorTests) error {
 	active := make(map[any]bool)
 	if err := checkBuildPassedOperatorEvaluatorTestsValue(in, "$", active); err != nil {
 		return err
+	}
+	return nil
+}
+
+// checkOriginalBriefValue checks text and cycles before conversion.
+func checkOriginalBriefValue(in *OriginalBrief) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkOriginalBriefOriginalBriefValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkOriginalBriefOriginalBriefValue checks one generated value on the active path.
+func checkOriginalBriefOriginalBriefValue(in *OriginalBrief, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Origin.AsSavedBrief(); ok {
+			_ = branch1
+			if err := checkOriginalBriefSavedBriefValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "origin", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Origin.AsNoSavedBrief(); ok {
+			_ = branch1
+			if err := checkNoSavedBriefNoSavedBriefValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "origin", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkOriginalBriefSavedBriefValue checks one generated value on the active path.
+func checkOriginalBriefSavedBriefValue(in *SavedBrief, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
 	}
 	return nil
 }
@@ -149603,6 +152031,18 @@ func checkSaveDiagramLayoutResultSaveDiagramLayoutResultValue(in *SaveDiagramLay
 	return nil
 }
 
+// checkSavedBriefValue checks text and cycles before conversion.
+func checkSavedBriefValue(in *SavedBrief) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkOriginalBriefSavedBriefValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkSendTeamMessagePayloadValue checks text and cycles before conversion.
 func checkSendTeamMessagePayloadValue(in *SendTeamMessagePayload) error {
 	if in == nil {
@@ -149730,6 +152170,177 @@ func checkSendTeamMessagePayloadStoryFlowRefValue(in *StoryFlowRef, field string
 	return nil
 }
 
+// checkSkepticAssignmentOutcomeValue checks text and cycles before conversion.
+func checkSkepticAssignmentOutcomeValue(in *SkepticAssignmentOutcome) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticAssignmentOutcomeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticAssignmentOutcomeValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticAssignmentOutcomeValue(in *SkepticAssignmentOutcome, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Work.AsReviewOwed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkSkepticAssignmentOutcomeSkepticReviewOwedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsRecheckOwed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkSkepticAssignmentOutcomeSkepticRecheckOwedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsEarlyAgreementOwed(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkSkepticAssignmentOutcomeSkepticEarlyAgreementOwedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsNoWork(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkSkepticAssignmentOutcomeSkepticNoWorkValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.NextActions {
+			_ = index1
+			_ = item1
+			if err := checkSkepticAssignmentOutcomeSkepticNextActionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "next_actions", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticReviewOwedValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticReviewOwedValue(in *SkepticReviewOwed, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.ReviewedRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reviewed_revision", false))
+		}
+		if err := checkOriginalBriefOriginalBriefValue(in.OriginalBrief, generatedJSONChildPath(field, "original_brief", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticRecheckOwedValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticRecheckOwedValue(in *SkepticRecheckOwed, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.ReviewedRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reviewed_revision", false))
+		}
+		for index1, item1 := range in.DefectIds {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "defect_ids", false), strconv.Itoa(index1), true))
+			}
+		}
+		if !utf8.ValidString(string(in.BasedOn)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "based_on", false))
+		}
+		if err := checkOriginalBriefOriginalBriefValue(in.OriginalBrief, generatedJSONChildPath(field, "original_brief", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticEarlyAgreementOwedValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticEarlyAgreementOwedValue(in *SkepticEarlyAgreementOwed, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.ProposalRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "proposal_revision", false))
+		}
+		if err := checkOriginalBriefOriginalBriefValue(in.OriginalBrief, generatedJSONChildPath(field, "original_brief", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticNoWorkValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticNoWorkValue(in *SkepticNoWork, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return nil
+}
+
+// checkSkepticAssignmentOutcomeSkepticNextActionValue checks one generated value on the active path.
+func checkSkepticAssignmentOutcomeSkepticNextActionValue(in SkepticNextAction, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
 // checkSkepticDissentResponseValue checks text and cycles before conversion.
 func checkSkepticDissentResponseValue(in *SkepticDissentResponse) error {
 	if in == nil {
@@ -149737,6 +152348,18 @@ func checkSkepticDissentResponseValue(in *SkepticDissentResponse) error {
 	}
 	active := make(map[any]bool)
 	if err := checkChangeBuildSkepticDissentResponseValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticEarlyAgreementOwedValue checks text and cycles before conversion.
+func checkSkepticEarlyAgreementOwedValue(in *SkepticEarlyAgreementOwed) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticEarlyAgreementOwedValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -149763,6 +152386,27 @@ func checkSkepticFindingKindValue(in SkepticFindingKind) error {
 	return nil
 }
 
+// checkSkepticNextActionValue checks text and cycles before conversion.
+func checkSkepticNextActionValue(in SkepticNextAction) error {
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticNextActionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticNoWorkValue checks text and cycles before conversion.
+func checkSkepticNoWorkValue(in *SkepticNoWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticNoWorkValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkSkepticRecheckValue checks text and cycles before conversion.
 func checkSkepticRecheckValue(in *SkepticRecheck) error {
 	if in == nil {
@@ -149779,6 +152423,30 @@ func checkSkepticRecheckValue(in *SkepticRecheck) error {
 func checkSkepticRecheckOutcomeValue(in SkepticRecheckOutcome) error {
 	active := make(map[any]bool)
 	if err := checkChangeBuildSkepticRecheckOutcomeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticRecheckOwedValue checks text and cycles before conversion.
+func checkSkepticRecheckOwedValue(in *SkepticRecheckOwed) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticRecheckOwedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkSkepticReviewOwedValue checks text and cycles before conversion.
+func checkSkepticReviewOwedValue(in *SkepticReviewOwed) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkSkepticAssignmentOutcomeSkepticReviewOwedValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -152442,49 +155110,6 @@ func checkSubmitDesignReviewPayloadSubmitDesignReviewPayloadValue(in *SubmitDesi
 			_ = index1
 			_ = item1
 			if err := checkReportedSkepticRecheckReportedSkepticRecheckValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "rechecks", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkSubmitDesignReviewResultValue checks text and cycles before conversion.
-func checkSubmitDesignReviewResultValue(in *SubmitDesignReviewResult) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkSubmitDesignReviewResultSubmitDesignReviewResultValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkSubmitDesignReviewResultSubmitDesignReviewResultValue checks one generated value on the active path.
-func checkSubmitDesignReviewResultSubmitDesignReviewResultValue(in *SubmitDesignReviewResult, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
-		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
-		}
-		if !utf8.ValidString(string(in.SkepticStatus)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "skeptic_status", false))
-		}
-		for index1, item1 := range in.Findings {
-			_ = index1
-			_ = item1
-			if err := checkChangeBuildSkepticFindingValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "findings", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}

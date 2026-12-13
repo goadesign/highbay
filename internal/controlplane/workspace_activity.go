@@ -43,12 +43,27 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 	for _, request := range state.terminalRequests {
 		attention[request.Handle] = request.Kind
 	}
+	recordsByID := make(map[string]storedChangeCard, len(state.records))
+	for _, record := range state.records {
+		if record.card != nil {
+			recordsByID[record.card.ChangeID] = record
+		}
+	}
 	var entries []activityWork
 	for _, role := range state.workspaceTeam.Snapshot.Roles {
 		facts := state.workspaceTeam.ObservedWork[role.Handle]
 		work, changeID := selectAgentActivity(role, facts, briefs, updates, attention[role.Handle])
 		if work == nil {
 			continue
+		}
+		// A Skeptic entry carrying only derived completed rows groups
+		// under the reviewed card that binding selected, not the project
+		// and not the card its idle session happens to be attached to:
+		// the rows are about the reviewed card.
+		if role.Role == string(CallerSkeptic) && role.Progress == nil && len(role.Milestones) > 0 {
+			if bound := skepticBoundChangeID(role, recordsByID); bound != "" {
+				changeID = bound
+			}
 		}
 		subject, key := project, "project"
 		if role.Role == "builder" || role.Role == "test_writer" {

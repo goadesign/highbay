@@ -2,6 +2,7 @@
 package controlplane
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -11,6 +12,23 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
+
+// savedSkepticFindings reads the Skeptic findings saved on one revision of
+// a change (the latest when revision is empty) through the studio snapshot,
+// for tests whose submit call returns the next work outcome instead of the
+// recorded findings.
+func savedSkepticFindings(
+	t *testing.T, cp *ControlPlane, caller context.Context, changeID, revision string,
+) []*genhighbay.SkepticFinding {
+	t.Helper()
+	payload := &genhighbay.GetStudioSnapshotPayload{ChangeID: &changeID}
+	if revision != "" {
+		payload.RequestRevision = &revision
+	}
+	snap, err := cp.GetStudioSnapshot(caller, payload)
+	require.NoError(t, err)
+	return snap.SkepticFindings
+}
 
 // TestSkepticDefectRecheckBindsCurrentProposal proves the design owner keeps
 // the original finding and every accepted result as the Architect makes
@@ -64,11 +82,12 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	}
 	filed, err := cp.SubmitDesignReview(skeptic, review)
 	require.NoError(t, err)
-	require.Len(t, filed.Findings, 2)
-	defect, dissent := filed.Findings[0], filed.Findings[1]
+	savedFindings := savedSkepticFindings(t, cp, user, card.ChangeID, "")
+	require.Len(t, savedFindings, 2)
+	defect, dissent := savedFindings[0], savedFindings[1]
 	replayed, err := cp.SubmitDesignReview(skeptic, review)
 	require.NoError(t, err)
-	assert.Equal(t, filed.Findings, replayed.Findings)
+	assert.Equal(t, filed.Work, replayed.Work)
 
 	reply := &genhighbay.RecordDissentResponsePayload{
 		ChangeID:        card.ChangeID,
@@ -160,9 +179,9 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	recheck.ReviewedRevision = latest.RequestRevision
 	recheck.Rechecks[0].Outcome = "failed"
 	recheck.Rechecks[0].Observation = "A queued request still runs if it expires after receipt."
-	failed, err := cp.SubmitDesignReview(skeptic, recheck)
+	_, err = cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
-	require.Len(t, failed.Findings[0].Rechecks, 1)
+	require.Len(t, savedSkepticFindings(t, cp, user, card.ChangeID, "")[0].Rechecks, 1)
 	require.ErrorContains(t, agree(latest, true), "must repair")
 
 	secondOp := refresh("4", "# Approval\nCheck expiry again before sending the deploy command.\n")
@@ -176,17 +195,18 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 	recheck.Rechecks[0].Observation = "The command is skipped when the queued request expires."
 	passed, err := cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
-	require.Len(t, passed.Findings, 2)
-	require.Len(t, passed.Findings[0].Rechecks, 2)
-	assert.Equal(t, defect.ID, passed.Findings[0].ID)
-	assert.Equal(t, defect.SkepticView, passed.Findings[0].SkepticView)
-	assert.Equal(t, card.RequestRevision, passed.Findings[0].ReviewedRevision)
-	assert.Equal(t, latest.RequestRevision, passed.Findings[0].Rechecks[0].ReviewedRevision)
-	assert.Equal(t, fixed.RequestRevision, passed.Findings[0].Rechecks[1].ReviewedRevision)
-	assert.Equal(t, kept.KeptAsDesigned, passed.Findings[1].KeptAsDesigned)
+	passedFindings := savedSkepticFindings(t, cp, user, card.ChangeID, "")
+	require.Len(t, passedFindings, 2)
+	require.Len(t, passedFindings[0].Rechecks, 2)
+	assert.Equal(t, defect.ID, passedFindings[0].ID)
+	assert.Equal(t, defect.SkepticView, passedFindings[0].SkepticView)
+	assert.Equal(t, card.RequestRevision, passedFindings[0].ReviewedRevision)
+	assert.Equal(t, latest.RequestRevision, passedFindings[0].Rechecks[0].ReviewedRevision)
+	assert.Equal(t, fixed.RequestRevision, passedFindings[0].Rechecks[1].ReviewedRevision)
+	assert.Equal(t, kept.KeptAsDesigned, passedFindings[1].KeptAsDesigned)
 	replayed, err = cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
-	assert.Equal(t, passed.Findings, replayed.Findings)
+	assert.Equal(t, passed.Work, replayed.Work)
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.Len(t, workspace.Waiting, 1)
@@ -233,7 +253,7 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	reviewed, err := cp.SubmitDesignReview(skeptic, originalReview)
+	_, err = cp.SubmitDesignReview(skeptic, originalReview)
 	require.NoError(t, err)
 
 	revise := func(prior *genhighbay.ChangeCard, op, note string) *genhighbay.ChangeCard {
@@ -263,9 +283,10 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	filed, err := cp.SubmitDesignReview(skeptic, defectReport)
+	_, err = cp.SubmitDesignReview(skeptic, defectReport)
 	require.NoError(t, err)
-	require.Len(t, filed.Findings, 2)
+	filedFindings := savedSkepticFindings(t, cp, skeptic, original.ChangeID, "")
+	require.Len(t, filedFindings, 2)
 
 	restoredOp := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("c", 32), "safe", safe)
 	restored := revise(changed, restoredOp, "Restore the earlier approval check")
@@ -278,17 +299,18 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 		ChangeID: restored.ChangeID, ReviewedRevision: restored.RequestRevision,
 		Findings: []*genhighbay.ReportedSkepticFinding{},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
-			FindingID: filed.Findings[1].ID, Outcome: "passed",
+			FindingID: filedFindings[1].ID, Outcome: "passed",
 			Observation: "The restored path checks approval before starting rollback.",
 		}},
 	}
 	repaired, err := cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
-	require.Len(t, repaired.Findings, 2)
-	assert.Equal(t, reviewed.Findings[0], repaired.Findings[0])
+	repairedFindings := savedSkepticFindings(t, cp, skeptic, original.ChangeID, "")
+	require.Len(t, repairedFindings, 2)
+	assert.Equal(t, filedFindings[0], repairedFindings[0])
 	replay, err := cp.SubmitDesignReview(skeptic, recheck)
 	require.NoError(t, err)
-	assert.Equal(t, repaired.Findings, replay.Findings)
+	assert.Equal(t, repaired.Work, replay.Work)
 }
 
 // TestSkepticLateReviewRetryRetainsOriginalEvidence covers a report that first
@@ -326,9 +348,12 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 	}
 	saved, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	require.Len(t, saved.Findings, 1)
-	assert.Equal(t, first.RequestRevision, saved.Findings[0].ReviewedRevision)
-	assert.Equal(t, newer.RequestRevision, saved.RequestRevision)
+	savedFindings := savedSkepticFindings(t, cp, user, first.ChangeID, "")
+	require.Len(t, savedFindings, 1)
+	assert.Equal(t, first.RequestRevision, savedFindings[0].ReviewedRevision)
+	owed, ok := saved.Work.AsReviewOwed()
+	require.True(t, ok, "the newer proposal is the next owed review")
+	assert.Equal(t, newer.RequestRevision, owed.ReviewedRevision)
 	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	retry, err := cp.SubmitDesignReview(skeptic, report)
@@ -369,9 +394,9 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 		}},
 		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}
-	saved, err := cp.SubmitDesignReview(skeptic, report)
+	_, err = cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	require.Len(t, saved.Findings, 1)
+	require.Len(t, savedSkepticFindings(t, cp, user, first.ChangeID, first.RequestRevision), 1)
 
 	revised := studioCP1RevisionAnalysis(first.Examples)
 	revised.Summary = "Check for approval before sending a rollback request."
@@ -386,9 +411,9 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 	report.ReviewedRevision = newer.RequestRevision
 	retry, err := cp.SubmitDesignReview(skeptic, report)
 	require.NoError(t, err)
-	assert.Equal(t, newer.RequestRevision, retry.RequestRevision)
-	assert.Equal(t, saved.Findings, retry.Findings)
-	assert.Equal(t, first.RequestRevision, retry.Findings[0].ReviewedRevision)
+	_, isNoWork := retry.Work.AsNoWork()
+	assert.True(t, isNoWork, "the retained pass covers the newer revision")
+	assert.Equal(t, first.RequestRevision, savedSkepticFindings(t, cp, user, first.ChangeID, "")[0].ReviewedRevision)
 	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, before.Version, after.Version)

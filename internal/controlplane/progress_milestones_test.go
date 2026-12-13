@@ -406,6 +406,130 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 	assertRetired(readSkeptic(cp, unfinished))
 }
 
+// TestSkepticPanelBindingFollowsChecklistThenLatestReview proves which
+// Change Card the Skeptic panel entry is about: the saved checklist's own
+// change when a checklist exists, else the change of the latest complete
+// review. The server-observed active change is never the source, and the
+// oldest owed review (the work read's selection) is a different fact: a
+// completed review on an older card retires its checklist even while a
+// newer review is owed, and a checklist on the owed card is judged
+// against that card alone.
+func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
+	t.Parallel()
+	workspaceDir := t.TempDir()
+	cardsDir := t.TempDir()
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{}}
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: workspaceDir, CardsDir: cardsDir,
+		Team: &TeamBinding{Owner: "alice@example.com", Service: team},
+	})
+	owner := "alice@example.com"
+	// Card A: its review is complete (draft sequence 3).
+	a := saveProposedCardFixture(t, cp, owner, "chg-panel-a",
+		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	aID := a.ChangeID
+	recordA := loadMetadataRecord(t, cp, aID)
+	recordA.skepticStatus = skepticStatusReviewed
+	recordA.draftSeq = 3
+	if recordA.proposed != nil {
+		recordA.proposed.skepticStatus = skepticStatusReviewed
+		recordA.proposed.draftSeq = 3
+	}
+	saveMetadataRecord(t, cp, recordA)
+	// Card B: a newer proposal whose review is still owed (draft sequence 9).
+	b := saveProposedCardFixture(t, cp, owner, "chg-panel-b",
+		"Refunds over $50 need a manager.", refundAnalysis("Refunds over $50 need a manager."))
+	bID := b.ChangeID
+	recordB := loadMetadataRecord(t, cp, bID)
+	recordB.systemEval = baseStudioSystemEval()
+	recordB.skepticStatus = skepticStatusPending
+	recordB.skepticPass = savedSkepticPass{DraftSeq: 9}
+	recordB.draftSeq = 9
+	saveMetadataRecord(t, cp, recordB)
+
+	updatedAt := time.Now().UTC().Format(time.RFC3339)
+	skepticActivity := "Reviewing the design"
+	skepticActivitySince := "2026-12-12T00:00:00Z"
+	readSkeptic := func(progressChangeID, active *string) *genhighbay.TeamRoleState {
+		t.Helper()
+		var progress *genhighbay.TeamRoleProgress
+		if progressChangeID != nil {
+			progress = &genhighbay.TeamRoleProgress{
+				ChangeID: progressChangeID, Stage: "reviewing", Headline: "Reviewing the design",
+				Steps:     []*genhighbay.ProgressStep{{Title: "Review the design", Status: "in_progress"}},
+				UpdatedAt: updatedAt,
+			}
+		}
+		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
+			Role: string(CallerSkeptic), Handle: "skeptic-1", Availability: "unknown",
+			State: "waiting", Attention: "none", Assignment: "no_work",
+			ActiveChangeID: active, Activity: &skepticActivity, ActivitySince: &skepticActivitySince,
+			Progress: progress,
+		}}
+		ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
+		require.NoError(t, err)
+		for _, role := range ws.Team.Roles {
+			if role.Role == string(CallerSkeptic) {
+				return role
+			}
+		}
+		t.Fatal("workspace read has no Skeptic role")
+		return nil
+	}
+	wantRow := []milestoneView{{Kind: "review_submitted", Title: "Review submitted", Status: "done"}}
+
+	// Checklist on A (complete), active change B (owed): A's checklist
+	// retires and the submitted row sits under A. Binding to the owed
+	// change B, or to the active change B, would leave the checklist.
+	role := readSkeptic(&aID, &bID)
+	assert.Nil(t, role.Progress, "the checklist on the completed card retires")
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+	assert.Equal(t, &bID, role.ActiveChangeID, "the active change is observed activity, not the binding")
+
+	// Checklist on B (owed) while A's review is complete: B's checklist
+	// stays, judged against B alone.
+	role = readSkeptic(&bID, &aID)
+	require.NotNil(t, role.Progress, "the checklist on the owed card stays")
+	assert.Equal(t, &bID, role.Progress.ChangeID)
+	assert.NotEqual(t, wantRow, milestoneViews(role.Milestones),
+		"no submitted row binds to the incomplete checklist card")
+
+	// No checklist: the row binds to the latest complete review (A),
+	// even though the active change is the owed B.
+	role = readSkeptic(nil, &bID)
+	assert.Nil(t, role.Progress)
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones),
+		"with no checklist the row sits under the latest complete review")
+	// The fallback-bound entry groups under the reviewed card A in the
+	// workspace activity, not under Project.
+	ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
+	require.NoError(t, err)
+	subject := ""
+	for _, entry := range ws.Activity {
+		for _, item := range entry.Work {
+			if agent, ok := item.Actor.AsAgent(); ok && agent.Handle == "skeptic-1" {
+				if change, ok := entry.Subject.AsChange(); ok {
+					subject = string(change)
+				}
+			}
+		}
+	}
+	assert.Equal(t, aID, subject, "the submitted row groups under the reviewed card, not Project")
+
+	// Agreement settles A's reviewed proposal: the fallback stops
+	// binding it, so the idle Skeptic entry stays silent instead of
+	// showing the submitted row under a long-agreed change forever.
+	recordA = loadMetadataRecord(t, cp, aID)
+	recordA.card.Status = StatusConfirmed
+	agreedRevision, err := computeCanonicalRevision(recordA.card, owner, "")
+	require.NoError(t, err)
+	recordA.card.RequestRevision = agreedRevision
+	saveMetadataRecord(t, cp, recordA)
+	role = readSkeptic(nil, &bID)
+	assert.Empty(t, role.Milestones,
+		"an agreed complete review no longer binds the fallback row")
+}
+
 // TestReportProgressResultCarriesMilestones proves the report_progress
 // result carries the caller's derived rows while the stored report handed
 // to the team observer stays the agent's own steps only.

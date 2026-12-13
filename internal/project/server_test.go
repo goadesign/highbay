@@ -649,6 +649,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_test_findings", "GET", "/changes/change/build/findings", ""},
 		{"get_builder_assignment", "GET", "/assignments/builder", ""},
 		{"get_test_writer_assignment", "GET", "/assignments/test-writer", ""},
+		{"get_skeptic_assignment", "GET", "/assignments/skeptic", ""},
 		{"report_tests_finished", "POST", "/assignments/test-writer/change/finished", fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, revision)},
 		{"decline_revision", "POST", "/changes/decline", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
 		{"get_studio_snapshot", "GET", "/studio/snapshot", ""},
