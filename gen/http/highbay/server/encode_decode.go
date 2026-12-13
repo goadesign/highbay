@@ -19306,6 +19306,7 @@ func marshalHighbayDesignUpdateWorkApplyingToDesignUpdateWorkApplyingResponseBod
 	res := &DesignUpdateWorkApplyingResponseBody{
 		UpdateID:          v.UpdateID,
 		RequestRevision:   v.RequestRevision,
+		ApplyWith:         v.ApplyWith,
 		InputDirectory:    v.InputDirectory,
 		AcceptedInputPath: v.AcceptedInputPath,
 	}

@@ -2646,6 +2646,11 @@ type DesignUpdateWorkBranchApplying struct {
 	UpdateID string
 	// Current revision on which to prepare the result.
 	RequestRevision string
+	// How the Architect publishes this update: revise_change directly, or
+	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+	// Highbay derives it from the update kind and whether the current proposal has
+	// an evaluated design.
+	ApplyWith string
 	// Local, private folder containing the prepared source to apply in the
 	// Architect's draft.
 	InputDirectory string
@@ -12981,6 +12986,11 @@ type jsonDesignUpdateWorkBranchApplyingTransport struct {
 	UpdateID *string `json:"update_id"`
 	// Current revision on which to prepare the result.
 	RequestRevision *string `json:"request_revision"`
+	// How the Architect publishes this update: revise_change directly, or
+	// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+	// Highbay derives it from the update kind and whether the current proposal has
+	// an evaluated design.
+	ApplyWith *string `json:"apply_with"`
 	// Local, private folder containing the prepared source to apply in the
 	// Architect's draft.
 	InputDirectory *string `json:"input_directory"`
@@ -12999,11 +13009,19 @@ func validatejsonDesignUpdateWorkBranchApplyingTransport(value *jsonDesignUpdate
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if value.ApplyWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("apply_with", "body"))
+	}
 	if value.InputDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
 	}
 	if value.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	if value.ApplyWith != nil {
+		if !(*value.ApplyWith == "revise_change" || *value.ApplyWith == "refresh_story_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		}
 	}
 	return err
 }
@@ -29950,8 +29968,26 @@ func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err 
 
 	if err2 := value.Work.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Work.Kind()) {
+		case "applying":
+			actual, _ := value.Work.AsApplying()
+			if actual != nil {
+				if err2 := validateDesignUpdateWorkBranchApplyingOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
 	}
 
+	return err
+}
+
+// validateDesignUpdateWorkBranchApplyingOriginal checks the original typed value before JSON conversion.
+func validateDesignUpdateWorkBranchApplyingOriginal(value *DesignUpdateWorkBranchApplying) (err error) {
+	if !(value.ApplyWith == "revise_change" || value.ApplyWith == "refresh_story_then_revise_change") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.apply_with", value.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+	}
 	return err
 }
 
@@ -90979,6 +91015,7 @@ func decodeDesignUpdateWorkApplyingTransportToDesignUpdateWorkApplying(v *jsonDe
 	res := &DesignUpdateWorkBranchApplying{
 		UpdateID:          *v.UpdateID,
 		RequestRevision:   *v.RequestRevision,
+		ApplyWith:         *v.ApplyWith,
 		InputDirectory:    *v.InputDirectory,
 		AcceptedInputPath: *v.AcceptedInputPath,
 	}
@@ -97156,6 +97193,7 @@ func encodeDesignUpdateWorkApplyingToDesignUpdateWorkApplyingTransport(v *Design
 	res := &jsonDesignUpdateWorkBranchApplyingTransport{
 		UpdateID:          &v.UpdateID,
 		RequestRevision:   &v.RequestRevision,
+		ApplyWith:         &v.ApplyWith,
 		InputDirectory:    &v.InputDirectory,
 		AcceptedInputPath: &v.AcceptedInputPath,
 	}
@@ -117377,6 +117415,13 @@ func validateDesignUpdateAssignmentJSONValue4(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "apply_with":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.",
+			); err != nil {
+				return err
+			}
 		case "input_directory":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -117401,6 +117446,7 @@ func validateDesignUpdateAssignmentJSONValue4(path string, value any, descriptio
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_input_path",
+				"apply_with",
 				"input_directory",
 				"request_revision",
 				"update_id",
@@ -141901,6 +141947,9 @@ func checkDesignUpdateAssignmentDesignUpdateWorkApplyingValue(in *DesignUpdateWo
 		}
 		if !utf8.ValidString(string(in.RequestRevision)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.ApplyWith)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "apply_with", false))
 		}
 		if !utf8.ValidString(string(in.InputDirectory)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "input_directory", false))
