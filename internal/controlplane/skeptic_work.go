@@ -47,6 +47,10 @@ type skepticOwedWork struct {
 type skepticWorkSnapshot struct {
 	owed          *skepticOwedWork
 	remainingOwed int
+	// answersPending reports that a person answer awaits delivery to this
+	// handle. Only the wait derivation sets it; it decides when the wait
+	// ends, never what is served.
+	answersPending bool
 }
 
 // GetSkepticAssignment returns the Skeptic's current work outcome and the
@@ -70,8 +74,17 @@ func (c *ControlPlane) GetSkepticAssignment(
 	}
 	span.SetAttributes(attribute.String("highbay.work_state", snap.state()))
 	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return c.buildSkepticOutcome(principal, snap)
+	outcome, err := c.buildSkepticOutcome(principal, snap)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	answers, err := c.takePersonAnswers(ctx, principal)
+	if err != nil {
+		return nil, recordBuildError(span, err, "deliver person answers")
+	}
+	outcome.Answers = answers
+	return outcome, nil
 }
 
 // waitForSkepticWork derives the outcome on the shared bounded poll: while
@@ -83,10 +96,16 @@ func (c *ControlPlane) waitForSkepticWork(
 	ctx context.Context, principal Principal,
 ) (skepticWorkSnapshot, error) {
 	snap, _, err := waitForOutcome(ctx, c,
-		func(context.Context) (skepticWorkSnapshot, error) {
-			return c.deriveSkepticWork(principal)
+		func(readCtx context.Context) (skepticWorkSnapshot, error) {
+			snap, err := c.deriveSkepticWork(principal)
+			if err != nil {
+				return snap, err
+			}
+			pending, err := c.pendingPersonAnswers(readCtx, principal)
+			snap.answersPending = pending
+			return snap, err
 		},
-		func(snap skepticWorkSnapshot) bool { return snap.owed != nil })
+		func(snap skepticWorkSnapshot) bool { return snap.owed != nil || snap.answersPending })
 	return snap, err
 }
 
@@ -264,6 +283,9 @@ func (c *ControlPlane) buildSkepticOutcome(
 		return &genhighbay.SkepticAssignmentOutcome{
 			Work:        genhighbay.NewSkepticWorkNoWork(&genhighbay.SkepticNoWork{}),
 			NextActions: []genhighbay.SkepticNextAction{},
+			// The read drains answers over this default after unlocking;
+			// review-submission results carry the empty list.
+			Answers: []*genhighbay.PersonQuestionAnswer{},
 		}, nil
 	}
 	owed := snap.owed
@@ -274,7 +296,10 @@ func (c *ControlPlane) buildSkepticOutcome(
 	nextActions := []genhighbay.SkepticNextAction{
 		nextReportSkepticProgress, briefNext, nextGetStudioSnapshot, nextSubmitDesignReview,
 	}
-	outcome := &genhighbay.SkepticAssignmentOutcome{NextActions: nextActions}
+	outcome := &genhighbay.SkepticAssignmentOutcome{
+		NextActions: nextActions,
+		Answers:     []*genhighbay.PersonQuestionAnswer{},
+	}
 	switch owed.kind {
 	case genhighbay.SkepticWorkKindRecheckOwed:
 		outcome.Work = genhighbay.NewSkepticWorkRecheckOwed(&genhighbay.SkepticRecheckOwed{

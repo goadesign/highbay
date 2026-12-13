@@ -191,3 +191,43 @@ func personQuestionChangeID(subject *genhighbay.PersonQuestionSubject) (string, 
 	changeID, ok := subject.Subject.AsChangeID()
 	return string(changeID), ok
 }
+
+// pendingPersonAnswers reports whether the principal's handle has a person
+// answer that no earlier result delivered, without deleting it. A waiting
+// work read peeks through it on each derivation so an arriving answer ends
+// the wait with the work outcome unchanged.
+func (c *ControlPlane) pendingPersonAnswers(ctx context.Context, principal Principal) (bool, error) {
+	if principal.ID != c.team.Owner {
+		// Another owner's agent has no person answers in this team; its
+		// work read proceeds exactly as before.
+		return false, nil
+	}
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return false, err
+	}
+	answers, err := team.PendingPersonAnswers(ctx, principal.CallerID)
+	if err != nil {
+		return false, err
+	}
+	return len(answers) > 0, nil
+}
+
+// takePersonAnswers drains the principal's handle's undelivered person
+// answers through the team owner for one finalized work read. When the
+// caller has already gone away it delivers nothing and deletes nothing, so
+// the next read still carries the answers; another owner's principal has
+// no answers in this team. A failed drain save errors and the caller
+// serves no outcome.
+func (c *ControlPlane) takePersonAnswers(
+	ctx context.Context, principal Principal,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	if ctx.Err() != nil || principal.ID != c.team.Owner {
+		return []*genhighbay.PersonQuestionAnswer{}, nil
+	}
+	team, err := c.ownedTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return team.TakePersonAnswers(ctx, principal.CallerID)
+}

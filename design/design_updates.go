@@ -281,7 +281,8 @@ var DesignUpdateAssignment = Type("DesignUpdateAssignment", func() {
 			Required("update_id", "request_revision", "apply_with", "input_directory", "accepted_input_path")
 		})
 	})
-	Required("work")
+	Attribute("answers", ArrayOfRequired(PersonQuestionAnswer), "The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.")
+	Required("work", "answers")
 })
 
 // DesignUpdateAssignmentIdle reports that the change has no unfinished edits.

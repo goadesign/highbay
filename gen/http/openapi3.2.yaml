@@ -23,6 +23,19 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/BuilderAssignmentOutcome'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 next_actions:
                                     - get_builder_assignment
                                     - get_builder_assignment
@@ -100,6 +113,23 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SkepticAssignmentOutcome'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 next_actions:
                                     - report_progress
                                     - report_progress
@@ -134,6 +164,23 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/TestWriterAssignmentOutcome'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 next_actions:
                                     - get_test_writer_assignment
                                     - get_test_writer_assignment
@@ -258,6 +305,23 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/TestWriterAssignmentOutcome'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 next_actions:
                                     - get_test_writer_assignment
                                     - get_test_writer_assignment
@@ -10748,6 +10812,19 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/SkepticAssignmentOutcome'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 next_actions:
                                     - report_progress
                                     - report_progress
@@ -11780,6 +11857,15 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/DesignUpdateAssignment'
                             example:
+                                answers:
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
+                                    - answer: Aut sunt distinctio.
+                                      answered_at: "1979-06-09T23:28:34Z"
+                                      question: Omnis delectus.
+                                      question_id: z
                                 work:
                                     state: idle
                 "403":
@@ -51356,6 +51442,24 @@ components:
         BuilderAssignmentOutcome:
             type: object
             properties:
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PersonQuestionAnswer'
+                    description: The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.
+                    example:
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
                 next_actions:
                     type: array
                     items:
@@ -51899,8 +52003,21 @@ components:
                           example: {}
                           required:
                             - state
-            description: The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action.
+            description: The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action. Undelivered answers to this Builder's ask_person questions ride in answers.
             example:
+                answers:
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
                 next_actions:
                     - get_builder_assignment
                     - get_builder_assignment
@@ -51911,6 +52028,7 @@ components:
             required:
                 - work
                 - next_actions
+                - answers
         BuilderCommitment:
             type: object
             properties:
@@ -61640,6 +61758,20 @@ components:
         DesignUpdateAssignment:
             type: object
             properties:
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PersonQuestionAnswer'
+                    description: The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.
+                    example:
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
                 work:
                     type: object
                     description: Whether the Architect can apply an update now.
@@ -61715,10 +61847,20 @@ components:
                             - state
             description: The oldest available Design update or a reason the change has no work to take.
             example:
+                answers:
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
                 work:
                     state: idle
             required:
                 - work
+                - answers
         DesignUpdates:
             type: object
             properties:
@@ -65043,7 +65185,7 @@ components:
                     description: Saved person question this answer settles.
                     example: z
                     minLength: 1
-            description: The person's answer to one agent question, carried in the asking agent's next ask_person or withdraw_question result.
+            description: The person's answer to one agent question, carried in the asking agent's next work-read, ask_person, or withdraw_question result.
             example:
                 answer: Aut sunt distinctio.
                 answered_at: "1979-06-09T23:28:34Z"
@@ -71933,6 +72075,28 @@ components:
         SkepticAssignmentOutcome:
             type: object
             properties:
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PersonQuestionAnswer'
+                    description: The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.
+                    example:
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
                 next_actions:
                     type: array
                     items:
@@ -72093,8 +72257,25 @@ components:
                           example: {}
                           required:
                             - state
-            description: 'The Skeptic''s current work, derived by Highbay from the caller''s authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.'
+            description: 'The Skeptic''s current work, derived by Highbay from the caller''s authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records no review state; the saved proposals and submitted reviews alone decide the outcome. Undelivered answers to this Skeptic''s ask_person questions ride in answers.'
             example:
+                answers:
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
                 next_actions:
                     - report_progress
                     - report_progress
@@ -72104,6 +72285,7 @@ components:
             required:
                 - work
                 - next_actions
+                - answers
         SkepticDissentResponse:
             type: object
             properties:
@@ -96712,6 +96894,28 @@ components:
         TestWriterAssignmentOutcome:
             type: object
             properties:
+                answers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PersonQuestionAnswer'
+                    description: The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.
+                    example:
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
+                        - answer: Aut sunt distinctio.
+                          answered_at: "1979-06-09T23:28:34Z"
+                          question: Omnis delectus.
+                          question_id: z
                 next_actions:
                     type: array
                     items:
@@ -101524,8 +101728,25 @@ components:
                           required:
                             - reason
                             - state
-            description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.
+            description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.
             example:
+                answers:
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
+                    - answer: Aut sunt distinctio.
+                      answered_at: "1979-06-09T23:28:34Z"
+                      question: Omnis delectus.
+                      question_id: z
                 next_actions:
                     - get_test_writer_assignment
                     - get_test_writer_assignment
@@ -101535,6 +101756,7 @@ components:
             required:
                 - work
                 - next_actions
+                - answers
         TestWriterNextAction:
             type: string
             description: 'One valid next call for the test writer, computed by the same transition code that validates calls: read the work again, report the tests finished, or update the progress checklist shown to the person.'

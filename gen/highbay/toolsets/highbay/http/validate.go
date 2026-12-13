@@ -990,6 +990,9 @@ func ValidateGetBuilderAssignmentResultTransport(body *GetBuilderAssignmentResul
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -1049,6 +1052,16 @@ func ValidateGetBuilderAssignmentResultTransport(body *GetBuilderAssignmentResul
 		if e != nil {
 			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -1302,6 +1315,9 @@ func ValidateGetSkepticAssignmentResultTransport(body *GetSkepticAssignmentResul
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -1340,6 +1356,16 @@ func ValidateGetSkepticAssignmentResultTransport(body *GetSkepticAssignmentResul
 		if e != nil {
 			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -1684,6 +1710,9 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -1764,6 +1793,16 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -2731,6 +2770,9 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -2811,6 +2853,16 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -3227,6 +3279,9 @@ func ValidateSubmitDesignReviewResultTransport(body *SubmitDesignReviewResultTra
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -3268,6 +3323,16 @@ func ValidateSubmitDesignReviewResultTransport(body *SubmitDesignReviewResultTra
 			}
 		}
 	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -3288,6 +3353,9 @@ func ValidateTakeDesignUpdatePayloadTransport(body *TakeDesignUpdatePayloadTrans
 func ValidateTakeDesignUpdateResultTransport(body *TakeDesignUpdateResultTransport) (err error) {
 	if body.Work == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if body.Work != nil {
 
@@ -3312,6 +3380,16 @@ func ValidateTakeDesignUpdateResultTransport(body *TakeDesignUpdateResultTranspo
 			}
 		}
 
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

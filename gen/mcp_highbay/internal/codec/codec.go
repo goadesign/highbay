@@ -13427,6 +13427,46 @@ func ValidateGetBuilderAssignmentResultConfirmedAnswerTransport(value *GetBuilde
 	return err
 }
 
+// GetBuilderAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport(value *GetBuilderAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetBuilderAssignmentResultTestsAcceptedTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultTestsAcceptedTransport struct {
 	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
@@ -13500,6 +13540,11 @@ type GetBuilderAssignmentResultTransport struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []*GetBuilderAssignmentResultBuilderNextActionTransport `json:"next_actions"`
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*GetBuilderAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateGetBuilderAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -13512,6 +13557,9 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -13572,6 +13620,16 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 		if e != nil {
 			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -16921,6 +16979,46 @@ func ValidateGetSkepticAssignmentResultOriginalBriefTransport(value *GetSkepticA
 	return err
 }
 
+// GetSkepticAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetSkepticAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport(value *GetSkepticAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetSkepticAssignmentResultSavedBriefTransport stores JSON fields until they have been validated.
 type GetSkepticAssignmentResultSavedBriefTransport struct {
 	// Change Card identifier the saved brief belongs to.
@@ -17138,6 +17236,11 @@ type GetSkepticAssignmentResultTransport struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []*GetSkepticAssignmentResultSkepticNextActionTransport `json:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*GetSkepticAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateGetSkepticAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -17150,6 +17253,9 @@ func ValidateGetSkepticAssignmentResultTransport(value *GetSkepticAssignmentResu
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -17189,6 +17295,16 @@ func ValidateGetSkepticAssignmentResultTransport(value *GetSkepticAssignmentResu
 		if e != nil {
 			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetSkepticAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -21415,6 +21531,46 @@ func ValidateGetTestWriterAssignmentResultConfirmedAnswerTransport(value *GetTes
 	return err
 }
 
+// GetTestWriterAssignmentResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport(value *GetTestWriterAssignmentResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetTestWriterAssignmentResultRequiredTestTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	// Name of the Story the flow belongs to.
@@ -22468,6 +22624,11 @@ type GetTestWriterAssignmentResultTransport struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*GetTestWriterAssignmentResultTestWriterNextActionTransport `json:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*GetTestWriterAssignmentResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateGetTestWriterAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -22480,6 +22641,9 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -22561,6 +22725,16 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -29722,6 +29896,46 @@ func ValidateReportTestsFinishedResultConfirmedAnswerTransport(value *ReportTest
 	return err
 }
 
+// ReportTestsFinishedResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateReportTestsFinishedResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultPersonQuestionAnswerTransport(value *ReportTestsFinishedResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // ReportTestsFinishedResultRequiredTestTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultRequiredTestTransport struct {
 	// Name of the Story the flow belongs to.
@@ -30775,6 +30989,11 @@ type ReportTestsFinishedResultTransport struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*ReportTestsFinishedResultTestWriterNextActionTransport `json:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*ReportTestsFinishedResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateReportTestsFinishedResultTransport checks decoded JSON before it becomes a service value.
@@ -30787,6 +31006,9 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -30868,6 +31090,16 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -35859,6 +36091,46 @@ func ValidateSubmitDesignReviewResultOriginalBriefTransport(value *SubmitDesignR
 	return err
 }
 
+// SubmitDesignReviewResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type SubmitDesignReviewResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport(value *SubmitDesignReviewResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // SubmitDesignReviewResultSavedBriefTransport stores JSON fields until they have been validated.
 type SubmitDesignReviewResultSavedBriefTransport struct {
 	// Change Card identifier the saved brief belongs to.
@@ -36076,6 +36348,11 @@ type SubmitDesignReviewResultTransport struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []*SubmitDesignReviewResultSkepticNextActionTransport `json:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*SubmitDesignReviewResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateSubmitDesignReviewResultTransport checks decoded JSON before it becomes a service value.
@@ -36088,6 +36365,9 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -36127,6 +36407,16 @@ func ValidateSubmitDesignReviewResultTransport(value *SubmitDesignReviewResultTr
 		if e != nil {
 			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateSubmitDesignReviewResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -36231,10 +36521,55 @@ func ValidateTakeDesignUpdateResultDesignUpdateWorkApplyingTransport(value *Take
 	return err
 }
 
+// TakeDesignUpdateResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type TakeDesignUpdateResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(value *TakeDesignUpdateResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // TakeDesignUpdateResultTransport stores JSON fields until they have been validated.
 type TakeDesignUpdateResultTransport struct {
 	// Whether the Architect can apply an update now.
 	Work *TakeDesignUpdateResultDesignUpdateWorkTransport `json:"work"`
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*TakeDesignUpdateResultPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // ValidateTakeDesignUpdateResultTransport checks decoded JSON before it becomes a service value.
@@ -36244,6 +36579,9 @@ func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransp
 	}
 	if value.Work == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -36268,6 +36606,16 @@ func ValidateTakeDesignUpdateResultTransport(value *TakeDesignUpdateResultTransp
 			}
 		}
 
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateTakeDesignUpdateResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -53517,6 +53865,14 @@ func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignmentOutcome) ([]b
 			transformed = GetBuilderAssignmentResultBuilderNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*GetBuilderAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetBuilderAssignmentResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateGetBuilderAssignmentResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetBuilderAssignmentResult JSON: %w", err)
@@ -53848,6 +54204,14 @@ func EncodeGetSkepticAssignmentResult(in *highbay.SkepticAssignmentOutcome) ([]b
 			var transformed GetSkepticAssignmentResultSkepticNextActionTransport
 			transformed = GetSkepticAssignmentResultSkepticNextActionTransport(val)
 			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*GetSkepticAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetSkepticAssignmentResultPersonQuestionAnswerTransport(val)
 		}
 	}
 	if err := ValidateGetSkepticAssignmentResultTransport(body); err != nil {
@@ -54229,6 +54593,14 @@ func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome
 			var transformed GetTestWriterAssignmentResultTestWriterNextActionTransport
 			transformed = GetTestWriterAssignmentResultTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*GetTestWriterAssignmentResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToGetTestWriterAssignmentResultPersonQuestionAnswerTransport(val)
 		}
 	}
 	if err := ValidateGetTestWriterAssignmentResultTransport(body); err != nil {
@@ -55333,6 +55705,14 @@ func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([
 			transformed = ReportTestsFinishedResultTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*ReportTestsFinishedResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToReportTestsFinishedResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateReportTestsFinishedResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportTestsFinishedResult JSON: %w", err)
@@ -55824,6 +56204,14 @@ func EncodeSubmitDesignReviewResult(in *highbay.SkepticAssignmentOutcome) ([]byt
 			transformed = SubmitDesignReviewResultSkepticNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*SubmitDesignReviewResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToSubmitDesignReviewResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateSubmitDesignReviewResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SubmitDesignReviewResult JSON: %w", err)
@@ -55896,6 +56284,14 @@ func EncodeTakeDesignUpdateResult(in *highbay.DesignUpdateAssignment) ([]byte, e
 			workValue = u
 		}
 		body.Work = &workValue
+		body.Answers = make([]*TakeDesignUpdateResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToTakeDesignUpdateResultPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := ValidateTakeDesignUpdateResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TakeDesignUpdateResult JSON: %w", err)
@@ -64976,6 +65372,72 @@ func encodeOriginalBriefToSubmitDesignReviewResultOriginalBriefTransport3(v *hig
 
 func encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *AskPersonResultPersonQuestionAnswerTransport {
 	res := &AskPersonResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetBuilderAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetBuilderAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetBuilderAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetSkepticAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetSkepticAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetSkepticAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToGetTestWriterAssignmentResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *GetTestWriterAssignmentResultPersonQuestionAnswerTransport {
+	res := &GetTestWriterAssignmentResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToReportTestsFinishedResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *ReportTestsFinishedResultPersonQuestionAnswerTransport {
+	res := &ReportTestsFinishedResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToSubmitDesignReviewResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *SubmitDesignReviewResultPersonQuestionAnswerTransport {
+	res := &SubmitDesignReviewResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToTakeDesignUpdateResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *TakeDesignUpdateResultPersonQuestionAnswerTransport {
+	res := &TakeDesignUpdateResultPersonQuestionAnswerTransport{
 		QuestionID: &v.QuestionID,
 		Question:   &v.Question,
 		Answer:     &v.Answer,

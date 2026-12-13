@@ -66,6 +66,10 @@ type testWriterWorkSnapshot struct {
 	replacementChangeID string
 	replacementRevision string
 	waitingReason       string
+	// answersPending reports that a person answer awaits delivery to this
+	// handle. Only the wait derivation sets it; it decides when the wait
+	// ends, never what is served, so it stays out of the fingerprint.
+	answersPending bool
 }
 
 // fingerprint names the outcome's facts so serving can tell whether the
@@ -299,7 +303,16 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		return nil, recordBuildError(span, err, "derive test writer work")
 	}
 	span.SetAttributes(attribute.String("highbay.work_state", string(snap.kind)))
-	return c.serveTestWriterWork(ctx, principal, snap)
+	outcome, err := c.serveTestWriterWork(ctx, principal, snap)
+	if err != nil {
+		return nil, err
+	}
+	answers, err := c.takePersonAnswers(ctx, principal)
+	if err != nil {
+		return nil, recordBuildError(span, err, "deliver person answers")
+	}
+	outcome.Answers = answers
+	return outcome, nil
 }
 
 // waitForTestWriterWork derives the outcome on the shared bounded poll:
@@ -312,10 +325,16 @@ func (c *ControlPlane) waitForTestWriterWork(
 	ctx context.Context, principal Principal,
 ) (testWriterWorkSnapshot, error) {
 	snap, _, err := waitForOutcome(ctx, c,
-		func(context.Context) (testWriterWorkSnapshot, error) {
-			return c.deriveTestWriterWork(principal)
+		func(readCtx context.Context) (testWriterWorkSnapshot, error) {
+			snap, err := c.deriveTestWriterWork(principal)
+			if err != nil {
+				return snap, err
+			}
+			pending, err := c.pendingPersonAnswers(readCtx, principal)
+			snap.answersPending = pending
+			return snap, err
 		},
-		func(snap testWriterWorkSnapshot) bool { return !snap.waiting() })
+		func(snap testWriterWorkSnapshot) bool { return !snap.waiting() || snap.answersPending })
 	return snap, err
 }
 

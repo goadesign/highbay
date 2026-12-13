@@ -23,8 +23,31 @@ import (
 const designUpdateInputs = "design-update-inputs"
 
 // TakeDesignUpdate assigns the oldest unfinished input and prepares its text
-// against the current proposal. A retry for the same assignment keeps its input.
+// against the current proposal. A retry for the same assignment keeps its
+// input. The result also carries this Architect's undelivered person
+// answers, drained once at finalize like every work read.
 func (c *ControlPlane) TakeDesignUpdate(
+	ctx context.Context, p *genhighbay.TakeDesignUpdatePayload,
+) (*genhighbay.DesignUpdateAssignment, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, errors.New("authenticated principal is required")
+	}
+	assignment, err := c.takeDesignUpdate(ctx, p)
+	if err != nil {
+		return nil, err
+	}
+	answers, err := c.takePersonAnswers(ctx, principal)
+	if err != nil {
+		return nil, err
+	}
+	assignment.Answers = answers
+	return assignment, nil
+}
+
+// takeDesignUpdate is TakeDesignUpdate without the answers delivery; the
+// exported read owns the single drain at finalize.
+func (c *ControlPlane) takeDesignUpdate(
 	ctx context.Context, p *genhighbay.TakeDesignUpdatePayload,
 ) (_ *genhighbay.DesignUpdateAssignment, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)

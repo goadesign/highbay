@@ -1663,6 +1663,11 @@ type BuilderAssignmentOutcome struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []BuilderNextAction
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswer
 }
 
 // The option and exact promise authorized for a Decision in a Flow that
@@ -2569,6 +2574,11 @@ type DesignUpdateApplying struct {
 type DesignUpdateAssignment struct {
 	// Whether the Architect can apply an update now.
 	Work DesignUpdateWork
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswer
 }
 
 // There is no Design update waiting for the Architect.
@@ -3669,7 +3679,7 @@ type PauseBuildPayload struct {
 }
 
 // The person's answer to one agent question, carried in the asking agent's
-// next ask_person or withdraw_question result.
+// next work-read, ask_person, or withdraw_question result.
 type PersonQuestionAnswer struct {
 	// Saved person question this answer settles.
 	QuestionID string
@@ -4767,6 +4777,11 @@ type SkepticAssignmentOutcome struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []SkepticNextAction
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswer
 }
 
 // The Architect's reason for keeping the design as proposed in response to a
@@ -6541,6 +6556,11 @@ type TestWriterAssignmentOutcome struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []TestWriterNextAction
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswer
 }
 
 // Highbay's check of the reported tests could not run, for a cause the test
@@ -10192,6 +10212,11 @@ type jsonBuilderAssignmentOutcomeTransport struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []*jsonBuilderNextActionTransport `json:"next_actions"`
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // validatejsonBuilderAssignmentOutcomeTransport checks decoded JSON before it becomes a service value.
@@ -10204,6 +10229,9 @@ func validatejsonBuilderAssignmentOutcomeTransport(value *jsonBuilderAssignmentO
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -10264,6 +10292,16 @@ func validatejsonBuilderAssignmentOutcomeTransport(value *jsonBuilderAssignmentO
 		if e != nil {
 			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -12770,6 +12808,11 @@ func validatejsonDesignUpdateAssignmentIdleTransport(value *jsonDesignUpdateAssi
 type jsonDesignUpdateAssignmentTransport struct {
 	// Whether the Architect can apply an update now.
 	Work *jsonDesignUpdateWorkTransport `json:"work"`
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // validatejsonDesignUpdateAssignmentTransport checks decoded JSON before it becomes a service value.
@@ -12779,6 +12822,9 @@ func validatejsonDesignUpdateAssignmentTransport(value *jsonDesignUpdateAssignme
 	}
 	if value.Work == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -12803,6 +12849,16 @@ func validatejsonDesignUpdateAssignmentTransport(value *jsonDesignUpdateAssignme
 			}
 		}
 
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return err
 }
@@ -18650,6 +18706,11 @@ type jsonSkepticAssignmentOutcomeTransport struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []*jsonSkepticNextActionTransport `json:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // validatejsonSkepticAssignmentOutcomeTransport checks decoded JSON before it becomes a service value.
@@ -18662,6 +18723,9 @@ func validatejsonSkepticAssignmentOutcomeTransport(value *jsonSkepticAssignmentO
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -18701,6 +18765,16 @@ func validatejsonSkepticAssignmentOutcomeTransport(value *jsonSkepticAssignmentO
 		if e != nil {
 			if !(string(*e) == "get_skeptic_assignment" || string(*e) == "get_studio_snapshot" || string(*e) == "get_change" || string(*e) == "get_brief" || string(*e) == "report_progress" || string(*e) == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -23775,6 +23849,11 @@ type jsonTestWriterAssignmentOutcomeTransport struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*jsonTestWriterNextActionTransport `json:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
 }
 
 // validatejsonTestWriterAssignmentOutcomeTransport checks decoded JSON before it becomes a service value.
@@ -23787,6 +23866,9 @@ func validatejsonTestWriterAssignmentOutcomeTransport(value *jsonTestWriterAssig
 	}
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if value.Work != nil {
 
@@ -23868,6 +23950,16 @@ func validatejsonTestWriterAssignmentOutcomeTransport(value *jsonTestWriterAssig
 		if e != nil {
 			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -29136,6 +29228,9 @@ func validateBuilderAssignmentOutcomeOriginal(value *BuilderAssignmentOutcome) (
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
 	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
 
 	if err2 := value.Work.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -29175,6 +29270,16 @@ func validateBuilderAssignmentOutcomeOriginal(value *BuilderAssignmentOutcome) (
 	for _, e := range value.NextActions {
 		if !(string(e) == "get_builder_assignment" || string(e) == "generate_code" || string(e) == "check_project" || string(e) == "read_check_output" || string(e) == "verify_change" || string(e) == "report_progress") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -31125,6 +31230,9 @@ func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err 
 	if value.Work.Kind() == "" {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "value"))
 	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
 
 	if err2 := value.Work.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -31140,6 +31248,16 @@ func validateDesignUpdateAssignmentOriginal(value *DesignUpdateAssignment) (err 
 		}
 	}
 
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return err
 }
 
@@ -32549,6 +32667,9 @@ func validateSkepticAssignmentOutcomeOriginal(value *SkepticAssignmentOutcome) (
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
 	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
 
 	if err2 := value.Work.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -32581,6 +32702,16 @@ func validateSkepticAssignmentOutcomeOriginal(value *SkepticAssignmentOutcome) (
 	for _, e := range value.NextActions {
 		if !(string(e) == "get_skeptic_assignment" || string(e) == "get_studio_snapshot" || string(e) == "get_change" || string(e) == "get_brief" || string(e) == "report_progress" || string(e) == "submit_design_review") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -34556,6 +34687,9 @@ func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutc
 	if value.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
 	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
 
 	if err2 := value.Work.Validate(); err2 != nil {
 		err = goa.MergeErrors(err, err2)
@@ -34630,6 +34764,16 @@ func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutc
 	for _, e := range value.NextActions {
 		if !(string(e) == "get_test_writer_assignment" || string(e) == "report_tests_finished" || string(e) == "report_progress") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("value.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -52219,6 +52363,14 @@ func EncodeBuilderAssignmentOutcome(in *BuilderAssignmentOutcome) ([]byte, error
 			transformed = jsonBuilderNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonBuilderAssignmentOutcomeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BuilderAssignmentOutcome JSON: %w", err)
@@ -52321,6 +52473,14 @@ func ValidateBuilderAssignmentOutcomeValue(in *BuilderAssignmentOutcome) error {
 			transformed = jsonBuilderNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonBuilderAssignmentOutcomeTransport(body); err != nil {
 		return fmt.Errorf("validate BuilderAssignmentOutcome value: %w", err)
@@ -52422,6 +52582,14 @@ func DecodeBuilderAssignmentOutcome(data []byte) (out *BuilderAssignmentOutcome,
 		out.NextActions = make([]BuilderNextAction, len(body.NextActions))
 		for i, val := range body.NextActions {
 			out.NextActions[i] = BuilderNextAction(*val)
+		}
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 		}
 	}
 	return out, nil
@@ -52566,7 +52734,7 @@ func DecodeBuilderDropped(data []byte) (out *BuilderDropped, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderDropped JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderDropped JSON: %w", err)
 	}
 	var body *jsonBuilderDroppedTransport
@@ -52713,7 +52881,7 @@ func DecodeBuilderNoWork(data []byte) (out *BuilderNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderNoWork JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderNoWork JSON: %w", err)
 	}
 	var body *jsonBuilderNoWorkTransport
@@ -52887,7 +53055,7 @@ func DecodeBuilderRepair(data []byte) (out *BuilderRepair, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderRepair JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue4("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderRepair JSON: %w", err)
 	}
 	var body *jsonBuilderRepairTransport
@@ -52969,7 +53137,7 @@ func DecodeBuilderReplaced(data []byte) (out *BuilderReplaced, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderReplaced JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderReplaced JSON: %w", err)
 	}
 	var body *jsonBuilderReplacedTransport
@@ -53395,7 +53563,7 @@ func DecodeBuilderVerifyNow(data []byte) (out *BuilderVerifyNow, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderVerifyNow JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue5("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderVerifyNow JSON: %w", err)
 	}
 	var body *jsonBuilderVerifyNowTransport
@@ -53481,7 +53649,7 @@ func DecodeBuilderWaiting(data []byte) (out *BuilderWaiting, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode BuilderWaiting JSON: %w", err)
 	}
-	if err := validateBuilderAssignmentOutcomeJSONValue6("", root, ""); err != nil {
+	if err := validateBuilderAssignmentOutcomeJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode BuilderWaiting JSON: %w", err)
 	}
 	var body *jsonBuilderWaitingTransport
@@ -58392,6 +58560,14 @@ func EncodeDesignUpdateAssignment(in *DesignUpdateAssignment) ([]byte, error) {
 			workValue = u
 		}
 		body.Work = &workValue
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonDesignUpdateAssignmentTransport(body); err != nil {
 		return nil, fmt.Errorf("validate DesignUpdateAssignment JSON: %w", err)
@@ -58452,6 +58628,14 @@ func ValidateDesignUpdateAssignmentValue(in *DesignUpdateAssignment) error {
 			workValue = u
 		}
 		body.Work = &workValue
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonDesignUpdateAssignmentTransport(body); err != nil {
 		return fmt.Errorf("validate DesignUpdateAssignment value: %w", err)
@@ -58514,6 +58698,14 @@ func DecodeDesignUpdateAssignment(data []byte) (out *DesignUpdateAssignment, err
 			u.SetApplying((*DesignUpdateWorkBranchApplying)(obj))
 			out.Work = u
 		}
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
+		}
 	}
 	return out, nil
 }
@@ -58565,7 +58757,7 @@ func DecodeDesignUpdateAssignmentIdle(data []byte) (out *DesignUpdateAssignmentI
 	if err != nil {
 		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: %w", err)
 	}
-	if err := validateDesignUpdateAssignmentJSONValue3("", root, ""); err != nil {
+	if err := validateDesignUpdateAssignmentJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode DesignUpdateAssignmentIdle JSON: %w", err)
 	}
 	var body *jsonDesignUpdateAssignmentIdleTransport
@@ -72659,6 +72851,14 @@ func EncodeSkepticAssignmentOutcome(in *SkepticAssignmentOutcome) ([]byte, error
 			transformed = jsonSkepticNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonSkepticAssignmentOutcomeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate SkepticAssignmentOutcome JSON: %w", err)
@@ -72734,6 +72934,14 @@ func ValidateSkepticAssignmentOutcomeValue(in *SkepticAssignmentOutcome) error {
 			transformed = jsonSkepticNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonSkepticAssignmentOutcomeTransport(body); err != nil {
 		return fmt.Errorf("validate SkepticAssignmentOutcome value: %w", err)
@@ -72808,6 +73016,14 @@ func DecodeSkepticAssignmentOutcome(data []byte) (out *SkepticAssignmentOutcome,
 		out.NextActions = make([]SkepticNextAction, len(body.NextActions))
 		for i, val := range body.NextActions {
 			out.NextActions[i] = SkepticNextAction(*val)
+		}
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 		}
 	}
 	return out, nil
@@ -72964,7 +73180,7 @@ func DecodeSkepticEarlyAgreementOwed(data []byte) (out *SkepticEarlyAgreementOwe
 	if err != nil {
 		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: %w", err)
 	}
-	if err := validateSkepticAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+	if err := validateSkepticAssignmentOutcomeJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode SkepticEarlyAgreementOwed JSON: %w", err)
 	}
 	var body *jsonSkepticEarlyAgreementOwedTransport
@@ -73325,7 +73541,7 @@ func DecodeSkepticNoWork(data []byte) (out *SkepticNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode SkepticNoWork JSON: %w", err)
 	}
-	if err := validateSkepticAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+	if err := validateSkepticAssignmentOutcomeJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode SkepticNoWork JSON: %w", err)
 	}
 	var body *jsonSkepticNoWorkTransport
@@ -73592,7 +73808,7 @@ func DecodeSkepticRecheckOwed(data []byte) (out *SkepticRecheckOwed, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode SkepticRecheckOwed JSON: %w", err)
 	}
-	if err := validateSkepticAssignmentOutcomeJSONValue5("", root, ""); err != nil {
+	if err := validateSkepticAssignmentOutcomeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode SkepticRecheckOwed JSON: %w", err)
 	}
 	var body *jsonSkepticRecheckOwedTransport
@@ -73691,7 +73907,7 @@ func DecodeSkepticReviewOwed(data []byte) (out *SkepticReviewOwed, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode SkepticReviewOwed JSON: %w", err)
 	}
-	if err := validateSkepticAssignmentOutcomeJSONValue4("", root, ""); err != nil {
+	if err := validateSkepticAssignmentOutcomeJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode SkepticReviewOwed JSON: %w", err)
 	}
 	var body *jsonSkepticReviewOwedTransport
@@ -84884,6 +85100,14 @@ func EncodeTestWriterAssignmentOutcome(in *TestWriterAssignmentOutcome) ([]byte,
 			transformed = jsonTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
 		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
 	}
 	if err := validatejsonTestWriterAssignmentOutcomeTransport(body); err != nil {
 		return nil, fmt.Errorf("validate TestWriterAssignmentOutcome JSON: %w", err)
@@ -85003,6 +85227,14 @@ func ValidateTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome) e
 			var transformed jsonTestWriterNextActionTransport
 			transformed = jsonTestWriterNextActionTransport(val)
 			body.NextActions[i] = &transformed
+		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
 		}
 	}
 	if err := validatejsonTestWriterAssignmentOutcomeTransport(body); err != nil {
@@ -85124,6 +85356,14 @@ func DecodeTestWriterAssignmentOutcome(data []byte) (out *TestWriterAssignmentOu
 		for i, val := range body.NextActions {
 			out.NextActions[i] = TestWriterNextAction(*val)
 		}
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
+		}
 	}
 	return out, nil
 }
@@ -85197,7 +85437,7 @@ func DecodeTestWriterCouldNotRun(data []byte) (out *TestWriterCouldNotRun, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue6("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue8("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
 	var body *jsonTestWriterCouldNotRunTransport
@@ -85291,7 +85531,7 @@ func DecodeTestWriterDropped(data []byte) (out *TestWriterDropped, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
 	}
 	var body *jsonTestWriterDroppedTransport
@@ -85374,7 +85614,7 @@ func DecodeTestWriterFindings(data []byte) (out *TestWriterFindings, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue5("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue7("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
 	}
 	var body *jsonTestWriterFindingsTransport
@@ -85529,7 +85769,7 @@ func DecodeTestWriterNoWork(data []byte) (out *TestWriterNoWork, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue10("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue3("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
 	}
 	var body *jsonTestWriterNoWorkTransport
@@ -85882,7 +86122,7 @@ func DecodeTestWriterReplaced(data []byte) (out *TestWriterReplaced, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue10("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
 	}
 	var body *jsonTestWriterReplacedTransport
@@ -85975,7 +86215,7 @@ func DecodeTestWriterReported(data []byte) (out *TestWriterReported, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue4("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue6("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
 	}
 	var body *jsonTestWriterReportedTransport
@@ -86060,7 +86300,7 @@ func DecodeTestWriterWaiting(data []byte) (out *TestWriterWaiting, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+	if err := validateTestWriterAssignmentOutcomeJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterWaiting JSON: %w", err)
 	}
 	var body *jsonTestWriterWaitingTransport
@@ -114308,15 +114548,22 @@ func validateBuilderAssignmentOutcomeJSONValue(path string, value any, descripti
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "next_actions":
+		case "answers":
 			if err := validateBuilderAssignmentOutcomeJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateBuilderAssignmentOutcomeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Valid next operations for an actionable outcome. Empty while the Builder waits.",
 			); err != nil {
 				return err
 			}
 		case "work":
-			if err := validateBuilderAssignmentOutcomeJSONValue3(
+			if err := validateBuilderAssignmentOutcomeJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
 			); err != nil {
@@ -114324,6 +114571,7 @@ func validateBuilderAssignmentOutcomeJSONValue(path string, value any, descripti
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -114346,7 +114594,7 @@ func validateBuilderAssignmentOutcomeJSONValue2(path string, value any, descript
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if err := validateAskPersonResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -114358,6 +114606,30 @@ func validateBuilderAssignmentOutcomeJSONValue2(path string, value any, descript
 
 // validateBuilderAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBuilderAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateBuilderAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114383,24 +114655,24 @@ func validateBuilderAssignmentOutcomeJSONValue3(path string, value any, descript
 	case "assigned":
 		return validateBuilderAssignedJSONValue(path, branch, "The current checkout and the work to implement.")
 	case "repair":
-		return validateBuilderAssignmentOutcomeJSONValue4(path, branch, "The assigned checkout and findings to repair.")
+		return validateBuilderAssignmentOutcomeJSONValue5(path, branch, "The assigned checkout and findings to repair.")
 	case "verify_now":
-		return validateBuilderAssignmentOutcomeJSONValue5(path, branch, "The checked legacy assignment ready for Builder-started verification.")
+		return validateBuilderAssignmentOutcomeJSONValue6(path, branch, "The checked legacy assignment ready for Builder-started verification.")
 	case "waiting":
-		return validateBuilderAssignmentOutcomeJSONValue6(path, branch, "The open build has no action for this Builder yet.")
+		return validateBuilderAssignmentOutcomeJSONValue7(path, branch, "The open build has no action for this Builder yet.")
 	case "dropped":
-		return validateBuilderAssignmentOutcomeJSONValue7(path, branch, "The user withdrew this Builder's earlier work.")
+		return validateBuilderAssignmentOutcomeJSONValue8(path, branch, "The user withdrew this Builder's earlier work.")
 	case "replaced":
-		return validateBuilderAssignmentOutcomeJSONValue8(path, branch, "A new build supersedes the earlier assignment.")
+		return validateBuilderAssignmentOutcomeJSONValue9(path, branch, "A new build supersedes the earlier assignment.")
 	case "no_work":
-		return validateBuilderAssignmentOutcomeJSONValue9(path, branch, "The open build has no assignment for this Builder.")
+		return validateBuilderAssignmentOutcomeJSONValue10(path, branch, "The open build has no assignment for this Builder.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateBuilderAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114435,8 +114707,8 @@ func validateBuilderAssignmentOutcomeJSONValue4(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue5(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114471,8 +114743,8 @@ func validateBuilderAssignmentOutcomeJSONValue5(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue6(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114523,8 +114795,8 @@ func validateBuilderAssignmentOutcomeJSONValue6(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114567,8 +114839,8 @@ func validateBuilderAssignmentOutcomeJSONValue7(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -114627,8 +114899,8 @@ func validateBuilderAssignmentOutcomeJSONValue8(path string, value any, descript
 	return nil
 }
 
-// validateBuilderAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateBuilderAssignmentOutcomeJSONValue9(path string, value any, description string) error {
+// validateBuilderAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBuilderAssignmentOutcomeJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122484,8 +122756,15 @@ func validateDesignUpdateAssignmentJSONValue(path string, value any, description
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "work":
+		case "answers":
 			if err := validateDesignUpdateAssignmentJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
+		case "work":
+			if err := validateDesignUpdateAssignmentJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether the Architect can apply an update now.",
 			); err != nil {
@@ -122493,6 +122772,7 @@ func validateDesignUpdateAssignmentJSONValue(path string, value any, description
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"work",
 			})
 		}
@@ -122502,6 +122782,30 @@ func validateDesignUpdateAssignmentJSONValue(path string, value any, description
 
 // validateDesignUpdateAssignmentJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateDesignUpdateAssignmentJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAskPersonResultJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateDesignUpdateAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122525,18 +122829,18 @@ func validateDesignUpdateAssignmentJSONValue2(path string, value any, descriptio
 	}
 	switch discriminator {
 	case "idle":
-		return validateDesignUpdateAssignmentJSONValue3(path, branch, "")
+		return validateDesignUpdateAssignmentJSONValue4(path, branch, "")
 	case "waiting":
 		return validateDesignUpdateAcknowledgedJSONValue(path, branch, "")
 	case "applying":
-		return validateDesignUpdateAssignmentJSONValue4(path, branch, "The update assigned to the Architect against an exact revision.")
+		return validateDesignUpdateAssignmentJSONValue5(path, branch, "The update assigned to the Architect against an exact revision.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateDesignUpdateAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDesignUpdateAssignmentJSONValue3(path string, value any, description string) error {
+// validateDesignUpdateAssignmentJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -122562,8 +122866,8 @@ func validateDesignUpdateAssignmentJSONValue3(path string, value any, descriptio
 	return nil
 }
 
-// validateDesignUpdateAssignmentJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateDesignUpdateAssignmentJSONValue4(path string, value any, description string) error {
+// validateDesignUpdateAssignmentJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDesignUpdateAssignmentJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -128788,15 +129092,22 @@ func validateSkepticAssignmentOutcomeJSONValue(path string, value any, descripti
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "next_actions":
+		case "answers":
 			if err := validateSkepticAssignmentOutcomeJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateSkepticAssignmentOutcomeJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The calls valid from this outcome, computed by the same saved state that derived it.",
 			); err != nil {
 				return err
 			}
 		case "work":
-			if err := validateSkepticAssignmentOutcomeJSONValue3(
+			if err := validateSkepticAssignmentOutcomeJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.",
 			); err != nil {
@@ -128804,6 +129115,7 @@ func validateSkepticAssignmentOutcomeJSONValue(path string, value any, descripti
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -128826,7 +129138,7 @@ func validateSkepticAssignmentOutcomeJSONValue2(path string, value any, descript
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if err := validateAskPersonResultJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -128838,6 +129150,30 @@ func validateSkepticAssignmentOutcomeJSONValue2(path string, value any, descript
 
 // validateSkepticAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateSkepticAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateSkepticAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -128861,20 +129197,20 @@ func validateSkepticAssignmentOutcomeJSONValue3(path string, value any, descript
 	}
 	switch discriminator {
 	case "review_owed":
-		return validateSkepticAssignmentOutcomeJSONValue4(path, branch, "")
-	case "recheck_owed":
 		return validateSkepticAssignmentOutcomeJSONValue5(path, branch, "")
+	case "recheck_owed":
+		return validateSkepticAssignmentOutcomeJSONValue6(path, branch, "")
 	case "early_agreement_owed":
-		return validateSkepticAssignmentOutcomeJSONValue7(path, branch, "")
-	case "no_work":
 		return validateSkepticAssignmentOutcomeJSONValue8(path, branch, "")
+	case "no_work":
+		return validateSkepticAssignmentOutcomeJSONValue9(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateSkepticAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSkepticAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+// validateSkepticAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -128933,8 +129269,8 @@ func validateSkepticAssignmentOutcomeJSONValue4(path string, value any, descript
 	return nil
 }
 
-// validateSkepticAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, description string) error {
+// validateSkepticAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -128968,7 +129304,7 @@ func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, descript
 				return err
 			}
 		case "defect_ids":
-			if err := validateSkepticAssignmentOutcomeJSONValue6(
+			if err := validateSkepticAssignmentOutcomeJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
 			); err != nil {
@@ -129009,8 +129345,8 @@ func validateSkepticAssignmentOutcomeJSONValue5(path string, value any, descript
 	return nil
 }
 
-// validateSkepticAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, description string) error {
+// validateSkepticAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -129033,8 +129369,8 @@ func validateSkepticAssignmentOutcomeJSONValue6(path string, value any, descript
 	return nil
 }
 
-// validateSkepticAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSkepticAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+// validateSkepticAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -129093,8 +129429,8 @@ func validateSkepticAssignmentOutcomeJSONValue7(path string, value any, descript
 	return nil
 }
 
-// validateSkepticAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSkepticAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+// validateSkepticAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateSkepticAssignmentOutcomeJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137065,15 +137401,22 @@ func validateTestWriterAssignmentOutcomeJSONValue(path string, value any, descri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "next_actions":
+		case "answers":
 			if err := validateTestWriterAssignmentOutcomeJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
+		case "next_actions":
+			if err := validateTestWriterAssignmentOutcomeJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The calls valid from this outcome, computed by the same transition code that validates calls.",
 			); err != nil {
 				return err
 			}
 		case "work":
-			if err := validateTestWriterAssignmentOutcomeJSONValue3(
+			if err := validateTestWriterAssignmentOutcomeJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.",
 			); err != nil {
@@ -137081,6 +137424,7 @@ func validateTestWriterAssignmentOutcomeJSONValue(path string, value any, descri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -137103,6 +137447,30 @@ func validateTestWriterAssignmentOutcomeJSONValue2(path string, value any, descr
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
+		if err := validateAskPersonResultJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
 		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
@@ -137113,8 +137481,8 @@ func validateTestWriterAssignmentOutcomeJSONValue2(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137140,28 +137508,28 @@ func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, descr
 	case "assigned":
 		return validateTestWriterAssignedJSONValue(path, branch, "")
 	case "reported":
-		return validateTestWriterAssignmentOutcomeJSONValue4(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue6(path, branch, "")
 	case "findings":
-		return validateTestWriterAssignmentOutcomeJSONValue5(path, branch, "")
+		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
 	case "accepted":
 		return validateTestWriterAcceptedJSONValue(path, branch, "")
 	case "could_not_run":
-		return validateTestWriterAssignmentOutcomeJSONValue6(path, branch, "")
-	case "dropped":
-		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
-	case "replaced":
 		return validateTestWriterAssignmentOutcomeJSONValue8(path, branch, "")
-	case "waiting":
+	case "dropped":
 		return validateTestWriterAssignmentOutcomeJSONValue9(path, branch, "")
-	case "no_work":
+	case "replaced":
 		return validateTestWriterAssignmentOutcomeJSONValue10(path, branch, "")
+	case "waiting":
+		return validateTestWriterAssignmentOutcomeJSONValue11(path, branch, "")
+	case "no_work":
+		return validateTestWriterAssignmentOutcomeJSONValue3(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137212,8 +137580,8 @@ func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137248,8 +137616,8 @@ func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137324,8 +137692,8 @@ func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137376,8 +137744,8 @@ func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137444,8 +137812,8 @@ func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue11(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -137480,8 +137848,8 @@ func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, descr
 	return nil
 }
 
-// validateTestWriterAssignmentOutcomeJSONValue10 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentOutcomeJSONValue10(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -143845,6 +144213,13 @@ func checkBuilderAssignmentOutcomeBuilderAssignmentOutcomeValue(in *BuilderAssig
 				return err
 			}
 		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -147848,6 +148223,13 @@ func checkDesignUpdateAssignmentDesignUpdateAssignmentValue(in *DesignUpdateAssi
 			if branch1 != nil {
 			}
 			if err := checkDesignUpdateAssignmentDesignUpdateWorkApplyingValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -152232,6 +152614,13 @@ func checkSkepticAssignmentOutcomeSkepticAssignmentOutcomeValue(in *SkepticAssig
 				return err
 			}
 		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -156352,6 +156741,13 @@ func checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue(in *TestWr
 			_ = index1
 			_ = item1
 			if err := checkTestWriterAssignmentOutcomeTestWriterNextActionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "next_actions", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}

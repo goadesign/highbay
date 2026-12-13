@@ -23,6 +23,10 @@ type (
 		reason string
 		// closure identifies the earlier assignment in a dropped or replaced outcome.
 		closure builderClosure
+		// answersPending reports that a person answer awaits delivery to
+		// this handle. Only the wait derivation sets it; it decides when
+		// the wait ends, never what is served.
+		answersPending bool
 	}
 
 	// builderClosure identifies one earlier assignment and its delivered outcome.
@@ -55,15 +59,30 @@ func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.Bu
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_builder_work")
 	defer span.End()
 	work, _, err := waitForOutcome(ctx, c,
-		func(ctx context.Context) (builderWorkSnapshot, error) {
-			return c.deriveBuilderWork(ctx, principal)
+		func(readCtx context.Context) (builderWorkSnapshot, error) {
+			work, err := c.deriveBuilderWork(readCtx, principal)
+			if err != nil {
+				return work, err
+			}
+			pending, err := c.pendingPersonAnswers(readCtx, principal)
+			work.answersPending = pending
+			return work, err
 		},
-		func(work builderWorkSnapshot) bool { return !work.waiting() },
+		func(work builderWorkSnapshot) bool { return !work.waiting() || work.answersPending },
 	)
 	if err != nil {
 		return nil, recordBuildError(span, err, "read Builder work")
 	}
-	return c.serveBuilderWork(ctx, principal, work)
+	outcome, err := c.serveBuilderWork(ctx, principal, work)
+	if err != nil {
+		return nil, err
+	}
+	answers, err := c.takePersonAnswers(ctx, principal)
+	if err != nil {
+		return nil, recordBuildError(span, err, "deliver person answers")
+	}
+	outcome.Answers = answers
+	return outcome, nil
 }
 
 // deriveBuilderWork captures a target under the card lock before reading its
