@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -188,33 +189,35 @@ func readProcessTable(ctx context.Context) (map[int]project.ProcessInfo, error) 
 	return parseProcessTable(out)
 }
 
-// parseProcessTable reads `ps -axo pid=,ppid=,etime=,args=` output. A line
-// that does not parse is skipped: the snapshot reader caller treats a
-// missing process as unknown, never as a job.
+// parseProcessTable reads `ps -axo pid=,ppid=,etime=,args=` output on macOS
+// and Linux, where etime is [[dd-]hh:]mm:ss on both. A process line that
+// does not parse fails the whole table: the caller then treats the tree as
+// unknown rather than judging waiting from a partial table.
 func parseProcessTable(out []byte) (map[int]project.ProcessInfo, error) {
 	processes := make(map[int]project.ProcessInfo)
 	for line := range strings.Lines(string(out)) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
 		rest := line
 		var fields [3]string
-		parsed := true
 		for i := range fields {
 			rest = strings.TrimLeft(rest, " \t")
 			end := strings.IndexAny(rest, " \t")
 			if end < 0 {
-				parsed = false
-				break
+				return nil, fmt.Errorf("process line %q has no %d fields", line, i+1)
 			}
 			fields[i], rest = rest[:end], rest[end:]
 		}
 		args := strings.TrimSpace(rest)
-		if !parsed || args == "" {
-			continue
+		if args == "" {
+			return nil, fmt.Errorf("process line %q has no command", line)
 		}
 		pid, pidErr := strconv.Atoi(fields[0])
 		ppid, ppidErr := strconv.Atoi(fields[1])
 		age, ageErr := parseElapsedSeconds(fields[2])
 		if pidErr != nil || ppidErr != nil || ageErr != nil {
-			continue
+			return nil, fmt.Errorf("process line %q: %w", line, errors.Join(pidErr, ppidErr, ageErr))
 		}
 		processes[pid] = project.ProcessInfo{PPID: ppid, AgeSeconds: age, Args: args}
 	}

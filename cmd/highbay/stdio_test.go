@@ -981,6 +981,39 @@ func TestStdioGuideBindErrorsRetryTheTool(t *testing.T) {
 	assert.Nil(t, guide.currentRelay())
 }
 
+// TestParseProcessTable checks the one ps table reader on the etime shapes
+// macOS and Linux print: [[dd-]hh:]mm:ss, never a bare number.
+func TestParseProcessTable(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		token string
+		want  int
+	}{
+		{token: "05", want: 5},
+		{token: "01:05", want: 65},
+		{token: "02:01:05", want: 7265},
+		{token: "3-02:01:05", want: 3*86400 + 7265},
+	} {
+		age, err := parseElapsedSeconds(test.token)
+		require.NoError(t, err, test.token)
+		assert.Equal(t, test.want, age, test.token)
+	}
+	_, err := parseElapsedSeconds("soon")
+	assert.Error(t, err)
+
+	table, err := parseProcessTable([]byte(
+		"  100     1 01:00:00 claude --dangerously-skip-permissions\n" +
+			"  101   100    59:59 /Users/x/bin/highbay stdio\n"))
+	require.NoError(t, err)
+	assert.Equal(t, project.ProcessInfo{PPID: 1, AgeSeconds: 3600, Args: "claude --dangerously-skip-permissions"}, table[100])
+	assert.Equal(t, 3599, table[101].AgeSeconds)
+
+	// One unparseable process line fails the whole table: the caller treats
+	// the tree as unknown instead of judging from a partial snapshot.
+	_, err = parseProcessTable([]byte("  100     1 soon claude\n"))
+	assert.Error(t, err)
+}
+
 func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 	t.Run("direct CLI session keeps HcTerminalID and AncestorPids", func(t *testing.T) {
 		tree := map[int]struct {
