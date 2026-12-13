@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -126,6 +127,9 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
+	// The second read of the reported outcome waits out the bound; keep
+	// it short here, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	srv := roleServer(t, cp)
 	card := buildableChange(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)

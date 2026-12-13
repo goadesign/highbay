@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -946,10 +945,11 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	}
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
-	// A work outcome with nothing to do is a waiting outcome, so its read
-	// waits out the bound; keep that bound short in tests. Tests of the
-	// waiting read itself set their own bounds.
-	cp.assignmentWait, cp.assignmentPoll = 50*time.Millisecond, 5*time.Millisecond
+	// No global assignment wait bound: the bounded wait's deadline also
+	// covers the first derivation, so a short global bound makes ordinary
+	// non-waiting reads fail whenever deriving the outcome takes longer
+	// than the bound. Tests that deliberately read a waiting outcome set
+	// their own short bound and assert the wait.
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return cp
 }

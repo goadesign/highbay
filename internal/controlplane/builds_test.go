@@ -208,8 +208,9 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 		testwriter.TestsRole.Branch(build.Number), build.Base)
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
-	// The work read waits when its outcome is no_work; keep that bound short here.
-	cp.assignmentWait, cp.assignmentPoll = 20*time.Millisecond, 5*time.Millisecond
+	// The work read waits when its outcome is no_work; keep that bound short
+	// here, above any plausible first-derivation time on a busy runner.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	reads := []struct {
 		name string
 		read func() (bool, error)

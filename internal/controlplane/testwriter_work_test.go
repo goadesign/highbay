@@ -24,6 +24,9 @@ import (
 // reads again.
 func TestTestWriterWorkWaitingInstructionFollowsTheClient(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
+	// Every read here is a no_work outcome, which waits out the bound;
+	// keep it short so the four client reads do not take two minutes.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	for _, tc := range []struct {
 		client   string
 		want     genhighbay.WaitingInstruction
