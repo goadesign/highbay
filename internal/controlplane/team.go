@@ -66,6 +66,19 @@ type (
 		WithdrawPersonQuestion(
 			ctx context.Context, role, handle, questionID, reason string,
 		) (*genhighbay.WithdrawQuestionResult, error)
+		// PendingPersonAnswers returns one handle's undelivered answers
+		// without deleting them, so a waiting work read can end when an
+		// answer arrives.
+		PendingPersonAnswers(
+			ctx context.Context, handle string,
+		) ([]*genhighbay.PersonQuestionAnswer, error)
+		// TakePersonAnswers deletes and returns one handle's undelivered
+		// answers in the same save that delivers them; a failed save
+		// delivers nothing. Work reads drain through it at finalize,
+		// beside ask_person and withdraw_question.
+		TakePersonAnswers(
+			ctx context.Context, handle string,
+		) ([]*genhighbay.PersonQuestionAnswer, error)
 		// DismissPersonQuestion silently dismisses one open person question
 		// from Needs you without posting to Chorus or waking any agent.
 		DismissPersonQuestion(context.Context, string) error

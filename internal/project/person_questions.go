@@ -1,9 +1,9 @@
 // This file owns the questions agents ask the project owner: it saves each
 // question, posts it to Project channel as a service message, records the
 // person's answer when the person replies through Highbay, and delivers
-// each answer exactly once in the asking agent's next ask_person or
-// withdraw_question result. A record is deleted once its answer is
-// delivered or the asker withdraws it.
+// each answer exactly once in the asking agent's next work-read,
+// ask_person, or withdraw_question result. A record is deleted once its
+// answer is delivered or the asker withdraws it.
 package project
 
 import (
@@ -232,17 +232,66 @@ func serviceSenderRole(record Record, sender string) (string, bool) {
 	return "", false
 }
 
+// PendingPersonAnswers returns one handle's answered questions whose
+// answers no earlier result delivered, oldest answer first, without
+// deleting them. A waiting work read peeks through it to end the wait when
+// an answer arrives; TakePersonAnswers remains the only delivery.
+func (s *Server) PendingPersonAnswers(
+	ctx context.Context, handle string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return personAnswersFor(s.state.Record.PersonQuestions, handle), nil
+}
+
+// TakePersonAnswers deletes one handle's answered questions and returns
+// their answers in the same save, so a failed save delivers nothing and
+// deletes nothing. It is the delivery the work reads finalize with, next
+// to AskPersonQuestion and WithdrawPersonQuestion.
+func (s *Server) TakePersonAnswers(
+	ctx context.Context, handle string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	record := &s.state.Record
+	before := record.PersonQuestions
+	remaining, answers := takePersonAnswers(before, handle)
+	record.PersonQuestions = remaining
+	if err := s.state.save(); err != nil {
+		record.PersonQuestions = before
+		return nil, userTeamError(stateUnavailable(ctx, "take_person_answers", s.recordWriteFailure(err)))
+	}
+	return answers, nil
+}
+
 // takePersonAnswers splits one agent's answered questions out of a record
 // list, oldest answer first, and returns the remaining questions.
 func takePersonAnswers(questions []personQuestion, handle string) ([]personQuestion, []*genhighbay.PersonQuestionAnswer) {
-	var answered []personQuestion
-	remaining := make([]personQuestion, 0, len(questions))
+	answers := personAnswersFor(questions, handle)
+	remaining := make([]personQuestion, 0, len(questions)-len(answers))
 	for _, question := range questions {
 		if question.Handle == handle && question.State == personQuestionAnswered {
-			answered = append(answered, question)
 			continue
 		}
 		remaining = append(remaining, question)
+	}
+	return remaining, answers
+}
+
+// personAnswersFor returns one agent's undelivered answers, oldest answer
+// first, without removing their records.
+func personAnswersFor(questions []personQuestion, handle string) []*genhighbay.PersonQuestionAnswer {
+	var answered []personQuestion
+	for _, question := range questions {
+		if question.Handle == handle && question.State == personQuestionAnswered {
+			answered = append(answered, question)
+		}
 	}
 	slices.SortFunc(answered, func(a, b personQuestion) int {
 		if a.AnsweredAt == nil || b.AnsweredAt == nil {
@@ -259,7 +308,7 @@ func takePersonAnswers(questions []personQuestion, handle string) ([]personQuest
 			AnsweredAt: question.AnsweredAt.Format(time.RFC3339),
 		})
 	}
-	return remaining, answers
+	return answers
 }
 
 // recordPersonAnswer marks the open or dismissed question whose Project
