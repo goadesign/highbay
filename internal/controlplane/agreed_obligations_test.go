@@ -203,6 +203,26 @@ func TestAgreementGateCountsEveryUnresolvedKind(t *testing.T) {
 	assert.Len(t, proposal.EarlierExampleReviews, 1)
 	assert.Len(t, proposal.EarlierPreservedReviews, 1)
 	assertProposalGateRefuses(t, cp, proposal, "3 earlier agreements")
+
+	// Needs you carries one entry for the whole revision's example and
+	// preserved-behavior reviews, keyed to the step that lists them, not
+	// one entry per item.
+	workspace, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	var obligationsEntries []*genhighbay.WorkspaceQuestion
+	for _, entry := range workspace.Waiting {
+		if question, ok := entry.Request.AsQuestion(); ok && question.ChangeID == agreed.ChangeID {
+			assert.NotEqual(t, obligationsPreservedOne, question.DecisionKey)
+			assert.NotEqual(t, "check_02", question.DecisionKey)
+			if question.DecisionKey == "earlier-agreements" {
+				obligationsEntries = append(obligationsEntries, question)
+			}
+		}
+	}
+	if assert.Len(t, obligationsEntries, 1) {
+		assert.Equal(t, "This revision changes 2 things you agreed to", obligationsEntries[0].Prompt)
+		assert.Equal(t, proposal.RequestRevision, obligationsEntries[0].RequestRevision)
+	}
 }
 
 // TestAcceptedExampleEditCarriesOnlyWhileTextsAreUnchanged checks that

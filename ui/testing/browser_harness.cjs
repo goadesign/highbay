@@ -2227,7 +2227,11 @@ async function runObligationsScenario(dt, input, facts) {
         return true;
       })()`);
       if (!clicked) throw new Error("obligations answer button not found: " + target.answer_label);
-      await until(tab, `!document.querySelector(".decision-stepper")?.textContent?.includes(${JSON.stringify(target.answer_label)})`);
+      // The step unmounts once the saved receipt replaces it; waiting on the
+      // rows themselves (not the button label, which the receipt also shows)
+      // is the settled state.
+      const settledWait = await until(tab, `document.querySelectorAll(".decision-stepper .ui-question-box").length === 0`);
+      if (settledWait.timed_out) throw new Error("obligations step did not settle after answering: " + target.answer_label);
       const settled = await evaluate(tab, `(() => {
         const text = document.querySelector(".decision-stepper")?.textContent ?? "";
         return {

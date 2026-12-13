@@ -219,7 +219,7 @@ export function DecisionStepper({
                   : <>This proposal changes it to: {review.current?.input_summary} → {review.current?.expected_outcome}.</>}
               </p>
               <div className="workspace-actions">
-                <Button variant="primary" disabled={disabled}
+                <Button variant="secondary" disabled={disabled}
                   onClick={() => onAnswer({ ...active, key: review.previous.example_id },
                     { type: "resolve_example", value: { action: "keep" } })}>{exampleReviewLabel.keep}</Button>
                 <Button variant="secondary" disabled={disabled}
@@ -238,7 +238,7 @@ export function DecisionStepper({
                 {review.current.length > 0 ? <> It adds instead: {review.current.map((text) => `“${text}”`).join(" ")}</> : null}
               </p>
               <div className="workspace-actions">
-                <Button variant="primary" disabled={disabled}
+                <Button variant="secondary" disabled={disabled}
                   onClick={() => onAnswer({ ...active, key: review.previous.text },
                     { type: "resolve_preserved", value: { action: "keep" } })}>{preservedReviewLabel.keep}</Button>
                 <Button variant="secondary" disabled={disabled}

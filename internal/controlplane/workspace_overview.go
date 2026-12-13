@@ -330,11 +330,15 @@ func (c *ControlPlane) appendProposalRequests(
 	if record.agreedObligationCount() > 0 {
 		questionBlocksAgreement = true
 	}
-	for _, review := range record.earlierExampleReviews() {
-		question(review.Previous.ExampleID, "Keep the earlier example or accept this proposal's version? "+review.Previous.Scenario)
-	}
-	for _, review := range record.earlierPreservedReviews() {
-		question(review.Previous.Text, "Keep the earlier preserved behavior or accept its removal? "+review.Previous.Text)
+	// One Needs-you entry per proposed revision for every example and
+	// preserved-behavior review it carries, keyed to the one step that
+	// lists them all.
+	if obligations := len(record.earlierExampleReviews()) + len(record.earlierPreservedReviews()); obligations > 0 {
+		thing := "things"
+		if obligations == 1 {
+			thing = "thing"
+		}
+		question("earlier-agreements", fmt.Sprintf("This revision changes %d %s you agreed to", obligations, thing))
 	}
 	accepted, pending := record.answers.views(card.Ambiguities)
 	for _, ambiguity := range card.Ambiguities {
