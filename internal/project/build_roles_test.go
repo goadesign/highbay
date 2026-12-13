@@ -237,6 +237,14 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 	files := regexp.MustCompile(`\S+\.go\b`)
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
+		// Every role's first message tells it to ask the person with
+		// ask_person and to withdraw a settled question with
+		// withdraw_question; no launch text may use the deleted
+		// convention of starting a paragraph with @You to reach Needs you.
+		first := roleFirstMessage(teamRole{Role: role, Handle: role}, "highbay", "claude")
+		assert.Contains(t, first, "ask_person", "%s first message must name ask_person", role)
+		assert.Contains(t, first, "withdraw_question", "%s first message must name withdraw_question", role)
+		assert.NotContains(t, first, "starting with @You", "%s first message must not use the @You paragraph convention", role)
 		assert.True(t, controlplane.OperationAllowed(controlplane.CallerKind(role), "golden_path"))
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
