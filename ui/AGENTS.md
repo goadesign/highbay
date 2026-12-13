@@ -102,9 +102,12 @@ happening, whether they need to do anything, and what they can do if they want t
    - **Center Stage** holds the artifact across Work, Current design, Discover,
      Design, Build, and Validate. Keep tabs and reading positions fixed while
      activity changes. Put a reason the person cannot act beside that action.
-   - **Activity panel** holds the current work, the exact task or check, and
-     links to messages. Render it only in the workspace shell. It sits above
-     the dock and expands from a shelf on phones without moving the stage.
+  - **Activity panel** holds the current work, the exact task or check, and
+    links to messages. Render it only in the workspace shell. It sits above
+    the dock; opening it makes room beside the stage on wide screens and
+    docks into the page flow on phones, so the primary action and any field
+    being edited stay uncovered, while activity arriving with the panel
+    already open never moves the stage.
    - **Detail pane** holds supporting material the person opened to read.
    - **Needs you** holds requests and actions that require the person,
      including unanswered messages, decisions, and approvals.

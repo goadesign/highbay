@@ -101,7 +101,9 @@ function keepFocusedActionVisible(
 }
 
 // ActivityPanel keeps the same disclosure and adjacent action on desktop and
-// phone. Only the expanded list moves, so opening it never reflows the stage.
+// phone. Opening it makes room beside the stage on wide screens and docks in
+// flow on phones, so the stage's primary action and edited field stay clear;
+// rows arriving while it stays open never move the stage.
 export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusHandle, onFocusHandled, onToggle }: ActivityPanelProps) {
   const [subject] = groups;
   const first = subject?.roles[0];
@@ -168,6 +170,94 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
       host.style.removeProperty("--workspace-activity-h");
     };
   }, [shown, expanded]);
+  // Opening or closing the panel reserves or releases the stage column's room
+  // (frame.css); animate exactly that move, and only when the person's own
+  // open request flips. The visual expansion also collapses to a summary
+  // strip while loads settle; following that flicker would move the stage
+  // on agent activity, so the reserve, the phone sheet docking, and this
+  // animation all follow the requested open instead. The marker rendered
+  // below holds that state across the section's own unmount between load
+  // rounds (activity data briefly absent), releasing after a short settle
+  // delay when activity is gone for good; the person's own close releases
+  // it at once.
+  // The phone sheet also changes which element scrolls (in flow vs the
+  // document), so toggles and phone-width crossings hand the reading offset
+  // between the document and the stage and clear the side they leave: a
+  // retained stage scroll offset would otherwise resurface later whenever
+  // the stage becomes a scrollport again (for example when the dock opens).
+  const [reservedShown, setReservedShown] = useState(requestedExpanded);
+  useEffect(() => {
+    if (!requestedExpanded) {
+      setReservedShown(false);
+      return;
+    }
+    if (row !== undefined) {
+      setReservedShown(true);
+      return;
+    }
+    const settle = window.setTimeout(() => setReservedShown(false), 600);
+    return () => window.clearTimeout(settle);
+  }, [requestedExpanded, row !== undefined]);
+  const previousStage = useRef<{ expanded: boolean; left: number } | undefined>(undefined);
+  const stageScroll = useRef<{ mainScroll: number; docScroll: number; mainTop: number } | undefined>(undefined);
+  const reservedRef = useRef(reservedShown);
+  const readStageScroll = (main: HTMLElement) => ({
+    mainScroll: main.scrollTop,
+    docScroll: document.scrollingElement?.scrollTop ?? 0,
+    mainTop: main.getBoundingClientRect().top,
+  });
+  const handOffReadingOffset = (main: HTMLElement, toStageScrollport: boolean) => {
+    const snapshot = stageScroll.current;
+    if (snapshot === undefined) return;
+    if (toStageScrollport) {
+      if (snapshot.docScroll > 0) main.scrollTop = Math.max(0, -snapshot.mainTop);
+      if (document.scrollingElement !== null) document.scrollingElement.scrollTop = 0;
+    } else {
+      if (snapshot.mainScroll > 0 && document.scrollingElement !== null) {
+        document.scrollingElement.scrollTop = Math.max(0, snapshot.mainTop + snapshot.mainScroll);
+      }
+      main.scrollTop = 0;
+    }
+    stageScroll.current = readStageScroll(main);
+  };
+  useEffect(() => {
+    if (!shown) return;
+    const track = () => {
+      const main = panel.current?.parentElement?.querySelector<HTMLElement>(":scope > main");
+      if (main === null || main === undefined) return;
+      stageScroll.current = readStageScroll(main);
+    };
+    track();
+    document.addEventListener("scroll", track, { capture: true, passive: true });
+    const narrow = window.matchMedia("(max-width: 600px)");
+    const onWidthChange = () => {
+      if (!reservedRef.current) return;
+      const main = panel.current?.parentElement?.querySelector<HTMLElement>(":scope > main");
+      if (main === null || main === undefined) return;
+      handOffReadingOffset(main, narrow.matches);
+    };
+    narrow.addEventListener("change", onWidthChange);
+    return () => {
+      document.removeEventListener("scroll", track, { capture: true });
+      narrow.removeEventListener("change", onWidthChange);
+    };
+  }, [shown]);
+  useIsomorphicLayoutEffect(() => {
+    reservedRef.current = reservedShown;
+    const main = panel.current?.parentElement?.querySelector<HTMLElement>(":scope > main");
+    if (main === null || main === undefined) return;
+    const previous = previousStage.current;
+    if (previous !== undefined && previous.expanded !== reservedShown &&
+        window.matchMedia("(max-width: 600px)").matches) {
+      handOffReadingOffset(main, reservedShown);
+    }
+    const settled = main.getBoundingClientRect();
+    previousStage.current = { expanded: reservedShown, left: settled.left };
+    stageScroll.current = readStageScroll(main);
+    if (previous === undefined || previous.expanded === reservedShown || previous.left === settled.left) return;
+    animateLiveLayout(new Map([[main, previous.left]]), new Map([[main, settled.left]]), main,
+      "--dur-medium", "--ease-decel", "x");
+  });
   useIsomorphicLayoutEffect(() => {
     const viewport = list.current;
     const before = rowPositions.current;
@@ -227,12 +317,14 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
   return (
     <>
       <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
+      <span data-activity-reserved={reservedShown || undefined} hidden />
       {row === undefined ? null : (
         <section
           className="workspace-activity-panel"
           ref={panel}
           aria-label="Activity"
           data-expanded={expanded}
+          data-reserved={reservedShown || undefined}
           data-tone={row.tone}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || !expanded) return;
