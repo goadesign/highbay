@@ -69,6 +69,11 @@ type (
 )
 
 const (
+	// workerWaitOwner is the outcome while the person has paused the build.
+	workerWaitOwner = "owner"
+	// workerWaitTargetSetup is the outcome before Highbay publishes worker copies.
+	workerWaitTargetSetup = "target_setup"
+
 	// buildTargetAgreement applies accepted agreement membership.
 	buildTargetAgreement buildTargetCause = "agreement"
 	// buildTargetDependencies applies accepted module requirements.
@@ -176,6 +181,18 @@ func (build buildFile) targetSetupAcceptsWork() bool {
 	}
 	return build.TargetSetup.State == "ready" ||
 		(build.TargetSetup.State == "preparing" && build.TargetSetup.Step == "start_workers")
+}
+
+// workerWaitReason reports why a build cannot serve assignment material or
+// accept a worker call. Pausing takes precedence over target preparation.
+func (build buildFile) workerWaitReason() string {
+	if build.Paused {
+		return workerWaitOwner
+	}
+	if !build.targetSetupAcceptsWork() {
+		return workerWaitTargetSetup
+	}
+	return ""
 }
 
 // targetProgress combines the saved target with the team's last observation.

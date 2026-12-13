@@ -53,6 +53,115 @@ func TestTestWriterWorkWaitingInstructionFollowsTheClient(t *testing.T) {
 	}
 }
 
+// TestTestWriterWorkWaitsForTargetSetup reads a preparing build through
+// its bound, then lets a second read receive the assignment once it is ready.
+func TestTestWriterWorkWaitsForTargetSetup(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	cp.assignmentWait, cp.assignmentPoll = time.Second, 20*time.Millisecond
+	card := buildableChange(t, cp, "chg")
+	ready := saveAssignedBuildFixture(t, cp, card)
+	preparing := ready
+	preparing.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	cp.mu.Lock()
+	err := cp.cards.saveOpenBuild(preparing)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	started := time.Now()
+	first := testWriterOutcome(t, cp, writer)
+	waiting, ok := first.Work.AsWaiting()
+	require.True(t, ok, "waiting for target setup, got %q", first.Work.Kind())
+	assert.Equal(t, "target_setup", waiting.Reason)
+	assert.Equal(t, []genhighbay.TestWriterNextAction{}, first.NextActions)
+	assert.GreaterOrEqual(t, time.Since(started), 900*time.Millisecond)
+	assert.False(t, mustOpenBuildFile(t, cp).TestWriter.Read)
+
+	// The ready state must reach this already-open call within its wait.
+	cp.assignmentWait = 5 * time.Second
+	ctx, cancel := context.WithTimeout(writer, 10*time.Second)
+	defer cancel()
+	type result struct {
+		outcome *genhighbay.TestWriterAssignmentOutcome
+		err     error
+	}
+	resultReady := make(chan result, 1)
+	go func() {
+		outcome, err := cp.GetTestWriterAssignment(ctx)
+		resultReady <- result{outcome, err}
+	}()
+	select {
+	case next := <-resultReady:
+		t.Fatalf("the read completed before the target became ready: %+v", next)
+	case <-time.After(100 * time.Millisecond):
+	}
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(ready)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	select {
+	case next := <-resultReady:
+		require.NoError(t, next.err)
+		got, ok := next.outcome.Work.AsAssigned()
+		require.True(t, ok, "the setup finished with %q", next.outcome.Work.Kind())
+		assert.Equal(t, card.ChangeID, got.Assignment.ChangeID)
+		assert.True(t, mustOpenBuildFile(t, cp).TestWriter.Read)
+	case <-ctx.Done():
+		t.Fatal("the work read did not pick up the ready target")
+	}
+}
+
+// TestTestWriterWorkWaitsWhileFindingsArePaused checks that the person can
+// pause a build with saved findings. Reading a completed verdict remains
+// possible while the build is paused.
+func TestTestWriterWorkWaitsWhileFindingsArePaused(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	cp.assignmentWait, cp.assignmentPoll = time.Second, 20*time.Millisecond
+	card := buildableChange(t, cp, "chg")
+	saved := saveAssignedBuildFixture(t, cp, card)
+	save := func() {
+		cp.mu.Lock()
+		err := cp.cards.saveOpenBuild(saved)
+		cp.mu.Unlock()
+		require.NoError(t, err)
+	}
+	saved.Paused, saved.ReportNumber = true, 1
+	saved.TestWriter = testWriterAssignment{
+		State: testsNeedChanges, Findings: []string{"Implement the refund scenario."},
+		CheckedAt: time.Now().UTC(),
+	}
+	save()
+
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	started := time.Now()
+	outcome := testWriterOutcome(t, cp, writer)
+	waiting, ok := outcome.Work.AsWaiting()
+	require.True(t, ok, "waiting for the person, got %q", outcome.Work.Kind())
+	assert.Equal(t, "owner", waiting.Reason)
+	assert.Equal(t, []genhighbay.TestWriterNextAction{}, outcome.NextActions)
+	assert.GreaterOrEqual(t, time.Since(started), 900*time.Millisecond)
+	assert.False(t, mustOpenBuildFile(t, cp).TestWriter.Read)
+
+	saved.Paused = false
+	save()
+	material := testWriterMaterial(t, cp, writer)
+	assert.Equal(t, saved.TestWriter.Findings, material.Findings)
+
+	// A verdict needs no working copy and remains available during a pause.
+	saved.Paused, saved.ReportNumber = true, 2
+	saved.TestWriter = testWriterAssignment{
+		State: testsAccepted, Commit: strings.Repeat("c", 40), CheckedAt: time.Now().UTC(),
+	}
+	save()
+	outcome = testWriterOutcome(t, cp, writer)
+	got, ok := outcome.Work.AsAccepted()
+	require.True(t, ok, "the paused build reads as %q", outcome.Work.Kind())
+	assert.Equal(t, saved.ReportNumber, got.Report)
+	assert.Equal(t, saved.TestWriter.Commit, got.Commit)
+}
+
 // TestTestWriterWorkReplacedReportsOnce proves the replaced outcome: when a
 // cycle with an unread in-flight report is superseded by a newer build, the
 // writer's next read reports the replacement (naming the new change and
