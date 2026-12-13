@@ -720,6 +720,11 @@ type (
 		// Valid next operations for an actionable outcome. Empty while the Builder
 		// waits.
 		NextActions []*BuilderNextActionTransport `json:"next_actions"`
+		// The person's answers to this Builder's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// GetChangePayloadTransport is the internal JSON transport type for GetChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -906,6 +911,11 @@ type (
 		// The calls valid from this outcome, computed by the same saved state that
 		// derived it.
 		NextActions []*SkepticNextActionTransport `json:"next_actions"`
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// GetStoryRefreshPayloadTransport is the internal JSON transport type for GetStoryRefreshPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1099,6 +1109,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []*TestWriterNextActionTransport `json:"next_actions"`
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// GetVerificationPayloadTransport is the internal JSON transport type for GetVerificationPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1704,6 +1719,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []*TestWriterNextActionTransport `json:"next_actions"`
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// ReviewVerificationPayloadTransport is the internal JSON transport type for ReviewVerificationPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1976,6 +1996,11 @@ type (
 		// The calls valid from this outcome, computed by the same saved state that
 		// derived it.
 		NextActions []*SkepticNextActionTransport `json:"next_actions"`
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// TakeDesignUpdatePayloadTransport is the internal JSON transport type for TakeDesignUpdatePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1992,6 +2017,11 @@ type (
 	TakeDesignUpdateResultTransport struct {
 		// Whether the Architect can apply an update now.
 		Work *DesignUpdateWork `json:"work"`
+		// The person's answers to this Architect's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// UpdateDependenciesPayloadTransport is the internal JSON transport type for UpdateDependenciesPayload.
 	// It lives in the toolset-local http package and is used only for JSON

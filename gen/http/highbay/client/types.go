@@ -2558,6 +2558,11 @@ type GetBuilderAssignmentResponseBody struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
@@ -2571,6 +2576,11 @@ type GetTestWriterAssignmentResponseBody struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // ReportTestsFinishedResponseBody is the type of the "highbay" service
@@ -2584,6 +2594,11 @@ type ReportTestsFinishedResponseBody struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // DeferProposalResponseBody is the type of the "highbay" service
@@ -3263,6 +3278,11 @@ type GetSkepticAssignmentResponseBody struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // SubmitDesignReviewResponseBody is the type of the "highbay" service
@@ -3275,6 +3295,11 @@ type SubmitDesignReviewResponseBody struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // RecordDissentResponseResponseBody is the type of the "highbay" service
@@ -3440,6 +3465,11 @@ type RestoreDesignRevisionResponseBody struct {
 type TakeDesignUpdateResponseBody struct {
 	// Whether the Architect can apply an update now.
 	Work *DesignUpdateWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
 // ReportDesignUpdateAttentionResponseBody is the type of the "highbay" service
@@ -37658,6 +37688,14 @@ func NewGetBuilderAssignmentBuilderAssignmentOutcomeOK(body *GetBuilderAssignmen
 	for i, val := range body.NextActions {
 		v.NextActions[i] = highbay.BuilderNextAction(*val)
 	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
+	}
 
 	return v
 }
@@ -37818,6 +37856,14 @@ func NewGetTestWriterAssignmentTestWriterAssignmentOutcomeOK(body *GetTestWriter
 	for i, val := range body.NextActions {
 		v.NextActions[i] = highbay.TestWriterNextAction(*val)
 	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
+	}
 
 	return v
 }
@@ -37976,6 +38022,14 @@ func NewReportTestsFinishedTestWriterAssignmentOutcomeOK(body *ReportTestsFinish
 	v.NextActions = make([]highbay.TestWriterNextAction, len(body.NextActions))
 	for i, val := range body.NextActions {
 		v.NextActions[i] = highbay.TestWriterNextAction(*val)
+	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
 	}
 
 	return v
@@ -40713,6 +40767,14 @@ func NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(body *GetSkepticAssignmen
 	for i, val := range body.NextActions {
 		v.NextActions[i] = highbay.SkepticNextAction(*val)
 	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
+	}
 
 	return v
 }
@@ -40777,6 +40839,14 @@ func NewSubmitDesignReviewSkepticAssignmentOutcomeOK(body *SubmitDesignReviewRes
 	v.NextActions = make([]highbay.SkepticNextAction, len(body.NextActions))
 	for i, val := range body.NextActions {
 		v.NextActions[i] = highbay.SkepticNextAction(*val)
+	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
 	}
 
 	return v
@@ -42175,6 +42245,14 @@ func NewTakeDesignUpdateDesignUpdateAssignmentOK(body *TakeDesignUpdateResponseB
 		u := v.Work
 		u.SetApplying((*highbay.DesignUpdateWorkBranchApplying)(obj))
 		v.Work = u
+	}
+	v.Answers = make([]*highbay.PersonQuestionAnswer, len(body.Answers))
+	for i, val := range body.Answers {
+		if val == nil {
+			v.Answers[i] = nil
+			continue
+		}
+		v.Answers[i] = unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(val)
 	}
 
 	return v
@@ -45801,6 +45879,9 @@ func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponse
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -45863,6 +45944,16 @@ func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponse
 			}
 		}
 	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	return
 }
 
@@ -45874,6 +45965,9 @@ func ValidateGetTestWriterAssignmentResponseBody(body *GetTestWriterAssignmentRe
 	}
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
 	}
 	if body.Work != nil {
 
@@ -45955,6 +46049,16 @@ func ValidateGetTestWriterAssignmentResponseBody(body *GetTestWriterAssignmentRe
 		if e != nil {
 			if !(*e == "get_test_writer_assignment" || *e == "report_tests_finished" || *e == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -45970,6 +46074,9 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -46050,6 +46157,16 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 		if e != nil {
 			if !(*e == "get_test_writer_assignment" || *e == "report_tests_finished" || *e == "report_progress") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -47828,6 +47945,9 @@ func ValidateGetSkepticAssignmentResponseBody(body *GetSkepticAssignmentResponse
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -47866,6 +47986,16 @@ func ValidateGetSkepticAssignmentResponseBody(body *GetSkepticAssignmentResponse
 		if e != nil {
 			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -47881,6 +48011,9 @@ func ValidateSubmitDesignReviewResponseBody(body *SubmitDesignReviewResponseBody
 	if body.NextActions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -47919,6 +48052,16 @@ func ValidateSubmitDesignReviewResponseBody(body *SubmitDesignReviewResponseBody
 		if e != nil {
 			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 	}
@@ -48707,6 +48850,9 @@ func ValidateTakeDesignUpdateResponseBody(body *TakeDesignUpdateResponseBody) (e
 	if body.Work == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
 	if body.Work != nil {
 
 		if err2 := body.Work.Validate(); err2 != nil {
@@ -48730,6 +48876,16 @@ func ValidateTakeDesignUpdateResponseBody(body *TakeDesignUpdateResponseBody) (e
 			}
 		}
 
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }

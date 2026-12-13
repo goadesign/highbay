@@ -3647,7 +3647,10 @@ Follow `next_actions` when the response lists an operation. When the list is
 empty, wait for Highbay's next notice in Project channel using the wake
 instructions from your Chorus join. If you cannot read Project channel, call
 `get_builder_assignment` to recover your work. A recovery read waits up to
-30 seconds for actionable work or unread news.
+30 seconds for actionable work or unread news. Undelivered answers to this
+Builder's `ask_person` questions ride in `answers` on every outcome,
+oldest first and empty when none await delivery; an arriving answer ends
+the wait with the outcome unchanged.
 
 An actionable response joins the working copy to the assigned branch and
 marks that assignment read. Use the returned `working_folder`, `branch` and
@@ -3677,10 +3680,13 @@ Private checks contribute only a general reason.
 `GET /assignments/test-writer`. **Input:** none. Highbay derives the
 tester's work from the signed-in session, so the Tester never names a
 change. **Output:** `TestWriterAssignmentOutcome`: `work`, whose `state`
-says what happened, and `next_actions`, the calls that are valid next. The
-read returns at once when the outcome needs the Tester (unread work or a
-verdict); otherwise it waits up to 30 seconds for work to arrive or a
-verdict to land, then returns the newest outcome. An empty `next_actions`
+says what happened, `next_actions`, the calls that are valid next, and
+`answers`, the person's undelivered answers to this test writer's earlier
+`ask_person` questions, oldest first and empty when none await delivery.
+The read returns at once when the outcome needs the Tester (unread work or
+a verdict) or an answer awaits delivery; otherwise it waits up to 30
+seconds for work to arrive or a verdict to land, then returns the newest
+outcome. An arriving answer ends the wait with the outcome unchanged. An empty `next_actions`
 means the Tester waits for a notice in Project channel. Once the Tester
 joins the channel, Highbay posts notices for new work and unread
 verdicts. The Tester follows the wake instructions that Chorus returns
@@ -4116,9 +4122,13 @@ The person answers by replying to that post in Project channel; replying
 through Highbay records the answer on the saved question and wakes the
 asker. A reply posted outside Highbay (for example from the Chorus
 dashboard) does not record an answer. Including an answer in a result
-marks it delivered and deletes its record in the same save, in
-`ask_person` and [`withdraw_question`](#withdraw_question) alike; if the
-caller loses that result, the answer is not delivered again.
+marks it delivered and deletes its record in the same save, in a work
+read (`get_builder_assignment`, `get_test_writer_assignment`,
+`get_skeptic_assignment`, `take_design_update`), `ask_person`, and
+[`withdraw_question`](#withdraw_question) alike; if the caller loses that
+result, the answer is not delivered again. A waiting work read returns as
+soon as an answer arrives, with its work outcome unchanged and the answer
+in `answers`.
 
 | Refusal | When |
 | --- | --- |

@@ -434,7 +434,7 @@ var TestWriterNoWork = Type("TestWriterNoWork", func() {
 
 // TestWriterAssignmentOutcome is the test writer's current work: one outcome and the valid next calls.
 var TestWriterAssignmentOutcome = Type("TestWriterAssignmentOutcome", func() {
-	Description("The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.")
+	Description("The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.")
 	OneOf("work", "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.", func() {
 		TypeName("TestWriterWork")
 		Meta("oneof:json:flatten")
@@ -450,7 +450,8 @@ var TestWriterAssignmentOutcome = Type("TestWriterAssignmentOutcome", func() {
 		Attribute("no_work", TestWriterNoWork)
 	})
 	Attribute("next_actions", ArrayOfRequired(TestWriterNextAction), "The calls valid from this outcome, computed by the same transition code that validates calls.")
-	Required("work", "next_actions")
+	Attribute("answers", ArrayOfRequired(PersonQuestionAnswer), "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.")
+	Required("work", "next_actions", "answers")
 })
 
 // TestFindings is the text of Highbay's findings on one build's tests.

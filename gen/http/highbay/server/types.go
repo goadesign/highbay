@@ -2558,6 +2558,11 @@ type GetBuilderAssignmentResponseBody struct {
 	// Valid next operations for an actionable outcome. Empty while the Builder
 	// waits.
 	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
+	// The person's answers to this Builder's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
@@ -2571,6 +2576,11 @@ type GetTestWriterAssignmentResponseBody struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // ReportTestsFinishedResponseBody is the type of the "highbay" service
@@ -2584,6 +2594,11 @@ type ReportTestsFinishedResponseBody struct {
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
 	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
+	// The person's answers to this test writer's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // DeferProposalResponseBody is the type of the "highbay" service
@@ -3263,6 +3278,11 @@ type GetSkepticAssignmentResponseBody struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // SubmitDesignReviewResponseBody is the type of the "highbay" service
@@ -3275,6 +3295,11 @@ type SubmitDesignReviewResponseBody struct {
 	// The calls valid from this outcome, computed by the same saved state that
 	// derived it.
 	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
+	// The person's answers to this Skeptic's earlier ask_person questions that no
+	// earlier result delivered, oldest first; empty when none await delivery. Each
+	// answer is delivered exactly once, in whichever of this read, ask_person, or
+	// withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // RecordDissentResponseResponseBody is the type of the "highbay" service
@@ -3440,6 +3465,11 @@ type RestoreDesignRevisionResponseBody struct {
 type TakeDesignUpdateResponseBody struct {
 	// Whether the Architect can apply an update now.
 	Work DesignUpdateWorkResponseBody `form:"work" json:"work" xml:"work"`
+	// The person's answers to this Architect's earlier ask_person questions that
+	// no earlier result delivered, oldest first; empty when none await delivery.
+	// Each answer is delivered exactly once, in whichever of this read,
+	// ask_person, or withdraw_question returns first.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // ReportDesignUpdateAttentionResponseBody is the type of the "highbay" service
@@ -32580,6 +32610,18 @@ func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignmentOutcome) 
 	} else {
 		body.NextActions = []string{}
 	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
 	return body
 }
 
@@ -32681,6 +32723,18 @@ func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignmentOut
 	} else {
 		body.NextActions = []string{}
 	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
 	return body
 }
 
@@ -32780,6 +32834,18 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentOutcome
 		}
 	} else {
 		body.NextActions = []string{}
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
 	}
 	return body
 }
@@ -34439,6 +34505,18 @@ func NewGetSkepticAssignmentResponseBody(res *highbay.SkepticAssignmentOutcome) 
 	} else {
 		body.NextActions = []string{}
 	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
 	return body
 }
 
@@ -34493,6 +34571,18 @@ func NewSubmitDesignReviewResponseBody(res *highbay.SkepticAssignmentOutcome) *S
 		}
 	} else {
 		body.NextActions = []string{}
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
 	}
 	return body
 }
@@ -35349,6 +35439,18 @@ func NewTakeDesignUpdateResponseBody(res *highbay.DesignUpdateAssignment) *TakeD
 			u.SetApplying((*DesignUpdateWorkApplyingResponseBody)(obj))
 			body.Work = u
 		}
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
 	}
 	return body
 }
