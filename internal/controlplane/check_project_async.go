@@ -259,6 +259,7 @@ func (c *ControlPlane) waitForActiveCheck(
 		return &genhighbay.CheckProjectResult{
 			OpID: active.opID,
 			Outcome: genhighbay.NewProjectCheckOutcomeRunning(&genhighbay.ProjectCheckRunning{
+				NextActions: []genhighbay.BuilderNextAction{"check_project"},
 				Message: fmt.Sprintf(
 					"check_project is still running on the server (op_id: %s). Highbay will finish it and record its verdict even while you wait. Call check_project again to wait for its result.",
 					active.opID,

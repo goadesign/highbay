@@ -125,7 +125,7 @@ type DraftOverrideRequestBody struct {
 // StartLiveTargetRequestBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP request body.
 type StartLiveTargetRequestBody struct {
-	// Owned, confirmed change from list_builder_assignments.
+	// Owned, confirmed change from get_builder_assignment.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `form:"candidate_commit,omitempty" json:"candidate_commit,omitempty" xml:"candidate_commit,omitempty"`
@@ -2513,65 +2513,15 @@ type GetTestFindingsResponseBody struct {
 	Findings []string `form:"findings" json:"findings" xml:"findings"`
 }
 
-// ListBuilderAssignmentsResponseBody is the type of the "highbay" service
-// "list_builder_assignments" endpoint HTTP response body.
-type ListBuilderAssignmentsResponseBody struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*BuilderAssignmentResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
-}
-
-// WaitForBuilderAssignmentResponseBody is the type of the "highbay" service
-// "wait_for_builder_assignment" endpoint HTTP response body.
-type WaitForBuilderAssignmentResponseBody struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_builder_assignments returns it; empty otherwise.
-	Assignments []*BuilderAssignmentResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version string `form:"version" json:"version" xml:"version"`
-}
-
 // GetBuilderAssignmentResponseBody is the type of the "highbay" service
 // "get_builder_assignment" endpoint HTTP response body.
 type GetBuilderAssignmentResponseBody struct {
-	// Change Card to build; get_change takes it.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision to build; verify_change takes it.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
-	InForce bool `form:"in_force" json:"in_force" xml:"in_force"`
-	// True once you read this assignment in full with get_builder_assignment.
-	Read bool `form:"read" json:"read" xml:"read"`
-	// Where the test writer's tests for this build stand: not_used when no test
-	// writer is used because the project has stored verification settings;
-	// otherwise accepted, with the commit and time, when the build records
-	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests AcceptedTestSnapshotResponseBody `form:"written_tests" json:"written_tests" xml:"written_tests"`
-	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy, on the build's branch. Run git and go there, never in the
-	// project folder.
-	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
-	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-	// this assignment is bound to.
-	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
-	// Open check, ownership, rebase, or verification repair findings on this slice
-	// assignment.
-	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// The Builder's current assignment, repair, verification readiness, or waiting
+	// outcome.
+	Work BuilderWorkResponseBody `form:"work" json:"work" xml:"work"`
+	// Valid next operations for an actionable outcome. Empty while the Builder
+	// waits.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
@@ -8914,63 +8864,6 @@ type GetTestFindingsForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ListBuilderAssignmentsForbiddenResponseBody is the type of the "highbay"
-// service "list_builder_assignments" endpoint HTTP response body for the
-// "forbidden" error.
-type ListBuilderAssignmentsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// WaitForBuilderAssignmentForbiddenResponseBody is the type of the "highbay"
-// service "wait_for_builder_assignment" endpoint HTTP response body for the
-// "forbidden" error.
-type WaitForBuilderAssignmentForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetBuilderAssignmentNoBuildResponseBody is the type of the "highbay" service
-// "get_builder_assignment" endpoint HTTP response body for the "no_build"
-// error.
-type GetBuilderAssignmentNoBuildResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // GetBuilderAssignmentWorkingCopyBusyResponseBody is the type of the "highbay"
 // service "get_builder_assignment" endpoint HTTP response body for the
 // "working_copy_busy" error.
@@ -9033,25 +8926,6 @@ type GetBuilderAssignmentCopyOffBranchResponseBody struct {
 	Uncommitted []string `form:"uncommitted" json:"uncommitted" xml:"uncommitted"`
 	// How many paths of the copy are uncommitted in all.
 	UncommittedCount int `form:"uncommitted_count" json:"uncommitted_count" xml:"uncommitted_count"`
-}
-
-// GetBuilderAssignmentNotFoundResponseBody is the type of the "highbay"
-// service "get_builder_assignment" endpoint HTTP response body for the
-// "not_found" error.
-type GetBuilderAssignmentNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
 // GetBuilderAssignmentForbiddenResponseBody is the type of the "highbay"
@@ -12689,6 +12563,9 @@ type ProjectCheckCompletedResponseBody struct {
 	// At most 16 KiB: the modules tested, the first failure and the end of its
 	// output, and how to read the rest.
 	Message string `form:"message" json:"message" xml:"message"`
+	// Operations that can advance this check's result. Empty when Highbay owns
+	// what happens next.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // ProjectCheckRunningResponseBody is used to define fields on response body
@@ -12697,6 +12574,8 @@ type ProjectCheckRunningResponseBody struct {
 	// Guidance explaining that the check is still running on the server and that
 	// calling check_project again waits on the same operation.
 	Message string `form:"message" json:"message" xml:"message"`
+	// The operation that waits for this same check to finish.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // TraceSpanResponseBody is used to define fields on response body types.
@@ -14353,6 +14232,12 @@ type BuildDroppedResponseBody struct {
 	KeptBranches []string `form:"kept_branches" json:"kept_branches" xml:"kept_branches"`
 }
 
+// BuilderAssignedResponseBody is used to define fields on response body types.
+type BuilderAssignedResponseBody struct {
+	// Material for the current Builder assignment.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
 // BuilderAssignmentResponseBody is used to define fields on response body
 // types.
 type BuilderAssignmentResponseBody struct {
@@ -14378,19 +14263,26 @@ type BuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
+	// The Git branch checked out for the assignment.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Commit on which Highbay based the assigned branch.
+	BaseCommit string `form:"base_commit" json:"base_commit" xml:"base_commit"`
+	// Exact agreements in the active build target, including commitments involving
+	// the assigned Studio service.
+	Agreements []*BuilderAgreementResponseBody `form:"agreements" json:"agreements" xml:"agreements"`
+	// Confirmed answers saved with this build.
+	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+	// Acceptance examples saved with this build.
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
+	// Behaviors the agreed build must preserve.
+	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
 	// Open check, ownership, rebase, or verification repair findings on this slice
 	// assignment.
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
@@ -14399,6 +14291,77 @@ type BuilderAssignmentResponseBody struct {
 // TestsNotYetAcceptedResponseBody is used to define fields on response body
 // types.
 type TestsNotYetAcceptedResponseBody struct {
+}
+
+// BuilderAgreementResponseBody is used to define fields on response body types.
+type BuilderAgreementResponseBody struct {
+	// Change Card whose agreement the build includes.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Authorized commitments in Flows that involve this service.
+	Commitments []*BuilderCommitmentResponseBody `form:"commitments" json:"commitments" xml:"commitments"`
+	// Count of other authorized commitments in the saved design.
+	OtherCommitments int `form:"other_commitments" json:"other_commitments" xml:"other_commitments"`
+}
+
+// BuilderCommitmentResponseBody is used to define fields on response body
+// types.
+type BuilderCommitmentResponseBody struct {
+	// Stable key of the Decision in the saved agreement.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Stable key of the Flow that owns the Decision.
+	FlowKey string `form:"flow_key" json:"flow_key" xml:"flow_key"`
+	// Label of the authorized option in this design.
+	Option string `form:"option" json:"option" xml:"option"`
+	// Exact promise that implementing the option must preserve.
+	Commitment string `form:"commitment" json:"commitment" xml:"commitment"`
+}
+
+// BuilderRepairResponseBody is used to define fields on response body types.
+type BuilderRepairResponseBody struct {
+	// Material for the repair, including the Builder-safe verification findings.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
+// BuilderVerifyNowResponseBody is used to define fields on response body types.
+type BuilderVerifyNowResponseBody struct {
+	// Checked working folder and exact legacy build inputs.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
+// BuilderWaitingResponseBody is used to define fields on response body types.
+type BuilderWaitingResponseBody struct {
+	// Change Card of the open build.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Agreed revision the build is using.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// What Highbay is waiting for before the Builder can take more work.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// BuilderDroppedResponseBody is used to define fields on response body types.
+type BuilderDroppedResponseBody struct {
+	// Change Card of the dropped build.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Agreed revision of the dropped build.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// BuilderReplacedResponseBody is used to define fields on response body types.
+type BuilderReplacedResponseBody struct {
+	// Change Card of the replaced build.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Agreed revision of the replaced build.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Change Card of the build that replaced the earlier assignment.
+	ReplacementChangeID string `form:"replacement_change_id" json:"replacement_change_id" xml:"replacement_change_id"`
+	// Agreed revision of the replacement build.
+	ReplacementRequestRevision string `form:"replacement_request_revision" json:"replacement_request_revision" xml:"replacement_request_revision"`
+}
+
+// BuilderNoWorkResponseBody is used to define fields on response body types.
+type BuilderNoWorkResponseBody struct {
 }
 
 // TestWriterAssignedResponseBody is used to define fields on response body
@@ -18832,6 +18795,393 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
 			string(BuildWorkerBlockResponseBodyKindWorkingCopyReview),
+		})
+	}
+	return nil
+}
+
+// BuilderWorkResponseBody holds exactly one of its branch values.
+type BuilderWorkResponseBody struct {
+	kind      BuilderWorkResponseBodyKind
+	assigned  *BuilderAssignedResponseBody
+	repair    *BuilderRepairResponseBody
+	verifyNow *BuilderVerifyNowResponseBody
+	waiting   *BuilderWaitingResponseBody
+	dropped   *BuilderDroppedResponseBody
+	replaced  *BuilderReplacedResponseBody
+	noWork    *BuilderNoWorkResponseBody
+}
+
+// BuilderWorkResponseBodyKind records which BuilderWorkResponseBody branch is selected.
+type BuilderWorkResponseBodyKind string
+
+const (
+	// BuilderWorkResponseBodyKindAssigned identifies the assigned branch.
+	BuilderWorkResponseBodyKindAssigned BuilderWorkResponseBodyKind = "assigned"
+	// BuilderWorkResponseBodyKindRepair identifies the repair branch.
+	BuilderWorkResponseBodyKindRepair BuilderWorkResponseBodyKind = "repair"
+	// BuilderWorkResponseBodyKindVerifyNow identifies the verify_now branch.
+	BuilderWorkResponseBodyKindVerifyNow BuilderWorkResponseBodyKind = "verify_now"
+	// BuilderWorkResponseBodyKindWaiting identifies the waiting branch.
+	BuilderWorkResponseBodyKindWaiting BuilderWorkResponseBodyKind = "waiting"
+	// BuilderWorkResponseBodyKindDropped identifies the dropped branch.
+	BuilderWorkResponseBodyKindDropped BuilderWorkResponseBodyKind = "dropped"
+	// BuilderWorkResponseBodyKindReplaced identifies the replaced branch.
+	BuilderWorkResponseBodyKindReplaced BuilderWorkResponseBodyKind = "replaced"
+	// BuilderWorkResponseBodyKindNoWork identifies the no_work branch.
+	BuilderWorkResponseBodyKindNoWork BuilderWorkResponseBodyKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u BuilderWorkResponseBody) Kind() BuilderWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewBuilderWorkResponseBodyAssigned constructs BuilderWorkResponseBody with the assigned branch set.
+func NewBuilderWorkResponseBodyAssigned(v *BuilderAssignedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// AsAssigned returns the value when the assigned branch is selected.
+func (u BuilderWorkResponseBody) AsAssigned() (_ *BuilderAssignedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindAssigned {
+		return
+	}
+	return u.assigned, true
+}
+
+// SetAssigned selects the assigned branch and stores v.
+func (u *BuilderWorkResponseBody) SetAssigned(v *BuilderAssignedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyRepair constructs BuilderWorkResponseBody with the repair branch set.
+func NewBuilderWorkResponseBodyRepair(v *BuilderRepairResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindRepair,
+		repair: v,
+	}
+}
+
+// AsRepair returns the value when the repair branch is selected.
+func (u BuilderWorkResponseBody) AsRepair() (_ *BuilderRepairResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindRepair {
+		return
+	}
+	return u.repair, true
+}
+
+// SetRepair selects the repair branch and stores v.
+func (u *BuilderWorkResponseBody) SetRepair(v *BuilderRepairResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindRepair,
+		repair: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyVerifyNow constructs BuilderWorkResponseBody with the verify_now branch set.
+func NewBuilderWorkResponseBodyVerifyNow(v *BuilderVerifyNowResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:      BuilderWorkResponseBodyKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// AsVerifyNow returns the value when the verify_now branch is selected.
+func (u BuilderWorkResponseBody) AsVerifyNow() (_ *BuilderVerifyNowResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindVerifyNow {
+		return
+	}
+	return u.verifyNow, true
+}
+
+// SetVerifyNow selects the verify_now branch and stores v.
+func (u *BuilderWorkResponseBody) SetVerifyNow(v *BuilderVerifyNowResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:      BuilderWorkResponseBodyKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyWaiting constructs BuilderWorkResponseBody with the waiting branch set.
+func NewBuilderWorkResponseBodyWaiting(v *BuilderWaitingResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u BuilderWorkResponseBody) AsWaiting() (_ *BuilderWaitingResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *BuilderWorkResponseBody) SetWaiting(v *BuilderWaitingResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyDropped constructs BuilderWorkResponseBody with the dropped branch set.
+func NewBuilderWorkResponseBodyDropped(v *BuilderDroppedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// AsDropped returns the value when the dropped branch is selected.
+func (u BuilderWorkResponseBody) AsDropped() (_ *BuilderDroppedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindDropped {
+		return
+	}
+	return u.dropped, true
+}
+
+// SetDropped selects the dropped branch and stores v.
+func (u *BuilderWorkResponseBody) SetDropped(v *BuilderDroppedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyReplaced constructs BuilderWorkResponseBody with the replaced branch set.
+func NewBuilderWorkResponseBodyReplaced(v *BuilderReplacedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u BuilderWorkResponseBody) AsReplaced() (_ *BuilderReplacedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *BuilderWorkResponseBody) SetReplaced(v *BuilderReplacedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyNoWork constructs BuilderWorkResponseBody with the no_work branch set.
+func NewBuilderWorkResponseBodyNoWork(v *BuilderNoWorkResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u BuilderWorkResponseBody) AsNoWork() (_ *BuilderNoWorkResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *BuilderWorkResponseBody) SetNoWork(v *BuilderNoWorkResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuilderWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuilderWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
+		})
+	case BuilderWorkResponseBodyKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.assigned, nil
+	case BuilderWorkResponseBodyKindRepair:
+		if u.repair == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.repair, nil
+	case BuilderWorkResponseBodyKindVerifyNow:
+		if u.verifyNow == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.verifyNow, nil
+	case BuilderWorkResponseBodyKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.waiting, nil
+	case BuilderWorkResponseBodyKindDropped:
+		if u.dropped == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.dropped, nil
+	case BuilderWorkResponseBodyKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.replaced, nil
+	case BuilderWorkResponseBodyKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuilderWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("BuilderWorkResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuilderWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "BuilderWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuilderWorkResponseBodyKindAssigned):
+		var v *BuilderAssignedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAssigned(v)
+	case string(BuilderWorkResponseBodyKindRepair):
+		var v *BuilderRepairResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepair(v)
+	case string(BuilderWorkResponseBodyKindVerifyNow):
+		var v *BuilderVerifyNowResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerifyNow(v)
+	case string(BuilderWorkResponseBodyKindWaiting):
+		var v *BuilderWaitingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(BuilderWorkResponseBodyKindDropped):
+		var v *BuilderDroppedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDropped(v)
+	case string(BuilderWorkResponseBodyKindReplaced):
+		var v *BuilderReplacedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	case string(BuilderWorkResponseBodyKindNoWork):
+		var v *BuilderNoWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "BuilderWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
 		})
 	}
 	return nil
@@ -30747,97 +31097,84 @@ func NewGetTestFindingsResponseBody(res *highbay.TestFindings) *GetTestFindingsR
 	return body
 }
 
-// NewListBuilderAssignmentsResponseBody builds the HTTP response body from the
-// result of the "list_builder_assignments" endpoint of the "highbay" service.
-func NewListBuilderAssignmentsResponseBody(res *highbay.BuilderAssignmentList) *ListBuilderAssignmentsResponseBody {
-	body := &ListBuilderAssignmentsResponseBody{}
-	if res.Assignments != nil {
-		body.Assignments = make([]*BuilderAssignmentResponseBody, len(res.Assignments))
-		for i, val := range res.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(val)
-		}
-	} else {
-		body.Assignments = []*BuilderAssignmentResponseBody{}
-	}
-	return body
-}
-
-// NewWaitForBuilderAssignmentResponseBody builds the HTTP response body from
-// the result of the "wait_for_builder_assignment" endpoint of the "highbay"
-// service.
-func NewWaitForBuilderAssignmentResponseBody(res *highbay.BuilderAssignmentWait) *WaitForBuilderAssignmentResponseBody {
-	body := &WaitForBuilderAssignmentResponseBody{
-		Version: res.Version,
-	}
-	if res.Assignments != nil {
-		body.Assignments = make([]*BuilderAssignmentResponseBody, len(res.Assignments))
-		for i, val := range res.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = marshalHighbayBuilderAssignmentToBuilderAssignmentResponseBody(val)
-		}
-	} else {
-		body.Assignments = []*BuilderAssignmentResponseBody{}
-	}
-	return body
-}
-
 // NewGetBuilderAssignmentResponseBody builds the HTTP response body from the
 // result of the "get_builder_assignment" endpoint of the "highbay" service.
-func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignment) *GetBuilderAssignmentResponseBody {
-	body := &GetBuilderAssignmentResponseBody{
-		ChangeID:        res.ChangeID,
-		RequestRevision: res.RequestRevision,
-		InForce:         res.InForce,
-		Read:            res.Read,
-		WorkingFolder:   res.WorkingFolder,
-		ServiceKey:      res.ServiceKey,
-		SliceBranch:     res.SliceBranch,
-		BaseGeneration:  res.BaseGeneration,
-		AssembledCommit: res.AssembledCommit,
-	}
-	if res.WrittenTests.Kind() != "" {
-		switch string(res.WrittenTests.Kind()) {
-		case "not_used":
-			actual, _ := res.WrittenTests.AsNotUsed()
-			var obj *TestsNotUsedResponseBody
+func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignmentOutcome) *GetBuilderAssignmentResponseBody {
+	body := &GetBuilderAssignmentResponseBody{}
+	if res.Work.Kind() != "" {
+		switch string(res.Work.Kind()) {
+		case "assigned":
+			actual, _ := res.Work.AsAssigned()
+			var obj *BuilderAssignedResponseBody
 			if actual != nil {
-				obj = marshalHighbayTestsNotUsedToTestsNotUsedResponseBody(actual)
+				obj = marshalHighbayBuilderAssignedToBuilderAssignedResponseBody(actual)
 			}
-			u := body.WrittenTests
-			u.SetNotUsed((*TestsNotUsedResponseBody)(obj))
-			body.WrittenTests = u
-		case "not_yet_accepted":
-			actual, _ := res.WrittenTests.AsNotYetAccepted()
-			var obj *TestsNotYetAcceptedResponseBody
+			u := body.Work
+			u.SetAssigned((*BuilderAssignedResponseBody)(obj))
+			body.Work = u
+		case "repair":
+			actual, _ := res.Work.AsRepair()
+			var obj *BuilderRepairResponseBody
 			if actual != nil {
-				obj = marshalHighbayTestsNotYetAcceptedToTestsNotYetAcceptedResponseBody(actual)
+				obj = marshalHighbayBuilderRepairToBuilderRepairResponseBody(actual)
 			}
-			u := body.WrittenTests
-			u.SetNotYetAccepted((*TestsNotYetAcceptedResponseBody)(obj))
-			body.WrittenTests = u
-		case "accepted":
-			actual, _ := res.WrittenTests.AsAccepted()
-			var obj *TestsAcceptedResponseBody
+			u := body.Work
+			u.SetRepair((*BuilderRepairResponseBody)(obj))
+			body.Work = u
+		case "verify_now":
+			actual, _ := res.Work.AsVerifyNow()
+			var obj *BuilderVerifyNowResponseBody
 			if actual != nil {
-				obj = marshalHighbayTestsAcceptedToTestsAcceptedResponseBody(actual)
+				obj = marshalHighbayBuilderVerifyNowToBuilderVerifyNowResponseBody(actual)
 			}
-			u := body.WrittenTests
-			u.SetAccepted((*TestsAcceptedResponseBody)(obj))
-			body.WrittenTests = u
+			u := body.Work
+			u.SetVerifyNow((*BuilderVerifyNowResponseBody)(obj))
+			body.Work = u
+		case "waiting":
+			actual, _ := res.Work.AsWaiting()
+			var obj *BuilderWaitingResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuilderWaitingToBuilderWaitingResponseBody(actual)
+			}
+			u := body.Work
+			u.SetWaiting((*BuilderWaitingResponseBody)(obj))
+			body.Work = u
+		case "dropped":
+			actual, _ := res.Work.AsDropped()
+			var obj *BuilderDroppedResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuilderDroppedToBuilderDroppedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetDropped((*BuilderDroppedResponseBody)(obj))
+			body.Work = u
+		case "replaced":
+			actual, _ := res.Work.AsReplaced()
+			var obj *BuilderReplacedResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuilderReplacedToBuilderReplacedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetReplaced((*BuilderReplacedResponseBody)(obj))
+			body.Work = u
+		case "no_work":
+			actual, _ := res.Work.AsNoWork()
+			var obj *BuilderNoWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayBuilderNoWorkToBuilderNoWorkResponseBody(actual)
+			}
+			u := body.Work
+			u.SetNoWork((*BuilderNoWorkResponseBody)(obj))
+			body.Work = u
 		}
 	}
-	if res.Findings != nil {
-		body.Findings = make([]string, len(res.Findings))
-		for i, val := range res.Findings {
-			body.Findings[i] = val
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
 		}
+	} else {
+		body.NextActions = []string{}
 	}
 	return body
 }
@@ -37669,51 +38006,6 @@ func NewGetTestFindingsForbiddenResponseBody(res *goa.ServiceError) *GetTestFind
 	return body
 }
 
-// NewListBuilderAssignmentsForbiddenResponseBody builds the HTTP response body
-// from the result of the "list_builder_assignments" endpoint of the "highbay"
-// service.
-func NewListBuilderAssignmentsForbiddenResponseBody(res *goa.ServiceError) *ListBuilderAssignmentsForbiddenResponseBody {
-	body := &ListBuilderAssignmentsForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewWaitForBuilderAssignmentForbiddenResponseBody builds the HTTP response
-// body from the result of the "wait_for_builder_assignment" endpoint of the
-// "highbay" service.
-func NewWaitForBuilderAssignmentForbiddenResponseBody(res *goa.ServiceError) *WaitForBuilderAssignmentForbiddenResponseBody {
-	body := &WaitForBuilderAssignmentForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewGetBuilderAssignmentNoBuildResponseBody builds the HTTP response body
-// from the result of the "get_builder_assignment" endpoint of the "highbay"
-// service.
-func NewGetBuilderAssignmentNoBuildResponseBody(res *goa.ServiceError) *GetBuilderAssignmentNoBuildResponseBody {
-	body := &GetBuilderAssignmentNoBuildResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewGetBuilderAssignmentWorkingCopyBusyResponseBody builds the HTTP response
 // body from the result of the "get_builder_assignment" endpoint of the
 // "highbay" service.
@@ -37763,21 +38055,6 @@ func NewGetBuilderAssignmentCopyOffBranchResponseBody(res *highbay.CopyOffBranch
 		}
 	} else {
 		body.Uncommitted = []string{}
-	}
-	return body
-}
-
-// NewGetBuilderAssignmentNotFoundResponseBody builds the HTTP response body
-// from the result of the "get_builder_assignment" endpoint of the "highbay"
-// service.
-func NewGetBuilderAssignmentNotFoundResponseBody(res *goa.ServiceError) *GetBuilderAssignmentNotFoundResponseBody {
-	body := &GetBuilderAssignmentNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
 	}
 	return body
 }
@@ -40831,24 +41108,6 @@ func NewGetBuildPayload(changeID string) *highbay.GetBuildPayload {
 // endpoint payload.
 func NewGetTestFindingsPayload(changeID string) *highbay.GetTestFindingsPayload {
 	v := &highbay.GetTestFindingsPayload{}
-	v.ChangeID = changeID
-
-	return v
-}
-
-// NewWaitForBuilderAssignmentPayload builds a highbay service
-// wait_for_builder_assignment endpoint payload.
-func NewWaitForBuilderAssignmentPayload(sinceVersion *string) *highbay.WaitForBuilderAssignmentPayload {
-	v := &highbay.WaitForBuilderAssignmentPayload{}
-	v.SinceVersion = sinceVersion
-
-	return v
-}
-
-// NewGetBuilderAssignmentPayload builds a highbay service
-// get_builder_assignment endpoint payload.
-func NewGetBuilderAssignmentPayload(changeID string) *highbay.GetBuilderAssignmentPayload {
-	v := &highbay.GetBuilderAssignmentPayload{}
 	v.ChangeID = changeID
 
 	return v

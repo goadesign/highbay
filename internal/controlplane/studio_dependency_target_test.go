@@ -62,7 +62,7 @@ func TestStudioDependencyTargetCarriesIntoAgreedDesign(t *testing.T) {
 	initialBase := mustOpenBuildFile(t, cp).CurrentBaseCommit()
 	assert.NotContains(t, productionBuildGit(t, repo, "show", initialBase+":go.mod"), requirement)
 	builder := asCaller(studioOwner, CallerBuilder)
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: first.ChangeID})
+	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	dependencies, err := cp.UpdateDependencies(builder)
 	require.NoError(t, err)

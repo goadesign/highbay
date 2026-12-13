@@ -314,54 +314,6 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 	return items
 }
 
-// studioSlotHasWork reports whether a numbered Studio Builder worker slot still
-// owns an active slice for implementation or repair.
-func studioSlotHasWork(saved buildFile, slot int, builderWork bool) bool {
-	if !builderWork || saved.TestWriterOnly {
-		return false
-	}
-	return activeSliceIndexForSlot(saved, slot) >= 0
-}
-
-// studioBuilderAssignmentForSlot renders the Studio assignment. Studio only
-// builds the root Go module and does not allow Go workspace files.
-func studioBuilderAssignmentForSlot(
-	held heldBuild, slot int, folder string, repair builderRepairMaterial,
-) *genhighbay.BuilderAssignment {
-	res := builderAssignmentResult(held, folder)
-	baseGen := held.file.BaseGeneration
-	res.BaseGeneration = &baseGen
-	if held.file.AssembledCommit != "" {
-		asm := held.file.AssembledCommit
-		res.AssembledCommit = &asm
-	}
-	activeIdx := activeSliceIndexForSlot(held.file, slot)
-	idx := activeIdx
-	if idx < 0 {
-		idx = lastCheckedSliceIndexForSlot(held.file, slot)
-	}
-	if idx >= 0 {
-		sl := held.file.Slices[idx]
-		svc := sl.ServiceKey
-		branch := testwriter.SliceBranch(held.file.Number, svc)
-		res.ServiceKey = &svc
-		res.SliceBranch = &branch
-		res.Findings = slices.Clone(sl.Findings)
-		for _, finding := range repair.findings {
-			res.Findings = append(res.Findings, finding.Reason)
-		}
-		if failure := sl.LatestCheckFailure; failure != nil {
-			res.Findings = append(res.Findings, failure.Message)
-		}
-		if activeIdx >= 0 {
-			res.Read = sl.Read && sl.PendingBaseGen == nil
-		} else {
-			res.Read = sl.Read
-		}
-	}
-	return res
-}
-
 // studioBranchTips appends existing highbay/base-<n>-g* and highbay/build-<n>-*
 // refs for build number onto tips so DropBuild records all Studio build branches.
 func studioBranchTips(ctx context.Context, repo string, number int, tips map[string]string) error {
@@ -492,74 +444,75 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	ctx context.Context,
 	span trace.Span,
 	principal Principal,
-	changeID string,
-) (*genhighbay.BuilderAssignment, error) {
+	expected buildFile,
+) (builderAssignmentRead, error) {
+	changeID := expected.ChangeID
 	slot, releaseTurn, err := c.acquireBuilderCallerTurn(
 		principal,
 		"Highbay is starting a build or checking your working folder; call get_builder_assignment again.",
 	)
 	if err != nil {
-		return nil, recordBuildError(span, err, "acquire builder slot turn")
+		return builderAssignmentRead{}, recordBuildError(span, err, "acquire builder slot turn")
 	}
 	defer releaseTurn()
-	c.clearUnconsumedCheck(slot)
-
-	if err := c.maybeReopenStudioSlicesForRepair(ctx, principal, changeID, c.activeWorkspaceDir); err != nil {
-		return nil, recordBuildError(span, err, "reopen failed slices for repair")
-	}
 
 	c.mu.RLock()
 	owned, err := c.workerOwnedBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, recordBuildError(span, err, "load build")
+		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
 	}
-	if owned.file.TestWriterOnly {
-		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
-			"this Studio build updates Flows or Examples only and has no Builder slice assignment",
-		)), "check Studio build roles")
+	if !sameBuilderTarget(owned.file, expected) {
+		return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "load build")
 	}
-
+	if capturedSlot, assigned := resolveBuilderSlot(owned.file, principal.CallerID); !assigned || capturedSlot != slot {
+		return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "resolve Builder slot")
+	}
 	sliceIdx := activeSliceIndexForSlot(owned.file, slot)
-	waitingOnly := false
 	if sliceIdx < 0 {
-		sliceIdx = lastCheckedSliceIndexForSlot(owned.file, slot)
-		waitingOnly = true
-	}
-	if sliceIdx < 0 {
-		return nil, recordBuildError(span, genhighbay.MakeNotFound(errors.New(
-			"no slice is assigned to this Builder worker",
-		)), "resolve slice")
+		if err := c.reopenStudioSlicesForRepair(ctx, principal, owned, c.activeWorkspaceDir); err != nil {
+			return builderAssignmentRead{}, recordBuildError(span, err, "reopen failed slices for repair")
+		}
+		c.mu.RLock()
+		owned, err = c.workerOwnedBuild(principal, changeID)
+		c.mu.RUnlock()
+		if err != nil {
+			return builderAssignmentRead{}, recordBuildError(span, err, "load build")
+		}
+		sliceIdx = activeSliceIndexForSlot(owned.file, slot)
+		if !sameBuilderTarget(owned.file, expected) || sliceIdx < 0 {
+			return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "resolve repaired slice")
+		}
 	}
 	sl := owned.file.Slices[sliceIdx]
 	role := testwriter.BuilderSlotRole(slot)
 	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
-		return nil, recordBuildError(span, refusal, "await working copy review")
+		return builderAssignmentRead{}, recordBuildError(span, refusal, "await working copy review")
 	}
 	repair, err := c.readBuilderRepairMaterial(owned, slot)
 	if err != nil {
-		return nil, recordBuildError(span, err, "read Builder repair")
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder repair")
 	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	_, folder, _, err := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
 	if err != nil {
-		return nil, recordBuildError(span, err, "read builder slot folder")
+		return builderAssignmentRead{}, recordBuildError(span, err, "read builder slot folder")
 	}
 	wc, hasCopy, err := testwriter.OpenCopy(work, c.activeWorkspaceDir, role)
 	if err != nil {
-		return nil, recordBuildError(span, err, "open builder slot copy")
+		return builderAssignmentRead{}, recordBuildError(span, err, "open builder slot copy")
 	}
 	if !hasCopy && c.buildCopyFactory == nil {
-		return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+		return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 			"The builder's folder %s is missing: ask the user to build this change again on the views page.",
 			shquote.Quote(folder),
 		)), "open builder slot copy")
 	}
 
 	rebasedGen := sl.BaseGeneration
-	if hasCopy && !waitingOnly {
+	if hasCopy {
 		targetGen := owned.file.BaseGeneration
 		targetBase := owned.file.BaseCommits[targetGen]
 		sliceBranch := testwriter.SliceBranch(owned.file.Number, sl.ServiceKey)
@@ -568,12 +521,12 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		// cleanly onto targetBase before joining.
 		factsBefore, factsErr := wc.Facts(work)
 		if factsErr != nil {
-			return nil, recordBuildError(span, factsErr, "inspect slice copy")
+			return builderAssignmentRead{}, recordBuildError(span, factsErr, "inspect slice copy")
 		}
 		if !factsBefore.Detached && factsBefore.Branch == sliceBranch && sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
 			oldBase := owned.file.BaseCommits[sl.BaseGeneration]
 			if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
-				return nil, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
+				return builderAssignmentRead{}, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
 			}
 			rebasedGen = targetGen
 		} else {
@@ -585,29 +538,29 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 				work, role, owned.file.Number, sl.ServiceKey, baseForJoin, owned.file.ChangeID,
 			)
 			if joinErr != nil {
-				return nil, recordBuildError(span, joinErr, "join slice copy")
+				return builderAssignmentRead{}, recordBuildError(span, joinErr, "join slice copy")
 			}
 			switch outcome {
 			case testwriter.ChangedDuringJoin:
-				return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
+				return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
 					"Files in your working folder changed while Highbay moved it to slice %s (%s); nothing was lost. Call get_builder_assignment again.",
 					sl.ServiceKey, sliceBranch,
 				)), "join slice copy")
 			case testwriter.Refused:
 				joined := sl.Read || (!facts.Detached && facts.Branch == sliceBranch)
 				refusal := c.refuseBuilderCheckout(work, owned.file, slot, wc, joined, facts, "get_builder_assignment")
-				return nil, recordBuildError(span, refusal, "join slice copy")
+				return builderAssignmentRead{}, recordBuildError(span, refusal, "join slice copy")
 			}
 			if sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
 				oldBase := owned.file.BaseCommits[sl.BaseGeneration]
 				if rebaseErr := c.rebaseActiveSliceCopy(work, wc, role, owned.file, sl, targetGen, oldBase, targetBase, "get_builder_assignment"); rebaseErr != nil {
-					return nil, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
+					return builderAssignmentRead{}, recordBuildError(span, rebaseErr, "rebase slice onto updated base")
 				}
 				rebasedGen = targetGen
 			}
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
-			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
+			return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
 				"The builder's folder %s is missing: ask the user to build this change again on the views page.",
 				shquote.Quote(folder),
 			)), "check builder slot folder")
@@ -618,50 +571,70 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	held, err := c.workerOwnedBuild(principal, changeID)
 	if err != nil {
 		c.mu.Unlock()
-		return nil, recordBuildError(span, err, "load build")
+		return builderAssignmentRead{}, recordBuildError(span, err, "load build")
 	}
 	if held.file.AttemptID != owned.file.AttemptID {
 		c.mu.Unlock()
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
+		return builderAssignmentRead{}, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
 			"Highbay started a new build in your working folder; call get_builder_assignment again.",
 		)), "load build")
 	}
-	if held.file.LastRepairedRunID != repair.runID {
-		c.mu.Unlock()
-		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Highbay changed your Builder assignment; call get_builder_assignment again.",
-		)), "load build")
-	}
 	curIdx := activeSliceIndexForSlot(held.file, slot)
-	changed := held.file.consumeBuilderCopyResume(owned.file, slot)
-	if curIdx >= 0 && held.file.Slices[curIdx].ServiceKey == sl.ServiceKey {
-		curSlice := &held.file.Slices[curIdx]
-		if !curSlice.Read || curSlice.RepairNoticeKind != "" {
-			curSlice.Read = true
-			curSlice.RepairNoticeKind = ""
-			changed = true
-		}
-		if rebasedGen > curSlice.BaseGeneration {
-			curSlice.BaseGeneration = rebasedGen
-			curSlice.PendingBaseGen = nil
-			curSlice.ConflictPaths = nil
-			changed = true
-		}
+	if held.file.LastRepairedRunID != repair.runID || !sameBuilderTarget(held.file, owned.file) ||
+		curIdx < 0 || held.file.Slices[curIdx].ServiceKey != sl.ServiceKey {
+		c.mu.Unlock()
+		return builderAssignmentRead{}, recordBuildError(span, builderAssignmentChanged(), "load build")
 	}
-	if !held.file.Builder.Read && !waitingOnly && allActiveSlicesRead(held.file) {
+	agreements, err := c.builderAgreements(held, sl.ServiceKey)
+	if err != nil {
+		c.mu.Unlock()
+		return builderAssignmentRead{}, recordBuildError(span, err, "read Builder agreements")
+	}
+	changed := held.file.consumeBuilderCopyResume(owned.file, slot)
+	curSlice := &held.file.Slices[curIdx]
+	if !curSlice.Read || curSlice.RepairNoticeKind != "" {
+		curSlice.Read = true
+		curSlice.RepairNoticeKind = ""
+		changed = true
+	}
+	if rebasedGen > curSlice.BaseGeneration {
+		curSlice.BaseGeneration = rebasedGen
+		curSlice.PendingBaseGen = nil
+		curSlice.ConflictPaths = nil
+		changed = true
+	}
+	if !held.file.Builder.Read && allActiveSlicesRead(held.file) {
 		held.file.Builder.Read = true
 		changed = true
 	}
 	if changed {
 		if err := c.cards.saveOpenBuild(held.file); err != nil {
 			c.mu.Unlock()
-			return nil, recordBuildError(span, err, "save build")
+			return builderAssignmentRead{}, recordBuildError(span, err, "save build")
 		}
 		span.AddEvent("slice assignment read")
 	}
 	c.mu.Unlock()
+	c.clearUnconsumedCheck(slot)
 
-	return studioBuilderAssignmentForSlot(held, slot, folder, repair), nil
+	assignment := builderAssignmentResult(held, folder)
+	assignment.ServiceKey = &sl.ServiceKey
+	assignment.Branch = testwriter.SliceBranch(held.file.Number, sl.ServiceKey)
+	assignment.BaseGeneration = &curSlice.BaseGeneration
+	assignment.BaseCommit = held.file.BaseCommits[curSlice.BaseGeneration]
+	assignment.Read = curSlice.Read && curSlice.PendingBaseGen == nil
+	assignment.Agreements = agreements
+	assignment.Findings = slices.Clone(curSlice.Findings)
+	for _, finding := range repair.findings {
+		assignment.Findings = append(assignment.Findings, finding.Reason)
+	}
+	if failure := curSlice.LatestCheckFailure; failure != nil {
+		assignment.Findings = append(assignment.Findings, failure.Message)
+	}
+	return builderAssignmentRead{
+		assignment: assignment,
+		repair:     sl.State == "needs_changes" || len(assignment.Findings) > 0,
+	}, nil
 }
 
 // builderCopyReadyForSlot validates that the caller's Studio slice copy (or

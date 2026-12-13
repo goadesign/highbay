@@ -79,7 +79,7 @@ func TestStudioSlicePreexistingSymlinksAndGoInputProtection(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, assign.ServiceKey)
 	require.Equal(t, "alpha", *assign.ServiceKey)
@@ -170,7 +170,7 @@ func TestInheritedFixtureLink(t *testing.T) {
 	assert.True(t, cleanChkDone.Passed, "clean-commit check_project must seal slice with inherited links: %s", cleanChkDone.Message)
 	assert.Equal(t, "inherited-fixture-payload\n", observedFixture)
 
-	nextAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	nextAssign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, nextAssign.ServiceKey)
 	assert.Equal(t, "beta", *nextAssign.ServiceKey, "alpha must seal and advance to beta")

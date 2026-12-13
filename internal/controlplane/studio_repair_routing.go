@@ -451,6 +451,9 @@ func checkedOutSliceServicesBySlot(ctx context.Context, workspace string, buildN
 func (c *ControlPlane) readStudioVerificationRuns(
 	ctx context.Context, owner, changeID string,
 ) ([]verifyrun.Run, error) {
+	if c.runsDir == "" {
+		return nil, nil
+	}
 	runs, err := verifyrun.List(c.runsDir, owner, changeID)
 	if err != nil {
 		_, span := c.tracer("highbay/controlplane").Start(
@@ -534,16 +537,17 @@ func (c *ControlPlane) slotHasUnrepairedStudioFailure(
 	if err != nil || failed == nil {
 		return false, err
 	}
-	_, _, targetSlots := studioFailedRepairTargets(saved, record, *failed)
-	for _, ws := range targetSlots {
-		if ws.Slot == slot {
-			return true, nil
-		}
-	}
-	return false, nil
+	return studioSlotNeedsRepair(saved, record, *failed, slot), nil
 }
 
-// maybeReopenStudioSlicesForRepair transitions failing (or all, on holdout-only
+// studioSlotNeedsRepair reports whether the same scoped recipients used for
+// the verification-repair notice include this Builder's slot.
+func studioSlotNeedsRepair(saved buildFile, record storedChangeCard, failed verifyrun.Run, slot int) bool {
+	_, _, targets := studioFailedRepairTargets(saved, record, failed)
+	return slices.ContainsFunc(targets, func(worker savedBuilderWorkerSlot) bool { return worker.Slot == slot })
+}
+
+// reopenStudioSlicesForRepair transitions failing (or all, on holdout-only
 // or unattributed public failure) checked Studio slices back to active/queued
 // and clears AssembledCommit when a Builder reads its assignment after a failed
 // current verification run, preserving every slice's existing branch commits
@@ -552,20 +556,11 @@ func (c *ControlPlane) slotHasUnrepairedStudioFailure(
 // to generate fresh wakeups. The caller supplies workspace while holding
 // c.workspaceMu.RLock() (so this helper never recursively reacquires
 // c.workspaceMu), and all Git / verifyrun.List disk I/O runs outside c.mu.Lock.
-func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
-	ctx context.Context, principal Principal, changeID, workspace string,
+func (c *ControlPlane) reopenStudioSlicesForRepair(
+	ctx context.Context, principal Principal, owned heldBuild, workspace string,
 ) error {
-	c.mu.RLock()
-	owned, err := c.workerOwnedBuild(principal, changeID)
-	var rec storedChangeCard
-	var recFound bool
-	if err == nil {
-		rec, recFound, err = c.cards.load(owned.file.ChangeID)
-	}
-	c.mu.RUnlock()
-	if err != nil || !recFound {
-		return nil
-	}
+	changeID := owned.file.ChangeID
+	rec := owned.record
 	if !owned.file.StudioBuild || owned.file.TestWriterOnly || owned.file.AssembledCommit == "" || !allSlicesCheckedAt(owned.file) {
 		return nil
 	}
@@ -613,9 +608,7 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 	}
 	// Confirm the open build did not move, reopen, or change generation while
 	// unlocked I/O ran, and verify the latest scanned runs still require repair.
-	if saved.Number != owned.file.Number ||
-		!saved.StartedAt.Equal(owned.file.StartedAt) ||
-		saved.AttemptID != owned.file.AttemptID ||
+	if saved.Number != owned.file.Number || !sameBuilderTarget(saved, owned.file) ||
 		saved.BaseGeneration != owned.file.BaseGeneration ||
 		saved.AssembledCommit != owned.file.AssembledCommit ||
 		!allSlicesCheckedAt(saved) {

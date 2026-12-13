@@ -1,13 +1,13 @@
 // This file tests security, concurrency, and fail-closed repair invariants on
 // Studio verification runs:
 //   - pass and running-run preservation across the unlocked preflight window of
-//     maybeReopenStudioSlicesForRepair;
+//     reopenStudioSlicesForRepair;
 //   - no mutation of dropped Studio builds by repair reopening;
 //   - path-free error redaction on real *os.PathError failures across
-//     ListBuilderAssignments, GetBuild, ProjectStatus, latestCurrentStudioFailedRun,
+//     GetBuilderAssignment, GetBuild, ProjectStatus, latestCurrentStudioFailedRun,
 //     and ApproveMerge;
 //   - non-deadlocking workspaceMu handling when a writer is queued during
-//     maybeReopenStudioSlicesForRepair and GetBuilderAssignment;
+//     reopenStudioSlicesForRepair and GetBuilderAssignment;
 //   - fail-closed narrowing on SuiteError/abnormal SuiteExit, non-identifier
 //     boundary checks on services/<svc>/ paths, unresolved Area/Dispatch/Process
 //     step targets, and !buildInForce Studio runs.
@@ -36,7 +36,7 @@ import (
 )
 
 // TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow proves that
-// maybeReopenStudioSlicesForRepair re-checks durable runs under studioRunMu and
+// reopenStudioSlicesForRepair re-checks durable runs under studioRunMu and
 // c.mu.Lock so neither a late-finishing passing run nor a concurrently started
 // running verification run can be erased by reopening slices from an older failure.
 func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T) {
@@ -176,7 +176,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 				}
 			}
 
-			// Initial failed run exists on disk before maybeReopenStudioSlicesForRepair runs.
+			// Initial failed run exists on disk before reopenStudioSlicesForRepair runs.
 			failedRun := makeCompleted(strings.Repeat("1", 32), startedAt.Add(3*time.Minute), false)
 			writeStudioRunOnDisk(t, runsDir, reportDir, failedRun)
 
@@ -206,7 +206,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 			}
 
 			owner := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
-			require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), owner, card.ChangeID, cp.activeWorkspaceDir))
+			require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), owner, card.ChangeID, cp.activeWorkspaceDir))
 			require.True(t, hookCalled, "preflight must have observed the failed run before lock")
 
 			cp.mu.RLock()
@@ -224,7 +224,7 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 }
 
 // TestStudioRepairNeverMutatesDroppedBuild proves that once made_from.json marks
-// an open Studio build dropped, maybeReopenStudioSlicesForRepair leaves
+// an open Studio build dropped, reopenStudioSlicesForRepair leaves
 // build.json untouched even when an unrepaired failed run exists on disk.
 func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 	t.Parallel()
@@ -351,7 +351,7 @@ func TestStudioRepairNeverMutatesDroppedBuild(t *testing.T) {
 	}
 
 	owner := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), owner, card.ChangeID, cp.activeWorkspaceDir))
+	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), owner, card.ChangeID, cp.activeWorkspaceDir))
 	require.True(t, hookCalled)
 
 	cp.mu.RLock()
@@ -411,9 +411,9 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 	require.NoError(t, os.Remove(requestFile))
 	require.NoError(t, os.Mkdir(requestFile, 0o700))
 
-	_, listErr := cp.ListBuilderAssignments(builder)
+	_, listErr := cp.GetBuilderAssignment(builder)
 	require.Error(t, listErr)
-	assert.NotContains(t, listErr.Error(), f.cfg.RunsDir, "ListBuilderAssignments must not leak runsDir")
+	assert.NotContains(t, listErr.Error(), f.cfg.RunsDir, "GetBuilderAssignment must not leak runsDir")
 
 	_, buildErr := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: f.card.ChangeID})
 	require.Error(t, buildErr)
@@ -441,7 +441,7 @@ func TestStudioVerificationRunsPathRedactionOnRealOSError(t *testing.T) {
 }
 
 // TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter proves that
-// maybeReopenStudioSlicesForRepair never recursively acquires workspaceMu.RLock
+// reopenStudioSlicesForRepair never recursively acquires workspaceMu.RLock
 // when its caller (GetBuilderAssignment) already holds workspaceMu.RLock and a
 // writer goroutine is queued on workspaceMu.Lock.
 func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
@@ -544,8 +544,8 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 	})
 
 	// Hold workspaceMu.RLock (exactly as GetBuilderAssignment does) and queue a
-	// writer on workspaceMu.Lock before invoking maybeReopenStudioSlicesForRepair.
-	// Any recursive workspaceMu.RLock inside maybeReopenStudioSlicesForRepair
+	// writer on workspaceMu.Lock before invoking reopenStudioSlicesForRepair.
+	// Any recursive workspaceMu.RLock inside reopenStudioSlicesForRepair
 	// would deadlock immediately under Go's writer-preferring sync.RWMutex.
 	cp.workspaceMu.RLock()
 	workspace := cp.activeWorkspaceDir
@@ -567,7 +567,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		owner := Principal{ID: "alice@example.com", CallerID: "builder-1", Kind: CallerBuilder}
-		done <- cp.maybeReopenStudioSlicesForRepair(t.Context(), owner, card.ChangeID, workspace)
+		done <- reopenBuilderRepairForTest(cp, t.Context(), owner, card.ChangeID, workspace)
 	}()
 
 	select {
@@ -576,7 +576,7 @@ func TestStudioRepairDoesNotDeadlockWorkspaceMuWithQueuedWriter(t *testing.T) {
 		require.NoError(t, repairErr)
 	case <-time.After(5 * time.Second):
 		cp.workspaceMu.RUnlock()
-		t.Fatal("maybeReopenStudioSlicesForRepair deadlocked while workspaceMu.RLock was held with a queued writer")
+		t.Fatal("reopenStudioSlicesForRepair deadlocked while workspaceMu.RLock was held with a queued writer")
 	}
 	select {
 	case <-writerDone:

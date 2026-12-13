@@ -209,13 +209,12 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.Equal(t, g0, strings.TrimSpace(productionBuildGit(t, twAssign.WorkingFolder, "rev-parse", "HEAD")))
 
 	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-	assign1, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign1, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, assign1.ServiceKey)
 	assert.Equal(t, "alpha", *assign1.ServiceKey)
-	assert.Equal(t, testwriter.SliceBranch(1, "alpha"), *assign1.SliceBranch)
+	assert.Equal(t, testwriter.SliceBranch(1, "alpha"), assign1.Branch)
 	assert.Equal(t, 0, *assign1.BaseGeneration)
-	assert.Nil(t, assign1.AssembledCommit)
 
 	missingHostSum.Store(true)
 	hostCheck, err := cp.CheckProject(builderCtx)
@@ -258,7 +257,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, "needs_changes", afterBadStarted.Slices[0].State)
 	assert.GreaterOrEqual(t, afterBadStarted.Slices[0].FindingCount, 1)
-	needsChangesAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	needsChangesAssign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, needsChangesAssign.ServiceKey)
 	assert.Equal(t, "alpha", *needsChangesAssign.ServiceKey)
@@ -282,7 +281,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.Equal(t, 0, afterWTStarted.Slices[0].FindingCount)
 	require.NotNil(t, afterWTStarted.Slices[0].LastCheckPassed)
 	assert.True(t, *afterWTStarted.Slices[0].LastCheckPassed)
-	afterWTAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	afterWTAssign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	assert.Empty(t, afterWTAssign.Findings)
 
@@ -301,11 +300,11 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.Contains(t, sealedAlphaDone.Message, `Assigned next queued slice "beta"`)
 
 	// 4. GetBuilderAssignment switches .highbay-build to highbay/build-1-beta.
-	assign2, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign2, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, assign2.ServiceKey)
 	assert.Equal(t, "beta", *assign2.ServiceKey)
-	assert.Equal(t, testwriter.SliceBranch(1, "beta"), *assign2.SliceBranch)
+	assert.Equal(t, testwriter.SliceBranch(1, "beta"), assign2.Branch)
 
 	betaHandler := filepath.Join(assign2.WorkingFolder, "services", "beta", "handler.go")
 	require.NoError(t, os.WriteFile(betaHandler, []byte("package beta\n\nconst Ready = true\n"), 0o600))
@@ -326,9 +325,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	asmFailStarted, ok := afterAsmFail.Build.AsStarted()
 	require.True(t, ok)
 	assert.Equal(t, "active", asmFailStarted.Slices[1].State, "failed assembly must not persist checked slice without AssembledCommit")
-	asmFailAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	assert.Nil(t, asmFailAssign.AssembledCommit)
+	assert.Nil(t, asmFailStarted.TargetProgress.AssembledCommit)
 	require.NoError(t, os.Remove(buildLockPath))
 
 	sealedBeta, err := cp.CheckProject(builderCtx)
@@ -337,10 +334,10 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	assert.True(t, sealedBetaDone.Passed)
 	assert.Contains(t, sealedBetaDone.Message, "assembled candidate commit")
 
-	finalAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	require.NotNil(t, finalAssign.AssembledCommit)
-	assembled := *finalAssign.AssembledCommit
+	assert.Empty(t, sealedBetaDone.NextActions, "Highbay owns the next step once it assembles")
+	finished := mustStartedBuild(t, cp, userCtx, card.ChangeID)
+	require.NotNil(t, finished.TargetProgress.AssembledCommit)
+	assembled := *finished.TargetProgress.AssembledCommit
 	assert.Equal(t, assembled, strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BuilderRole.Branch(1))))
 	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/alpha/handler.go"), "const Ready = true")
 	assert.Contains(t, productionBuildGit(t, repo, "show", assembled+":services/beta/handler.go"), "const Ready = true")
@@ -380,7 +377,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		RequestRevision: card2.RequestRevision,
 	})
 	require.NoError(t, err)
-	assign2Alpha, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card2.ChangeID})
+	assign2Alpha, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(assign2Alpha.WorkingFolder, "services", "alpha", "handler.go"), []byte("package alpha\n\nconst Ready = true\n"), 0o600))
 	productionBuildGit(t, assign2Alpha.WorkingFolder, "add", "services/alpha/handler.go")
@@ -389,7 +386,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, requireCheckCompleted(t, sealed2Alpha).Passed)
 
-	assign2Beta, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card2.ChangeID})
+	assign2Beta, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, assign2Beta.ServiceKey)
 	require.Equal(t, "beta", *assign2Beta.ServiceKey)
@@ -544,7 +541,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	// All 4 parallel slots join their initial slice branches (s1..s4).
 	assigns := make([]*genhighbay.BuilderAssignment, 5)
 	for slot := 1; slot <= 4; slot++ {
-		a, aErr := cp.GetBuilderAssignment(bCtx(slot), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+		a, aErr := getBuilderMaterial(cp, bCtx(slot))
 		require.NoError(t, aErr)
 		assigns[slot] = a
 		assert.Equal(t, fmt.Sprintf("s%d", slot), *a.ServiceKey)
@@ -558,7 +555,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.True(t, chk1Done.Passed)
 	assert.Contains(t, chk1Done.Message, `Assigned next queued slice "s5"`)
 
-	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignS5, err := getBuilderMaterial(cp, bCtx(1))
 	require.NoError(t, err)
 	assert.Equal(t, "s5", *assignS5.ServiceKey)
 
@@ -635,9 +632,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.True(t, requireCheckCompleted(t, chk3).Passed)
 
 	// Non-verifier finished slots (slot 2 and slot 3) report zero remaining assignments while s4/s5 run.
-	list2, err := cp.ListBuilderAssignments(bCtx(2))
+	list2, err := builderStateForTest(cp, bCtx(2))
 	require.NoError(t, err)
-	assert.Empty(t, list2.Assignments)
+	assert.Equal(t, "sibling_slices", list2.reason)
 
 	commitSliceWork(t, assigns[4].WorkingFolder, "s4", "v1")
 	chk4, err := cp.CheckProject(bCtx(4))
@@ -651,10 +648,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	assert.True(t, chk5Done.Passed)
 	assert.Contains(t, chk5Done.Message, "assembled candidate commit")
 
-	finalS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	require.NotNil(t, finalS1.AssembledCommit)
-	anc, err := buildCommitInHistory(t.Context(), repo, g1, *finalS1.AssembledCommit)
+	finalS1 := mustStartedBuild(t, cp, userCtx, card.ChangeID)
+	require.NotNil(t, finalS1.TargetProgress.AssembledCommit)
+	anc, err := buildCommitInHistory(t.Context(), repo, g1, *finalS1.TargetProgress.AssembledCommit)
 	require.NoError(t, err)
 	assert.True(t, anc, "assembled candidate commit must descend from g1")
 
@@ -711,10 +707,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 		assert.Equal(t, 2, sl.BaseGeneration)
 		require.NotNil(t, sl.SliceCommit)
 	}
-	reconciledAssign, err := reopened.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
-	require.NoError(t, err)
-	require.NotNil(t, reconciledAssign.AssembledCommit)
-	ancG2, err := buildCommitInHistory(t.Context(), repo, g2Commit, *reconciledAssign.AssembledCommit)
+	reconciled := mustStartedBuild(t, reopened, userCtx, card.ChangeID)
+	require.NotNil(t, reconciled.TargetProgress.AssembledCommit)
+	ancG2, err := buildCommitInHistory(t.Context(), repo, g2Commit, *reconciled.TargetProgress.AssembledCommit)
 	require.NoError(t, err)
 	assert.True(t, ancG2, "re-assembled candidate commit after crash recovery must descend from g2")
 
@@ -804,9 +799,9 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.IsType(t, TestWriterOnly{}, team.lastRegisteredFolders())
 
 	builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-	bList, err := cp.ListBuilderAssignments(builderCtx)
+	bList, err := builderStateForTest(cp, builderCtx)
 	require.NoError(t, err)
-	assert.Empty(t, bList.Assignments, "Tester-only build must expose zero Builder assignments")
+	assert.Equal(t, genhighbay.BuilderWorkKindNoWork, bList.kind)
 
 	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
 	twList, err := getTestWriterOutcome(cp, testsCtx)
@@ -906,7 +901,7 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	cp.assignmentWait, cp.assignmentPoll = 0, 0
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, twList.Work.Kind())
-	builder, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: spec.ChangeID})
+	builder, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind())
 	principal, _ := PrincipalFromContext(builderCtx)

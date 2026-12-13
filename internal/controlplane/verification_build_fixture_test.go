@@ -138,8 +138,7 @@ func readBuilderFixture(
 		testwriter.BuilderRole.Branch(build.Number), build.Base)
 	require.NoError(t, err)
 	record := loadMetadataRecord(t, cp, card.ChangeID)
-	assignment, err := cp.GetBuilderAssignment(asCaller(record.owner, CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignment, err := getBuilderMaterial(cp, asCaller(record.owner, CallerBuilder))
 	require.NoError(t, err)
 	require.True(t, assignment.Read)
 	require.Equal(t, copy.Project(), assignment.WorkingFolder)

@@ -824,10 +824,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	for _, build := range builds {
 		saved := build.file
-		var latestFailedRun *verifyrun.Run
+		var runs []verifyrun.Run
 		anyPassed := false
 		if c.runsDir != "" {
-			runs, err := verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
+			var err error
+			runs, err = verifyrun.List(c.runsDir, c.team.Owner, saved.ChangeID)
 			if err != nil {
 				return TeamAssignments{}, err
 			}
@@ -846,31 +847,33 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					if result.LatestCompletedRunID == "" {
 						result.LatestCompletedRunID = run.Request.RunID
 						result.LatestRunPassed = passed
-						if !passed {
-							failedCopy := run
-							latestFailedRun = &failedCopy
-						}
 					}
 				}
 			}
 			if anyPassed {
 				result.LatestRunPassed = true
-				latestFailedRun = nil
 			}
-		}
-		builderWork, err := c.builderHasWork(ctx, c.team.Owner, build)
-		if err != nil {
-			return TeamAssignments{}, err
 		}
 		var repairUnread []AssignmentGeneration
-		if saved.StudioBuild && !saved.TestWriterOnly && builderWork &&
-			!result.VerificationInFlight && !result.LatestRunPassed &&
-			latestFailedRun != nil && latestFailedRun.Request.RunID != saved.LastRepairedRunID &&
-			allSlicesCheckedAt(saved) && saved.AssembledCommit != "" {
-			repairUnread, err = studioVerificationRepairUnread(saved, build.record, *latestFailedRun)
-			if err != nil {
-				return TeamAssignments{}, err
+		var builderWork bool
+		if saved.StudioBuild && !saved.TestWriterOnly {
+			for _, ws := range saved.WorkerSlots {
+				if activeSliceIndexForSlot(saved, ws.Slot) >= 0 {
+					builderWork = true
+					break
+				}
 			}
+			if failed := c.builderRepairRun(build, runs); failed != nil {
+				var err error
+				repairUnread, err = studioVerificationRepairUnread(saved, build.record, *failed)
+				if err != nil {
+					return TeamAssignments{}, err
+				}
+				builderWork = builderWork || len(repairUnread) > 0
+			}
+		} else if !saved.TestWriterOnly {
+			work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: build}
+			builderWork = !c.builderAfterCheck(work, runs).waiting()
 		}
 		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
 			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
@@ -880,7 +883,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				if ws.Handle == "" {
 					continue
 				}
-				result.WorkerHasWork[ws.Handle] = studioSlotHasWork(saved, ws.Slot, builderWork)
+				result.WorkerHasWork[ws.Handle] = activeSliceIndexForSlot(saved, ws.Slot) >= 0
 				if result.WorkerHasWork[ws.Handle] {
 					if task := saved.builderWork(ws.Slot); task != nil {
 						result.WorkerTasks[ws.Handle] = *task

@@ -1068,9 +1068,7 @@ all act for that owner.
 | [`defer_proposal`](#defer_proposal) | ✓ | | | | | | HTTP |
 | [`get_build`](#get_build) | ✓ | ✓ | | ✓ | ✓ | | MCP tool and HTTP |
 | [`get_test_findings`](#get_test_findings) | ✓ | | | | | | HTTP |
-| [`list_builder_assignments`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
-| [`wait_for_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
-| [`get_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
+| [`get_builder_assignment`](#get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
 | [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
@@ -2570,8 +2568,10 @@ server and `check_project` returns `state: "running"` with `op_id`. Calling
 delivers its verdict once (`state: "completed"`), discarding the detached result
 if the Builder edited, committed, or switched its working copy meanwhile.
 `passed` is present only when `state` is `completed` and is true when the tests
-pass. `message`
-(at most 16 KiB) names the first failure; read the full output with
+pass. Follow `next_actions` for the next operation. A completed Studio
+check can give the Builder its next slice or leave Highbay to assemble and
+verify the candidate. When no next action is listed, wait for Highbay's
+notice in Project channel. `message` (at most 16 KiB) names the first failure; read the full output with
 [`read_check_output`](#read_check_output). When the message says `go.sum` needs
 entries or `go.mod` needs an update, call
 [`update_dependencies`](#update_dependencies).
@@ -2615,7 +2615,7 @@ entries or `go.mod` needs an update, call
 7. When every slice is checked, Highbay merges the slice commits onto the
    base commit, in service-key order, into one assembled commit on
    `highbay/build-<n>` (`assembled_commit` in the
-   [assignment](#list_builder_assignments-and-get_builder_assignment)). The
+   [assignment](#get_builder_assignment)). The
    message then says `Verified slice <service> at <commit> and assembled
    candidate commit <commit> on highbay/build-<n>.`; otherwise it says the
    slice waits for its siblings. Highbay assembles before it saves the
@@ -2639,7 +2639,7 @@ retained cache directory. Projects keep separate caches.
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`), `assignment_unread` (`409`), `copy_off_branch` (`409`), `working_folder_missing` (`409`), `working_copy_busy` (`409`) | As for `generate_code`. |
-| `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (wait for the sibling slices and the tests, then call `verify_change`); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
+| `conflict` (`409`) | On a system's build: every slice assigned to this Builder's slot is already verified at the current base generation (Highbay starts verification when the sibling slices and tests are ready); for `update_dependencies`, also when the open build or the shared base changed while dependencies were resolved (read the current assignment, then retry). |
 | `unprocessable` (`422`) | The Builder's working folder has no Go module. |
 | `unavailable` (`503`) | `docker` is missing, the engine does not answer or is not local, or the image cannot be pulled. Start Docker and call again: the server looks Docker up on every call. An engine other than the default needs `DOCKER_HOST` or the Docker context in the server's environment. |
 | An error naming a path or a container | The files changed while they were copied, or a container's removal could not be confirmed (`docker rm -f <name>`). The server checks again at every stop and start. |
@@ -2984,8 +2984,9 @@ module replacements.
 `request_revision`, `candidate_commit`. **Output:**
 `VerificationRun`.
 
-The Builder asks the server to verify its commit for the agreed revision. The
-server accepts the run into a run directory and answers at once with
+The Builder uses this operation when a build without Studio slices is ready
+to verify its committed implementation. Highbay starts Studio verification
+automatically. An accepted call starts a run and answers at once with
 `state.type == "running"`. A separate supervised process carries the run out
 and outlives the call and server restarts; read it with
 [`get_verification`](#get_verification).
@@ -2997,9 +2998,10 @@ Which tests run depends on the project:
 | No stored verification settings | The tests Highbay accepted for the user's build of this revision, at their tests commit (`get_build` shows `tests.state == "accepted"`). The run builds the application's programs from `candidate_commit` and the test program `eval/gen/cmd/<system>-evals` from the tests commit, both read from Git, never from working files; `<system>` is the last element of the root module path. In a system, the programs are `./services/<svc>/cmd/<svc>`, one for every service the build's base commit lists in `gen/highbay_imports.json`, and each must exist in the candidate. Both commits need `go.mod` and `eval/go.mod` for `<module>/eval`, and the tests commit the generated test program. |
 | Stored verification settings | The evaluator the settings name, at their `suite_commit`, starting the binaries the settings name. The change's open, undropped build of the agreed revision is still required for the Builder's working copy and branch. |
 
-On a Studio build, `candidate_commit` must be the build's assembled commit
-(`assembled_commit` in the Builder's assignment; on a build that changes only
-flows or examples, the base commit `g0`), and it must pass these contract
+For an explicit call on a Studio build, read `assembled_commit` in the
+build's target progress and pass it as `candidate_commit`. A build that
+changes only Flows or Examples uses the base commit `g0`. The candidate
+must pass these contract
 checks, which [`start_live_target`](#start_live_target) runs too (where a
 design changed outside Highbay is refused as `conflict`):
 
@@ -3027,9 +3029,9 @@ provider's settings.
 | `no_build` | No build is open, the open build belongs to another change or is of another revision (named), the user dropped the build, or the build was started without a Tester while verification settings were stored and they have since been removed. The user builds again. |
 | `build_branch_mismatch` | `candidate_commit` is not on the open build's branch `highbay/build-<n>`, does not descend from the project commit the build started from, is that commit itself, or holds commits from another build's branch. |
 | `design_changed_outside` | A design file at `candidate_commit`'s merge base with the project's commit was changed outside Highbay. |
-| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again`. |
+| `tests_not_accepted` | Highbay has not accepted the build's tests. The message names their state (assigned, reported, needs changes, could not run) and who acts next, and ends with the Builder's own step, for example `the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions`. |
 | `no_test_layout` | A commit lacks the layout, naming what is missing (in a system, also a service's `./services/<svc>/cmd/<svc>`): the Builder fixes its commit, or the Tester reports again for the tests commit. Also an accepted tests commit the repository does not hold (the Tester reports again, or the user builds again), and a project folder in no Git repository (make it one and commit). |
-| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.`), `candidate_commit` is not the assembled commit (`… read get_builder_assignment and pass assembled_commit`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
+| `conflict` | The card is not confirmed or `request_revision` is stale; on a Studio build, not every slice is checked and assembled (`Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.`), `candidate_commit` is not the assembled commit (`… see the assembled commit in the build view`), or a [contract check](#studio-candidate-checks) fails; Highbay is using the Builder's working copy (call `verify_change` again when that operation has ended); `candidate_commit` is not in the repository (commit it and try again) or shares no history with the project's current commit; without stored verification settings, `candidate_commit` changes hand-written files of the test module since the last commit it shares with the accepted tests commit (`eval/gen/...` and `eval/AGENTS_QUICKSTART.md` excluded; the message names up to 20 files, notes on `eval/go.mod` changes that renaming the service module is the user's to do on their own branch between changes, and gives the `git restore` or `git rm -f` command to restore or remove them and commit again) or shares no commit with the accepted tests commit (build the change again from the project's current commit, then read the new assignments and verify again); or the project folder was replaced after the server started (stop and start Highbay). |
 
 `not_found` (`404`) means no card has this `change_id`. On a system's build,
 `forbidden` (`403`) means the caller is not a Builder registered for the open
@@ -3309,8 +3311,8 @@ last check failed, and `checked` once a
 When a Builder's slice is checked, its next queued slice becomes active on
 the same Builder, which calls `get_builder_assignment` to switch to it. When
 every slice is checked, Highbay merges them onto the base commit into the
-*assembled commit* on `highbay/build-<n>`, which the first Builder verifies
-with [`verify_change`](#verify_change). Highbay assembles before it saves
+*assembled commit* on `highbay/build-<n>`. Highbay starts verification once
+the tests are ready. Highbay assembles before it saves
 the last slice as checked, so when assembling fails, for example because
 of a Git error, that slice stays `active` and its Builder's next
 `check_project` retries the assembly.
@@ -3613,49 +3615,47 @@ the problems were found while writing the required tests, before any report).
 `conflict` (`409`) in any other state, naming it; `not_found` when there is no
 usable build.
 
-### `list_builder_assignments` and `get_builder_assignment`
+<a id="list_builder_assignments-and-get_builder_assignment"></a>
 
-`GET /assignments/builder`, `GET /assignment-updates/builder?since_version=<version>`
-(`wait_for_builder_assignment`) and `GET /assignments/builder/{change_id}`.
-**Output:** `BuilderAssignmentList` (the open build's assignment while that
-build is open, not dropped, and needs the Builder—until a verification of it
-passes with current inputs; empty otherwise), `BuilderAssignmentWait`
-(`assignments` and an opaque `version` naming that list, returning immediately when
-`since_version` is omitted or differs, or after up to 30 seconds of server-side
-waiting so workers without Chorus never busy-poll; traced without saving to
-`traces.jsonl`), or one `BuilderAssignment`
-(`change_id`, `request_revision`, `in_force`, `working_folder`, `read`,
-`written_tests`, and on a slice `service_key`, `slice_branch`,
-`base_generation`, `assembled_commit` and `findings`).
+### `get_builder_assignment`
 
-The Builder works in `working_folder`, inside its working copy (never in the
-project folder), and runs every Go command with `GOWORK=off`. `written_tests.state` is `not_used`,
-`not_yet_accepted`, or `accepted` with the tests commit and the verdict's time.
-Reading one assignment marks it read; listing changes nothing.
+**Transport.** MCP tool with no arguments or `GET /assignments/builder`.
+Highbay uses the authenticated Builder's handle and the project's open build
+to find its work.
 
-On a system's build, each Builder has its own working copy, and its
-assignment is its current slice:
-
-| Field | Meaning |
+| Outcome | What the Builder sees |
 | --- | --- |
-| `service_key` | The service the Builder implements. It changes only hand-written files under `services/<service_key>/`, never its `design/`, its `cmd/<service_key>/main.go` or any `*_gen.go` file. |
-| `slice_branch` | `highbay/build-<n>-<service_key>`, the branch checked out in `working_folder`. |
-| `base_generation` | The base commit generation `k` the slice is on (`highbay/base-<n>-g<k>`). |
-| `assembled_commit` | Once every slice is checked: the assembled commit on `highbay/build-<n>`. The first Builder passes it to [`verify_change`](#verify_change). |
-| `findings` | Carry findings, the latest failed slice check, and up to three reasons from the verification attempt that sent this slice back for repair. Private acceptance tests contribute a generic reason. |
+| `assigned` | The current checkout and the work to implement and check. |
+| `repair` | The current checkout with the findings this service needs to fix. |
+| `verify_now` | A checked assignment on a build without Studio slices. Select the candidate commit from the assigned checkout and call `verify_change`. |
+| `waiting` | The build and what it is waiting for, such as sibling slices, accepted tests, verification, or the person's review. |
+| `dropped` | The withdrawn assignment. Stop editing and leave the existing work in place. |
+| `replaced` | The earlier assignment and the build that superseded it. Stop work on the old branch and read the new assignment. |
+| `no_work` | The open build has no work for this Builder. |
 
-`get_builder_assignment` switches the working copy to the slice's branch,
-creating it at the current base commit when it does not exist yet, and moves
-a clean copy onto the latest base commit when the base advanced. After a
-failed verification it first reopens slices for [repair](#studio-repair).
-With every slice of its slot checked, it shows the latest checked slice and
-moves nothing.
+Follow `next_actions` when the response lists an operation. When the list is
+empty, finish your turn and wait for Highbay's next notice in Project channel.
+A recovery read waits up to 30 seconds for actionable work or unread news.
+
+An actionable response joins the working copy to the assigned branch and
+marks that assignment read. Use the returned `working_folder`, `branch` and
+`base_commit`. Work only in that copy and run Go commands with `GOWORK=off`.
+The assignment includes the saved answers, examples, preserved behaviors,
+and the status of the written tests.
+
+For a Studio slice, `service_key` names the service whose handwritten
+implementation the Builder can edit. The copy joins its slice branch or
+rebases onto the updated base if clean. Each `agreements` item names the
+exact saved change and revision in the published target. It includes the
+authorized commitments on Flows involving this service and counts the other
+commitments. Pass that item's `change_id` and `request_revision` to
+[`get_studio_snapshot`](#get_studio_snapshot) to read its complete design.
+Repair findings include open carry findings, the latest failed slice check,
+and public reasons from the verification attempt that reopened this slice.
+Private checks contribute only a general reason.
 
 | Refusal | When |
 | --- | --- |
-| `not_found` (`404`) | There is no usable open build of that change; on a system's build, no slice is assigned to this Builder (`no slice is assigned to this Builder worker`), or the build is the Tester's only (`this Studio build updates Flows or Examples only and has no Builder slice assignment`). |
-| `forbidden` (`403`) | The caller is not a Builder registered for the open build. |
-| `no_build` (`409`) | The open build was dropped. |
 | `copy_off_branch` (`409`) | The working copy has a Git operation in progress, holds uncommitted files Highbay will not move, or could not be rebased onto a new base commit without conflict; the message names the step, such as committing the service's changes or running `git rebase`. |
 | `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
@@ -4318,8 +4318,8 @@ every operation that changes something, and the user's reads sent with `POST`
 (`preview_architecture`, `diff`, `read_check_output`). The user's `GET` reads,
 which the page repeats, are saved only when they fail with an error status or
 a panic; refused reads, such as `forbidden` or `not_found`, are expected
-answers and are not saved. `wait_for_changes`, `wait_for_builder_assignment`
-and the waiting reads of `get_test_writer_assignment` are never saved. Each HTTP or
+answers and are not saved. `wait_for_changes` and `get_test_writer_assignment`
+are never saved. Each HTTP or
 MCP call has a `highbay.request.<operation>` span; a refusal is recorded
 without error status, and an unexpected fault records an error. Calls refused
 before authentication or decoding, verification processes, the check helper

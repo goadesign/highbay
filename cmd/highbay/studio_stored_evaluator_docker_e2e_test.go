@@ -21,7 +21,6 @@ import (
 	goahttp "goa.design/goa/v3/http"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	genhttpclient "github.com/goadesign/highbay/gen/http/highbay/client"
 	genmcpclient "github.com/goadesign/highbay/gen/jsonrpc/mcp_highbay/client"
 	genmcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
@@ -132,10 +131,8 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
 	}, journeyOwnerWait, 50*time.Millisecond)
 	t.Logf("start build: %s", time.Since(phaseStart))
-	args, err = genhighbaytools.MarshalGetBuilderAssignmentPayload(&genhighbaytools.GetBuilderAssignmentPayload{ChangeID: changeID})
-	require.NoError(t, err)
-	assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, setupCtx, client, "get_builder_assignment", args))
-	require.NoError(t, err)
+	assignment := decodeJourneyBuilderMaterial(t,
+		trustedSuiteCall(t, setupCtx, client, "get_builder_assignment", []byte(`{}`)))
 	require.True(t, assignment.Read)
 	require.NotEqual(t, projectDir, assignment.WorkingFolder)
 	// The stored evaluator remains pinned while the Builder changes only
@@ -195,22 +192,22 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	assert.NotEmpty(t, preview.Containers, "the starter's design declares its service")
 	checked := journeyCheck(t, client)
 	require.True(t, checked.Passed, "%s", checked.Message)
-	assigned, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client,
-		"get_builder_assignment", journeyChangeArgs(changeID)))
-	require.NoError(t, err)
-	require.NotNil(t, assigned.AssembledCommit)
-	candidateCommit = *assigned.AssembledCommit
-	args, err = genhighbay.EncodeVerifyChangePayload(&genhighbay.VerifyChangePayload{
-		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, CandidateCommit: candidateCommit,
-	})
-	require.NoError(t, err)
-	// Verification owns a fresh allowance; live startup and architecture
-	// evaluation above must not consume the run's observation budget.
+	require.Empty(t, checked.NextActions, "Studio owns the next verification step")
 	verificationCtx, cancelVerification := context.WithTimeout(t.Context(), journeyOwnerWait)
 	defer cancelVerification()
 	phaseStart = time.Now()
-	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(t, verificationCtx, client, "verify_change", args))
+	buildView, err := user.GetBuild(verificationCtx, &genhighbay.GetBuildPayload{ChangeID: changeID})
 	require.NoError(t, err)
+	build, ok := buildView.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, build.TargetProgress)
+	require.NotNil(t, build.TargetProgress.AssembledCommit)
+	candidateCommit = *build.TargetProgress.AssembledCommit
+	journey := &wholeJourney{
+		user: user, targetID: startedBuild.Target.ID, assembled: candidateCommit,
+		testsCommit: suiteCommit, confirmed: card.RequestRevision,
+	}
+	run := journey.awaitAutomaticRun(t, verificationCtx)
 	require.NotEmpty(t, run.RunID)
 	runID := run.RunID
 	// A failed assertion must not remove t.TempDir while a detached run is

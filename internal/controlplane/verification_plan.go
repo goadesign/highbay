@@ -171,7 +171,7 @@ const (
 // testsNotAcceptedBuilderStep is the one step a builder refused with
 // tests_not_accepted can take in every state. It waits for acceptance through
 // the same assignment tool used by the Builder's launch instructions.
-const testsNotAcceptedBuilderStep = "call wait_for_builder_assignment until the tests are accepted; then read get_builder_assignment and verify or call start_live_target again"
+const testsNotAcceptedBuilderStep = "wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {

@@ -180,7 +180,7 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 		title := "Highbay"
 		assert.Equal(t, &genchorus.PostMessagePayload{
 			Swarm: record.Team, Sender: teamName("highbay", record.ID), Kind: "service", Role: &title, To: channel,
-			Text: "@" + builder + " Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies.",
+			Text: "@" + builder + " Highbay: you have an unread assignment. Call get_builder_assignment to read it and follow its next actions. Highbay reads no replies.",
 		}, posts[0])
 
 		time.Sleep(2 * teamAssignmentInterval)
@@ -216,10 +216,31 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 		synctest.Wait()
 		posts = fakes.chorus.posted()
 		require.Len(t, posts, 3)
-		assert.Equal(t, "@"+builder+" Highbay: your working copy passed the owner's recheck. Call get_builder_assignment for change \"change\" to continue.", posts[2].Text)
+		assert.Equal(t, "@"+builder+" Highbay: your working copy passed the owner's recheck. Call get_builder_assignment to continue.", posts[2].Text)
 		signalChange(changed)
 		synctest.Wait()
 		assert.Len(t, fakes.chorus.posted(), 3, "the same recheck issues one notice")
+
+		// The channel member has no watcher. A failed verification gives it a
+		// repair notice, and the next slice gives it a new assignment.
+		repair := owed("repair-1")
+		repair.Unread[0].Handle = builder
+		repair.Unread[0].NoticeKind = controlplane.NoticeVerificationRepair
+		source.set(repair, nil)
+		signalChange(changed)
+		synctest.Wait()
+		posts = fakes.chorus.posted()
+		require.Len(t, posts, 4)
+		assert.Contains(t, posts[3].Text, "@"+builder+" Highbay: verification did not pass")
+		assert.Contains(t, posts[3].Text, "Call get_builder_assignment")
+		assert.Contains(t, posts[3].Text, "Highbay will start verification")
+
+		source.set(owed("next-slice"), nil)
+		signalChange(changed)
+		synctest.Wait()
+		posts = fakes.chorus.posted()
+		require.Len(t, posts, 5)
+		assert.Equal(t, posts[0].Text, posts[4].Text)
 
 		source.set(controlplane.TeamAssignments{}, errors.New("store locked"))
 		time.Sleep(teamAssignmentInterval)

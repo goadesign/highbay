@@ -48,6 +48,10 @@ type (
 	builderAssignment struct {
 		// Read records that the builder read the assignment in full.
 		Read bool `json:"read"`
+		// LegacyHandle owns the working copy after a read of a build without slices.
+		LegacyHandle string `json:"legacy_handle,omitempty"`
+		// TerminalRead names the Builders who have received this build's closure.
+		TerminalRead []string `json:"terminal_read,omitempty"`
 		// LastCheckPassed and LastCheckAt record the builder's latest
 		// completed check_project of this build: its verdict and when it
 		// completed. Both are absent until one completed; a new build
@@ -166,74 +170,6 @@ func (c *ControlPlane) GetTestFindings(ctx context.Context, p *genhighbay.GetTes
 		CheckedAt:       verdictTime(saved.TestWriter.CheckedAt),
 		Findings:        slices.Clone(saved.TestWriter.Findings),
 	}, nil
-}
-
-// ListBuilderAssignments returns the open build's builder assignment while the
-// builder has work on it, or an empty list otherwise. It records nothing.
-func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.BuilderAssignmentList, error) {
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	c.workspaceMu.RLock()
-	defer c.workspaceMu.RUnlock()
-	builds, err := c.ownedBuilds(principal.ID)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]*genhighbay.BuilderAssignment, 0, len(builds))
-	for _, held := range builds {
-		hasWork, err := c.builderHasWork(ctx, principal.ID, held)
-		if err != nil {
-			return nil, err
-		}
-		if !hasWork {
-			continue
-		}
-		work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-		if held.file.StudioBuild {
-			slot, slotOK := resolveBuilderSlot(held.file, principal.CallerID)
-			if !slotOK {
-				cancel()
-				continue
-			}
-			slotWork := studioSlotHasWork(held.file, slot, hasWork)
-			repairPending, rErr := c.slotHasUnrepairedStudioFailure(ctx, held.file, held.record, principal.ID, slot)
-			if rErr != nil {
-				cancel()
-				return nil, rErr
-			}
-			if !slotWork && !repairPending {
-				cancel()
-				continue
-			}
-			_, folder, _, fErr := builderSlotCopyFolder(work, c.activeWorkspaceDir, slot)
-			cancel()
-			if fErr != nil {
-				return nil, fErr
-			}
-			repair, repairErr := c.readBuilderRepairMaterial(held, slot)
-			if repairErr != nil {
-				return nil, repairErr
-			}
-			assign := studioBuilderAssignmentForSlot(held, slot, folder, repair)
-			if repairPending {
-				assign.Read = false
-			}
-			items = append(items, assign)
-			continue
-		}
-		_, folder, copyRoot, fErr := builderCopyFolder(work, c.activeWorkspaceDir)
-		cancel()
-		if fErr != nil {
-			return nil, fErr
-		}
-		if fErr := validateBuilderFolder(folder, copyRoot); fErr != nil {
-			return nil, fErr
-		}
-		items = append(items, builderAssignmentResult(held, folder))
-	}
-	return &genhighbay.BuilderAssignmentList{Assignments: items}, nil
 }
 
 // changeBuild reads and renders record's usable build without changing it.
@@ -370,12 +306,17 @@ func requiredStoryTests(
 // assignment.
 func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderAssignment {
 	return &genhighbay.BuilderAssignment{
-		ChangeID:        held.file.ChangeID,
-		RequestRevision: held.file.RequestRevision,
-		InForce:         held.inForce,
-		Read:            held.file.Builder.Read,
-		WrittenTests:    writtenTests(held),
-		WorkingFolder:   folder,
+		ChangeID:           held.file.ChangeID,
+		RequestRevision:    held.file.RequestRevision,
+		InForce:            held.inForce,
+		Read:               held.file.Builder.Read,
+		WrittenTests:       writtenTests(held),
+		WorkingFolder:      folder,
+		Branch:             testwriter.BuilderRole.Branch(held.file.Number),
+		BaseCommit:         held.file.Base,
+		Answers:            nonNilSlice(held.file.Answers),
+		Examples:           nonNilSlice(held.file.Examples),
+		PreservedBehaviors: nonNilSlice(held.file.PreservedBehaviors),
 	}
 }
 
@@ -563,35 +504,6 @@ func (c *ControlPlane) ownedBuild(principal Principal, changeID string) (heldBui
 	return heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}, nil
 }
 
-// ownedBuilds returns only the project's one usable build when owner owns its
-// card. A corrupt record or required card fails rather than being omitted.
-func (c *ControlPlane) ownedBuilds(owner string) ([]heldBuild, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found {
-		return nil, err
-	}
-	record, found, err := c.cards.load(saved.ChangeID)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
-		return nil, fmt.Errorf("open build names missing change %q", saved.ChangeID)
-	}
-	provenance, hasProvenance, err := c.cards.loadMadeFrom()
-	if err != nil {
-		return nil, err
-	}
-	if hasProvenance && buildDropped(provenance, saved) {
-		return nil, nil
-	}
-	if record.owner != owner || !c.usableBuild(saved) {
-		return nil, nil
-	}
-	return []heldBuild{{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}}, nil
-}
-
 // usableBuild is the single predicate for every build read and consumer. A build
 // started without a writer uses its existing project suite or the configured
 // evaluator. A writer build retains its saved copy,
@@ -622,39 +534,6 @@ func (c *ControlPlane) newestPassedBuild(ctx context.Context, owner string, save
 		return nil, err
 	}
 	return &runs[0], nil
-}
-
-// builderHasWork reports whether held needs the builder: while no verification
-// of this start's change and revision accepted at or after StartedAt has
-// passed with inputs that are still current (verificationInputsCurrent). A
-// failed run read returns an error rather than reporting no work.
-func (c *ControlPlane) builderHasWork(ctx context.Context, owner string, held heldBuild) (bool, error) {
-	if held.file.TestWriterOnly {
-		return false, nil
-	}
-	if held.file.StudioBuild {
-		if !allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "" {
-			return true, nil
-		}
-		if held.file.AutoVerifyFailure != nil && held.file.AutoVerifyFailure.AssembledCommit == held.file.AssembledCommit {
-			return false, nil
-		}
-		// Highbay starts verification automatically once all Studio slices and
-		// tests are ready; assembled Studio builds only owe Builder work when an
-		// unrepaired failed verification run needs repair.
-		failed, err := c.latestCurrentStudioFailedRun(ctx, held.file, held.record, owner)
-		return failed != nil, err
-	}
-	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
-	if err != nil {
-		return false, err
-	}
-	for _, run := range runs {
-		if c.verificationInputsCurrent(held.record, held.file, true, run.Request) {
-			return false, nil
-		}
-	}
-	return true, nil
 }
 
 // startedBuild renders current run and branch facts outside the card lock.

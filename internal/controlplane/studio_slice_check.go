@@ -380,8 +380,11 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	opID string,
 	check *genhighbay.ProjectCheckCompleted,
 ) error {
-	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" || check == nil {
-		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check != nil && check.Passed)
+	if check == nil {
+		return nil
+	}
+	if !ready.build.file.StudioBuild || ready.sliceServiceKey == "" {
+		c.recordBuilderCheck(ctx, ready.build.file.StartedAt, check)
 		return nil
 	}
 	if snap == nil {
@@ -465,6 +468,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	// even if files were committed while the check ran. Record the passing
 	// verdict and keep open carry findings until a clean check seals the slice.
 	if !snap.clean {
+		check.NextActions = []genhighbay.BuilderNextAction{"check_project"}
 		if saveErr := c.recordUnsealedPassingSliceCheck(ready.build.file.AttemptID, ready.slot, svc); saveErr != nil {
 			return saveErr
 		}
@@ -477,6 +481,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	// Refuse sealing if the slice branch moved or became dirty while the
 	// immutable pre-check export was being tested.
 	if postHead != checkedCommit || postFacts.UncommittedCount > 0 || postFacts.Detached || postFacts.Branch != sliceBranch {
+		check.NextActions = []genhighbay.BuilderNextAction{"check_project"}
 		if saveErr := c.recordUnsealedPassingSliceCheck(ready.build.file.AttemptID, ready.slot, svc); saveErr != nil {
 			return saveErr
 		}
@@ -557,6 +562,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			return saveErr
 		}
 		c.mu.Unlock()
+		check.NextActions = []genhighbay.BuilderNextAction{"get_builder_assignment"}
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
 			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
 			svc, checkedCommit[:12], nextClaimed, testwriter.SliceBranch(saved.Number, nextClaimed),
@@ -647,6 +653,7 @@ func (c *ControlPlane) commitStudioCandidateAssembly(
 			return saveErr
 		}
 		c.mu.Unlock()
+		check.NextActions = []genhighbay.BuilderNextAction{"get_builder_assignment"}
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
 			" Verified slice %s at %s. Assigned next queued slice %q on %s — call get_builder_assignment to switch your working copy.",
 			svc, checkedCommit[:12], latClaimed, testwriter.SliceBranch(latest.Number, latClaimed),
@@ -720,6 +727,7 @@ func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
 		}
 	}
 	baseBranch := testwriter.BaseBranch(target.Number, nextGen)
+	check.NextActions = []genhighbay.BuilderNextAction{"check_project"}
 	check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
 		" Studio base generation is advancing to %s while check_project ran; call check_project again to rebase and verify against %s.",
 		baseBranch, baseBranch,

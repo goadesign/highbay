@@ -425,7 +425,7 @@ var DraftOverrideResult = Type("DraftOverrideResult", func() {
 // StartLiveTargetPayload names the candidate commit a CP3 live target runs.
 var StartLiveTargetPayload = Type("StartLiveTargetPayload", func() {
 	Description("Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.")
-	Attribute("change_id", String, "Owned, confirmed change from list_builder_assignments.", func() { MinLength(1) })
+	Attribute("change_id", String, "Owned, confirmed change from get_builder_assignment.", func() { MinLength(1) })
 	Attribute("candidate_commit", String, "Full commit ID to build, in the candidate repository's object format.", func() {
 		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 		Example("4f0b3c1d2e5a6978877665544332211009988776")
@@ -953,7 +953,7 @@ var _ = Service("highbay", func() {
 		Result(LiveTargetRecord)
 		Error("live_target_unavailable", ErrorResult, "This server has no verification configuration, so it cannot build or run a live target.")
 		Error("live_target_failed", ErrorResult, "The live target could not be built or started; the message says which step failed.")
-		Tool("start_live_target", "Start a live target for change_id from list_builder_assignments and candidate_commit so draft_override can try prompt text. The change must be owned and confirmed. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it.")
+		Tool("start_live_target", "Start a live target for change_id from get_builder_assignment and candidate_commit so draft_override can try prompt text. The change must be owned and confirmed. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it.")
 		HTTP(func() {
 			POST("/live-target")
 			Response("not_found", StatusNotFound)

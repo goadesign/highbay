@@ -133,8 +133,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	t.Run("a missing dependency advances the Studio base", func(t *testing.T) {
 		require.NotNil(t, assignment.BaseGeneration)
 		require.Zero(t, *assignment.BaseGeneration)
-		require.NotNil(t, assignment.SliceBranch)
-		require.Equal(t, testwriter.SliceBranch(1, "shop"), *assignment.SliceBranch)
+		require.Equal(t, testwriter.SliceBranch(1, "shop"), assignment.Branch)
 		base0 := testwriter.BaseBranch(1, 0)
 		base1 := testwriter.BaseBranch(1, 1)
 		initial := strings.TrimSpace(runTestGit(t, project, "rev-parse", base0))
@@ -162,9 +161,8 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		assert.Empty(t, runTestGit(t, dir, "status", "--porcelain", "--untracked-files=all"))
 		assert.FileExists(t, filepath.Join(dir, path))
 
-		args := journeyChangeArgs(assignment.ChangeID)
-		current, err := genhighbay.DecodeBuilderAssignment(journeyCall(t, client, "get_builder_assignment", args, journeyCallTimeout))
-		require.NoError(t, err)
+		current := decodeJourneyBuilderMaterial(t,
+			journeyCall(t, client, "get_builder_assignment", []byte(`{}`), journeyCallTimeout))
 		require.NotNil(t, current.BaseGeneration)
 		assert.Equal(t, 1, *current.BaseGeneration)
 		passed := journeyCheck(t, client)
@@ -234,11 +232,8 @@ func journeyBuild(
 		s, ok := read.Build.AsStarted()
 		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
 	}, journeyCallTimeout, 50*time.Millisecond)
-	args, err = json.Marshal(map[string]string{"change_id": confirmed.ChangeID})
-	require.NoError(t, err)
-	assignment, err := genhighbay.DecodeBuilderAssignment(
-		journeyCall(t, client, "get_builder_assignment", args, journeyCallTimeout))
-	require.NoError(t, err)
+	assignment := decodeJourneyBuilderMaterial(t,
+		journeyCall(t, client, "get_builder_assignment", []byte(`{}`), journeyCallTimeout))
 	require.Equal(t, confirmed.RequestRevision, assignment.RequestRevision)
 	return assignment
 }
@@ -261,9 +256,10 @@ func journeyCall(
 
 // journeyCheckOutcome holds the completed verdict and op_id from check_project.
 type journeyCheckOutcome struct {
-	OpID    string
-	Passed  bool
-	Message string
+	OpID        string
+	Passed      bool
+	Message     string
+	NextActions []genhighbay.BuilderNextAction
 }
 
 // journeyCheck calls check_project, reattaching while the server-owned check
@@ -281,7 +277,10 @@ func journeyCheck(t *testing.T, client *genmcphighbay.Client) journeyCheckOutcom
 		opID = next.OpID
 		if completed, ok := next.Outcome.AsCompleted(); ok {
 			t.Logf("check_project op_id=%s state=completed passed=%t elapsed=%s", next.OpID, completed.Passed, time.Since(started))
-			return journeyCheckOutcome{OpID: next.OpID, Passed: completed.Passed, Message: completed.Message}
+			return journeyCheckOutcome{
+				OpID: next.OpID, Passed: completed.Passed, Message: completed.Message,
+				NextActions: completed.NextActions,
+			}
 		}
 		_, running := next.Outcome.AsRunning()
 		require.True(t, running, "check_project returned unexpected outcome kind %q", next.Outcome.Kind())

@@ -422,22 +422,6 @@ func InitProjectResultCodec() tools.JSONCodec[*InitProjectResult] {
 	}
 }
 
-// ListBuilderAssignmentsPayloadCodec returns a fresh codec for *ListBuilderAssignmentsPayload.
-func ListBuilderAssignmentsPayloadCodec() tools.JSONCodec[*ListBuilderAssignmentsPayload] {
-	return tools.JSONCodec[*ListBuilderAssignmentsPayload]{
-		ToJSON:   MarshalListBuilderAssignmentsPayload,
-		FromJSON: UnmarshalListBuilderAssignmentsPayload,
-	}
-}
-
-// ListBuilderAssignmentsResultCodec returns a fresh codec for *ListBuilderAssignmentsResult.
-func ListBuilderAssignmentsResultCodec() tools.JSONCodec[*ListBuilderAssignmentsResult] {
-	return tools.JSONCodec[*ListBuilderAssignmentsResult]{
-		ToJSON:   MarshalListBuilderAssignmentsResult,
-		FromJSON: UnmarshalListBuilderAssignmentsResult,
-	}
-}
-
 // ListChangesPayloadCodec returns a fresh codec for *ListChangesPayload.
 func ListChangesPayloadCodec() tools.JSONCodec[*ListChangesPayload] {
 	return tools.JSONCodec[*ListChangesPayload]{
@@ -787,22 +771,6 @@ func VerifyChangeResultCodec() tools.JSONCodec[*VerifyChangeResult] {
 	return tools.JSONCodec[*VerifyChangeResult]{
 		ToJSON:   MarshalVerifyChangeResult,
 		FromJSON: UnmarshalVerifyChangeResult,
-	}
-}
-
-// WaitForBuilderAssignmentPayloadCodec returns a fresh codec for *WaitForBuilderAssignmentPayload.
-func WaitForBuilderAssignmentPayloadCodec() tools.JSONCodec[*WaitForBuilderAssignmentPayload] {
-	return tools.JSONCodec[*WaitForBuilderAssignmentPayload]{
-		ToJSON:   MarshalWaitForBuilderAssignmentPayload,
-		FromJSON: UnmarshalWaitForBuilderAssignmentPayload,
-	}
-}
-
-// WaitForBuilderAssignmentResultCodec returns a fresh codec for *WaitForBuilderAssignmentResult.
-func WaitForBuilderAssignmentResultCodec() tools.JSONCodec[*WaitForBuilderAssignmentResult] {
-	return tools.JSONCodec[*WaitForBuilderAssignmentResult]{
-		ToJSON:   MarshalWaitForBuilderAssignmentResult,
-		FromJSON: UnmarshalWaitForBuilderAssignmentResult,
 	}
 }
 
@@ -1473,32 +1441,6 @@ var (
 			return UnmarshalInitProjectResult(data)
 		},
 	}
-	// listBuilderAssignmentsPayloadCodec provides an untyped codec for *ListBuilderAssignmentsPayload.
-	listBuilderAssignmentsPayloadCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*ListBuilderAssignmentsPayload); ok {
-				return MarshalListBuilderAssignmentsPayload(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *ListBuilderAssignmentsPayload: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalListBuilderAssignmentsPayload(data)
-		},
-	}
-	// listBuilderAssignmentsResultCodec provides an untyped codec for *ListBuilderAssignmentsResult.
-	listBuilderAssignmentsResultCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*ListBuilderAssignmentsResult); ok {
-				return MarshalListBuilderAssignmentsResult(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *ListBuilderAssignmentsResult: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalListBuilderAssignmentsResult(data)
-		},
-	}
 	// listChangesPayloadCodec provides an untyped codec for *ListChangesPayload.
 	listChangesPayloadCodec = tools.JSONCodec[any]{
 		ToJSON: func(v any) ([]byte, error) {
@@ -2069,32 +2011,6 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalVerifyChangeResult(data)
-		},
-	}
-	// waitForBuilderAssignmentPayloadCodec provides an untyped codec for *WaitForBuilderAssignmentPayload.
-	waitForBuilderAssignmentPayloadCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*WaitForBuilderAssignmentPayload); ok {
-				return MarshalWaitForBuilderAssignmentPayload(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *WaitForBuilderAssignmentPayload: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalWaitForBuilderAssignmentPayload(data)
-		},
-	}
-	// waitForBuilderAssignmentResultCodec provides an untyped codec for *WaitForBuilderAssignmentResult.
-	waitForBuilderAssignmentResultCodec = tools.JSONCodec[any]{
-		ToJSON: func(v any) ([]byte, error) {
-			// Prefer typed marshal when the value matches the expected type.
-			if typed, ok := v.(*WaitForBuilderAssignmentResult); ok {
-				return MarshalWaitForBuilderAssignmentResult(typed)
-			}
-			return nil, fmt.Errorf("invalid value type for *WaitForBuilderAssignmentResult: %T", v)
-		},
-		FromJSON: func(data []byte) (any, error) {
-			return UnmarshalWaitForBuilderAssignmentResult(data)
 		},
 	}
 	// withdrawQuestionPayloadCodec provides an untyped codec for *WithdrawQuestionPayload.
@@ -5719,6 +5635,28 @@ var checkProjectResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "Operations that can advance this check's result. Empty when Highbay owns what happens next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Operations that can advance this check's result. Empty when Highbay owns what happens next.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "completed",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcome")},
 		JSONType:    "object",
 		Description: "In-progress notice when the check outlasts one bounded wait.",
@@ -5733,6 +5671,28 @@ var checkProjectResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("message")},
 		JSONType:    "string",
 		Description: "Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "The operation that waits for this same check to finish.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "The operation that waits for this same check to finish.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("outcome"), tools.FixedField("state")},
@@ -14827,45 +14787,116 @@ var getBuilderAssignmentPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
 	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card identifier from list_builder_assignments.",
-	},
 }
 var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The builder's assignment for the project's open build: build this change at this revision in working_folder, your own working copy of the project on the build's own branch, where generate_code, check_project and update_dependencies act and where verify_change looks for the candidate.",
+		Description: "The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"assigned",
+			"repair",
+			"verify_now",
+			"waiting",
+			"dropped",
+			"replaced",
+			"no_work",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The current checkout and the work to implement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment")},
+		JSONType:    "object",
+		Description: "Material for the current Builder assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("change_id")},
 		JSONType:    "string",
 		Description: "Change Card to build; get_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
 		JSONType:    "string",
 		Description: "Change Card revision to build; verify_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("in_force")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
 		JSONType:    "boolean",
 		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("read")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read")},
 		JSONType:    "boolean",
 		Description: "True once you read this assignment in full with get_builder_assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
 		JSONType:    "object",
 		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 		DiscriminatorValues: []string{
 			"not_used",
 			"not_yet_accepted",
@@ -14873,105 +14904,1667 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
 		JSONType:    "object",
 		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "not_used",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
 		JSONType:    "object",
 		Description: "The build records no accepted tests.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "not_yet_accepted",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
 		JSONType:    "object",
 		Description: "Highbay checked the reported tests and recorded them as a commit.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "accepted",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("commit")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("commit")},
 		JSONType:    "string",
 		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "accepted",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("checked_at")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("checked_at")},
 		JSONType:    "string",
 		Description: "When Highbay's check reached this verdict.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "accepted",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("not_judged")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("not_judged")},
 		JSONType:    "string",
 		Description: "What Highbay's check did not judge, always the same sentence.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("written_tests"), tools.FixedField("state")},
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
 				Value:         "accepted",
 			},
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("working_folder")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("working_folder")},
 		JSONType:    "string",
 		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("service_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The Git branch checked out for the assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_commit")},
+		JSONType:    "string",
+		Description: "Commit on which Highbay based the assigned branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card whose agreement the build includes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision passed with change_id to get_studio_snapshot.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments")},
+		JSONType:    "array",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Decision in the saved agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Flow that owns the Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the authorized option in this design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise that implementing the option must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("other_commitments")},
+		JSONType:    "integer",
+		Description: "Count of other authorized commitments in the saved design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Question identifier on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question as the user answered it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the user confirmed, exactly as confirmed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors")},
+		JSONType:    "array",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("slice_branch")},
-		JSONType:    "string",
-		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("base_generation")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_generation")},
 		JSONType:    "integer",
 		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assembled_commit")},
-		JSONType:    "string",
-		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings")},
 		JSONType:    "array",
 		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "assigned",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The assigned checkout and findings to repair.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment")},
+		JSONType:    "object",
+		Description: "Material for the repair, including the Builder-safe verification findings.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card to build; get_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Change Card revision to build; verify_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
+		JSONType:    "boolean",
+		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read")},
+		JSONType:    "boolean",
+		Description: "True once you read this assignment in full with get_builder_assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+		DiscriminatorValues: []string{
+			"not_used",
+			"not_yet_accepted",
+			"accepted",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "not_used",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "The build records no accepted tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "not_yet_accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "Highbay checked the reported tests and recorded them as a commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("checked_at")},
+		JSONType:    "string",
+		Description: "When Highbay's check reached this verdict.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("not_judged")},
+		JSONType:    "string",
+		Description: "What Highbay's check did not judge, always the same sentence.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("working_folder")},
+		JSONType:    "string",
+		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The Git branch checked out for the assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_commit")},
+		JSONType:    "string",
+		Description: "Commit on which Highbay based the assigned branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card whose agreement the build includes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision passed with change_id to get_studio_snapshot.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments")},
+		JSONType:    "array",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Decision in the saved agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Flow that owns the Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the authorized option in this design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise that implementing the option must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("other_commitments")},
+		JSONType:    "integer",
+		Description: "Count of other authorized commitments in the saved design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Question identifier on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question as the user answered it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the user confirmed, exactly as confirmed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors")},
+		JSONType:    "array",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "repair",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The checked legacy assignment ready for Builder-started verification.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment")},
+		JSONType:    "object",
+		Description: "Checked working folder and exact legacy build inputs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card to build; get_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Change Card revision to build; verify_change takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("in_force")},
+		JSONType:    "boolean",
+		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("read")},
+		JSONType:    "boolean",
+		Description: "True once you read this assignment in full with get_builder_assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+		DiscriminatorValues: []string{
+			"not_used",
+			"not_yet_accepted",
+			"accepted",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "not_used",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "The build records no accepted tests.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "not_yet_accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests")},
+		JSONType:    "object",
+		Description: "Highbay checked the reported tests and recorded them as a commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("checked_at")},
+		JSONType:    "string",
+		Description: "When Highbay's check reached this verdict.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("not_judged")},
+		JSONType:    "string",
+		Description: "What Highbay's check did not judge, always the same sentence.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("written_tests"), tools.FixedField("state")},
+				Value:         "accepted",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("working_folder")},
+		JSONType:    "string",
+		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The Git branch checked out for the assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_commit")},
+		JSONType:    "string",
+		Description: "Commit on which Highbay based the assigned branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card whose agreement the build includes.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision passed with change_id to get_studio_snapshot.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments")},
+		JSONType:    "array",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Authorized commitments in Flows that involve this service.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Decision in the saved agreement.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Stable key of the Flow that owns the Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("option")},
+		JSONType:    "string",
+		Description: "Label of the authorized option in this design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("commitments"), tools.DynamicField{}, tools.FixedField("commitment")},
+		JSONType:    "string",
+		Description: "Exact promise that implementing the option must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("other_commitments")},
+		JSONType:    "integer",
+		Description: "Count of other authorized commitments in the saved design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Confirmed answers saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Question identifier on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The question as the user answered it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The option the user confirmed, exactly as confirmed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples")},
+		JSONType:    "array",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Acceptance examples saved with this build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("scenario")},
+		JSONType:    "string",
+		Description: "Plain-English scenario description.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("input_summary")},
+		JSONType:    "string",
+		Description: "Representative user request and domain fixture state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("expected_outcome")},
+		JSONType:    "string",
+		Description: "Expected side effect and response behavior.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("examples"), tools.DynamicField{}, tools.FixedField("verification_kind")},
+		JSONType:    "string",
+		Description: "Evaluator check classification (deterministic or model_judged).",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors")},
+		JSONType:    "array",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("preserved_behaviors"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Behaviors the agreed build must preserve.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("base_generation")},
+		JSONType:    "integer",
+		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings")},
+		JSONType:    "array",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("assignment"), tools.FixedField("findings"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "verify_now",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The open build has no action for this Builder yet.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card of the open build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Agreed revision the build is using.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "What Highbay is waiting for before the Builder can take more work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "waiting",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The user withdrew this Builder's earlier work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "dropped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card of the dropped build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "dropped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Agreed revision of the dropped build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "dropped",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "A new build supersedes the earlier assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card of the replaced build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Agreed revision of the replaced build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("replacement_change_id")},
+		JSONType:    "string",
+		Description: "Change Card of the build that replaced the earlier assignment.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("replacement_request_revision")},
+		JSONType:    "string",
+		Description: "Agreed revision of the replacement build.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "replaced",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The open build has no assignment for this Builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "no_work",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "Valid next operations for an actionable outcome. Empty while the Builder waits.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Valid next operations for an actionable outcome. Empty while the Builder waits.",
 	},
 }
 var getChangePayloadFields = []tools.FieldMetadata{
@@ -27944,162 +29537,6 @@ var initProjectResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("commit")},
 		JSONType:    "string",
 		Description: "Full commit ID of the initial starter commit created in the initialized repository (40 or 64 lowercase hex characters); start_live_target and verify_change take this commit ID.",
-	},
-}
-var listBuilderAssignmentsPayloadFields = []tools.FieldMetadata{
-	{
-		JSONType: "object",
-	},
-}
-var listBuilderAssignmentsResultFields = []tools.FieldMetadata{
-	{
-		JSONType:    "object",
-		Description: "The builder's assignment for the project's open build while that build needs the builder; empty otherwise.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments")},
-		JSONType:    "array",
-		Description: "The open build's assignment while it needs this role; empty otherwise.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "The open build's assignment while it needs this role; empty otherwise.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card to build; get_change takes it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Change Card revision to build; verify_change takes it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("in_force")},
-		JSONType:    "boolean",
-		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("read")},
-		JSONType:    "boolean",
-		Description: "True once you read this assignment in full with get_builder_assignment.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"not_used",
-			"not_yet_accepted",
-			"accepted",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_used",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "The build records no accepted tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_yet_accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Highbay checked the reported tests and recorded them as a commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("checked_at")},
-		JSONType:    "string",
-		Description: "When Highbay's check reached this verdict.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("not_judged")},
-		JSONType:    "string",
-		Description: "What Highbay's check did not judge, always the same sentence.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("working_folder")},
-		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
-		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
-		JSONType:    "string",
-		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("base_generation")},
-		JSONType:    "integer",
-		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("assembled_commit")},
-		JSONType:    "string",
-		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings")},
-		JSONType:    "array",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
 	},
 }
 var listChangesPayloadFields = []tools.FieldMetadata{
@@ -41864,7 +43301,7 @@ var startLiveTargetPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Owned, confirmed change from list_builder_assignments.",
+		Description: "Owned, confirmed change from get_builder_assignment.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_commit")},
@@ -42898,172 +44335,6 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 }
-var waitForBuilderAssignmentPayloadFields = []tools.FieldMetadata{
-	{
-		JSONType: "object",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("since_version")},
-		JSONType:    "string",
-		Description: "version returned by your last wait_for_builder_assignment call. Omit it on the first call.",
-	},
-}
-var waitForBuilderAssignmentResultFields = []tools.FieldMetadata{
-	{
-		JSONType:    "object",
-		Description: "The builder's assignment list when wait_for_builder_assignment returned, with the version that names it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments")},
-		JSONType:    "array",
-		Description: "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("change_id")},
-		JSONType:    "string",
-		Description: "Change Card to build; get_change takes it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Change Card revision to build; verify_change takes it.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("in_force")},
-		JSONType:    "boolean",
-		Description: "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("read")},
-		JSONType:    "boolean",
-		Description: "True once you read this assignment in full with get_builder_assignment.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
-	},
-	{
-		Path:     []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-		JSONType: "string",
-		DiscriminatorValues: []string{
-			"not_used",
-			"not_yet_accepted",
-			"accepted",
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_used",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "The build records no accepted tests.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "not_yet_accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests")},
-		JSONType:    "object",
-		Description: "Highbay checked the reported tests and recorded them as a commit.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("commit")},
-		JSONType:    "string",
-		Description: "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("checked_at")},
-		JSONType:    "string",
-		Description: "When Highbay's check reached this verdict.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("not_judged")},
-		JSONType:    "string",
-		Description: "What Highbay's check did not judge, always the same sentence.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("written_tests"), tools.FixedField("state")},
-				Value:         "accepted",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("working_folder")},
-		JSONType:    "string",
-		Description: "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("service_key")},
-		JSONType:    "string",
-		Description: "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("slice_branch")},
-		JSONType:    "string",
-		Description: "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("base_generation")},
-		JSONType:    "integer",
-		Description: "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("assembled_commit")},
-		JSONType:    "string",
-		Description: "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings")},
-		JSONType:    "array",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("assignments"), tools.DynamicField{}, tools.FixedField("findings"), tools.DynamicField{}},
-		JSONType:    "string",
-		Description: "Open check, ownership, rebase, or verification repair findings on this slice assignment.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
-		JSONType:    "string",
-		Description: "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.",
-	},
-}
 var withdrawQuestionPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
@@ -43595,23 +44866,6 @@ func enrichGetBuildResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
-func enrichGetBuilderAssignmentPayloadValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(getBuilderAssignmentPayloadFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
 func enrichGetBuilderAssignmentResultValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -43828,23 +45082,6 @@ func enrichInitProjectResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(initProjectResultFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
-func enrichListBuilderAssignmentsResultValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(listBuilderAssignmentsResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -44491,40 +45728,6 @@ func enrichVerifyChangeResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(verifyChangeResultFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
-func enrichWaitForBuilderAssignmentPayloadValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(waitForBuilderAssignmentPayloadFields, is.Field); ok && field.Description != "" {
-			m[is.Field] = field.Description
-		}
-	}
-	return tools.NewValidationError(ve.Error(), issues, m)
-}
-func enrichWaitForBuilderAssignmentResultValidationError(err error) error {
-	var ve *tools.ValidationError
-	if !errors.As(err, &ve) {
-		return err
-	}
-	issues := ve.Issues()
-	if len(issues) == 0 {
-		return err
-	}
-	m := make(map[string]string)
-	for _, is := range issues {
-		if field, ok := tools.LookupFieldMetadata(waitForBuilderAssignmentResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -46114,68 +47317,6 @@ func invalidInitProjectResultFieldTypeError(err error) error {
 		nil,
 	)
 }
-func invalidListBuilderAssignmentsPayloadFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "ListBuilderAssignmentsPayloadTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(listBuilderAssignmentsPayloadFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
-func invalidListBuilderAssignmentsResultFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "ListBuilderAssignmentsResultTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(listBuilderAssignmentsResultFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
 func invalidListChangesPayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -47520,68 +48661,6 @@ func invalidVerifyChangeResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(verifyChangeResultFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
-func invalidWaitForBuilderAssignmentPayloadFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "WaitForBuilderAssignmentPayloadTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(waitForBuilderAssignmentPayloadFields, field)
-	if !ok || metadata.JSONType == "" {
-		return err
-	}
-	actual := generatedUnmarshalJSONType(typeErr.Value)
-	if actual == "" {
-		return err
-	}
-	return tools.NewValidationError(
-		err.Error(),
-		[]*tools.FieldIssue{
-			{
-				Field:            field,
-				Constraint:       "invalid_field_type",
-				ExpectedJSONType: metadata.JSONType,
-				ActualJSONType:   actual,
-			},
-		},
-		nil,
-	)
-}
-func invalidWaitForBuilderAssignmentResultFieldTypeError(err error) error {
-	var typeErr *json.UnmarshalTypeError
-	if !errors.As(err, &typeErr) {
-		return err
-	}
-	field := typeErr.Field
-	field = strings.TrimPrefix(field, "WaitForBuilderAssignmentResultTransport.")
-	if field == "" {
-		field = "$payload"
-	}
-	metadata, ok := tools.LookupFieldMetadata(waitForBuilderAssignmentResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -49892,35 +50971,27 @@ func MarshalGetBuilderAssignmentPayload(v *GetBuilderAssignmentPayload) ([]byte,
 	in := v
 	_ = in
 	var out *toolhttp.GetBuilderAssignmentPayloadTransport
-	out = &toolhttp.GetBuilderAssignmentPayloadTransport{
-		ChangeID: &in.ChangeID,
-	}
+	out = &toolhttp.GetBuilderAssignmentPayloadTransport{}
 	return json.Marshal(out)
 }
 
 // UnmarshalGetBuilderAssignmentPayload deserializes JSON into *GetBuilderAssignmentPayload.
 func UnmarshalGetBuilderAssignmentPayload(data []byte) (*GetBuilderAssignmentPayload, error) {
 	if len(data) == 0 {
-		return nil, fmt.Errorf("getBuilderAssignmentPayload JSON is empty")
+		var v *GetBuilderAssignmentPayload
+		return v, nil
 	}
 	var tv toolhttp.GetBuilderAssignmentPayloadTransport
-	if err := validateGetBuilderAssignmentPayloadJSON(data); err != nil {
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
 		return nil, invalidGetBuilderAssignmentPayloadFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
 		return nil, invalidGetBuilderAssignmentPayloadFieldTypeError(err)
 	}
-	if err := toolhttp.ValidateGetBuilderAssignmentPayloadTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichGetBuilderAssignmentPayloadValidationError(err)
-		return nil, err
-	}
 	in := &tv
 	_ = in
 	var out *GetBuilderAssignmentPayload
-	out = &GetBuilderAssignmentPayload{
-		ChangeID: *in.ChangeID,
-	}
+	out = &GetBuilderAssignmentPayload{}
 	return out, nil
 }
 
@@ -49932,53 +51003,79 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 	in := v
 	_ = in
 	var out *toolhttp.GetBuilderAssignmentResultTransport
-	out = &toolhttp.GetBuilderAssignmentResultTransport{
-		ChangeID:        &in.ChangeID,
-		RequestRevision: &in.RequestRevision,
-		InForce:         &in.InForce,
-		Read:            &in.Read,
-		WorkingFolder:   &in.WorkingFolder,
-		ServiceKey:      in.ServiceKey,
-		SliceBranch:     in.SliceBranch,
-		BaseGeneration:  in.BaseGeneration,
-		AssembledCommit: in.AssembledCommit,
+	out = &toolhttp.GetBuilderAssignmentResultTransport{}
+	var workValue toolhttp.BuilderWork
+	switch string(in.Work.Kind()) {
+	case "assigned":
+		actual, _ := in.Work.AsAssigned()
+		var obj *toolhttp.BuilderAssignedTransport
+		if actual != nil {
+			obj = encodeBuilderAssignedToBuilderAssignedTransport(actual)
+		}
+		u := workValue
+		u.SetAssigned((*toolhttp.BuilderAssignedTransport)(obj))
+		workValue = u
+	case "repair":
+		actual, _ := in.Work.AsRepair()
+		var obj *toolhttp.BuilderRepairTransport
+		if actual != nil {
+			obj = encodeBuilderRepairToBuilderRepairTransport(actual)
+		}
+		u := workValue
+		u.SetRepair((*toolhttp.BuilderRepairTransport)(obj))
+		workValue = u
+	case "verify_now":
+		actual, _ := in.Work.AsVerifyNow()
+		var obj *toolhttp.BuilderVerifyNowTransport
+		if actual != nil {
+			obj = encodeBuilderVerifyNowToBuilderVerifyNowTransport(actual)
+		}
+		u := workValue
+		u.SetVerifyNow((*toolhttp.BuilderVerifyNowTransport)(obj))
+		workValue = u
+	case "waiting":
+		actual, _ := in.Work.AsWaiting()
+		var obj *toolhttp.BuilderWaitingTransport
+		if actual != nil {
+			obj = encodeBuilderWaitingToBuilderWaitingTransport(actual)
+		}
+		u := workValue
+		u.SetWaiting((*toolhttp.BuilderWaitingTransport)(obj))
+		workValue = u
+	case "dropped":
+		actual, _ := in.Work.AsDropped()
+		var obj *toolhttp.BuilderDroppedTransport
+		if actual != nil {
+			obj = encodeBuilderDroppedToBuilderDroppedTransport(actual)
+		}
+		u := workValue
+		u.SetDropped((*toolhttp.BuilderDroppedTransport)(obj))
+		workValue = u
+	case "replaced":
+		actual, _ := in.Work.AsReplaced()
+		var obj *toolhttp.BuilderReplacedTransport
+		if actual != nil {
+			obj = encodeBuilderReplacedToBuilderReplacedTransport(actual)
+		}
+		u := workValue
+		u.SetReplaced((*toolhttp.BuilderReplacedTransport)(obj))
+		workValue = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *toolhttp.BuilderNoWorkTransport
+		if actual != nil {
+			obj = encodeBuilderNoWorkToBuilderNoWorkTransport(actual)
+		}
+		u := workValue
+		u.SetNoWork((*toolhttp.BuilderNoWorkTransport)(obj))
+		workValue = u
 	}
-	var writtenTestsValue toolhttp.AcceptedTestSnapshot
-	switch string(in.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := in.WrittenTests.AsNotUsed()
-		var obj *toolhttp.TestsNotUsedTransport
-		if actual != nil {
-			obj = encodeTestsNotUsedToTestsNotUsedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotUsed((*toolhttp.TestsNotUsedTransport)(obj))
-		writtenTestsValue = u
-	case "not_yet_accepted":
-		actual, _ := in.WrittenTests.AsNotYetAccepted()
-		var obj *toolhttp.TestsNotYetAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToTestsNotYetAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotYetAccepted((*toolhttp.TestsNotYetAcceptedTransport)(obj))
-		writtenTestsValue = u
-	case "accepted":
-		actual, _ := in.WrittenTests.AsAccepted()
-		var obj *toolhttp.TestsAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsAcceptedToTestsAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetAccepted((*toolhttp.TestsAcceptedTransport)(obj))
-		writtenTestsValue = u
-	}
-	out.WrittenTests = &writtenTestsValue
-	if in.Findings != nil {
-		out.Findings = make([]string, len(in.Findings))
-		for i, val := range in.Findings {
-			out.Findings[i] = val
-		}
+	out.Work = &workValue
+	out.NextActions = make([]*toolhttp.BuilderNextActionTransport, len(in.NextActions))
+	for i, val := range in.NextActions {
+		var transformed toolhttp.BuilderNextActionTransport
+		transformed = toolhttp.BuilderNextActionTransport(val)
+		out.NextActions[i] = &transformed
 	}
 	return json.Marshal(out)
 }
@@ -50003,51 +51100,75 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 	in := &tv
 	_ = in
 	var out *GetBuilderAssignmentResult
-	out = &GetBuilderAssignmentResult{
-		ChangeID:        *in.ChangeID,
-		RequestRevision: *in.RequestRevision,
-		InForce:         *in.InForce,
-		Read:            *in.Read,
-		WorkingFolder:   *in.WorkingFolder,
-		ServiceKey:      in.ServiceKey,
-		SliceBranch:     in.SliceBranch,
-		BaseGeneration:  in.BaseGeneration,
-		AssembledCommit: in.AssembledCommit,
+	out = &GetBuilderAssignmentResult{}
+	switch string(in.Work.Kind()) {
+	case "assigned":
+		actual, _ := in.Work.AsAssigned()
+		var obj *BuilderAssigned
+		if actual != nil {
+			obj = decodeBuilderAssignedTransportToBuilderAssigned(actual)
+		}
+		u := out.Work
+		u.SetAssigned((*BuilderAssigned)(obj))
+		out.Work = u
+	case "repair":
+		actual, _ := in.Work.AsRepair()
+		var obj *BuilderRepair
+		if actual != nil {
+			obj = decodeBuilderRepairTransportToBuilderRepair(actual)
+		}
+		u := out.Work
+		u.SetRepair((*BuilderRepair)(obj))
+		out.Work = u
+	case "verify_now":
+		actual, _ := in.Work.AsVerifyNow()
+		var obj *BuilderVerifyNow
+		if actual != nil {
+			obj = decodeBuilderVerifyNowTransportToBuilderVerifyNow(actual)
+		}
+		u := out.Work
+		u.SetVerifyNow((*BuilderVerifyNow)(obj))
+		out.Work = u
+	case "waiting":
+		actual, _ := in.Work.AsWaiting()
+		var obj *BuilderWaiting
+		if actual != nil {
+			obj = decodeBuilderWaitingTransportToBuilderWaiting(actual)
+		}
+		u := out.Work
+		u.SetWaiting((*BuilderWaiting)(obj))
+		out.Work = u
+	case "dropped":
+		actual, _ := in.Work.AsDropped()
+		var obj *BuilderDropped
+		if actual != nil {
+			obj = decodeBuilderDroppedTransportToBuilderDropped(actual)
+		}
+		u := out.Work
+		u.SetDropped((*BuilderDropped)(obj))
+		out.Work = u
+	case "replaced":
+		actual, _ := in.Work.AsReplaced()
+		var obj *BuilderReplaced
+		if actual != nil {
+			obj = decodeBuilderReplacedTransportToBuilderReplaced(actual)
+		}
+		u := out.Work
+		u.SetReplaced((*BuilderReplaced)(obj))
+		out.Work = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *BuilderNoWork
+		if actual != nil {
+			obj = decodeBuilderNoWorkTransportToBuilderNoWork(actual)
+		}
+		u := out.Work
+		u.SetNoWork((*BuilderNoWork)(obj))
+		out.Work = u
 	}
-	switch string(in.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := in.WrittenTests.AsNotUsed()
-		var obj *TestsNotUsed
-		if actual != nil {
-			obj = decodeTestsNotUsedTransportToTestsNotUsed(actual)
-		}
-		u := out.WrittenTests
-		u.SetNotUsed((*TestsNotUsed)(obj))
-		out.WrittenTests = u
-	case "not_yet_accepted":
-		actual, _ := in.WrittenTests.AsNotYetAccepted()
-		var obj *TestsNotYetAccepted
-		if actual != nil {
-			obj = decodeTestsNotYetAcceptedTransportToTestsNotYetAccepted(actual)
-		}
-		u := out.WrittenTests
-		u.SetNotYetAccepted((*TestsNotYetAccepted)(obj))
-		out.WrittenTests = u
-	case "accepted":
-		actual, _ := in.WrittenTests.AsAccepted()
-		var obj *TestsAccepted
-		if actual != nil {
-			obj = decodeTestsAcceptedTransportToTestsAccepted(actual)
-		}
-		u := out.WrittenTests
-		u.SetAccepted((*TestsAccepted)(obj))
-		out.WrittenTests = u
-	}
-	if in.Findings != nil {
-		out.Findings = make([]string, len(in.Findings))
-		for i, val := range in.Findings {
-			out.Findings[i] = val
-		}
+	out.NextActions = make([]BuilderNextAction, len(in.NextActions))
+	for i, val := range in.NextActions {
+		out.NextActions[i] = BuilderNextAction(*val)
 	}
 	return out, nil
 }
@@ -51764,90 +52885,6 @@ func UnmarshalInitProjectResult(data []byte) (*InitProjectResult, error) {
 		ModulePath:  *in.ModulePath,
 		ServiceName: *in.ServiceName,
 		Commit:      *in.Commit,
-	}
-	return out, nil
-}
-
-// MarshalListBuilderAssignmentsPayload serializes *ListBuilderAssignmentsPayload into JSON.
-func MarshalListBuilderAssignmentsPayload(v *ListBuilderAssignmentsPayload) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("listBuilderAssignmentsPayload is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.ListBuilderAssignmentsPayloadTransport
-	out = &toolhttp.ListBuilderAssignmentsPayloadTransport{}
-	return json.Marshal(out)
-}
-
-// UnmarshalListBuilderAssignmentsPayload deserializes JSON into *ListBuilderAssignmentsPayload.
-func UnmarshalListBuilderAssignmentsPayload(data []byte) (*ListBuilderAssignmentsPayload, error) {
-	if len(data) == 0 {
-		var v *ListBuilderAssignmentsPayload
-		return v, nil
-	}
-	var tv toolhttp.ListBuilderAssignmentsPayloadTransport
-	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
-		return nil, invalidListBuilderAssignmentsPayloadFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidListBuilderAssignmentsPayloadFieldTypeError(err)
-	}
-	in := &tv
-	_ = in
-	var out *ListBuilderAssignmentsPayload
-	out = &ListBuilderAssignmentsPayload{}
-	return out, nil
-}
-
-// MarshalListBuilderAssignmentsResult serializes *ListBuilderAssignmentsResult into JSON.
-func MarshalListBuilderAssignmentsResult(v *ListBuilderAssignmentsResult) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("listBuilderAssignmentsResult is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.ListBuilderAssignmentsResultTransport
-	out = &toolhttp.ListBuilderAssignmentsResultTransport{}
-	out.Assignments = make([]*toolhttp.BuilderAssignmentTransport, len(in.Assignments))
-	for i, val := range in.Assignments {
-		if val == nil {
-			out.Assignments[i] = nil
-			continue
-		}
-		out.Assignments[i] = encodeBuilderAssignmentToBuilderAssignmentTransport(val)
-	}
-	return json.Marshal(out)
-}
-
-// UnmarshalListBuilderAssignmentsResult deserializes JSON into *ListBuilderAssignmentsResult.
-func UnmarshalListBuilderAssignmentsResult(data []byte) (*ListBuilderAssignmentsResult, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("listBuilderAssignmentsResult JSON is empty")
-	}
-	var tv toolhttp.ListBuilderAssignmentsResultTransport
-	if err := validateListBuilderAssignmentsResultJSON(data); err != nil {
-		return nil, invalidListBuilderAssignmentsResultFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidListBuilderAssignmentsResultFieldTypeError(err)
-	}
-	if err := toolhttp.ValidateListBuilderAssignmentsResultTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichListBuilderAssignmentsResultValidationError(err)
-		return nil, err
-	}
-	in := &tv
-	_ = in
-	var out *ListBuilderAssignmentsResult
-	out = &ListBuilderAssignmentsResult{}
-	out.Assignments = make([]*BuilderAssignment, len(in.Assignments))
-	for i, val := range in.Assignments {
-		if val == nil {
-			out.Assignments[i] = nil
-			continue
-		}
-		out.Assignments[i] = decodeBuilderAssignmentTransportToBuilderAssignment(val)
 	}
 	return out, nil
 }
@@ -55094,102 +56131,6 @@ func UnmarshalVerifyChangeResult(data []byte) (*VerifyChangeResult, error) {
 	return out, nil
 }
 
-// MarshalWaitForBuilderAssignmentPayload serializes *WaitForBuilderAssignmentPayload into JSON.
-func MarshalWaitForBuilderAssignmentPayload(v *WaitForBuilderAssignmentPayload) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("waitForBuilderAssignmentPayload is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.WaitForBuilderAssignmentPayloadTransport
-	out = &toolhttp.WaitForBuilderAssignmentPayloadTransport{
-		SinceVersion: in.SinceVersion,
-	}
-	return json.Marshal(out)
-}
-
-// UnmarshalWaitForBuilderAssignmentPayload deserializes JSON into *WaitForBuilderAssignmentPayload.
-func UnmarshalWaitForBuilderAssignmentPayload(data []byte) (*WaitForBuilderAssignmentPayload, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("waitForBuilderAssignmentPayload JSON is empty")
-	}
-	var tv toolhttp.WaitForBuilderAssignmentPayloadTransport
-	if err := validateWaitForBuilderAssignmentPayloadJSON(data); err != nil {
-		return nil, invalidWaitForBuilderAssignmentPayloadFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidWaitForBuilderAssignmentPayloadFieldTypeError(err)
-	}
-	if err := toolhttp.ValidateWaitForBuilderAssignmentPayloadTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichWaitForBuilderAssignmentPayloadValidationError(err)
-		return nil, err
-	}
-	in := &tv
-	_ = in
-	var out *WaitForBuilderAssignmentPayload
-	out = &WaitForBuilderAssignmentPayload{
-		SinceVersion: in.SinceVersion,
-	}
-	return out, nil
-}
-
-// MarshalWaitForBuilderAssignmentResult serializes *WaitForBuilderAssignmentResult into JSON.
-func MarshalWaitForBuilderAssignmentResult(v *WaitForBuilderAssignmentResult) ([]byte, error) {
-	if v == nil {
-		return nil, fmt.Errorf("waitForBuilderAssignmentResult is nil")
-	}
-	in := v
-	_ = in
-	var out *toolhttp.WaitForBuilderAssignmentResultTransport
-	out = &toolhttp.WaitForBuilderAssignmentResultTransport{
-		Version: &in.Version,
-	}
-	out.Assignments = make([]*toolhttp.BuilderAssignmentTransport, len(in.Assignments))
-	for i, val := range in.Assignments {
-		if val == nil {
-			out.Assignments[i] = nil
-			continue
-		}
-		out.Assignments[i] = encodeBuilderAssignmentToBuilderAssignmentTransport(val)
-	}
-	return json.Marshal(out)
-}
-
-// UnmarshalWaitForBuilderAssignmentResult deserializes JSON into *WaitForBuilderAssignmentResult.
-func UnmarshalWaitForBuilderAssignmentResult(data []byte) (*WaitForBuilderAssignmentResult, error) {
-	if len(data) == 0 {
-		return nil, fmt.Errorf("waitForBuilderAssignmentResult JSON is empty")
-	}
-	var tv toolhttp.WaitForBuilderAssignmentResultTransport
-	if err := validateWaitForBuilderAssignmentResultJSON(data); err != nil {
-		return nil, invalidWaitForBuilderAssignmentResultFieldTypeError(err)
-	}
-	if err := json.Unmarshal(data, &tv); err != nil {
-		return nil, invalidWaitForBuilderAssignmentResultFieldTypeError(err)
-	}
-	if err := toolhttp.ValidateWaitForBuilderAssignmentResultTransport(&tv); err != nil {
-		err = newValidationError(err)
-		err = enrichWaitForBuilderAssignmentResultValidationError(err)
-		return nil, err
-	}
-	in := &tv
-	_ = in
-	var out *WaitForBuilderAssignmentResult
-	out = &WaitForBuilderAssignmentResult{
-		Version: *in.Version,
-	}
-	out.Assignments = make([]*BuilderAssignment, len(in.Assignments))
-	for i, val := range in.Assignments {
-		if val == nil {
-			out.Assignments[i] = nil
-			continue
-		}
-		out.Assignments[i] = decodeBuilderAssignmentTransportToBuilderAssignment(val)
-	}
-	return out, nil
-}
-
 // MarshalWithdrawQuestionPayload serializes *WithdrawQuestionPayload into JSON.
 func MarshalWithdrawQuestionPayload(v *WithdrawQuestionPayload) ([]byte, error) {
 	if v == nil {
@@ -55848,46 +56789,6 @@ func validateGetBuildResultJSON(data []byte) error {
 	return validateGetBuildResultJSONValue("", root, "")
 }
 
-// validateListBuilderAssignmentsResultJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateListBuilderAssignmentsResultJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateListBuilderAssignmentsResultJSONValue("", root, "")
-}
-
-// validateWaitForBuilderAssignmentPayloadJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateWaitForBuilderAssignmentPayloadJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateWaitForBuilderAssignmentPayloadJSONValue("", root, "")
-}
-
-// validateWaitForBuilderAssignmentResultJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateWaitForBuilderAssignmentResultJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateWaitForBuilderAssignmentResultJSONValue("", root, "")
-}
-
-// validateGetBuilderAssignmentPayloadJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateGetBuilderAssignmentPayloadJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateGetBuilderAssignmentPayloadJSONValue("", root, "")
-}
-
 // validateGetBuilderAssignmentResultJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateGetBuilderAssignmentResultJSON(data []byte) error {
@@ -55895,7 +56796,7 @@ func validateGetBuilderAssignmentResultJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	return validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue("", root, "")
+	return validateGetBuilderAssignmentResultJSONValue("", root, "")
 }
 
 // validateGetTestWriterAssignmentResultJSON parses one JSON document and checks the exact value
@@ -61245,7 +62146,7 @@ func validateStartLiveTargetPayloadJSONValue(path string, value any, description
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Owned, confirmed change from list_builder_assignments.",
+				typed[key], "Owned, confirmed change from get_builder_assignment.",
 			); err != nil {
 				return err
 			}
@@ -63532,6 +64433,13 @@ func validateCheckProjectResultProjectCheckCompletedTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Operations that can advance this check's result. Empty when Highbay owns what happens next.",
+			); err != nil {
+				return err
+			}
 		case "passed":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -63542,6 +64450,7 @@ func validateCheckProjectResultProjectCheckCompletedTransportJSONValue(path stri
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
+				"next_actions",
 				"passed",
 			})
 		}
@@ -63576,9 +64485,17 @@ func validateCheckProjectResultProjectCheckRunningTransportJSONValue(path string
 			); err != nil {
 				return err
 			}
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The operation that waits for this same check to finish.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"message",
+				"next_actions",
 			})
 		}
 	}
@@ -69729,8 +70646,8 @@ func validateGetBuildResultTestsCouldNotRunTransportJSONValue(path string, value
 	return nil
 }
 
-// validateListBuilderAssignmentsResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListBuilderAssignmentsResultJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69749,48 +70666,76 @@ func validateListBuilderAssignmentsResultJSONValue(path string, value any, descr
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assignments":
-			if err := validateListBuilderAssignmentsResultRootAssignmentsJSONValue(
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build's assignment while it needs this role; empty otherwise.",
+				typed[key], "Valid next operations for an actionable outcome. Empty while the Builder waits.",
+			); err != nil {
+				return err
+			}
+		case "work":
+			if err := validateGetBuilderAssignmentResultRootWorkJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Builder's current assignment, repair, verification readiness, or waiting outcome.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"assignments",
+				"next_actions",
+				"work",
 			})
 		}
 	}
 	return nil
 }
 
-// validateListBuilderAssignmentsResultRootAssignmentsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListBuilderAssignmentsResultRootAssignmentsJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultRootWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultRootWorkJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
-		if err := validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"assigned", "repair", "verify_now", "waiting", "dropped", "replaced", "no_work"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
 		}
 	}
-	return nil
+	switch discriminator {
+	case "assigned":
+		return validateGetBuilderAssignmentResultBuilderAssignedTransportJSONValue(path, branch, "The current checkout and the work to implement.")
+	case "repair":
+		return validateGetBuilderAssignmentResultBuilderRepairTransportJSONValue(path, branch, "The assigned checkout and findings to repair.")
+	case "verify_now":
+		return validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue(path, branch, "The checked legacy assignment ready for Builder-started verification.")
+	case "waiting":
+		return validateGetBuilderAssignmentResultBuilderWaitingTransportJSONValue(path, branch, "The open build has no action for this Builder yet.")
+	case "dropped":
+		return validateGetBuilderAssignmentResultBuilderDroppedTransportJSONValue(path, branch, "The user withdrew this Builder's earlier work.")
+	case "replaced":
+		return validateGetBuilderAssignmentResultBuilderReplacedTransportJSONValue(path, branch, "A new build supersedes the earlier assignment.")
+	case "no_work":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "The open build has no assignment for this Builder.")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"assigned", "repair", "verify_now", "waiting", "dropped", "replaced", "no_work"})
+	}
 }
 
-// validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultBuilderAssignedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAssignedTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69809,10 +70754,60 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assembled_commit":
+		case "assignment":
+			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Material for the current Builder assignment.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"assignment",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "agreements":
+			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportAgreementsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact agreements in the active build target, including commitments involving the assigned Studio service.",
+			); err != nil {
+				return err
+			}
+		case "answers":
+			if err := validateGetBuildResultStartedBuildTransportAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Confirmed answers saved with this build.",
+			); err != nil {
+				return err
+			}
+		case "base_commit":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.",
+				typed[key], "Commit on which Highbay based the assigned branch.",
 			); err != nil {
 				return err
 			}
@@ -69823,10 +70818,24 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			); err != nil {
 				return err
 			}
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Git branch checked out for the assignment.",
+			); err != nil {
+				return err
+			}
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Change Card to build; get_change takes it.",
+			); err != nil {
+				return err
+			}
+		case "examples":
+			if err := validateProposeChangeResultRootExamplesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Acceptance examples saved with this build.",
 			); err != nil {
 				return err
 			}
@@ -69841,6 +70850,13 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.",
+			); err != nil {
+				return err
+			}
+		case "preserved_behaviors":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Behaviors the agreed build must preserve.",
 			); err != nil {
 				return err
 			}
@@ -69865,13 +70881,6 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			); err != nil {
 				return err
 			}
-		case "slice_branch":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.",
-			); err != nil {
-				return err
-			}
 		case "working_folder":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -69880,7 +70889,7 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 				return err
 			}
 		case "written_tests":
-			if err := validateListBuilderAssignmentsResultBuilderAssignmentTransportWrittenTestsJSONValue(
+			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportWrittenTestsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.",
 			); err != nil {
@@ -69888,15 +70897,19 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"assembled_commit",
+				"agreements",
+				"answers",
+				"base_commit",
 				"base_generation",
+				"branch",
 				"change_id",
+				"examples",
 				"findings",
 				"in_force",
+				"preserved_behaviors",
 				"read",
 				"request_revision",
 				"service_key",
-				"slice_branch",
 				"working_folder",
 				"written_tests",
 			})
@@ -69905,8 +70918,176 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportJSONValue(pat
 	return nil
 }
 
-// validateListBuilderAssignmentsResultBuilderAssignmentTransportWrittenTestsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateListBuilderAssignmentsResultBuilderAssignmentTransportWrittenTestsJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultBuilderAssignmentTransportAgreementsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAssignmentTransportAgreementsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuilderAssignmentResultBuilderAgreementTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderAgreementTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAgreementTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card whose agreement the build includes.",
+			); err != nil {
+				return err
+			}
+		case "commitments":
+			if err := validateGetBuilderAssignmentResultBuilderAgreementTransportCommitmentsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Authorized commitments in Flows that involve this service.",
+			); err != nil {
+				return err
+			}
+		case "other_commitments":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Count of other authorized commitments in the saved design.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact agreed revision passed with change_id to get_studio_snapshot.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"commitments",
+				"other_commitments",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderAgreementTransportCommitmentsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAgreementTransportCommitmentsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuilderAssignmentResultBuilderCommitmentTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderCommitmentTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderCommitmentTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commitment":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise that implementing the option must preserve.",
+			); err != nil {
+				return err
+			}
+		case "decision_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Decision in the saved agreement.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable key of the Flow that owns the Decision.",
+			); err != nil {
+				return err
+			}
+		case "option":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Label of the authorized option in this design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commitment",
+				"decision_key",
+				"flow_key",
+				"option",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderAssignmentTransportWrittenTestsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderAssignmentTransportWrittenTestsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69941,8 +71122,8 @@ func validateListBuilderAssignmentsResultBuilderAssignmentTransportWrittenTestsJ
 	}
 }
 
-// validateWaitForBuilderAssignmentPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateWaitForBuilderAssignmentPayloadJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultBuilderRepairTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderRepairTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69961,24 +71142,24 @@ func validateWaitForBuilderAssignmentPayloadJSONValue(path string, value any, de
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "since_version":
-			if err := validateStringJSONValue(
+		case "assignment":
+			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "version returned by your last wait_for_builder_assignment call. Omit it on the first call.",
+				typed[key], "Material for the repair, including the Builder-safe verification findings.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"since_version",
+				"assignment",
 			})
 		}
 	}
 	return nil
 }
 
-// validateWaitForBuilderAssignmentResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateWaitForBuilderAssignmentResultJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderVerifyNowTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -69997,32 +71178,24 @@ func validateWaitForBuilderAssignmentResultJSONValue(path string, value any, des
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assignments":
-			if err := validateListBuilderAssignmentsResultRootAssignmentsJSONValue(
+		case "assignment":
+			if err := validateGetBuilderAssignmentResultBuilderAssignmentTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.",
-			); err != nil {
-				return err
-			}
-		case "version":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.",
+				typed[key], "Checked working folder and exact legacy build inputs.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"assignments",
-				"version",
+				"assignment",
 			})
 		}
 	}
 	return nil
 }
 
-// validateGetBuilderAssignmentPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuilderAssignmentPayloadJSONValue(path string, value any, description string) error {
+// validateGetBuilderAssignmentResultBuilderWaitingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderWaitingTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -70044,13 +71217,133 @@ func validateGetBuilderAssignmentPayloadJSONValue(path string, value any, descri
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card identifier from list_builder_assignments.",
+				typed[key], "Change Card of the open build.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What Highbay is waiting for before the Builder can take more work.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed revision the build is using.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"reason",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderDroppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderDroppedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card of the dropped build.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed revision of the dropped build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuilderAssignmentResultBuilderReplacedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuilderAssignmentResultBuilderReplacedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card of the replaced build.",
+			); err != nil {
+				return err
+			}
+		case "replacement_change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card of the build that replaced the earlier assignment.",
+			); err != nil {
+				return err
+			}
+		case "replacement_request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed revision of the replacement build.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed revision of the replaced build.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"replacement_change_id",
+				"replacement_request_revision",
+				"request_revision",
 			})
 		}
 	}
@@ -78663,12 +79956,20 @@ func decodeProjectCheckCompletedTransportToProjectCheckCompleted(v *toolhttp.Pro
 		Passed:  *v.Passed,
 		Message: *v.Message,
 	}
+	res.NextActions = make([]BuilderNextAction, len(v.NextActions))
+	for i, val := range v.NextActions {
+		res.NextActions[i] = BuilderNextAction(*val)
+	}
 
 	return res
 }
 func decodeProjectCheckRunningTransportToProjectCheckRunning(v *toolhttp.ProjectCheckRunningTransport) *ProjectCheckRunning {
 	res := &ProjectCheckRunning{
 		Message: *v.Message,
+	}
+	res.NextActions = make([]BuilderNextAction, len(v.NextActions))
+	for i, val := range v.NextActions {
+		res.NextActions[i] = BuilderNextAction(*val)
 	}
 
 	return res
@@ -78678,12 +79979,24 @@ func encodeProjectCheckCompletedToProjectCheckCompletedTransport(v *ProjectCheck
 		Passed:  &v.Passed,
 		Message: &v.Message,
 	}
+	res.NextActions = make([]*toolhttp.BuilderNextActionTransport, len(v.NextActions))
+	for i, val := range v.NextActions {
+		var transformed toolhttp.BuilderNextActionTransport
+		transformed = toolhttp.BuilderNextActionTransport(val)
+		res.NextActions[i] = &transformed
+	}
 
 	return res
 }
 func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunning) *toolhttp.ProjectCheckRunningTransport {
 	res := &toolhttp.ProjectCheckRunningTransport{
 		Message: &v.Message,
+	}
+	res.NextActions = make([]*toolhttp.BuilderNextActionTransport, len(v.NextActions))
+	for i, val := range v.NextActions {
+		var transformed toolhttp.BuilderNextActionTransport
+		transformed = toolhttp.BuilderNextActionTransport(val)
+		res.NextActions[i] = &transformed
 	}
 
 	return res
@@ -80296,13 +81609,327 @@ func encodeBuildDroppedToBuildDroppedTransport(v *BuildDropped) *toolhttp.BuildD
 
 	return res
 }
+func decodeBuilderAssignedTransportToBuilderAssigned(v *toolhttp.BuilderAssignedTransport) *BuilderAssigned {
+	res := &BuilderAssigned{}
+	res.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(v.Assignment)
+
+	return res
+}
+func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssignmentTransport) *BuilderAssignment {
+	res := &BuilderAssignment{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		InForce:         *v.InForce,
+		Read:            *v.Read,
+		WorkingFolder:   *v.WorkingFolder,
+		Branch:          *v.Branch,
+		BaseCommit:      *v.BaseCommit,
+		ServiceKey:      v.ServiceKey,
+		BaseGeneration:  v.BaseGeneration,
+	}
+	switch string(v.WrittenTests.Kind()) {
+	case "not_used":
+		actual, _ := v.WrittenTests.AsNotUsed()
+		var obj *TestsNotUsed
+		if actual != nil {
+			obj = decodeTestsNotUsedTransportToTestsNotUsed(actual)
+		}
+		u := res.WrittenTests
+		u.SetNotUsed((*TestsNotUsed)(obj))
+		res.WrittenTests = u
+	case "not_yet_accepted":
+		actual, _ := v.WrittenTests.AsNotYetAccepted()
+		var obj *TestsNotYetAccepted
+		if actual != nil {
+			obj = decodeTestsNotYetAcceptedTransportToTestsNotYetAccepted(actual)
+		}
+		u := res.WrittenTests
+		u.SetNotYetAccepted((*TestsNotYetAccepted)(obj))
+		res.WrittenTests = u
+	case "accepted":
+		actual, _ := v.WrittenTests.AsAccepted()
+		var obj *TestsAccepted
+		if actual != nil {
+			obj = decodeTestsAcceptedTransportToTestsAccepted(actual)
+		}
+		u := res.WrittenTests
+		u.SetAccepted((*TestsAccepted)(obj))
+		res.WrittenTests = u
+	}
+	res.Agreements = make([]*BuilderAgreement, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = decodeBuilderAgreementTransportToBuilderAgreement(val)
+	}
+	res.Answers = make([]*ConfirmedAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = decodeConfirmedAnswerTransportToConfirmedAnswer(val)
+	}
+	res.Examples = make([]*AcceptanceExample, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = *val
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
+
+	return res
+}
 func decodeTestsNotYetAcceptedTransportToTestsNotYetAccepted(v *toolhttp.TestsNotYetAcceptedTransport) *TestsNotYetAccepted {
 	res := &TestsNotYetAccepted{}
 
 	return res
 }
+func decodeBuilderAgreementTransportToBuilderAgreement(v *toolhttp.BuilderAgreementTransport) *BuilderAgreement {
+	res := &BuilderAgreement{
+		ChangeID:         *v.ChangeID,
+		RequestRevision:  *v.RequestRevision,
+		OtherCommitments: *v.OtherCommitments,
+	}
+	res.Commitments = make([]*BuilderCommitment, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = decodeBuilderCommitmentTransportToBuilderCommitment(val)
+	}
+
+	return res
+}
+func decodeBuilderCommitmentTransportToBuilderCommitment(v *toolhttp.BuilderCommitmentTransport) *BuilderCommitment {
+	res := &BuilderCommitment{
+		DecisionKey: *v.DecisionKey,
+		FlowKey:     *v.FlowKey,
+		Option:      *v.Option,
+		Commitment:  *v.Commitment,
+	}
+
+	return res
+}
+func decodeBuilderRepairTransportToBuilderRepair(v *toolhttp.BuilderRepairTransport) *BuilderRepair {
+	res := &BuilderRepair{}
+	res.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(v.Assignment)
+
+	return res
+}
+func decodeBuilderVerifyNowTransportToBuilderVerifyNow(v *toolhttp.BuilderVerifyNowTransport) *BuilderVerifyNow {
+	res := &BuilderVerifyNow{}
+	res.Assignment = decodeBuilderAssignmentTransportToBuilderAssignment(v.Assignment)
+
+	return res
+}
+func decodeBuilderWaitingTransportToBuilderWaiting(v *toolhttp.BuilderWaitingTransport) *BuilderWaiting {
+	res := &BuilderWaiting{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Reason:          *v.Reason,
+	}
+
+	return res
+}
+func decodeBuilderDroppedTransportToBuilderDropped(v *toolhttp.BuilderDroppedTransport) *BuilderDropped {
+	res := &BuilderDropped{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+func decodeBuilderReplacedTransportToBuilderReplaced(v *toolhttp.BuilderReplacedTransport) *BuilderReplaced {
+	res := &BuilderReplaced{
+		ChangeID:                   *v.ChangeID,
+		RequestRevision:            *v.RequestRevision,
+		ReplacementChangeID:        *v.ReplacementChangeID,
+		ReplacementRequestRevision: *v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+func decodeBuilderNoWorkTransportToBuilderNoWork(v *toolhttp.BuilderNoWorkTransport) *BuilderNoWork {
+	res := &BuilderNoWork{}
+
+	return res
+}
+func encodeBuilderAssignedToBuilderAssignedTransport(v *BuilderAssigned) *toolhttp.BuilderAssignedTransport {
+	res := &toolhttp.BuilderAssignedTransport{}
+	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport(v.Assignment)
+
+	return res
+}
+func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *toolhttp.BuilderAssignmentTransport {
+	res := &toolhttp.BuilderAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		Read:            &v.Read,
+		WorkingFolder:   &v.WorkingFolder,
+		Branch:          &v.Branch,
+		BaseCommit:      &v.BaseCommit,
+		ServiceKey:      v.ServiceKey,
+		BaseGeneration:  v.BaseGeneration,
+	}
+	var writtenTestsValue toolhttp.AcceptedTestSnapshot
+	switch string(v.WrittenTests.Kind()) {
+	case "not_used":
+		actual, _ := v.WrittenTests.AsNotUsed()
+		var obj *toolhttp.TestsNotUsedTransport
+		if actual != nil {
+			obj = encodeTestsNotUsedToTestsNotUsedTransport(actual)
+		}
+		u := writtenTestsValue
+		u.SetNotUsed((*toolhttp.TestsNotUsedTransport)(obj))
+		writtenTestsValue = u
+	case "not_yet_accepted":
+		actual, _ := v.WrittenTests.AsNotYetAccepted()
+		var obj *toolhttp.TestsNotYetAcceptedTransport
+		if actual != nil {
+			obj = encodeTestsNotYetAcceptedToTestsNotYetAcceptedTransport(actual)
+		}
+		u := writtenTestsValue
+		u.SetNotYetAccepted((*toolhttp.TestsNotYetAcceptedTransport)(obj))
+		writtenTestsValue = u
+	case "accepted":
+		actual, _ := v.WrittenTests.AsAccepted()
+		var obj *toolhttp.TestsAcceptedTransport
+		if actual != nil {
+			obj = encodeTestsAcceptedToTestsAcceptedTransport(actual)
+		}
+		u := writtenTestsValue
+		u.SetAccepted((*toolhttp.TestsAcceptedTransport)(obj))
+		writtenTestsValue = u
+	}
+	res.WrittenTests = &writtenTestsValue
+	res.Agreements = make([]*toolhttp.BuilderAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuilderAgreementToBuilderAgreementTransport(val)
+	}
+	res.Answers = make([]*toolhttp.ConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*toolhttp.AcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		var transformed string
+		transformed = val
+		res.PreservedBehaviors[i] = &transformed
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
+
+	return res
+}
 func encodeTestsNotYetAcceptedToTestsNotYetAcceptedTransport(v *TestsNotYetAccepted) *toolhttp.TestsNotYetAcceptedTransport {
 	res := &toolhttp.TestsNotYetAcceptedTransport{}
+
+	return res
+}
+func encodeBuilderAgreementToBuilderAgreementTransport(v *BuilderAgreement) *toolhttp.BuilderAgreementTransport {
+	res := &toolhttp.BuilderAgreementTransport{
+		ChangeID:         &v.ChangeID,
+		RequestRevision:  &v.RequestRevision,
+		OtherCommitments: &v.OtherCommitments,
+	}
+	res.Commitments = make([]*toolhttp.BuilderCommitmentTransport, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = encodeBuilderCommitmentToBuilderCommitmentTransport(val)
+	}
+
+	return res
+}
+func encodeBuilderCommitmentToBuilderCommitmentTransport(v *BuilderCommitment) *toolhttp.BuilderCommitmentTransport {
+	res := &toolhttp.BuilderCommitmentTransport{
+		DecisionKey: &v.DecisionKey,
+		FlowKey:     &v.FlowKey,
+		Option:      &v.Option,
+		Commitment:  &v.Commitment,
+	}
+
+	return res
+}
+func encodeBuilderRepairToBuilderRepairTransport(v *BuilderRepair) *toolhttp.BuilderRepairTransport {
+	res := &toolhttp.BuilderRepairTransport{}
+	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport(v.Assignment)
+
+	return res
+}
+func encodeBuilderVerifyNowToBuilderVerifyNowTransport(v *BuilderVerifyNow) *toolhttp.BuilderVerifyNowTransport {
+	res := &toolhttp.BuilderVerifyNowTransport{}
+	res.Assignment = encodeBuilderAssignmentToBuilderAssignmentTransport(v.Assignment)
+
+	return res
+}
+func encodeBuilderWaitingToBuilderWaitingTransport(v *BuilderWaiting) *toolhttp.BuilderWaitingTransport {
+	res := &toolhttp.BuilderWaitingTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+	}
+
+	return res
+}
+func encodeBuilderDroppedToBuilderDroppedTransport(v *BuilderDropped) *toolhttp.BuilderDroppedTransport {
+	res := &toolhttp.BuilderDroppedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+func encodeBuilderReplacedToBuilderReplacedTransport(v *BuilderReplaced) *toolhttp.BuilderReplacedTransport {
+	res := &toolhttp.BuilderReplacedTransport{
+		ChangeID:                   &v.ChangeID,
+		RequestRevision:            &v.RequestRevision,
+		ReplacementChangeID:        &v.ReplacementChangeID,
+		ReplacementRequestRevision: &v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+func encodeBuilderNoWorkToBuilderNoWorkTransport(v *BuilderNoWork) *toolhttp.BuilderNoWorkTransport {
+	res := &toolhttp.BuilderNoWorkTransport{}
 
 	return res
 }
@@ -83146,108 +84773,6 @@ func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *Verifi
 	}
 	stage := toolhttp.VerificationStageTransport(v.Stage)
 	res.Stage = &stage
-
-	return res
-}
-func decodeBuilderAssignmentTransportToBuilderAssignment(v *toolhttp.BuilderAssignmentTransport) *BuilderAssignment {
-	res := &BuilderAssignment{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
-		InForce:         *v.InForce,
-		Read:            *v.Read,
-		WorkingFolder:   *v.WorkingFolder,
-		ServiceKey:      v.ServiceKey,
-		SliceBranch:     v.SliceBranch,
-		BaseGeneration:  v.BaseGeneration,
-		AssembledCommit: v.AssembledCommit,
-	}
-	switch string(v.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *TestsNotUsed
-		if actual != nil {
-			obj = decodeTestsNotUsedTransportToTestsNotUsed(actual)
-		}
-		u := res.WrittenTests
-		u.SetNotUsed((*TestsNotUsed)(obj))
-		res.WrittenTests = u
-	case "not_yet_accepted":
-		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *TestsNotYetAccepted
-		if actual != nil {
-			obj = decodeTestsNotYetAcceptedTransportToTestsNotYetAccepted(actual)
-		}
-		u := res.WrittenTests
-		u.SetNotYetAccepted((*TestsNotYetAccepted)(obj))
-		res.WrittenTests = u
-	case "accepted":
-		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *TestsAccepted
-		if actual != nil {
-			obj = decodeTestsAcceptedTransportToTestsAccepted(actual)
-		}
-		u := res.WrittenTests
-		u.SetAccepted((*TestsAccepted)(obj))
-		res.WrittenTests = u
-	}
-	if v.Findings != nil {
-		res.Findings = make([]string, len(v.Findings))
-		for i, val := range v.Findings {
-			res.Findings[i] = val
-		}
-	}
-
-	return res
-}
-func encodeBuilderAssignmentToBuilderAssignmentTransport(v *BuilderAssignment) *toolhttp.BuilderAssignmentTransport {
-	res := &toolhttp.BuilderAssignmentTransport{
-		ChangeID:        &v.ChangeID,
-		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
-		Read:            &v.Read,
-		WorkingFolder:   &v.WorkingFolder,
-		ServiceKey:      v.ServiceKey,
-		SliceBranch:     v.SliceBranch,
-		BaseGeneration:  v.BaseGeneration,
-		AssembledCommit: v.AssembledCommit,
-	}
-	var writtenTestsValue toolhttp.AcceptedTestSnapshot
-	switch string(v.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *toolhttp.TestsNotUsedTransport
-		if actual != nil {
-			obj = encodeTestsNotUsedToTestsNotUsedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotUsed((*toolhttp.TestsNotUsedTransport)(obj))
-		writtenTestsValue = u
-	case "not_yet_accepted":
-		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *toolhttp.TestsNotYetAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToTestsNotYetAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetNotYetAccepted((*toolhttp.TestsNotYetAcceptedTransport)(obj))
-		writtenTestsValue = u
-	case "accepted":
-		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *toolhttp.TestsAcceptedTransport
-		if actual != nil {
-			obj = encodeTestsAcceptedToTestsAcceptedTransport(actual)
-		}
-		u := writtenTestsValue
-		u.SetAccepted((*toolhttp.TestsAcceptedTransport)(obj))
-		writtenTestsValue = u
-	}
-	res.WrittenTests = &writtenTestsValue
-	if v.Findings != nil {
-		res.Findings = make([]string, len(v.Findings))
-		for i, val := range v.Findings {
-			res.Findings[i] = val
-		}
-	}
 
 	return res
 }

@@ -98,8 +98,6 @@ type Server struct {
 	DropBuild                   http.Handler
 	GetBuild                    http.Handler
 	GetTestFindings             http.Handler
-	ListBuilderAssignments      http.Handler
-	WaitForBuilderAssignment    http.Handler
 	GetBuilderAssignment        http.Handler
 	GetTestWriterAssignment     http.Handler
 	ReportTestsFinished         http.Handler
@@ -247,9 +245,7 @@ func New(
 			{"DropBuild", "POST", "/changes/{change_id}/build/drop"},
 			{"GetBuild", "GET", "/changes/{change_id}/build"},
 			{"GetTestFindings", "GET", "/changes/{change_id}/build/findings"},
-			{"ListBuilderAssignments", "GET", "/assignments/builder"},
-			{"WaitForBuilderAssignment", "GET", "/assignment-updates/builder"},
-			{"GetBuilderAssignment", "GET", "/assignments/builder/{change_id}"},
+			{"GetBuilderAssignment", "GET", "/assignments/builder"},
 			{"GetTestWriterAssignment", "GET", "/assignments/test-writer"},
 			{"ReportTestsFinished", "POST", "/assignments/test-writer/{change_id}/finished"},
 			{"DeferProposal", "POST", "/changes/{change_id}/defer"},
@@ -363,8 +359,6 @@ func New(
 		DropBuild:                   NewDropBuildHandler(e.DropBuild, mux, decoder, encoder, errhandler, formatter),
 		GetBuild:                    NewGetBuildHandler(e.GetBuild, mux, decoder, encoder, errhandler, formatter),
 		GetTestFindings:             NewGetTestFindingsHandler(e.GetTestFindings, mux, decoder, encoder, errhandler, formatter),
-		ListBuilderAssignments:      NewListBuilderAssignmentsHandler(e.ListBuilderAssignments, mux, decoder, encoder, errhandler, formatter),
-		WaitForBuilderAssignment:    NewWaitForBuilderAssignmentHandler(e.WaitForBuilderAssignment, mux, decoder, encoder, errhandler, formatter),
 		GetBuilderAssignment:        NewGetBuilderAssignmentHandler(e.GetBuilderAssignment, mux, decoder, encoder, errhandler, formatter),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentHandler(e.GetTestWriterAssignment, mux, decoder, encoder, errhandler, formatter),
 		ReportTestsFinished:         NewReportTestsFinishedHandler(e.ReportTestsFinished, mux, decoder, encoder, errhandler, formatter),
@@ -486,8 +480,6 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.DropBuild = m(s.DropBuild)
 	s.GetBuild = m(s.GetBuild)
 	s.GetTestFindings = m(s.GetTestFindings)
-	s.ListBuilderAssignments = m(s.ListBuilderAssignments)
-	s.WaitForBuilderAssignment = m(s.WaitForBuilderAssignment)
 	s.GetBuilderAssignment = m(s.GetBuilderAssignment)
 	s.GetTestWriterAssignment = m(s.GetTestWriterAssignment)
 	s.ReportTestsFinished = m(s.ReportTestsFinished)
@@ -608,8 +600,6 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountDropBuildHandler(mux, h.DropBuild)
 	MountGetBuildHandler(mux, h.GetBuild)
 	MountGetTestFindingsHandler(mux, h.GetTestFindings)
-	MountListBuilderAssignmentsHandler(mux, h.ListBuilderAssignments)
-	MountWaitForBuilderAssignmentHandler(mux, h.WaitForBuilderAssignment)
 	MountGetBuilderAssignmentHandler(mux, h.GetBuilderAssignment)
 	MountGetTestWriterAssignmentHandler(mux, h.GetTestWriterAssignment)
 	MountReportTestsFinishedHandler(mux, h.ReportTestsFinished)
@@ -4730,106 +4720,6 @@ func NewGetTestFindingsHandler(
 	})
 }
 
-// MountListBuilderAssignmentsHandler configures the mux to serve the "highbay"
-// service "list_builder_assignments" endpoint.
-func MountListBuilderAssignmentsHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("GET", "/assignments/builder", f)
-}
-
-// NewListBuilderAssignmentsHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "list_builder_assignments" endpoint.
-func NewListBuilderAssignmentsHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		encodeResponse = EncodeListBuilderAssignmentsResponse(encoder)
-		encodeError    = EncodeListBuilderAssignmentsError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "list_builder_assignments")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		var err error
-		res, err := endpoint(ctx, nil)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
-// MountWaitForBuilderAssignmentHandler configures the mux to serve the
-// "highbay" service "wait_for_builder_assignment" endpoint.
-func MountWaitForBuilderAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
-	f, ok := h.(http.HandlerFunc)
-	if !ok {
-		f = func(w http.ResponseWriter, r *http.Request) {
-			h.ServeHTTP(w, r)
-		}
-	}
-	mux.Handle("GET", "/assignment-updates/builder", f)
-}
-
-// NewWaitForBuilderAssignmentHandler creates a HTTP handler which loads the
-// HTTP request and calls the "highbay" service "wait_for_builder_assignment"
-// endpoint.
-func NewWaitForBuilderAssignmentHandler(
-	endpoint goa.Endpoint,
-	mux goahttp.Muxer,
-	decoder func(*http.Request) goahttp.Decoder,
-	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
-	errhandler func(context.Context, http.ResponseWriter, error),
-	formatter func(ctx context.Context, err error) goahttp.Statuser,
-) http.Handler {
-	var (
-		decodeRequest  = DecodeWaitForBuilderAssignmentRequest(mux, decoder)
-		encodeResponse = EncodeWaitForBuilderAssignmentResponse(encoder)
-		encodeError    = EncodeWaitForBuilderAssignmentError(encoder, formatter)
-	)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_builder_assignment")
-		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		if err := encodeResponse(ctx, w, res); err != nil {
-			if errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-		}
-	})
-}
-
 // MountGetBuilderAssignmentHandler configures the mux to serve the "highbay"
 // service "get_builder_assignment" endpoint.
 func MountGetBuilderAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
@@ -4839,7 +4729,7 @@ func MountGetBuilderAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("GET", "/assignments/builder/{change_id}", f)
+	mux.Handle("GET", "/assignments/builder", f)
 }
 
 // NewGetBuilderAssignmentHandler creates a HTTP handler which loads the HTTP
@@ -4853,7 +4743,6 @@ func NewGetBuilderAssignmentHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
-		decodeRequest  = DecodeGetBuilderAssignmentRequest(mux, decoder)
 		encodeResponse = EncodeGetBuilderAssignmentResponse(encoder)
 		encodeError    = EncodeGetBuilderAssignmentError(encoder, formatter)
 	)
@@ -4861,14 +4750,8 @@ func NewGetBuilderAssignmentHandler(
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get_builder_assignment")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
-		payload, err := decodeRequest(r)
-		if err != nil {
-			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
-				errhandler(ctx, w, err)
-			}
-			return
-		}
-		res, err := endpoint(ctx, payload)
+		var err error
+		res, err := endpoint(ctx, nil)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

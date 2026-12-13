@@ -13,96 +13,21 @@ produces:
     - application/xml
     - application/gob
 paths:
-    /assignment-updates/builder:
-        get:
-            tags:
-                - highbay
-            summary: wait_for_builder_assignment highbay
-            description: Return the builder's assignment list, as list_builder_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay accepted the tests, the user built the change again or dropped the build, or a verification of the build passed, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. Without since_version it returns at once. It records nothing and moves no working copy. A builder uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting builder does not push real operations out of view.
-            operationId: highbay#wait_for_builder_assignment
-            parameters:
-                - name: since_version
-                  in: query
-                  description: version returned by your last wait_for_builder_assignment call. Omit it on the first call.
-                  required: false
-                  type: string
-                  maxLength: 128
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/BuilderAssignmentWait'
-                        required:
-                            - assignments
-                            - version
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayWaitForBuilderAssignmentForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
     /assignments/builder:
         get:
             tags:
                 - highbay
-            summary: list_builder_assignments highbay
-            description: List the builder's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.
-            operationId: highbay#list_builder_assignments
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/BuilderAssignmentList'
-                        required:
-                            - assignments
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayListBuilderAssignmentsForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
-    /assignments/builder/{change_id}:
-        get:
-            tags:
-                - highbay
             summary: get_builder_assignment highbay
-            description: 'Return the builder''s assignment for the open build''s change in full and record that the builder read it at its revision. The first read of a new build joins the builder''s working copy to the build''s own branch, highbay/build-<n> at the build''s base: a copy with uncommitted work on an earlier build branch first gets that work committed there with the message "Left uncommitted when change <change_id> started"; a copy with nothing uncommitted joins from any branch. A copy with uncommitted work on any other branch, or a Git operation in progress, is refused with copy_off_branch, and a copy whose turn is held with working_copy_busy; nothing is marked read then. Building the change again makes the assignment unread.'
+            description: Read the current work for the authenticated Builder. A read joins a safe working copy to the assigned branch before returning its exact material. An obstructed copy is preserved. When there is no new work, the read waits up to about 30 seconds for a change.
             operationId: highbay#get_builder_assignment
-            parameters:
-                - name: change_id
-                  in: path
-                  description: Change Card identifier from list_builder_assignments.
-                  required: true
-                  type: string
-                  minLength: 1
             responses:
                 "200":
                     description: OK response.
                     schema:
-                        $ref: '#/definitions/BuilderAssignment'
+                        $ref: '#/definitions/BuilderAssignmentOutcome'
                         required:
-                            - change_id
-                            - request_revision
-                            - in_force
-                            - read
-                            - working_folder
-                            - written_tests
+                            - work
+                            - next_actions
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -115,37 +40,21 @@ paths:
                             name: forbidden
                             temporary: false
                             timeout: false
-                "404":
-                    description: 'not_found: You have no build assignment for this change_id: it is not the change of the project''s open build.'
-                    schema:
-                        $ref: '#/definitions/HighbayGetBuilderAssignmentNotFoundResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_found
-                            temporary: false
-                            timeout: false
                 "409":
                     description: |-
-                        no_build: The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-
                         copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
                         working_copy_busy: The Builder's copy is in use, changed during the operation, or awaits review by the project owner.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
                     schema:
-                        $ref: '#/definitions/HighbayGetBuilderAssignmentNoBuildResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: no_build
-                            temporary: false
-                            timeout: false
+                        $ref: '#/definitions/CopyOffBranch'
+                        required:
+                            - name
+                            - message
+                            - operation
+                            - uncommitted
+                            - uncommitted_count
             schemes:
                 - http
     /assignments/test-writer:
@@ -10989,14 +10898,182 @@ definitions:
         required:
             - worker
             - blocker
+    BuilderAgreement:
+        title: BuilderAgreement
+        type: object
+        properties:
+            change_id:
+                type: string
+                description: Change Card whose agreement the build includes.
+                example: Quasi facere quam deserunt aut et excepturi.
+            commitments:
+                type: array
+                items:
+                    $ref: '#/definitions/BuilderCommitment'
+                description: Authorized commitments in Flows that involve this service.
+                example:
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+            other_commitments:
+                type: integer
+                description: Count of other authorized commitments in the saved design.
+                example: 5735484083516884263
+                format: int64
+                minimum: 0
+            request_revision:
+                type: string
+                description: Exact agreed revision passed with change_id to get_studio_snapshot.
+                example: Aliquid non voluptas molestias eaque dolores nihil.
+        description: An agreement in the assigned build target. Use its change and revision to read the exact saved Studio design when more context is needed.
+        example:
+            change_id: Quasi facere quam deserunt aut et excepturi.
+            commitments:
+                - commitment: Iste eaque quod nam.
+                  decision_key: Sed voluptas ducimus.
+                  flow_key: Placeat voluptatem.
+                  option: Aut sed cumque ut fuga.
+                - commitment: Iste eaque quod nam.
+                  decision_key: Sed voluptas ducimus.
+                  flow_key: Placeat voluptatem.
+                  option: Aut sed cumque ut fuga.
+                - commitment: Iste eaque quod nam.
+                  decision_key: Sed voluptas ducimus.
+                  flow_key: Placeat voluptatem.
+                  option: Aut sed cumque ut fuga.
+                - commitment: Iste eaque quod nam.
+                  decision_key: Sed voluptas ducimus.
+                  flow_key: Placeat voluptatem.
+                  option: Aut sed cumque ut fuga.
+            other_commitments: 5735484083516884263
+            request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+        required:
+            - change_id
+            - request_revision
+            - commitments
+            - other_commitments
     BuilderAssignment:
         title: BuilderAssignment
         type: object
         properties:
-            assembled_commit:
+            agreements:
+                type: array
+                items:
+                    $ref: '#/definitions/BuilderAgreement'
+                description: Exact agreements in the active build target, including commitments involving the assigned Studio service.
+                example:
+                    - change_id: Quasi facere quam deserunt aut et excepturi.
+                      commitments:
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                      other_commitments: 5735484083516884263
+                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                    - change_id: Quasi facere quam deserunt aut et excepturi.
+                      commitments:
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                      other_commitments: 5735484083516884263
+                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                    - change_id: Quasi facere quam deserunt aut et excepturi.
+                      commitments:
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                      other_commitments: 5735484083516884263
+                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                    - change_id: Quasi facere quam deserunt aut et excepturi.
+                      commitments:
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                        - commitment: Iste eaque quod nam.
+                          decision_key: Sed voluptas ducimus.
+                          flow_key: Placeat voluptatem.
+                          option: Aut sed cumque ut fuga.
+                      other_commitments: 5735484083516884263
+                      request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+            answers:
+                type: array
+                items:
+                    $ref: '#/definitions/ConfirmedAnswer'
+                description: Confirmed answers saved with this build.
+                example:
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+            base_commit:
                 type: string
-                description: Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.
-                example: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+                description: Commit on which Highbay based the assigned branch.
+                example: 53f577443dd85a3d6d169bc669ab777e1105e4ef
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             base_generation:
                 type: integer
@@ -11004,10 +11081,35 @@ definitions:
                 example: 1628134047506214004
                 format: int64
                 minimum: 0
+            branch:
+                type: string
+                description: The Git branch checked out for the assignment.
+                example: Aut vel quo a.
             change_id:
                 type: string
                 description: Change Card to build; get_change takes it.
                 example: Ab consequatur.
+            examples:
+                type: array
+                items:
+                    $ref: '#/definitions/AcceptanceExample'
+                description: Acceptance examples saved with this build.
+                example:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
             findings:
                 type: array
                 items:
@@ -11022,6 +11124,15 @@ definitions:
                 type: boolean
                 description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.
                 example: false
+            preserved_behaviors:
+                type: array
+                items:
+                    type: string
+                    example: Eius harum aliquam delectus autem sunt odio.
+                description: Behaviors the agreed build must preserve.
+                example:
+                    - Eius harum aliquam delectus autem sunt odio.
+                    - Omnis distinctio.
             read:
                 type: boolean
                 description: True once you read this assignment in full with get_builder_assignment.
@@ -11034,11 +11145,6 @@ definitions:
                 type: string
                 description: Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.
                 example: "5"
-                minLength: 1
-            slice_branch:
-                type: string
-                description: Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.
-                example: "6"
                 minLength: 1
             working_folder:
                 type: string
@@ -11096,20 +11202,130 @@ definitions:
                         - checked_at
                         - not_judged
                         - state
-        description: 'The builder''s assignment for the project''s open build: build this change at this revision in working_folder, your own working copy of the project on the build''s own branch, where generate_code, check_project and update_dependencies act and where verify_change looks for the candidate.'
+        description: The Builder's actionable work on the open build. Work on this agreed revision in the assigned folder and branch, where generate_code, check_project and update_dependencies operate.
         example:
-            assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
+            agreements:
+                - change_id: Quasi facere quam deserunt aut et excepturi.
+                  commitments:
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                  other_commitments: 5735484083516884263
+                  request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                - change_id: Quasi facere quam deserunt aut et excepturi.
+                  commitments:
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                  other_commitments: 5735484083516884263
+                  request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                - change_id: Quasi facere quam deserunt aut et excepturi.
+                  commitments:
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                  other_commitments: 5735484083516884263
+                  request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+                - change_id: Quasi facere quam deserunt aut et excepturi.
+                  commitments:
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                    - commitment: Iste eaque quod nam.
+                      decision_key: Sed voluptas ducimus.
+                      flow_key: Placeat voluptatem.
+                      option: Aut sed cumque ut fuga.
+                  other_commitments: 5735484083516884263
+                  request_revision: Aliquid non voluptas molestias eaque dolores nihil.
+            answers:
+                - answer: Architecto suscipit et vero.
+                  id: Laborum velit amet repellendus doloremque aliquid facilis.
+                  question: Suscipit est et.
+                - answer: Architecto suscipit et vero.
+                  id: Laborum velit amet repellendus doloremque aliquid facilis.
+                  question: Suscipit est et.
+                - answer: Architecto suscipit et vero.
+                  id: Laborum velit amet repellendus doloremque aliquid facilis.
+                  question: Suscipit est et.
+            base_commit: 53f577443dd85a3d6d169bc669ab777e1105e4ef
             base_generation: 1628134047506214004
+            branch: Aut vel quo a.
             change_id: Ab consequatur.
+            examples:
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
+                - expected_outcome: A maiores impedit odio et nisi.
+                  id: Beatae est quisquam sed nisi quia.
+                  input_summary: Quod eum iste autem unde.
+                  scenario: Ut blanditiis tempora.
+                  verification_kind: deterministic
             findings:
                 - Ut sint illum dolorem omnis.
                 - Dignissimos iste.
                 - Minus ex rem.
             in_force: false
+            preserved_behaviors:
+                - Eius harum aliquam delectus autem sunt odio.
+                - Omnis distinctio.
             read: true
             request_revision: Qui debitis libero suscipit.
             service_key: "5"
-            slice_branch: "6"
             working_folder: Alias labore velit eveniet a molestiae vel.
             written_tests:
                 checked_at: "1975-03-03T12:52:35Z"
@@ -11123,258 +11339,200 @@ definitions:
             - read
             - working_folder
             - written_tests
-    BuilderAssignmentList:
-        title: BuilderAssignmentList
+            - branch
+            - base_commit
+            - agreements
+            - answers
+            - examples
+            - preserved_behaviors
+    BuilderAssignmentOutcome:
+        title: BuilderAssignmentOutcome
         type: object
         properties:
-            assignments:
+            next_actions:
                 type: array
                 items:
-                    $ref: '#/definitions/BuilderAssignment'
-                description: The open build's assignment while it needs this role; empty otherwise.
+                    type: string
+                    example: get_builder_assignment
+                    enum:
+                        - get_builder_assignment
+                        - generate_code
+                        - check_project
+                        - read_check_output
+                        - verify_change
+                        - report_progress
+                description: Valid next operations for an actionable outcome. Empty while the Builder waits.
                 example:
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-        description: The builder's assignment for the project's open build while that build needs the builder; empty otherwise.
+                    - get_builder_assignment
+                    - get_builder_assignment
+                    - get_builder_assignment
+                    - get_builder_assignment
+            work:
+                type: object
+                description: The Builder's current assignment, repair, verification readiness, or waiting outcome.
+                example:
+                    state: no_work
+                anyOf:
+                    - type: object
+                      properties:
+                        assignment:
+                            $ref: '#/definitions/BuilderAssignment'
+                        state:
+                            type: string
+                            enum:
+                                - assigned
+                      required:
+                        - assignment
+                        - state
+                    - type: object
+                      properties:
+                        assignment:
+                            $ref: '#/definitions/BuilderAssignment'
+                        state:
+                            type: string
+                            enum:
+                                - repair
+                      required:
+                        - assignment
+                        - state
+                    - type: object
+                      properties:
+                        assignment:
+                            $ref: '#/definitions/BuilderAssignment'
+                        state:
+                            type: string
+                            enum:
+                                - verify_now
+                      required:
+                        - assignment
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card of the open build.
+                            example: Tenetur voluptas repellendus molestiae et.
+                        reason:
+                            type: string
+                            description: What Highbay is waiting for before the Builder can take more work.
+                            example: verification
+                            enum:
+                                - target_setup
+                                - owner
+                                - sibling_slices
+                                - accepted_tests
+                                - verification
+                                - review
+                        request_revision:
+                            type: string
+                            description: Agreed revision the build is using.
+                            example: Labore vero esse officiis consectetur.
+                        state:
+                            type: string
+                            enum:
+                                - waiting
+                      required:
+                        - change_id
+                        - request_revision
+                        - reason
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card of the dropped build.
+                            example: Quisquam quasi rerum incidunt.
+                        request_revision:
+                            type: string
+                            description: Agreed revision of the dropped build.
+                            example: Sint nostrum non.
+                        state:
+                            type: string
+                            enum:
+                                - dropped
+                      required:
+                        - change_id
+                        - request_revision
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card of the replaced build.
+                            example: Totam aspernatur cupiditate adipisci ut et.
+                        replacement_change_id:
+                            type: string
+                            description: Change Card of the build that replaced the earlier assignment.
+                            example: Debitis animi voluptas accusamus sed a inventore.
+                        replacement_request_revision:
+                            type: string
+                            description: Agreed revision of the replacement build.
+                            example: Ea quae culpa iste rem nihil.
+                        request_revision:
+                            type: string
+                            description: Agreed revision of the replaced build.
+                            example: Accusantium et vel labore id exercitationem.
+                        state:
+                            type: string
+                            enum:
+                                - replaced
+                      required:
+                        - change_id
+                        - request_revision
+                        - replacement_change_id
+                        - replacement_request_revision
+                        - state
+                    - type: object
+                      properties:
+                        state:
+                            type: string
+                            enum:
+                                - no_work
+                      required:
+                        - state
+        description: The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action.
         example:
-            assignments:
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
+            next_actions:
+                - get_builder_assignment
+                - get_builder_assignment
+                - get_builder_assignment
+                - get_builder_assignment
+            work:
+                state: no_work
         required:
-            - assignments
-    BuilderAssignmentWait:
-        title: BuilderAssignmentWait
+            - work
+            - next_actions
+    BuilderCommitment:
+        title: BuilderCommitment
         type: object
         properties:
-            assignments:
-                type: array
-                items:
-                    $ref: '#/definitions/BuilderAssignment'
-                description: The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.
-                example:
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                    - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                      base_generation: 1628134047506214004
-                      change_id: Ab consequatur.
-                      findings:
-                        - Ut sint illum dolorem omnis.
-                        - Dignissimos iste.
-                        - Minus ex rem.
-                      in_force: false
-                      read: true
-                      request_revision: Qui debitis libero suscipit.
-                      service_key: "5"
-                      slice_branch: "6"
-                      working_folder: Alias labore velit eveniet a molestiae vel.
-                      written_tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-            version:
+            commitment:
                 type: string
-                description: Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.
-                example: Fugit aut dignissimos tempore doloremque quidem.
-        description: The builder's assignment list when wait_for_builder_assignment returned, with the version that names it.
+                description: Exact promise that implementing the option must preserve.
+                example: Iste eaque quod nam.
+            decision_key:
+                type: string
+                description: Stable key of the Decision in the saved agreement.
+                example: Sed voluptas ducimus.
+            flow_key:
+                type: string
+                description: Stable key of the Flow that owns the Decision.
+                example: Placeat voluptatem.
+            option:
+                type: string
+                description: Label of the authorized option in this design.
+                example: Aut sed cumque ut fuga.
+        description: The option and exact promise authorized for a Decision in a Flow that involves the assigned service.
         example:
-            assignments:
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-                - assembled_commit: ce5bc255a643022cc1624887e7d95b304b25cd1e3f37b98be519e91037c2625d
-                  base_generation: 1628134047506214004
-                  change_id: Ab consequatur.
-                  findings:
-                    - Ut sint illum dolorem omnis.
-                    - Dignissimos iste.
-                    - Minus ex rem.
-                  in_force: false
-                  read: true
-                  request_revision: Qui debitis libero suscipit.
-                  service_key: "5"
-                  slice_branch: "6"
-                  working_folder: Alias labore velit eveniet a molestiae vel.
-                  written_tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                    state: accepted
-            version: Fugit aut dignissimos tempore doloremque quidem.
+            commitment: Iste eaque quod nam.
+            decision_key: Sed voluptas ducimus.
+            flow_key: Placeat voluptatem.
+            option: Aut sed cumque ut fuga.
         required:
-            - assignments
-            - version
+            - decision_key
+            - flow_key
+            - option
+            - commitment
     BuilderProgress:
         title: BuilderProgress
         type: object
@@ -18848,6 +19006,11 @@ definitions:
                 description: Either completed with the final pass/fail verdict, or running while the server-owned check continues in the background.
                 example:
                     message: Et nemo ipsa alias.
+                    next_actions:
+                        - get_builder_assignment
+                        - get_builder_assignment
+                        - get_builder_assignment
+                        - get_builder_assignment
                     passed: false
                     state: completed
                 anyOf:
@@ -18857,6 +19020,24 @@ definitions:
                             type: string
                             description: 'At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.'
                             example: Alias nihil et.
+                        next_actions:
+                            type: array
+                            items:
+                                type: string
+                                example: get_builder_assignment
+                                enum:
+                                    - get_builder_assignment
+                                    - generate_code
+                                    - check_project
+                                    - read_check_output
+                                    - verify_change
+                                    - report_progress
+                            description: Operations that can advance this check's result. Empty when Highbay owns what happens next.
+                            example:
+                                - get_builder_assignment
+                                - get_builder_assignment
+                                - get_builder_assignment
+                                - get_builder_assignment
                         passed:
                             type: boolean
                             description: True when go test ./... exited 0 in every checked module.
@@ -18868,6 +19049,7 @@ definitions:
                       required:
                         - passed
                         - message
+                        - next_actions
                         - state
                     - type: object
                       properties:
@@ -18875,18 +19057,40 @@ definitions:
                             type: string
                             description: Guidance explaining that the check is still running on the server and that calling check_project again waits on the same operation.
                             example: Ut ullam voluptatem.
+                        next_actions:
+                            type: array
+                            items:
+                                type: string
+                                example: get_builder_assignment
+                                enum:
+                                    - get_builder_assignment
+                                    - generate_code
+                                    - check_project
+                                    - read_check_output
+                                    - verify_change
+                                    - report_progress
+                            description: The operation that waits for this same check to finish.
+                            example:
+                                - get_builder_assignment
+                                - get_builder_assignment
                         state:
                             type: string
                             enum:
                                 - running
                       required:
                         - message
+                        - next_actions
                         - state
         description: Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.
         example:
             op_id: Necessitatibus vel ducimus aliquam ipsa.
             outcome:
                 message: Et nemo ipsa alias.
+                next_actions:
+                    - get_builder_assignment
+                    - get_builder_assignment
+                    - get_builder_assignment
+                    - get_builder_assignment
                 passed: false
                 state: completed
         required:
@@ -28041,92 +28245,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayGetBuilderAssignmentNoBuildResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayGetBuilderAssignmentNotFoundResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayGetBuilderAssignmentWorkingCopyBusyResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -30055,49 +30173,6 @@ definitions:
             name: bad_request
             temporary: false
             timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayListBuilderAssignmentsForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
         required:
             - name
             - id
@@ -40622,49 +40697,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayWaitForBuilderAssignmentForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayWaitForChangesForbiddenResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -50554,7 +50586,7 @@ definitions:
                 pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
             change_id:
                 type: string
-                description: Owned, confirmed change from list_builder_assignments.
+                description: Owned, confirmed change from get_builder_assignment.
                 example: 3e
                 minLength: 1
         example:

@@ -37,6 +37,8 @@ type (
 		Targets    []buildTarget `json:"targets"`
 		Merge      *buildMerge   `json:"merge,omitempty"`
 		ChecksOnly bool          `json:"checks_only"`
+		// Builders records the exact recipients of a closed Builder assignment.
+		Builders *closedBuilderWork `json:"builders,omitempty"`
 		// TestWriterState and the fields after it snapshot the test writer
 		// cycle at finish, so a later work read can still name its terminal
 		// outcome (accepted, dropped or replaced). Empty on builds that
@@ -51,6 +53,17 @@ type (
 		TestWriterCommit      string    `json:"test_writer_commit,omitempty"`
 		TestWriterReason      string    `json:"test_writer_reason,omitempty"`
 		TestWriterStep        string    `json:"test_writer_step,omitempty"`
+	}
+
+	// closedBuilderWork retains the identity and delivery state of a build's
+	// last Builder assignment when the project starts another build.
+	closedBuilderWork struct {
+		// Revision is the exact agreement the Builders were working from.
+		Revision string `json:"revision"`
+		// Handles names only Builders recorded on the build at closure.
+		Handles []string `json:"handles"`
+		// Read names the Builders who already received the terminal outcome.
+		Read []string `json:"read,omitempty"`
 	}
 
 	// buildMerge identifies the exact passed result that reached Git. A merge
@@ -545,6 +558,11 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 			TestWriterCheckedAt: current.TestWriter.CheckedAt,
 			TestWriterCommit:    current.TestWriter.Commit, TestWriterReason: current.TestWriter.Reason,
 			TestWriterStep: current.TestWriter.Step,
+		}
+		if handles := builderHandles(*current); len(handles) > 0 {
+			build.Builders = &closedBuilderWork{
+				Revision: current.RequestRevision, Handles: handles, Read: current.Builder.TerminalRead,
+			}
 		}
 		for _, target := range current.Targets {
 			build.Targets = append(build.Targets, target.buildTarget)

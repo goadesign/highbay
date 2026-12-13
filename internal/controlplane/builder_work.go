@@ -1,0 +1,411 @@
+// This file derives the authenticated Builder's work from the saved project build.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	goa "goa.design/goa/v3/pkg"
+)
+
+type (
+	// builderWorkSnapshot holds the saved target and the outcome for one handle.
+	builderWorkSnapshot struct {
+		// kind is the work or waiting outcome for the authenticated handle.
+		kind genhighbay.BuilderWorkKind
+		// held identifies the open target behind an assignment or wait.
+		held heldBuild
+		// reason names who or what the waiting build needs.
+		reason string
+		// closure identifies the earlier assignment in a dropped or replaced outcome.
+		closure builderClosure
+	}
+
+	// builderClosure identifies one earlier assignment and its delivered outcome.
+	builderClosure struct {
+		// changeID and revision name the exact agreement the Builder was implementing.
+		changeID, revision string
+		// startedAt distinguishes a rebuild of that same agreement.
+		startedAt time.Time
+		// read means this handle already received the terminal outcome.
+		read bool
+	}
+
+	// builderAssignmentRead pairs a successful checkout read with its repair state.
+	builderAssignmentRead struct {
+		// assignment is the material for the checkout this read successfully joined.
+		assignment *genhighbay.BuilderAssignment
+		// repair means the joined slice has repair or check findings to resolve.
+		repair bool
+	}
+)
+
+// GetBuilderAssignment finds the current assignment for this authenticated
+// handle. Only actionable outcomes join a working copy. Waiting reads remain
+// available for recovery and stop at the shared wait deadline.
+func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.BuilderAssignmentOutcome, error) {
+	principal, ok := PrincipalFromContext(ctx)
+	if !ok {
+		return nil, errors.New("authenticated principal is required")
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_builder_work")
+	defer span.End()
+	work, _, err := waitForOutcome(ctx, c,
+		func(ctx context.Context) (builderWorkSnapshot, error) {
+			return c.deriveBuilderWork(ctx, principal)
+		},
+		func(work builderWorkSnapshot) bool { return !work.waiting() },
+	)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read Builder work")
+	}
+	return c.serveBuilderWork(ctx, principal, work)
+}
+
+// deriveBuilderWork captures a target under the card lock before reading its
+// verification history. A later read rechecks the captured target before
+// recording delivery or moving the checkout.
+func (c *ControlPlane) deriveBuilderWork(ctx context.Context, principal Principal) (builderWorkSnapshot, error) {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	work, err := c.builderWorkOnDisk(principal)
+	if err != nil || work.kind != genhighbay.BuilderWorkKindAssigned {
+		return work, err
+	}
+	return c.builderVerificationWork(ctx, principal, work)
+}
+
+// builderWorkOnDisk resolves work from the project record and caller's handle.
+// It never treats another build's slot number as assignment to this caller.
+func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapshot, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return builderWorkSnapshot{}, err
+	}
+	noWork := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}
+	closed, err := c.lastBuilderClosure(state, principal)
+	if err != nil {
+		return builderWorkSnapshot{}, err
+	}
+	saved := state.Current
+	if saved == nil {
+		if closed.changeID != "" {
+			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}, nil
+		}
+		return noWork, nil
+	}
+	record, found, err := c.cards.load(saved.ChangeID)
+	if err != nil {
+		return builderWorkSnapshot{}, err
+	}
+	if !found {
+		return builderWorkSnapshot{}, errors.New("the open build's Change Card could not be read")
+	}
+	if record.owner != principal.ID {
+		return noWork, nil
+	}
+	provenance, hasProvenance, err := c.cards.loadMadeFrom()
+	if err != nil {
+		return builderWorkSnapshot{}, err
+	}
+	if hasProvenance && buildDropped(provenance, *saved) {
+		if slices.Contains(builderHandles(*saved), principal.CallerID) {
+			closed = builderClosure{changeID: saved.ChangeID, revision: saved.RequestRevision,
+				startedAt: saved.StartedAt, read: slices.Contains(saved.Builder.TerminalRead, principal.CallerID)}
+			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}, nil
+		}
+		return noWork, nil
+	}
+	if saved.TestWriterOnly || !c.usableBuild(*saved) {
+		return noWork, nil
+	}
+	if saved.StudioBuild {
+		if _, assigned := resolveBuilderSlot(*saved, principal.CallerID); !assigned {
+			return noWork, nil
+		}
+	}
+	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: heldBuild{
+		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
+	}}
+	switch {
+	case saved.Paused:
+		return work.wait("owner"), nil
+	case !saved.targetSetupAcceptsWork():
+		return work.wait("target_setup"), nil
+	case closed.changeID != "" && !closed.read:
+		work.kind, work.closure = genhighbay.BuilderWorkKindReplaced, closed
+	}
+	return work, nil
+}
+
+// builderVerificationWork reads the verification owner only after an assigned
+// Studio slot has checked its slice. An active slice already needs the Builder.
+func (c *ControlPlane) builderVerificationWork(
+	ctx context.Context, principal Principal, work builderWorkSnapshot,
+) (builderWorkSnapshot, error) {
+	held := work.held
+	saved := held.file
+	if saved.StudioBuild {
+		slot, _ := resolveBuilderSlot(saved, principal.CallerID)
+		if activeSliceIndexForSlot(saved, slot) >= 0 {
+			return work, nil
+		}
+		if !allSlicesCheckedAt(saved) || saved.AssembledCommit == "" {
+			return work.wait("sibling_slices"), nil
+		}
+		runs, err := c.readStudioVerificationRuns(ctx, principal.ID, saved.ChangeID)
+		if err != nil {
+			return builderWorkSnapshot{}, err
+		}
+		c.mu.RLock()
+		failed := c.builderRepairRun(held, runs)
+		c.mu.RUnlock()
+		if failed != nil && studioSlotNeedsRepair(saved, held.record, *failed, slot) {
+			work.kind = genhighbay.BuilderWorkKindRepair
+			return work, nil
+		}
+		return c.builderAfterCheck(work, runs), nil
+	}
+
+	runs, err := c.readBuildRuns(ctx, principal.ID, saved)
+	if err != nil {
+		return builderWorkSnapshot{}, err
+	}
+	return c.builderAfterCheck(work, runs), nil
+}
+
+// builderRepairRun selects the exact run used both by the assignment read and
+// by the notice that wakes the affected Builders. Caller holds the card lock
+// or has captured the same saved build and owner record under that lock.
+func (c *ControlPlane) builderRepairRun(held heldBuild, runs []verifyrun.Run) *verifyrun.Run {
+	saved := held.file
+	if !saved.StudioBuild || saved.TestWriterOnly || saved.AssembledCommit == "" ||
+		!allSlicesCheckedAt(saved) || saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit {
+		return nil
+	}
+	return c.selectUnrepairedStudioFailedRun(runs, saved, held.record)
+}
+
+// builderAfterCheck reports who can advance a checked build. The open saved
+// inputs identify both a running verification and a pass waiting for review.
+func (c *ControlPlane) builderAfterCheck(work builderWorkSnapshot, runs []verifyrun.Run) builderWorkSnapshot {
+	saved := work.held.file
+	if !saved.StudioBuild {
+		for _, pass := range eligibleBuildRuns(saved, runs) {
+			if c.verificationInputsCurrent(work.held.record, saved, true, pass.Request) {
+				return work.wait("review")
+			}
+		}
+	}
+	running := false
+	for _, run := range runs {
+		if run.Request.AcceptedAt.Before(saved.StartedAt) || !c.verificationInputsCurrent(work.held.record, saved, true, run.Request) {
+			continue
+		}
+		if saved.StudioBuild && run.State.Kind == verifyrun.StateCompleted && run.State.Report.Passed {
+			return work.wait("review")
+		}
+		if run.State.Kind == verifyrun.StateRunning {
+			running = true
+		}
+	}
+	if running {
+		return work.wait("verification")
+	}
+	if saved.StudioBuild && saved.AutoVerifyFailure != nil && saved.AutoVerifyFailure.AssembledCommit == saved.AssembledCommit {
+		return work.wait("owner")
+	}
+	if !saved.StudioBuild && (saved.Builder.LastCheckPassed == nil || !*saved.Builder.LastCheckPassed) {
+		return work
+	}
+	if _, waitingForTests := writtenTests(work.held).AsNotYetAccepted(); waitingForTests {
+		return work.wait("accepted_tests")
+	}
+	if saved.StudioBuild {
+		return work.wait("verification")
+	}
+	work.kind = genhighbay.BuilderWorkKindVerifyNow
+	return work
+}
+
+// serveBuilderWork records delivery of the captured outcome. If the checkout
+// target moved, this call ends before it can mark a replacement assignment read.
+func (c *ControlPlane) serveBuilderWork(
+	ctx context.Context, principal Principal, work builderWorkSnapshot,
+) (*genhighbay.BuilderAssignmentOutcome, error) {
+	switch work.kind {
+	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair, genhighbay.BuilderWorkKindVerifyNow:
+		read, err := c.readBuilderAssignment(ctx, work.held.file)
+		if err != nil {
+			var refused *goa.ServiceError
+			if errors.As(err, &refused) && (refused.Name == "no_build" || refused.Name == "not_found") {
+				return nil, builderAssignmentChanged()
+			}
+			return nil, err
+		}
+		if read.repair {
+			work.kind = genhighbay.BuilderWorkKindRepair
+		}
+		return builderOutcome(work, read.assignment), nil
+	case genhighbay.BuilderWorkKindDropped, genhighbay.BuilderWorkKindReplaced:
+		if !work.closure.read {
+			if err := c.markBuilderClosureRead(principal.CallerID, work.closure); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return builderOutcome(work, nil), nil
+}
+
+// builderOutcomeAssignment returns the checkout material carried by an
+// actionable outcome. Other outcomes never give the Builder a working folder.
+func builderOutcomeAssignment(out *genhighbay.BuilderAssignmentOutcome) *genhighbay.BuilderAssignment {
+	if assigned, ok := out.Work.AsAssigned(); ok {
+		return assigned.Assignment
+	}
+	if repair, ok := out.Work.AsRepair(); ok {
+		return repair.Assignment
+	}
+	if verify, ok := out.Work.AsVerifyNow(); ok {
+		return verify.Assignment
+	}
+	return nil
+}
+
+// builderOutcome renders the work and next calls. Waiting responses have no
+// next action, so a Builder follows Chorus while it waits.
+func builderOutcome(work builderWorkSnapshot, material *genhighbay.BuilderAssignment) *genhighbay.BuilderAssignmentOutcome {
+	out := &genhighbay.BuilderAssignmentOutcome{NextActions: []genhighbay.BuilderNextAction{}}
+	switch work.kind {
+	case genhighbay.BuilderWorkKindAssigned:
+		out.Work = genhighbay.NewBuilderWorkAssigned(&genhighbay.BuilderAssigned{Assignment: material})
+		out.NextActions = []genhighbay.BuilderNextAction{"report_progress", "check_project", "generate_code"}
+	case genhighbay.BuilderWorkKindRepair:
+		out.Work = genhighbay.NewBuilderWorkRepair(&genhighbay.BuilderRepair{Assignment: material})
+		out.NextActions = []genhighbay.BuilderNextAction{"report_progress", "check_project"}
+	case genhighbay.BuilderWorkKindVerifyNow:
+		out.Work = genhighbay.NewBuilderWorkVerifyNow(&genhighbay.BuilderVerifyNow{Assignment: material})
+		out.NextActions = []genhighbay.BuilderNextAction{"verify_change"}
+	case genhighbay.BuilderWorkKindWaiting:
+		out.Work = genhighbay.NewBuilderWorkWaiting(&genhighbay.BuilderWaiting{
+			ChangeID: work.held.file.ChangeID, RequestRevision: work.held.file.RequestRevision, Reason: work.reason,
+		})
+	case genhighbay.BuilderWorkKindDropped:
+		out.Work = genhighbay.NewBuilderWorkDropped(&genhighbay.BuilderDropped{
+			ChangeID: work.closure.changeID, RequestRevision: work.closure.revision,
+		})
+	case genhighbay.BuilderWorkKindReplaced:
+		out.Work = genhighbay.NewBuilderWorkReplaced(&genhighbay.BuilderReplaced{
+			ChangeID: work.closure.changeID, RequestRevision: work.closure.revision,
+			ReplacementChangeID: work.held.file.ChangeID, ReplacementRequestRevision: work.held.file.RequestRevision,
+		})
+		out.NextActions = []genhighbay.BuilderNextAction{"get_builder_assignment"}
+	default:
+		out.Work = genhighbay.NewBuilderWorkNoWork(&genhighbay.BuilderNoWork{})
+	}
+	return out
+}
+
+// builderHandles returns the identities actually recorded by this build.
+func builderHandles(saved buildFile) []string {
+	if !saved.StudioBuild && saved.Builder.LegacyHandle != "" {
+		return []string{saved.Builder.LegacyHandle}
+	}
+	handles := make([]string, 0, len(saved.WorkerSlots))
+	for _, slot := range saved.WorkerSlots {
+		if slot.Handle != "" {
+			handles = append(handles, slot.Handle)
+		}
+	}
+	return handles
+}
+
+// lastBuilderClosure selects the latest historical assignment for this exact
+// handle. Older records without saved handles cannot identify a Builder.
+func (c *ControlPlane) lastBuilderClosure(state projectBuilds, principal Principal) (builderClosure, error) {
+	if len(state.Finished) == 0 {
+		return builderClosure{}, nil
+	}
+	build := state.Finished[len(state.Finished)-1]
+	workers := build.Builders
+	if build.Merge != nil || workers == nil || !slices.Contains(workers.Handles, principal.CallerID) {
+		return builderClosure{}, nil
+	}
+	record, found, err := c.cards.load(build.ChangeID)
+	if err != nil || !found || record.owner != principal.ID {
+		return builderClosure{}, err
+	}
+	return builderClosure{changeID: build.ChangeID, revision: workers.Revision,
+		startedAt: build.StartedAt, read: slices.Contains(workers.Read, principal.CallerID)}, nil
+}
+
+// markBuilderClosureRead records delivery against the exact build that ended.
+func (c *ControlPlane) markBuilderClosureRead(handle string, closed builderClosure) error {
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	state, err := c.cards.loadProjectBuilds()
+	if err != nil {
+		return err
+	}
+	if current := state.Current; current != nil && current.ChangeID == closed.changeID &&
+		current.StartedAt.Equal(closed.startedAt) && slices.Contains(builderHandles(*current), handle) {
+		if !slices.Contains(current.Builder.TerminalRead, handle) {
+			current.Builder.TerminalRead = append(current.Builder.TerminalRead, handle)
+			return c.cards.saveProjectBuilds(state)
+		}
+		return nil
+	}
+	for _, build := range slices.Backward(state.Finished) {
+		if build.ChangeID == closed.changeID && build.StartedAt.Equal(closed.startedAt) &&
+			build.Builders != nil && slices.Contains(build.Builders.Handles, handle) {
+			if !slices.Contains(build.Builders.Read, handle) {
+				build.Builders.Read = append(build.Builders.Read, handle)
+				return c.cards.saveProjectBuilds(state)
+			}
+			break
+		}
+	}
+	return nil
+}
+
+// builderAssignmentChanged tells the Builder to obtain its current assignment
+// after the saved target changes during a checkout read.
+func builderAssignmentChanged() error {
+	return genhighbay.MakeWorkingCopyBusy(errors.New(
+		"Highbay changed your Builder assignment; call get_builder_assignment again.",
+	))
+}
+
+// sameBuilderTarget rejects a work snapshot after Highbay changes its build or
+// accepted target, including a dependency update underway.
+func sameBuilderTarget(left, right buildFile) bool {
+	if left.ChangeID != right.ChangeID || left.AttemptID != right.AttemptID ||
+		!left.StartedAt.Equal(right.StartedAt) {
+		return false
+	}
+	a, b := left.newestAcceptedTarget(), right.newestAcceptedTarget()
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.ID == b.ID
+}
+
+// waiting reports whether the next read waits for news about this outcome.
+func (work builderWorkSnapshot) waiting() bool {
+	return work.kind == genhighbay.BuilderWorkKindNoWork || work.kind == genhighbay.BuilderWorkKindWaiting ||
+		(work.kind == genhighbay.BuilderWorkKindDropped && work.closure.read)
+}
+
+// wait describes why the captured build currently has no action for its Builder.
+func (work builderWorkSnapshot) wait(reason string) builderWorkSnapshot {
+	work.kind, work.reason = genhighbay.BuilderWorkKindWaiting, reason
+	return work
+}

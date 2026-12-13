@@ -99,8 +99,8 @@ func TestQuickstartSectionsKeepGoaAIsLayout(t *testing.T) {
 	assert.Contains(t, quickstartSections["golden-rules"], "`generate_code`")
 	// The builder owns its service slice and its external-client mocks.
 	assert.Contains(t, quickstartSections["liftoff"], "The builder implements only the hand-written files under the `services/<service_key>/` its assignment names")
-	assert.Contains(t, quickstartSections["liftoff"], "pass its `assembled_commit` as `candidate_commit` to `verify_change`")
-	assert.Contains(t, quickstartSections["liftoff"], "When the build uses Highbay-written tests and a change updates only finished Story flows or examples without affecting any service slice, no Builder runs: once Highbay accepts the test writer's tests, verification starts automatically and can be followed with `list_verifications` and `get_verification`")
+	assert.Contains(t, quickstartSections["liftoff"], "Highbay starts verification once all service slices pass their checks and the tests are ready.")
+	assert.Contains(t, quickstartSections["liftoff"], "A change limited to finished Flows or Examples can use only a Tester. Highbay starts verification once it accepts those tests.")
 	for _, name := range []string{"liftoff", "golden-rules"} {
 		assert.Contains(t, quickstartSections[name], "only refreshes the generated mocks of external clients", name)
 	}

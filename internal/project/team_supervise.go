@@ -6,7 +6,6 @@ package project
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -95,13 +94,13 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeBuilderCopyReady:
-			return fmt.Sprintf("Highbay: your working copy passed the owner's recheck. Call get_builder_assignment for change %q to continue.", owed.ChangeID)
+			return "Highbay: your working copy passed the owner's recheck. Call get_builder_assignment to continue."
 		case controlplane.NoticeVerificationRepair:
-			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
+			return "Highbay: verification did not pass for the assembled candidate. Call get_builder_assignment to reopen your service slice and read the findings. Repair the slice and run check_project. Highbay will start verification once the candidate is ready. Highbay reads no replies."
 		case controlplane.NoticeVerificationHoldout:
-			return "Highbay: build-level verification did not pass on a hidden holdout check. Use list_builder_assignments, get_builder_assignment, and get_verification to reopen your service slice, review the agreed design, Story flows, and cross-service behavior, repair any gaps, run check_project, and call verify_change again. Highbay reads no replies."
+			return "Highbay: build-level verification did not pass on a hidden holdout check. Call get_builder_assignment to reopen your service slice. Review the agreed design, Story flows, and cross-service behavior, repair any gaps, and run check_project. Highbay will start verification once the candidate is ready. Highbay reads no replies."
 		default:
-			return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
+			return "Highbay: you have an unread assignment. Call get_builder_assignment to read it and follow its next actions. Highbay reads no replies."
 		}
 	case "test_writer":
 		return "Highbay: you have unread test work or a verdict. Call get_test_writer_assignment to read it and follow its next_actions. Highbay reads no replies."

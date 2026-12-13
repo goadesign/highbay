@@ -58,7 +58,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 	}
 	target := *saved.newestAcceptedTarget()
 	last := target.Agreements[len(target.Agreements)-1]
-	revision, err := c.agreementRevision(last)
+	_, revision, err := c.agreementRevision(last)
 	c.mu.RUnlock()
 	if err != nil {
 		return buildTarget{}, false, genhighbay.MakeUnavailable(err)

@@ -53,7 +53,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	// First reads on build 1 find both copies already on highbay/<role>-1:
 	// uncommitted files remain in place, Read becomes true, and Prepare runs
 	// once on the test writer's marking read.
-	bAssign1, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	bAssign1, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, bAssign1.Read)
 	assert.Equal(t, builderDir, bAssign1.WorkingFolder)
@@ -95,7 +95,7 @@ func TestAssignmentReadJoinsCopyToBuild(t *testing.T) {
 	assert.Equal(t, "highbay/build-1-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
 	assert.Equal(t, "highbay/tests-1", productionBuildGit(t, testsDir, "symbolic-ref", "--short", "HEAD"))
 
-	bAssign2, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	bAssign2, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, bAssign2.Read)
 	assert.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
@@ -140,13 +140,13 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 	}{
 		{"assignment_unread report", "tests", http.MethodPost, "/assignments/test-writer/c1/finished", reportBody, "report_tests_finished", reportArgs,
 			"assignment_unread", "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment for c1.", nil, nil},
-		{"working_copy_busy builder", "builder", http.MethodGet, "/assignments/builder/c1", "", "get_builder_assignment", `{"change_id":"c1"}`,
+		{"working_copy_busy builder", "builder", http.MethodGet, "/assignments/builder", "", "get_builder_assignment", `{}`,
 			"working_copy_busy", "Highbay is starting a build or checking your working folder; call get_builder_assignment again.",
 			func() { cp.builderCopyTurn <- struct{}{} }, func() { <-cp.builderCopyTurn }},
 		{"working_copy_busy tests", "tests", http.MethodGet, "/assignments/test-writer", "", "get_test_writer_assignment", `{}`,
 			"working_copy_busy", "Highbay is checking the tests in your working folder; call get_test_writer_assignment again when the check has ended.",
 			func() { cp.workingCopyTurn <- struct{}{} }, func() { <-cp.workingCopyTurn }},
-		{"working_folder_missing builder", "builder", http.MethodGet, "/assignments/builder/c1", "", "get_builder_assignment", `{"change_id":"c1"}`,
+		{"working_folder_missing builder", "builder", http.MethodGet, "/assignments/builder", "", "get_builder_assignment", `{}`,
 			"working_folder_missing", "The builder's folder " + shquote.Quote(builderDir) + " is missing: ask the user to build this change again on the views page.",
 			func() {
 				cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
@@ -162,14 +162,12 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 			"working_folder_missing", "The test writer's folder " + shquote.Quote(testsDir) + " is missing: ask the user to build this change again on the views page.", nil, nil},
 		{"working_folder_missing report", "tests", http.MethodPost, "/assignments/test-writer/c1/finished", reportBody, "report_tests_finished", reportArgs,
 			"working_folder_missing", "The test writer's folder " + shquote.Quote(testsDir) + " is missing: ask the user to build this change again on the views page.", nil, nil},
-		{"no_build builder", "builder", http.MethodGet, "/assignments/builder/c1", "", "get_builder_assignment", `{"change_id":"c1"}`,
-			"no_build", wantDropMsg, func() {
+		{"dropped builder", "builder", http.MethodGet, "/assignments/builder", "", "get_builder_assignment", `{}`,
+			"dropped", wantDropMsg, func() {
 				_, err := cp.DropBuild(user, &genhighbay.DropBuildPayload{ChangeID: "c1", StartedAt: started.StartedAt.Format(time.RFC3339Nano)})
 				require.NoError(t, err)
 			}, nil},
-		// The test writer's read of a dropped build is not a refusal: it
-		// returns the dropped outcome once. The loop below special-cases it.
-		{"no_build tests", "tests", http.MethodGet, "/assignments/test-writer", "", "get_test_writer_assignment", `{}`,
+		{"dropped tests", "tests", http.MethodGet, "/assignments/test-writer", "", "get_test_writer_assignment", `{}`,
 			"dropped", wantDropMsg, nil, nil},
 		{"no_build report", "tests", http.MethodPost, "/assignments/test-writer/c1/finished", reportBody, "report_tests_finished", reportArgs,
 			"no_build", wantDropMsg, nil, nil},
@@ -251,7 +249,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 
 	// 3. After reading assignments, builderCopyReady succeeds on highbay/build-1-shop
 	// and copy_off_branch refuses when moved off-branch (BuildBranch != nil).
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	_, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
@@ -282,7 +280,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	assert.Contains(t, builderLockRefusal.Message, "Git holds the index lock")
 	assert.Contains(t, builderLockRefusal.Message, "Wait for the Git command to finish")
 	assert.NotContains(t, builderLockRefusal.Message, "remove")
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	_, err = getBuilderMaterial(cp, builder)
 	require.ErrorAs(t, err, &builderLockRefusal)
 	assert.FileExists(t, builderLockFile)
 	require.NoError(t, os.Remove(builderLockFile))
@@ -348,7 +346,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	c2 := freshBuildableAfterDrop(t, cp, "c2")
 	saveStudioWorkerBuildFixture(t, cp, c2)
 
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	_, err = getBuilderMaterial(cp, builder)
 	offBranch = nil
 	require.ErrorAs(t, err, &offBranch)
 	require.NotNil(t, offBranch.Branch)
@@ -407,7 +405,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 		return &buildCopyFixture{folder: testsDir}, nil
 	}
-	_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	_, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	_, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
@@ -436,7 +434,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	require.NoError(t, os.WriteFile(filepath.Join(builderDir, ".gitattributes"), []byte("z_trigger.txt filter=lateedit\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(builderDir, "z_trigger.txt"), []byte("trigger\n"), 0o600))
 
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	_, err = getBuilderMaterial(cp, builder)
 	assertRefused(t, err, "working_copy_busy")
 	assert.EqualError(t, err, "Files in your working folder changed while Highbay moved it to slice shop (highbay/build-2-shop); nothing was lost. Call get_builder_assignment again.")
 	assert.Equal(t, b2, productionBuildGit(t, repo, "rev-parse", "highbay/build-2-shop"),
@@ -445,7 +443,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	assert.False(t, mustOpenBuildFile(t, cp).Builder.Read)
 
 	require.NoError(t, os.Remove(enableFlag))
-	bAssign2, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	bAssign2, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, bAssign2.Read)
 	assert.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
@@ -457,7 +455,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	highbayTests1Tip := productionBuildGit(t, repo, "rev-parse", "highbay/tests-1")
 	runGitForTest(t, builderDir, "switch", "--quiet", "-c", "builder-side", b2)
 	runGitForTest(t, repo, "branch", "-D", "highbay/build-2-shop")
-	bSideAssign, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	bSideAssign, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, bSideAssign.Read)
 	assert.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
@@ -500,7 +498,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 
 	runGitForTest(t, builderDir, "read-tree", "-u", "--reset", b3)
 	require.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
-	bAssign3, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c3"})
+	bAssign3, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, bAssign3.Read)
 	assert.Equal(t, "highbay/build-3-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
@@ -563,7 +561,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	for _, tc := range []struct {
 		token, path, tool, branch, step string
 	}{
-		{token: "builder", path: "/assignments/builder/c3", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy. Wait for it to finish or ask the person to review it."},
+		{token: "builder", path: "/assignments/builder", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy. Wait for it to finish or ask the person to review it."},
 		{token: "tests", path: "/assignments/test-writer", tool: "get_test_writer_assignment", branch: "highbay/tests-3", step: "A merge is in progress in your working copy: abort it."},
 	} {
 		status, raw := httpCall(t, srv.URL, tc.token, http.MethodGet, tc.path, "")
@@ -581,11 +579,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 		assert.Equal(t, tc.branch, *mergeBody.BuildBranch, tc.tool)
 		assert.Equal(t, "merge", mergeBody.Operation, tc.tool)
 		assert.Contains(t, mergeBody.Message, tc.step, tc.tool)
-		toolArgs := `{"change_id":"c3"}`
-		if tc.tool == "get_test_writer_assignment" {
-			toolArgs = `{}`
-		}
-		toolErr, _ := mcpToolCall(t, srv.URL, tc.token, tc.tool, toolArgs)
+		toolErr, _ := mcpToolCall(t, srv.URL, tc.token, tc.tool, `{}`)
 		assert.Contains(t, toolErr, tc.step, tc.tool)
 		assert.Contains(t, toolErr, "call "+tc.tool+" again.", tc.tool)
 	}
@@ -621,7 +615,7 @@ func TestReviewN1N2(t *testing.T) {
 			}
 			c1 := freshBuildableAfterDrop(t, cp, "c1")
 			b1 := saveStudioWorkerBuildFixture(t, cp, c1)
-			_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+			_, err := getBuilderMaterial(cp, builder)
 			require.NoError(t, err)
 			cp.buildCopyFactory = fixture
 			_, err = getTestWriterOutcome(cp, writer)
@@ -637,7 +631,7 @@ func TestReviewN1N2(t *testing.T) {
 			assert.Equal(t, 2, mustOpenBuildFile(t, cp).Number)
 			wantBuilderBranchBeforeY := "highbay/build-1-shop"
 			if builderReadsX {
-				_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "cx"})
+				_, err = getBuilderMaterial(cp, builder)
 				require.NoError(t, err)
 				require.NoError(t, os.WriteFile(filepath.Join(builderDir, "left2.go"), []byte("package shop\n"), 0o600))
 				wantBuilderBranchBeforeY = "highbay/build-2-shop"
@@ -655,7 +649,7 @@ func TestReviewN1N2(t *testing.T) {
 			assertRefused(t, err, "assignment_unread")
 			assert.Equal(t, "highbay/tests-1", productionBuildGit(t, testsDir, "symbolic-ref", "--short", "HEAD"))
 
-			_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "cy"})
+			_, err = getBuilderMaterial(cp, builder)
 			require.NoError(t, err)
 			cp.buildCopyFactory = fixture
 			_, err = getTestWriterOutcome(cp, writer)
@@ -675,7 +669,7 @@ func TestReviewN1N2(t *testing.T) {
 				cx2 := freshBuildableAfterDrop(t, cp, "cx2")
 				bx2 := saveStudioWorkerBuildFixture(t, cp, cx2)
 				assert.Equal(t, 4, mustOpenBuildFile(t, cp).Number)
-				_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "cx2"})
+				_, err = getBuilderMaterial(cp, builder)
 				require.NoError(t, err)
 				assert.Equal(t, "highbay/build-4-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
 				assert.Equal(t, "highbay/tests-3", productionBuildGit(t, testsDir, "symbolic-ref", "--short", "HEAD"))
@@ -685,7 +679,7 @@ func TestReviewN1N2(t *testing.T) {
 				cy2 := freshBuildableAfterDrop(t, cp, "cy2")
 				saveStudioWorkerBuildFixture(t, cp, cy2)
 				assert.Equal(t, 5, mustOpenBuildFile(t, cp).Number)
-				_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "cy2"})
+				_, err = getBuilderMaterial(cp, builder)
 				require.NoError(t, err)
 				cp.buildCopyFactory = fixture
 				_, err = getTestWriterOutcome(cp, writer)
@@ -719,7 +713,7 @@ func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 		return &buildCopyFixture{folder: testsDir}, nil
 	}
-	_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	_, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	_, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
@@ -730,7 +724,7 @@ func TestReviewBuilderReadDuringATestsCheck(t *testing.T) {
 	saveStudioWorkerBuildFixture(t, cp, c2)
 
 	cp.workingCopyTurn <- struct{}{}
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+	_, err = getBuilderMaterial(cp, builder)
 	assert.NoError(t, err, "a builder read during a tests check joins")
 	assert.Equal(t, "highbay/build-2-shop", productionBuildGit(t, builderDir, "symbolic-ref", "--short", "HEAD"))
 	_, err = getTestWriterOutcome(cp, writer)
@@ -796,7 +790,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
 			return &buildCopyFixture{folder: testsDir}, nil
 		}
-		_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+		_, err := getBuilderMaterial(cp, builder)
 		require.NoError(t, err)
 		_, err = getTestWriterOutcome(cp, writer)
 		require.NoError(t, err)
@@ -809,7 +803,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		enteredB, releaseB := armJoinPauseFilter(t, repo, builderDir)
 		bErrCh := make(chan error, 1)
 		go func() {
-			_, callErr := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c2"})
+			_, callErr := getBuilderMaterial(cp, builder)
 			bErrCh <- callErr
 		}()
 		waitForFile(t, enteredB)
@@ -851,7 +845,7 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		b3 := saveStudioWorkerBuildFixture(t, cp, c3)
 		enteredDropB, releaseDropB := armJoinPauseFilter(t, repo, builderDir)
 		go func() {
-			_, callErr := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c3"})
+			_, callErr := getBuilderMaterial(cp, builder)
 			bErrCh <- callErr
 		}()
 		waitForFile(t, enteredDropB)
@@ -859,9 +853,15 @@ func TestAssignmentReadQ3DropAndReplacementDuringJoinAndQ10FailedPrepare(t *test
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(releaseDropB, []byte("go"), 0o600))
 		bDropErr := <-bErrCh
-		assertRefused(t, bDropErr, "no_build")
-		assert.EqualError(t, bDropErr, "The user dropped change c3: stop work on it; make no more edits or commits for it. The user starts builds on the views page.")
+		assertRefused(t, bDropErr, "working_copy_busy")
+		assert.EqualError(t, bDropErr, "Highbay changed your Builder assignment; call get_builder_assignment again.")
 		assert.False(t, mustOpenBuildFile(t, cp).Builder.Read)
+		dropped, err := cp.GetBuilderAssignment(builder)
+		require.NoError(t, err)
+		droppedWork, ok := dropped.Work.AsDropped()
+		require.True(t, ok, "Builder outcome: %s", dropped.Work.Kind())
+		assert.Equal(t, c3.ChangeID, droppedWork.ChangeID)
+		assert.Empty(t, dropped.NextActions)
 
 		c4 := freshBuildableAfterDrop(t, cp, "c4")
 		b4 := saveStudioWorkerBuildFixture(t, cp, c4)

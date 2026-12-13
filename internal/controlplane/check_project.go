@@ -181,16 +181,31 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 // saves nothing when another build has replaced that one. A failed save does
 // not fail the builder's check: its own span records the failure, and the
 // build keeps the facts of the check before.
-func (c *ControlPlane) recordBuilderCheck(ctx context.Context, build time.Time, passed bool) {
+func (c *ControlPlane) recordBuilderCheck(
+	ctx context.Context, build time.Time, check *genhighbay.ProjectCheckCompleted,
+) {
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.record_builder_check")
 	defer span.End()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err == nil && found && saved.StartedAt.Equal(build) {
-		at := time.Now().UTC()
+	current := found && saved.StartedAt.Equal(build)
+	if err == nil && current {
+		current, err = c.activeBuildFound(saved, found)
+	}
+	if err == nil && current {
+		at, passed := time.Now().UTC(), check.Passed
 		saved.Builder.LastCheckPassed, saved.Builder.LastCheckAt = &passed, &at
 		err = c.cards.saveOpenBuild(saved)
+		if err == nil && passed {
+			held := heldBuild{file: saved, storedEvaluator: c.storedEvaluator()}
+			if _, waiting := writtenTests(held).AsNotYetAccepted(); waiting {
+				check.Message = strings.TrimSpace(check.Message) +
+					" Highbay will tell you in Project channel when the tests are accepted."
+			} else {
+				check.NextActions = []genhighbay.BuilderNextAction{"verify_change"}
+			}
+		}
 	}
 	if err != nil {
 		span.RecordError(err)
@@ -429,8 +444,9 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.Project
 	}
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", len(failures) == 0))
 	return &genhighbay.ProjectCheckCompleted{
-		Passed:  len(failures) == 0,
-		Message: op.message(failures, leftOutTestModule),
+		Passed:      len(failures) == 0,
+		Message:     op.message(failures, leftOutTestModule),
+		NextActions: []genhighbay.BuilderNextAction{},
 	}, nil
 }
 

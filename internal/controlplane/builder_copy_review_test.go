@@ -83,7 +83,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 
 	recheck := &genhighbay.CheckBuildWorkingCopyPayload{TargetID: targetID, ReviewID: block.ID}
 	before := readBuildFile(t, cp, card.ChangeID)
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	_, err = getBuilderMaterial(cp, builder)
 	assertRefused(t, err, "working_copy_busy")
 	assert.ErrorContains(t, err, "asked the person to review the changes")
 	_, err = cp.CheckProject(builder)
@@ -133,7 +133,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, resumed.Unread, replay.Unread)
 
-	assigned, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assigned, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.True(t, assigned.Read)
 	assert.Equal(t, branch, productionBuildGit(t, dir, "branch", "--show-current"))
@@ -170,7 +170,7 @@ func TestBuilderResolvesConflictsOnAssignedBranch(t *testing.T) {
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 
 	builder := asCaller("alice@example.com", CallerBuilder)
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	_, err = getBuilderMaterial(cp, builder)
 	var refusal *genhighbay.CopyOffBranch
 	require.ErrorAs(t, err, &refusal)
 	assert.Contains(t, refusal.Message, baseBranch+" ("+newBase+")")

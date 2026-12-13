@@ -7,7 +7,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -97,11 +96,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	opened, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: first.RequestRevision})
 	require.NoError(t, err)
 
-	listed, err := cp.ListBuilderAssignments(builder)
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.False(t, listed.Assignments[0].Read, "listing records no read")
-	full, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	full, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.Equal(t, first.RequestRevision, full.RequestRevision)
 	assert.True(t, full.InForce)
@@ -168,12 +163,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	assert.False(t, updated.Builder.Read)
 	assert.False(t, updated.TestWriter.Read)
 	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, updated.TestWriter.Tests.Kind())
-	listed, err = cp.ListBuilderAssignments(builder)
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.Equal(t, second.RequestRevision, listed.Assignments[0].RequestRevision)
-
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	again, err := cp.AddToBuild(user, add)
 	require.NoError(t, err)
@@ -215,15 +205,8 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 		name string
 		read func() (bool, error)
 	}{
-		{name: "builder list", read: func() (bool, error) {
-			list, err := cp.ListBuilderAssignments(builder)
-			if err != nil || len(list.Assignments) != 1 {
-				return false, errors.Join(err, errors.New("want one builder assignment"))
-			}
-			return list.Assignments[0].InForce, nil
-		}},
 		{name: "builder full read", read: func() (bool, error) {
-			full, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+			full, err := getBuilderMaterial(cp, builder)
 			if err != nil {
 				return false, err
 			}
@@ -427,10 +410,9 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	assert.Equal(t, "target_changed", refusal.Name)
 
 	makeBuildFixtureBuilderCopy(t, cp)
-	builds, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
+	builderWork, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
-	require.Len(t, builds.Assignments, 1)
-	assert.Equal(t, "older", builds.Assignments[0].ChangeID)
+	assert.Equal(t, "older", builderWork.ChangeID)
 	tests, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	assigned, ok := tests.Work.AsAssigned()
@@ -439,14 +421,12 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 
 	otherBuilder := asCaller("bob@example.com", CallerBuilder)
 	otherTests := asCaller("bob@example.com", CallerTestWriter)
-	none, err := cp.ListBuilderAssignments(otherBuilder)
+	none, err := builderStateForTest(cp, otherBuilder)
 	require.NoError(t, err)
-	assert.Empty(t, none.Assignments)
+	assert.Equal(t, genhighbay.BuilderWorkKindNoWork, none.kind)
 	noTests, err := getTestWriterOutcome(cp, otherTests)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, noTests.Work.Kind(), "another owner's builds are not bob's test work")
-	_, err = cp.GetBuilderAssignment(otherBuilder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "older"})
-	assertRefused(t, err, "forbidden")
 }
 
 // TestBuildFileIsDecodedStrictly damages a saved build in each way the
@@ -656,9 +636,7 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 	}{
 		{name: "get_build", method: http.MethodGet, path: "/changes/chg/build", arguments: `{"change_id":"chg"}`,
 			callers: []string{"user", "guide", "builder", "tests"}},
-		{name: "list_builder_assignments", method: http.MethodGet, path: "/assignments/builder", arguments: `{}`, callers: []string{"builder"}},
-		{name: "get_builder_assignment", method: http.MethodGet, path: "/assignments/builder/chg", arguments: `{"change_id":"chg"}`, callers: []string{"builder"}},
-		{name: "wait_for_builder_assignment", method: http.MethodGet, path: "/assignment-updates/builder", arguments: `{}`, callers: []string{"builder"}},
+		{name: "get_builder_assignment", method: http.MethodGet, path: "/assignments/builder", arguments: `{}`, callers: []string{"builder"}},
 		{name: "get_test_writer_assignment", method: http.MethodGet, path: "/assignments/test-writer", arguments: `{}`, callers: []string{"tests"}},
 		{name: "report_tests_finished", method: http.MethodPost, path: "/assignments/test-writer/chg/finished", body: fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, card.RequestRevision),
 			arguments: `{"change_id":"chg","request_revision":"` + card.RequestRevision + `","coverage_statements":[]}`, callers: []string{"tests"}},
