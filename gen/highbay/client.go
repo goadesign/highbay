@@ -1519,7 +1519,7 @@ func (c *Client) GetTestFindings(ctx context.Context, p *GetTestFindingsPayload)
 // "highbay" service.
 // GetBuilderAssignment may return the following errors:
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
-//   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use, changed during the operation, or awaits review by the project owner.
+//   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use, changed during preparation, or awaits review by the project owner. This also covers Git stopping or timing out before checkout preparation finishes. The message gives the next action.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
