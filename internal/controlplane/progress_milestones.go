@@ -1,0 +1,361 @@
+// This file derives the server-owned milestone rows shown beside an agent's
+// checklist. Every row is a function of saved state (the open build record,
+// verification runs, and Change Cards), mapped for the exact assignment the
+// checklist belongs to. Nothing is recorded or stored here: report_progress
+// input carries only the agent's own steps, and each reader composes the
+// same rows from the same derivation.
+package controlplane
+
+import (
+	"context"
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	"go.opentelemetry.io/otel/codes"
+)
+
+const (
+	// milestoneKindTestsAccepted names the row for a test report the server accepted.
+	milestoneKindTestsAccepted = "tests_accepted"
+	// milestoneKindSliceCheckPassed names the row for a slice check the server recorded as passed.
+	milestoneKindSliceCheckPassed = "slice_check_passed"
+	// milestoneKindVerification names the row for the current verification attempt's state.
+	milestoneKindVerification = "verification"
+	// milestoneKindReviewSubmitted names the row for a Skeptic review the server saved.
+	milestoneKindReviewSubmitted = "review_submitted"
+	// milestoneKindDesignUpdateTaken names the row for a design update the server applied.
+	milestoneKindDesignUpdateTaken = "design_update_taken"
+)
+
+// milestoneContext carries the saved facts one derivation reads: the open
+// build, its verification runs, and the Change Cards bound to checklist roles.
+type milestoneContext struct {
+	// build is the open build record, valid only when buildFound is true.
+	build buildFile
+	// buildFound reports whether an open build record exists.
+	buildFound bool
+	// runs holds the open build's verification runs when they were loaded.
+	runs []verifyrun.Run
+	// records maps change ID to its saved Change Card for bound roles.
+	records map[string]storedChangeCard
+}
+
+// derivedProgressMilestones maps one exact assignment to its recorded
+// milestones. Role and handle come from the authenticated caller (report
+// reads) or the snapshot role entry (workspace reads); changeID bounds the
+// guide and skeptic rows, and work bounds a Builder or Tester report cycle
+// when the caller already derived it. Rows appear only for transitions the
+// saved state records for that assignment, in catalog order.
+func (c *ControlPlane) derivedProgressMilestones(
+	role, handle, changeID string, work *BuildWork, facts milestoneContext,
+) []*genhighbay.ProgressMilestone {
+	switch role {
+	case string(CallerTestWriter):
+		if facts.buildFound && facts.build.TestWriter.State == testsAccepted &&
+			(work == nil || work.ReportNumber == facts.build.ReportNumber) {
+			return []*genhighbay.ProgressMilestone{{
+				Kind: milestoneKindTestsAccepted, Title: "Tests accepted", Status: "done",
+			}}
+		}
+	case string(CallerBuilder):
+		return c.builderProgressMilestones(handle, facts)
+	case string(CallerSkeptic):
+		if record, ok := facts.records[changeID]; ok && skepticReviewComplete(record) {
+			return []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
+		}
+	case string(CallerGuide):
+		if record, ok := facts.records[changeID]; ok && designUpdateTaken(record) {
+			return []*genhighbay.ProgressMilestone{{
+				Kind: milestoneKindDesignUpdateTaken, Title: "Design update taken", Status: "done",
+			}}
+		}
+	}
+	return nil
+}
+
+// reviewSubmittedMilestone is the one "Review submitted" row shape, shared
+// by the derivation and the settled-work retire so the wording cannot drift.
+func reviewSubmittedMilestone() *genhighbay.ProgressMilestone {
+	return &genhighbay.ProgressMilestone{
+		Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
+	}
+}
+
+// builderProgressMilestones derives a Builder's slice-check and verification
+// rows from the open build bound to the builder's slot by handle. A handle
+// with no slot in the current Studio build has no current assignment, so it
+// derives nothing.
+func (c *ControlPlane) builderProgressMilestones(
+	handle string, facts milestoneContext,
+) []*genhighbay.ProgressMilestone {
+	if !facts.buildFound {
+		return nil
+	}
+	build := facts.build
+	var rows []*genhighbay.ProgressMilestone
+	if build.StudioBuild {
+		slot := -1
+		for _, worker := range build.WorkerSlots {
+			if worker.Handle == handle {
+				slot = worker.Slot
+				break
+			}
+		}
+		if slot < 0 {
+			return nil
+		}
+		if sliceCheckPassed(build, slot) {
+			rows = append(rows, &genhighbay.ProgressMilestone{
+				Kind: milestoneKindSliceCheckPassed, Title: "Slice check passed", Status: "done",
+			})
+		}
+	} else if build.Builder.LastCheckPassed != nil && *build.Builder.LastCheckPassed {
+		rows = append(rows, &genhighbay.ProgressMilestone{
+			Kind: milestoneKindSliceCheckPassed, Title: "Slice check passed", Status: "done",
+		})
+	}
+	if row := c.verificationProgressMilestone(build, facts); row != nil {
+		rows = append(rows, row)
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return rows
+}
+
+// sliceCheckPassed reports whether the slot's current assignment slice has a
+// passed check at the build's current base generation. While the slot has a
+// working slice, earlier slices belong to finished assignments and derive
+// nothing; between slices, the most recent checked slice is the assignment's
+// last completed work.
+func sliceCheckPassed(build buildFile, slot int) bool {
+	if activeSliceIndexForSlot(build, slot) >= 0 {
+		return false
+	}
+	for i := len(build.Slices) - 1; i >= 0; i-- {
+		slice := build.Slices[i]
+		if slice.WorkerSlot != slot {
+			continue
+		}
+		if slice.State != "checked" || slice.BaseGeneration != build.BaseGeneration {
+			return false
+		}
+		return slice.LastCheckPassed != nil && *slice.LastCheckPassed
+	}
+	return false
+}
+
+// verificationProgressMilestone derives the current verification attempt's
+// row from the saved runs of this build whose inputs are still current:
+// verificationInputsCurrent binds each run to its target, base generation,
+// assembled commit, and selected tests, so runs for earlier targets or with
+// superseded inputs never surface here, and among current-input runs only
+// the newest attempt shows.
+func (c *ControlPlane) verificationProgressMilestone(
+	build buildFile, facts milestoneContext,
+) *genhighbay.ProgressMilestone {
+	record, ok := facts.records[build.ChangeID]
+	if !ok {
+		return nil
+	}
+	var latest *verifyrun.Run
+	for i := range facts.runs {
+		run := &facts.runs[i]
+		if !c.verificationInputsCurrent(record, build, true, run.Request) {
+			continue
+		}
+		if latest == nil || run.Request.AcceptedAt.After(latest.Request.AcceptedAt) {
+			latest = run
+		}
+	}
+	if latest == nil {
+		return nil
+	}
+	row := &genhighbay.ProgressMilestone{Kind: milestoneKindVerification, Title: "Verification"}
+	detail := "Did not pass"
+	switch latest.State.Kind {
+	case verifyrun.StateRunning:
+		row.Status = "in_progress"
+		detail = "Running"
+	case verifyrun.StateCompleted:
+		if latest.State.Report.Passed {
+			row.Status = "done"
+			detail = "Passed"
+		} else {
+			row.Status = "failed"
+		}
+	case verifyrun.StateNotCompleted:
+		row.Status = "failed"
+	default:
+		return nil
+	}
+	row.Detail = &detail
+	return row
+}
+
+// skepticReviewComplete is the one predicate for "the Skeptic's review of
+// this change's latest revision is saved": a completed review of the latest
+// revision, or a reported early-agreement review while that revision is in
+// force. A newer pending proposal makes the earlier review a different
+// assignment's fact. The milestone derivation and the settled-work retire
+// both call it, and the Skeptic work read's no-work outcome must call it too,
+// so the row, the retire, and the Skeptic's own read cannot disagree.
+func skepticReviewComplete(record storedChangeCard) bool {
+	switch record.latest().skepticStatus {
+	case skepticStatusReviewed, skepticStatusSameModelFamily:
+		return true
+	}
+	return record.proposed == nil && record.earlyAgreementReview.ReportDigest != ""
+}
+
+// designUpdateTaken reports whether the bound change's latest revision is
+// the result an applied design update produced.
+func designUpdateTaken(record storedChangeCard) bool {
+	latest := record.latest().card.RequestRevision
+	for _, update := range record.designUpdates {
+		if applied, ok := update.Item.Status.AsApplied(); ok && applied.RequestRevision == latest {
+			return true
+		}
+	}
+	return false
+}
+
+// progressMilestoneFacts loads the saved facts for one derivation beside an
+// already-loaded open build: its verification runs when configured, and the
+// Change Cards bound to the given change IDs. Callers hold at least the
+// card store read lock, matching the other snapshot enrichment loads. A load
+// failure records an errored span and leaves that fact absent, so the read
+// it enriches still succeeds with fewer rows.
+func (c *ControlPlane) progressMilestoneFacts(
+	ctx context.Context, build buildFile, buildFound bool, changeIDs ...string,
+) milestoneContext {
+	facts := milestoneContext{build: build, buildFound: buildFound, records: make(map[string]storedChangeCard)}
+	if build.ChangeID != "" && !slices.Contains(changeIDs, build.ChangeID) {
+		changeIDs = append(changeIDs, build.ChangeID)
+	}
+	if buildFound && c.runsDir != "" {
+		runs, err := verifyrun.ListBuild(c.runsDir, c.team.Owner, build.Number, build.StartedAt)
+		if err != nil {
+			_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_verification_runs_for_milestones")
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read verification runs for progress milestones")
+			span.End()
+		} else {
+			facts.runs = runs
+		}
+	}
+	seen := make(map[string]bool, len(changeIDs))
+	for _, id := range changeIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		record, found, err := c.cards.load(id)
+		if err != nil {
+			_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_card_for_milestones")
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "read Change Card for progress milestones")
+			span.End()
+			continue
+		}
+		if found && record.owner == c.team.Owner {
+			facts.records[id] = record
+		}
+	}
+	return facts
+}
+
+// composeProgressMilestoneEntries derives milestones for every snapshot role
+// and attaches them to the role entry, and to the role's progress checklist
+// when it has one. Binding identity comes fresh from saved facts: the open
+// build by handle for Builder and Tester roles, and the bound change (the
+// progress change, else the active change) for guide and skeptic roles.
+func (c *ControlPlane) composeProgressMilestoneEntries(
+	snapshot *genhighbay.TeamSnapshot, facts milestoneContext,
+) {
+	if snapshot == nil {
+		return
+	}
+	for _, role := range snapshot.Roles {
+		if role == nil {
+			continue
+		}
+		changeID := boundProgressChangeID(role)
+		if role.Role == string(CallerSkeptic) {
+			changeID = skepticBoundChangeID(role)
+		}
+		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
+		if len(rows) == 0 {
+			continue
+		}
+		role.Milestones = rows
+		if role.Progress != nil {
+			role.Progress.Milestones = rows
+		}
+	}
+}
+
+// skepticBoundChangeID returns the change the Skeptic's review binding comes
+// from: the server-observed active change first, then the saved checklist's
+// change. The checklist fallback only selects which saved record the retire
+// checks — the row itself is always that record's saved review — and it is
+// the binding actually present on the role entry in the common review flow.
+// Removal condition: when the Skeptic work read derives the Skeptic's bound
+// change from saved state (its owed and submitted reviews), that change
+// deletes this fallback and binds the retire from the same derivation.
+func skepticBoundChangeID(role *genhighbay.TeamRoleState) string {
+	if role.ActiveChangeID != nil {
+		return *role.ActiveChangeID
+	}
+	if role.Progress != nil && role.Progress.ChangeID != nil {
+		return *role.Progress.ChangeID
+	}
+	return ""
+}
+
+// boundProgressChangeID returns the change a role's checklist or activity is
+// bound to, for milestone derivation.
+func boundProgressChangeID(role *genhighbay.TeamRoleState) string {
+	if role.Progress != nil && role.Progress.ChangeID != nil {
+		return *role.Progress.ChangeID
+	}
+	if role.ActiveChangeID != nil {
+		return *role.ActiveChangeID
+	}
+	return ""
+}
+
+// composeProgressMilestonesForSnapshot loads the open build, its runs, and
+// the bound Change Cards for a team snapshot that carries none of them, then
+// composes milestone rows onto its roles. A load failure records an errored
+// span and leaves the snapshot unchanged, matching the settled-work retire
+// helper's isolation so live team reads stay available.
+func (c *ControlPlane) composeProgressMilestonesForSnapshot(
+	ctx context.Context, snapshot *genhighbay.TeamSnapshot,
+) {
+	if snapshot == nil {
+		return
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.compose_progress_milestones")
+	defer span.End()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	build, found, err := c.cards.loadOpenBuild()
+	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "load open build for progress milestones")
+		return
+	}
+	var bound []string
+	for _, role := range snapshot.Roles {
+		if role != nil {
+			bound = append(bound, boundProgressChangeID(role))
+			if role.Role == string(CallerSkeptic) {
+				bound = append(bound, skepticBoundChangeID(role))
+			}
+		}
+	}
+	facts := c.progressMilestoneFacts(ctx, build, found, bound...)
+	c.composeProgressMilestoneEntries(snapshot, facts)
+}

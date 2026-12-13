@@ -18,11 +18,12 @@ var VerificationActivitySubject = Type("VerificationActivitySubject", func() {
 
 // WorkspaceAgentActivity describes one role's work on the selected subject.
 var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
-	Description("A registered agent's current activity or stopped state for the selected subject.")
+	Description("A registered agent's current activity, idle presence, or stopped state for the selected subject.")
 	Attribute("handle", String, "The role's handle in the same workspace's team snapshot.", func() { MinLength(1) })
 	OneOf("state", "What the project server observed for this agent.", func() {
 		TypeName("AgentActivityState")
 		Attribute("current", CurrentAgentActivity)
+		Attribute("idle", IdleAgentActivity)
 		Attribute("stopped", StoppedAgentActivity)
 	})
 	Required("handle", "state")
@@ -38,6 +39,11 @@ var CurrentAgentActivity = Type("CurrentAgentActivity", func() {
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")
 	Attribute("steps", ArrayOf(ProgressStep), "Ordered steps the role reported for this work. Empty until the role reports a checklist.")
 	Required("status", "steps")
+})
+
+// IdleAgentActivity describes a role with nothing in progress.
+var IdleAgentActivity = Type("IdleAgentActivity", func() {
+	Description("A registered agent with no work in progress. The entry remains only for the role's derived milestone rows, so it carries no status.")
 })
 
 // StoppedAgentActivity describes a role that has no running agent.

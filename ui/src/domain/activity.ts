@@ -44,8 +44,9 @@ export function selectActivityRows(
 }
 
 // agentActivityTone classifies the observed state for ordering and presentation.
-export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" {
+export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" | "done" {
   if (state.type === "stopped") return "stopped";
+  if (state.type === "idle") return "done";
   if (agentActivityIsWorking(state)) return "working";
   switch (state.value.status) {
     case "waiting_to_open": case "between_steps": return "queued";
@@ -102,7 +103,7 @@ export function lastAgentReportLine(
 function rowPriority(row: ActivityRow): number {
   if (row.type === "agent") {
     const tone = agentActivityTone(row.value.state);
-    return { you: 0, working: 1, queued: 2, stopped: 2 }[tone];
+    return { you: 0, working: 1, queued: 2, stopped: 2, done: 2 }[tone];
   }
   return row.type === "highbay" && row.value !== "verification_passed" ? 1 : 2;
 }

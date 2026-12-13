@@ -1472,6 +1472,10 @@ type (
 		NextStep *string
 		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStep
+		// Server-owned milestone rows Highbay derived from saved state for this exact
+		// assignment when the checklist was read. Empty when no milestone binds to
+		// this assignment; never accepted from report_progress input.
+		Milestones []*ProgressMilestone
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt string
 	}
@@ -2858,6 +2862,18 @@ type (
 	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
+	}
+	// ProgressMilestone is a nested type used by the generated JSON contract.
+	ProgressMilestone = struct {
+		// Which server-owned transition this row records.
+		Kind string
+		// Short plain-English name of the milestone, recorded by Highbay.
+		Title string
+		// Derived state of this milestone for the exact assignment the checklist
+		// belongs to.
+		Status string
+		// Optional short Highbay-recorded note, such as the verification outcome.
+		Detail *string
 	}
 	// ProgressStep is a nested type used by the generated JSON contract.
 	ProgressStep = struct {

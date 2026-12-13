@@ -498,6 +498,8 @@ export interface GoaTypeSource {
   name: string;
 }
 
+export type IdleAgentActivity = Record<string, never>;
+
 export interface InstalledAgentModel {
   default_effort?: string;
   display_name: string;
@@ -618,6 +620,13 @@ export type NewService = Record<string, never>;
 export interface OpenDesignDocumentRequestBody {
   path: string;
   request_revision: string;
+}
+
+export interface ProgressMilestone {
+  detail?: string;
+  kind: "tests_accepted" | "slice_check_passed" | "verification" | "review_submitted" | "design_update_taken";
+  status: "in_progress" | "done" | "failed";
+  title: string;
 }
 
 export interface ProgressStep {
@@ -1415,6 +1424,7 @@ export interface TeamMessageRef {
 export interface TeamRoleProgress {
   change_id?: string;
   headline: string;
+  milestones?: ProgressMilestone[];
   next_step?: string;
   stage: "discovering" | "designing" | "reviewing" | "building" | "testing" | "verifying" | "fixing";
   steps?: ProgressStep[];
@@ -1434,6 +1444,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
@@ -1722,7 +1733,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -6265,6 +6276,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "IdleAgentActivity": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "InstalledAgentModel": {
     "type": "object",
     "required": [
@@ -6997,6 +7012,41 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "ProgressMilestone": {
+    "type": "object",
+    "required": [
+      "kind",
+      "title",
+      "status"
+    ],
+    "properties": {
+      "detail": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "tests_accepted",
+          "slice_check_passed",
+          "verification",
+          "review_submitted",
+          "design_update_taken"
+        ]
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "in_progress",
+          "done",
+          "failed"
+        ]
+      },
+      "title": {
         "type": "string"
       }
     },
@@ -10648,6 +10698,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "headline": {
         "type": "string"
       },
+      "milestones": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressMilestone"
+        }
+      },
       "next_step": {
         "type": "string"
       },
@@ -10753,6 +10809,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
+      },
+      "milestones": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressMilestone"
+        }
       },
       "observed_activity": {
         "type": "string"
@@ -12995,6 +13057,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/CurrentAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "idle"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/IdleAgentActivity"
               }
             },
             "additionalProperties": false

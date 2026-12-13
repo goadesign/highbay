@@ -849,6 +849,96 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   await dt.send("Target.closeTarget", { targetId: views.targetId });
 }
 
+// runMilestonesScenario opens the Build stage of a change whose saved state
+// already records accepted tests, a passed slice check, a running
+// verification, and a submitted Skeptic review, then walks verification
+// attempt 2 (failed) and attempt 3 (running) so each capture proves the
+// current attempt's row replaced the previous one. The Go test flips run
+// directories through the page server's /__test/act endpoint between phases.
+async function runMilestonesScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?view=build#link=" + input.link);
+  const buildReady = await until(tab,
+    `document.querySelector('[aria-label="Build stages"]') !== null ||
+     Array.from(document.querySelectorAll("main button, main a")).some((el) => /Builder|Tester/.test(el.textContent || ""))`);
+  if (buildReady.timed_out) {
+    throw new Error("The Build stage did not open at " + (await evaluate(tab, "location.href")) + ": " +
+      (await evaluate(tab, "document.body?.innerText?.slice(0, 2000) || ''")));
+  }
+  const panelText = () => evaluate(tab, `document.querySelector(".workspace-activity-panel")?.innerText || ""`);
+  const expandPanel = async () => {
+    const disclosure = '.workspace-activity-panel button[aria-expanded="false"]';
+    if (await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}) !== null`)) {
+      await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click(), true`);
+      await until(tab, `document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true"`);
+    }
+  };
+  const act = async (key) => {
+    const response = await fetch(input.origin + "/__test/act", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key }),
+    });
+    if (!response.ok) throw new Error("The milestone run action " + key + " failed with " + response.status);
+  };
+  const waitForPanel = async (shows, hides, label) => {
+    const conditions = [
+      ...shows.map((text) => `panel.includes(${JSON.stringify(text)})`),
+      ...hides.map((text) => `!panel.includes(${JSON.stringify(text)})`),
+    ];
+    const ready = await until(tab,
+      `(() => { const panel = document.querySelector(".workspace-activity-panel")?.innerText || "";
+         return ${conditions.join(" && ")}; })()`);
+    if (ready.timed_out) {
+      const state = await evaluate(tab,
+        `(() => { const panel = document.querySelector(".workspace-activity-panel");
+           return { present: panel !== null, expanded: panel?.dataset.expanded || "",
+             html: (panel?.outerHTML || "").slice(0, 1500),
+             body: (document.body?.innerText || "").slice(0, 1500) }; })()`);
+      if (input.capture_directory) {
+        await captureScreenshot(tab, input.capture_directory + "/milestones-debug.png");
+      }
+      throw new Error(label + " did not appear in Activity. Panel present=" + state.present +
+        " expanded=" + JSON.stringify(state.expanded) + " text=" + JSON.stringify(await panelText()) +
+        " html=" + state.html + " body=" + state.body);
+    }
+  };
+
+  await expandPanel();
+  await waitForPanel(
+    ["Tests accepted", "Slice check passed", "Verification", "Running", "Review submitted"],
+    ["Review the design"],
+    "The recorded milestone rows",
+  );
+  const initialText = await panelText();
+  facts.milestones = {
+    tests_accepted: initialText.includes("Tests accepted"),
+    slice_check_passed: initialText.includes("Slice check passed"),
+    verification_running: initialText.includes("Running"),
+    review_submitted: initialText.includes("Review submitted"),
+    skeptic_no_status: !/Skeptic\s*(Working|Done)\b/.test(await evaluate(tab,
+      `(() => { const panel = document.querySelector(".workspace-activity-panel");
+         if (panel === null) return "";
+         const hidden = Array.from(panel.querySelectorAll(".highbay-visually-hidden"));
+         hidden.forEach((el) => { el.style.display = "none"; });
+         const text = panel.innerText || "";
+         hidden.forEach((el) => { el.style.display = ""; });
+         return text; })()`)),
+  };
+  await captureBriefScreens(tab, input.capture_directory, "milestones", expandPanel);
+
+  await act("milestone-attempt-failed");
+  await waitForPanel(["Did not pass"], [], "The failed verification row");
+  facts.milestones.verification_failed = true;
+  await captureBriefScreens(tab, input.capture_directory, "milestones-verification-failed", expandPanel);
+
+  await act("milestone-attempt-running");
+  await waitForPanel(["Running"], ["Did not pass"], "The replacement running verification row");
+  facts.milestones.verification_running_again = true;
+  await captureBriefScreens(tab, input.capture_directory, "milestones-verification-running", expandPanel);
+}
+
 async function main() {
   const input = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
   const dt = await DevTools.connect(input.devtools);
@@ -862,6 +952,7 @@ async function main() {
       },
     };
     if (input.goa_source) await runGoaSourceScenario(dt, input, facts);
+    else if (input.milestones) await runMilestonesScenario(dt, input, facts);
     else if (input.diagram_export) await runDiagramExportScenario(dt, input, facts);
     else if (input.migration) await runMigrationScenario(dt, input, facts);
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);

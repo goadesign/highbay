@@ -126,7 +126,7 @@ export function roleMatchesChangeScope(
 
 // agentActivityIsWorking identifies the server-selected states that count as live work.
 export function agentActivityIsWorking(state: WorkspaceAgentActivity["state"]): boolean {
-  if (state.type === "stopped") return false;
+  if (state.type !== "current") return false;
   const { status } = state.value;
   return status === "starting" || status === "reading" || status === "working";
 }

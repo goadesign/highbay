@@ -861,6 +861,16 @@ func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *Ro
 	if v.Progress != nil {
 		res.Progress = marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody(v.Progress)
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*ProgressMilestoneResponseBody, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = marshalProjectProgressMilestoneToProgressMilestoneResponseBody(val)
+		}
+	}
 
 	return res
 }
@@ -915,6 +925,16 @@ func marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody(v *project.Tea
 			res.Steps[i] = marshalProjectProgressStepToProgressStepResponseBody(val)
 		}
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*ProgressMilestoneResponseBody, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = marshalProjectProgressMilestoneToProgressMilestoneResponseBody(val)
+		}
+	}
 
 	return res
 }
@@ -923,6 +943,20 @@ func marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody(v *project.Tea
 // *ProgressStepResponseBody from a value of type *project.ProgressStep.
 func marshalProjectProgressStepToProgressStepResponseBody(v *project.ProgressStep) *ProgressStepResponseBody {
 	res := &ProgressStepResponseBody{
+		Title:  v.Title,
+		Status: v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// marshalProjectProgressMilestoneToProgressMilestoneResponseBody builds a
+// value of type *ProgressMilestoneResponseBody from a value of type
+// *project.ProgressMilestone.
+func marshalProjectProgressMilestoneToProgressMilestoneResponseBody(v *project.ProgressMilestone) *ProgressMilestoneResponseBody {
+	res := &ProgressMilestoneResponseBody{
+		Kind:   v.Kind,
 		Title:  v.Title,
 		Status: v.Status,
 		Detail: v.Detail,

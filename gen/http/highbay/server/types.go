@@ -1842,6 +1842,10 @@ type ReportProgressResponseBody struct {
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
 	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// Server-owned milestone rows Highbay derived from saved state for this exact
+	// assignment when the checklist was read. Empty when no milestone binds to
+	// this assignment; never accepted from report_progress input.
+	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
 }
@@ -12850,6 +12854,10 @@ type TeamRoleStateResponseBody struct {
 	// between turns with a checklist. The state field still describes the
 	// terminal's current activity.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+	// Server-owned milestone rows Highbay derived from saved state for this role's
+	// exact current assignment, shown whether or not the role has reported
+	// progress. Empty when no milestone binds to the assignment.
+	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
@@ -12892,6 +12900,10 @@ type TeamRoleProgressResponseBody struct {
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
 	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// Server-owned milestone rows Highbay derived from saved state for this exact
+	// assignment when the checklist was read. Empty when no milestone binds to
+	// this assignment; never accepted from report_progress input.
+	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
 }
@@ -12904,6 +12916,20 @@ type ProgressStepResponseBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 	// Optional short note describing the current observation or what this step is
 	// waiting on.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// ProgressMilestoneResponseBody is used to define fields on response body
+// types.
+type ProgressMilestoneResponseBody struct {
+	// Which server-owned transition this row records.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Short plain-English name of the milestone, recorded by Highbay.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Derived state of this milestone for the exact assignment the checklist
+	// belongs to.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Optional short Highbay-recorded note, such as the verification outcome.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
@@ -13124,6 +13150,11 @@ type CurrentAgentActivityResponseBody struct {
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
+}
+
+// IdleAgentActivityResponseBody is used to define fields on response body
+// types.
+type IdleAgentActivityResponseBody struct {
 }
 
 // StoppedAgentActivityResponseBody is used to define fields on response body
@@ -16482,6 +16513,7 @@ func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
 type AgentActivityStateResponseBody struct {
 	kind    AgentActivityStateResponseBodyKind
 	current *CurrentAgentActivityResponseBody
+	idle    *IdleAgentActivityResponseBody
 	stopped *StoppedAgentActivityResponseBody
 }
 
@@ -16491,6 +16523,8 @@ type AgentActivityStateResponseBodyKind string
 const (
 	// AgentActivityStateResponseBodyKindCurrent identifies the current branch.
 	AgentActivityStateResponseBodyKindCurrent AgentActivityStateResponseBodyKind = "current"
+	// AgentActivityStateResponseBodyKindIdle identifies the idle branch.
+	AgentActivityStateResponseBodyKindIdle AgentActivityStateResponseBodyKind = "idle"
 	// AgentActivityStateResponseBodyKindStopped identifies the stopped branch.
 	AgentActivityStateResponseBodyKindStopped AgentActivityStateResponseBodyKind = "stopped"
 )
@@ -16521,6 +16555,30 @@ func (u *AgentActivityStateResponseBody) SetCurrent(v *CurrentAgentActivityRespo
 	*u = AgentActivityStateResponseBody{
 		kind:    AgentActivityStateResponseBodyKindCurrent,
 		current: v,
+	}
+}
+
+// NewAgentActivityStateResponseBodyIdle constructs AgentActivityStateResponseBody with the idle branch set.
+func NewAgentActivityStateResponseBodyIdle(v *IdleAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind: AgentActivityStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentActivityStateResponseBody) AsIdle() (_ *IdleAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentActivityStateResponseBody) SetIdle(v *IdleAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind: AgentActivityStateResponseBodyKindIdle,
+		idle: v,
 	}
 }
 
@@ -16561,6 +16619,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	case AgentActivityStateResponseBodyKindCurrent:
@@ -16568,6 +16627,11 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
 		}
 		return u.current, nil
+	case AgentActivityStateResponseBodyKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.idle, nil
 	case AgentActivityStateResponseBodyKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
@@ -16576,6 +16640,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -16618,6 +16683,12 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCurrent(v)
+	case string(AgentActivityStateResponseBodyKindIdle):
+		var v *IdleAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
 	case string(AgentActivityStateResponseBodyKindStopped):
 		var v *StoppedAgentActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -16630,6 +16701,7 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -28646,6 +28718,16 @@ func NewReportProgressResponseBody(res *highbay.TeamRoleProgress) *ReportProgres
 				continue
 			}
 			body.Steps[i] = marshalHighbayProgressStepToProgressStepResponseBody(val)
+		}
+	}
+	if res.Milestones != nil {
+		body.Milestones = make([]*ProgressMilestoneResponseBody, len(res.Milestones))
+		for i, val := range res.Milestones {
+			if val == nil {
+				body.Milestones[i] = nil
+				continue
+			}
+			body.Milestones[i] = marshalHighbayProgressMilestoneToProgressMilestoneResponseBody(val)
 		}
 	}
 	return body

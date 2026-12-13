@@ -2502,6 +2502,13 @@ func ValidateReportProgressResultTransport(body *ReportProgressResultTransport) 
 			}
 		}
 	}
+	for _, e := range body.Milestones {
+		if e != nil {
+			if err2 := ValidateProgressMilestoneTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
 	}
@@ -5558,6 +5565,48 @@ func ValidateOpenBuildSummaryTransport(body *OpenBuildSummaryTransport) (err err
 	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateProgressMilestoneTransport runs the validations defined on ProgressMilestoneTransport.
+func ValidateProgressMilestoneTransport(body *ProgressMilestoneTransport) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "tests_accepted" || *body.Kind == "slice_check_passed" || *body.Kind == "verification" || *body.Kind == "review_submitted" || *body.Kind == "design_update_taken") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
+		}
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "in_progress" || *body.Status == "done" || *body.Status == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"in_progress", "done", "failed"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
 	}
 	return
 }

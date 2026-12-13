@@ -30,8 +30,10 @@ func (c *ControlPlane) ReportProgress(
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("team progress is not configured on this server"))
 	}
 	var (
-		work     *BuildWork
-		changeID *string
+		work      *BuildWork
+		changeID  *string
+		openBuild buildFile
+		openFound bool
 	)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -40,6 +42,7 @@ func (c *ControlPlane) ReportProgress(
 		if err != nil {
 			return nil, err
 		}
+		openBuild, openFound = open, found
 		if found {
 			switch principal.Kind {
 			case CallerBuilder:
@@ -128,7 +131,16 @@ func (c *ControlPlane) ReportProgress(
 		span.SetStatus(codes.Error, "save role progress")
 		return nil, errors.New("Highbay could not save the progress report. Try again later.")
 	}
-	return progress, nil
+	bound := ""
+	if changeID != nil {
+		bound = *changeID
+	}
+	facts := c.progressMilestoneFacts(ctx, openBuild, openFound, bound)
+	// The saved report stays the agent's own steps only: derived milestone
+	// rows ride a copy returned to this caller, never the stored progress.
+	result := *progress
+	result.Milestones = c.derivedProgressMilestones(string(principal.Kind), principal.CallerID, bound, work, facts)
+	return &result, nil
 }
 
 // builderWork names the exact current service slice, including a repair of that
@@ -243,11 +255,16 @@ func roleHasOpenDesign(role string, record storedChangeCard) bool {
 // design progress checklists (discovering/designing/reviewing with every step
 // done) and completed settled design operation labels from a freshly read
 // TeamSnapshot once the bound Change Card has no open design or review work
-// for that role. In-flight operations listed in pendingActivities (such as a
-// running revise_change call on an already-confirmed card), unfinished
-// checklists, plain headline-only reports, verification/build work, newer
-// proposals, pending design updates, in-flight early-agreement Skeptic
-// reviews, other active changes, pending briefs, and unbound work stay visible.
+// for that role. A Skeptic whose saved review is complete has its checklist
+// retired whatever its steps say and whether or not design work is open: the
+// saved review, not the model's last report, is the completion fact, and the
+// derived "Review submitted" row is composed here from the loaded record so
+// retiring the checklist cannot take the row with it. In-flight operations
+// listed in pendingActivities (such as a running revise_change call on an
+// already-confirmed card), unfinished checklists, plain headline-only
+// reports, verification/build work, newer proposals, pending design updates,
+// in-flight early-agreement Skeptic reviews, other active changes, pending
+// briefs, and unbound work stay visible.
 func retireSettledDesignWork(
 	snapshot *genhighbay.TeamSnapshot, pendingActivities map[string]bool, records []storedChangeCard,
 ) {
@@ -266,6 +283,20 @@ func retireSettledDesignWork(
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
+		}
+		if role.Role == "skeptic" {
+			boundID := skepticBoundChangeID(role)
+			if record, ok := byID[boundID]; ok && skepticReviewComplete(record) {
+				role.Progress = nil
+				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
+				if role.ActiveChangeID != nil && *role.ActiveChangeID == boundID &&
+					!pendingActivities[RoleActivityKey(role.Role, role.Handle)] {
+					// The activity label retires with the checklist; the active
+					// change stays, grouping the entry under the review's change.
+					role.Activity = nil
+					role.ActivitySince = nil
+				}
+			}
 		}
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&
@@ -303,6 +334,11 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
+		}
+		if role.Role == "skeptic" {
+			if id := skepticBoundChangeID(role); id != "" && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
 		}
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&

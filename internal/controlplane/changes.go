@@ -440,6 +440,18 @@ func (c *ControlPlane) readProjectChanges(
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
 		}
 	}
+	if team != nil {
+		facts := milestoneContext{
+			build: saved, buildFound: activeFound, runs: heldRuns,
+			records: make(map[string]storedChangeCard, len(records)),
+		}
+		for _, record := range records {
+			if record.card != nil {
+				facts.records[record.card.ChangeID] = record
+			}
+		}
+		c.composeProgressMilestoneEntries(team, facts)
+	}
 	var agreements agreementPlacements
 	var checkable []*genhighbay.BuildTarget
 	var merged []*genhighbay.MergedChange

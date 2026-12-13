@@ -65,18 +65,18 @@ func ToolSchemas() []*genregistry.ToolSchema {
 		declarations.schema4545(),
 		declarations.schema4679(),
 		declarations.schema4705(),
-		declarations.schema4740(),
-		declarations.schema4789(),
-		declarations.schema4999(),
-		declarations.schema5506(),
-		declarations.schema5520(),
-		declarations.schema5531(),
-		declarations.schema5585(),
-		declarations.schema5604(),
-		declarations.schema5615(),
-		declarations.schema5632(),
-		declarations.schema5703(),
-		declarations.schema5734(),
+		declarations.schema4746(),
+		declarations.schema4795(),
+		declarations.schema5005(),
+		declarations.schema5512(),
+		declarations.schema5526(),
+		declarations.schema5537(),
+		declarations.schema5591(),
+		declarations.schema5610(),
+		declarations.schema5621(),
+		declarations.schema5638(),
+		declarations.schema5709(),
+		declarations.schema5740(),
 	}
 } // schema1 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema1() *genregistry.ToolSchema {
@@ -86535,30 +86535,30 @@ func (registryDeclarations) field4704() *genregistry.ToolFieldMetadata {
 
 // schema4705 constructs one generated schema declaration.
 func (declarations registryDeclarations) schema4705() *genregistry.ToolSchema {
-	registryText1 := "Publish a headline and ordered checklist of up to eight steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment."
+	registryText1 := "Publish a headline and ordered checklist of up to eight of your own steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment. Highbay adds milestone rows it recorded itself, such as accepted tests, a passed slice check, or verification state; list only your own work."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.report_progress",
 		Description:            &registryText1,
 		PayloadSchema:          []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"type\":\"object\"}"),
 		ExecutionPayloadSchema: []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"type\":\"object\"}"),
-		ResultSchema:           []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing the work in the reported checklist.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered checklist of up to eight steps for the reported work.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"type\":\"object\"}"),
+		ResultSchema:           []byte("{\"$defs\":{\"ProgressMilestone\":{\"additionalProperties\":false,\"description\":\"One server-owned milestone derived from saved assignment state for the checklist being read. Highbay records the transition itself; report_progress input carries no milestone field.\",\"properties\":{\"detail\":{\"description\":\"Optional short Highbay-recorded note, such as the verification outcome.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"description\":\"Which server-owned transition this row records.\",\"enum\":[\"tests_accepted\",\"slice_check_passed\",\"verification\",\"review_submitted\",\"design_update_taken\"],\"type\":\"string\"},\"status\":{\"description\":\"Derived state of this milestone for the exact assignment the checklist belongs to.\",\"enum\":[\"in_progress\",\"done\",\"failed\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English name of the milestone, recorded by Highbay.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"kind\",\"title\",\"status\"],\"title\":\"ProgressMilestone\",\"type\":\"object\"},\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing the work in the reported checklist.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"milestones\":{\"description\":\"Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.\",\"items\":{\"$ref\":\"#/$defs/ProgressMilestone\"},\"type\":\"array\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered checklist of up to eight steps for the reported work.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"type\":\"object\"}"),
 		ConsumerContract: &genregistry.ConsumerContract{
 			Kind:  "service",
 			Title: "Report Progress",
 			Search: &genregistry.ToolSearchDocument{
-				Length: 62,
-				Terms:  map[string]int{"a": 4, "and": 1, "assignment": 1, "between": 1, "builder": 1, "can": 1, "check": 1, "checklist": 3, "dependency": 1, "detail": 1, "each": 1, "eight": 1, "finishes": 1, "follow": 1, "for": 1, "full": 1, "headline": 1, "highbay": 2, "in": 1, "keeps": 1, "last": 1, "next": 1, "of": 1, "on": 1, "or": 4, "ordered": 1, "person": 1, "progress": 2, "publish": 1, "report": 2, "same": 1, "send": 1, "so": 1, "starts": 1, "step": 2, "steps": 1, "tester": 1, "the": 4, "time": 1, "to": 1, "turns": 1, "up": 1, "use": 1, "waiting": 1, "when": 1, "work": 1, "your": 1},
+				Length: 88,
+				Terms:  map[string]int{"a": 5, "accepted": 1, "adds": 1, "and": 1, "as": 1, "assignment": 1, "between": 1, "builder": 1, "can": 1, "check": 2, "checklist": 3, "dependency": 1, "detail": 1, "each": 1, "eight": 1, "finishes": 1, "follow": 1, "for": 1, "full": 1, "headline": 1, "highbay": 3, "in": 1, "it": 1, "itself": 1, "keeps": 1, "last": 1, "list": 1, "milestone": 1, "next": 1, "of": 2, "on": 1, "only": 1, "or": 5, "ordered": 1, "own": 2, "passed": 1, "person": 1, "progress": 2, "publish": 1, "recorded": 1, "report": 2, "rows": 1, "same": 1, "send": 1, "slice": 1, "so": 1, "starts": 1, "state": 1, "step": 2, "steps": 1, "such": 1, "tester": 1, "tests": 1, "the": 4, "time": 1, "to": 1, "turns": 1, "up": 1, "use": 1, "verification": 1, "waiting": 1, "when": 1, "work": 2, "your": 3},
 			},
 			RequiresUI: false,
 			TextOnly: &genregistry.TextOnlyToolContract{
 				ExecutionSchema: []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"type\":\"object\"}"),
-				Description:     "Publish a headline and ordered checklist of up to eight steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment.",
+				Description:     "Publish a headline and ordered checklist of up to eight of your own steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment. Highbay adds milestone rows it recorded itself, such as accepted tests, a passed slice check, or verification state; list only your own work.",
 				Search: &genregistry.ToolSearchDocument{
-					Length: 62,
-					Terms:  map[string]int{"a": 4, "and": 1, "assignment": 1, "between": 1, "builder": 1, "can": 1, "check": 1, "checklist": 3, "dependency": 1, "detail": 1, "each": 1, "eight": 1, "finishes": 1, "follow": 1, "for": 1, "full": 1, "headline": 1, "highbay": 2, "in": 1, "keeps": 1, "last": 1, "next": 1, "of": 1, "on": 1, "or": 4, "ordered": 1, "person": 1, "progress": 2, "publish": 1, "report": 2, "same": 1, "send": 1, "so": 1, "starts": 1, "step": 2, "steps": 1, "tester": 1, "the": 4, "time": 1, "to": 1, "turns": 1, "up": 1, "use": 1, "waiting": 1, "when": 1, "work": 1, "your": 1},
+					Length: 88,
+					Terms:  map[string]int{"a": 5, "accepted": 1, "adds": 1, "and": 1, "as": 1, "assignment": 1, "between": 1, "builder": 1, "can": 1, "check": 2, "checklist": 3, "dependency": 1, "detail": 1, "each": 1, "eight": 1, "finishes": 1, "follow": 1, "for": 1, "full": 1, "headline": 1, "highbay": 3, "in": 1, "it": 1, "itself": 1, "keeps": 1, "last": 1, "list": 1, "milestone": 1, "next": 1, "of": 2, "on": 1, "only": 1, "or": 5, "ordered": 1, "own": 2, "passed": 1, "person": 1, "progress": 2, "publish": 1, "recorded": 1, "report": 2, "rows": 1, "same": 1, "send": 1, "slice": 1, "so": 1, "starts": 1, "state": 1, "step": 2, "steps": 1, "such": 1, "tester": 1, "tests": 1, "the": 4, "time": 1, "to": 1, "turns": 1, "up": 1, "use": 1, "verification": 1, "waiting": 1, "when": 1, "work": 2, "your": 3},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata4729(),
+				Payload:       declarations.metadata4735(),
 			},
 			Payload: declarations.metadata4706(),
 			Result:  declarations.metadata4717(),
@@ -86724,7 +86724,7 @@ func (declarations registryDeclarations) metadata4717() *genregistry.ToolTypeMet
 	registryText1 := "ReportProgressResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
-		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing the work in the reported checklist.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered checklist of up to eight steps for the reported work.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"type\":\"object\"}"),
+		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ProgressMilestone\":{\"additionalProperties\":false,\"description\":\"One server-owned milestone derived from saved assignment state for the checklist being read. Highbay records the transition itself; report_progress input carries no milestone field.\",\"properties\":{\"detail\":{\"description\":\"Optional short Highbay-recorded note, such as the verification outcome.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"description\":\"Which server-owned transition this row records.\",\"enum\":[\"tests_accepted\",\"slice_check_passed\",\"verification\",\"review_submitted\",\"design_update_taken\"],\"type\":\"string\"},\"status\":{\"description\":\"Derived state of this milestone for the exact assignment the checklist belongs to.\",\"enum\":[\"in_progress\",\"done\",\"failed\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English name of the milestone, recorded by Highbay.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"kind\",\"title\",\"status\"],\"title\":\"ProgressMilestone\",\"type\":\"object\"},\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing the work in the reported checklist.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"milestones\":{\"description\":\"Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.\",\"items\":{\"$ref\":\"#/$defs/ProgressMilestone\"},\"type\":\"array\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered checklist of up to eight steps for the reported work.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
 			declarations.field4718(),
 			declarations.field4719(),
@@ -86737,6 +86737,12 @@ func (declarations registryDeclarations) metadata4717() *genregistry.ToolTypeMet
 			declarations.field4726(),
 			declarations.field4727(),
 			declarations.field4728(),
+			declarations.field4729(),
+			declarations.field4730(),
+			declarations.field4731(),
+			declarations.field4732(),
+			declarations.field4733(),
+			declarations.field4734(),
 		},
 	}
 }
@@ -86877,6 +86883,93 @@ func (registryDeclarations) field4727() *genregistry.ToolFieldMetadata {
 
 // field4728 constructs one generated field declaration.
 func (registryDeclarations) field4728() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4729 constructs one generated field declaration.
+func (registryDeclarations) field4729() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	registryText2 := "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4730 constructs one generated field declaration.
+func (registryDeclarations) field4730() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Which server-owned transition this row records."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("kind")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4731 constructs one generated field declaration.
+func (registryDeclarations) field4731() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Short plain-English name of the milestone, recorded by Highbay."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("title")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4732 constructs one generated field declaration.
+func (registryDeclarations) field4732() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Derived state of this milestone for the exact assignment the checklist belongs to."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("status")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4733 constructs one generated field declaration.
+func (registryDeclarations) field4733() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Optional short Highbay-recorded note, such as the verification outcome."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("milestones")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("detail")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field4734 constructs one generated field declaration.
+func (registryDeclarations) field4734() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "UTC timestamp recorded by Highbay when this progress update was accepted."
 	return &genregistry.ToolFieldMetadata{
@@ -86888,37 +86981,37 @@ func (registryDeclarations) field4728() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata4729 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4729() *genregistry.ToolTypeMetadata {
+// metadata4735 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4735() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReportProgressPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or what this step is waiting on.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4730(),
-			declarations.field4731(),
-			declarations.field4732(),
-			declarations.field4733(),
-			declarations.field4734(),
-			declarations.field4735(),
 			declarations.field4736(),
 			declarations.field4737(),
 			declarations.field4738(),
 			declarations.field4739(),
+			declarations.field4740(),
+			declarations.field4741(),
+			declarations.field4742(),
+			declarations.field4743(),
+			declarations.field4744(),
+			declarations.field4745(),
 		},
 	}
 }
 
-// field4730 constructs one generated field declaration.
-func (registryDeclarations) field4730() *genregistry.ToolFieldMetadata {
+// field4736 constructs one generated field declaration.
+func (registryDeclarations) field4736() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field4731 constructs one generated field declaration.
-func (registryDeclarations) field4731() *genregistry.ToolFieldMetadata {
+// field4737 constructs one generated field declaration.
+func (registryDeclarations) field4737() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build)."
 	return &genregistry.ToolFieldMetadata{
@@ -86930,8 +87023,8 @@ func (registryDeclarations) field4731() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4732 constructs one generated field declaration.
-func (registryDeclarations) field4732() *genregistry.ToolFieldMetadata {
+// field4738 constructs one generated field declaration.
+func (registryDeclarations) field4738() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current high-level work phase."
 	return &genregistry.ToolFieldMetadata{
@@ -86943,8 +87036,8 @@ func (registryDeclarations) field4732() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4733 constructs one generated field declaration.
-func (registryDeclarations) field4733() *genregistry.ToolFieldMetadata {
+// field4739 constructs one generated field declaration.
+func (registryDeclarations) field4739() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "One plain-English sentence describing what you are doing right now."
 	return &genregistry.ToolFieldMetadata{
@@ -86956,8 +87049,8 @@ func (registryDeclarations) field4733() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4734 constructs one generated field declaration.
-func (registryDeclarations) field4734() *genregistry.ToolFieldMetadata {
+// field4740 constructs one generated field declaration.
+func (registryDeclarations) field4740() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional short note describing what happens next or what you are waiting on."
 	return &genregistry.ToolFieldMetadata{
@@ -86969,8 +87062,8 @@ func (registryDeclarations) field4734() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4735 constructs one generated field declaration.
-func (registryDeclarations) field4735() *genregistry.ToolFieldMetadata {
+// field4741 constructs one generated field declaration.
+func (registryDeclarations) field4741() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Full ordered checklist of up to eight steps for this turn."
 	return &genregistry.ToolFieldMetadata{
@@ -86982,8 +87075,8 @@ func (registryDeclarations) field4735() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4736 constructs one generated field declaration.
-func (registryDeclarations) field4736() *genregistry.ToolFieldMetadata {
+// field4742 constructs one generated field declaration.
+func (registryDeclarations) field4742() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Full ordered checklist of up to eight steps for this turn."
 	return &genregistry.ToolFieldMetadata{
@@ -86996,8 +87089,8 @@ func (registryDeclarations) field4736() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4737 constructs one generated field declaration.
-func (registryDeclarations) field4737() *genregistry.ToolFieldMetadata {
+// field4743 constructs one generated field declaration.
+func (registryDeclarations) field4743() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Short plain-English description of this step."
 	return &genregistry.ToolFieldMetadata{
@@ -87011,8 +87104,8 @@ func (registryDeclarations) field4737() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4738 constructs one generated field declaration.
-func (registryDeclarations) field4738() *genregistry.ToolFieldMetadata {
+// field4744 constructs one generated field declaration.
+func (registryDeclarations) field4744() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current step status."
 	return &genregistry.ToolFieldMetadata{
@@ -87026,8 +87119,8 @@ func (registryDeclarations) field4738() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4739 constructs one generated field declaration.
-func (registryDeclarations) field4739() *genregistry.ToolFieldMetadata {
+// field4745 constructs one generated field declaration.
+func (registryDeclarations) field4745() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional short note describing the current observation or what this step is waiting on."
 	return &genregistry.ToolFieldMetadata{
@@ -87041,8 +87134,8 @@ func (registryDeclarations) field4739() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema4740 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema4740() *genregistry.ToolSchema {
+// schema4746 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema4746() *genregistry.ToolSchema {
 	registryText1 := "Report that your tests for the assignment's change_id and request_revision are finished. It returns at once with state reported and the new report number. Highbay then checks your tests; read its verdict, with any findings to fix, in get_test_writer_assignment. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id or that scenario's required_tests[].example_ids, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.report_tests_finished",
@@ -87066,46 +87159,46 @@ func (declarations registryDeclarations) schema4740() *genregistry.ToolSchema {
 					Terms:  map[string]int{"accepts": 1, "again": 1, "an": 2, "and": 6, "answer": 1, "answers": 1, "any": 2, "are": 2, "array": 1, "assert": 1, "assertion": 1, "assignment": 4, "at": 1, "behavior": 1, "call": 1, "change": 1, "checking": 1, "checks": 1, "commit": 1, "confirmed": 1, "correct": 1, "coverage": 2, "do": 1, "each": 1, "empty": 1, "every": 1, "exact": 1, "example": 3, "examples": 1, "exercises": 1, "explanation": 1, "findings": 2, "finished": 4, "fix": 1, "for": 3, "from": 2, "get": 2, "give": 1, "highbay": 6, "hold": 1, "id": 4, "ids": 3, "in": 1, "include": 1, "interaction": 1, "it": 2, "its": 2, "judgment": 1, "must": 1, "new": 1, "none": 1, "not": 3, "number": 1, "of": 2, "once": 1, "or": 2, "preserved": 1, "question": 1, "read": 2, "records": 1, "reference": 1, "references": 1, "report": 7, "reported": 1, "request": 1, "required": 1, "returns": 1, "revision": 1, "s": 4, "scenario": 3, "service": 1, "show": 1, "state": 3, "stated": 2, "statements": 3, "still": 1, "submitted": 1, "supplied": 1, "test": 2, "tests": 9, "that": 3, "the": 8, "them": 1, "then": 1, "these": 1, "this": 1, "to": 2, "use": 1, "validates": 1, "verdict": 2, "what": 1, "when": 2, "while": 1, "whose": 1, "will": 1, "with": 2, "writer": 2, "you": 4, "your": 5},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"TestCoverageStatement\":{\"additionalProperties\":false,\"description\":\"The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.\",\"properties\":{\"example_ids\":{\"description\":\"Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"explanation\":{\"description\":\"Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.\",\"minLength\":1,\"type\":\"string\"},\"question_ids\":{\"description\":\"Question IDs from the assignment's answers[].id; empty when this statement names only examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"scenario\":{\"description\":\"Exact declared scenario identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"scenario\",\"question_ids\",\"example_ids\",\"explanation\"],\"title\":\"TestCoverageStatement\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card identifier from your test assignment.\",\"minLength\":1,\"type\":\"string\"},\"coverage_statements\":{\"description\":\"Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"request_revision of your test assignment.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"coverage_statements\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata4777(),
+				Payload:       declarations.metadata4783(),
 			},
-			Payload: declarations.metadata4741(),
-			Result:  declarations.metadata4753(),
+			Payload: declarations.metadata4747(),
+			Result:  declarations.metadata4759(),
 		},
 	}
 }
 
-// metadata4741 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4741() *genregistry.ToolTypeMetadata {
+// metadata4747 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4747() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReportTestsFinishedPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"TestCoverageStatement\":{\"additionalProperties\":false,\"description\":\"The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.\",\"properties\":{\"example_ids\":{\"description\":\"Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"explanation\":{\"description\":\"Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.\",\"minLength\":1,\"type\":\"string\"},\"question_ids\":{\"description\":\"Question IDs from the assignment's answers[].id; empty when this statement names only examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"scenario\":{\"description\":\"Exact declared scenario identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"scenario\",\"question_ids\",\"example_ids\",\"explanation\"],\"title\":\"TestCoverageStatement\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card identifier from your test assignment.\",\"minLength\":1,\"type\":\"string\"},\"coverage_statements\":{\"description\":\"Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"request_revision of your test assignment.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"coverage_statements\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4742(),
-			declarations.field4743(),
-			declarations.field4744(),
-			declarations.field4745(),
-			declarations.field4746(),
-			declarations.field4747(),
 			declarations.field4748(),
 			declarations.field4749(),
 			declarations.field4750(),
 			declarations.field4751(),
 			declarations.field4752(),
+			declarations.field4753(),
+			declarations.field4754(),
+			declarations.field4755(),
+			declarations.field4756(),
+			declarations.field4757(),
+			declarations.field4758(),
 		},
 	}
 }
 
-// field4742 constructs one generated field declaration.
-func (registryDeclarations) field4742() *genregistry.ToolFieldMetadata {
+// field4748 constructs one generated field declaration.
+func (registryDeclarations) field4748() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field4743 constructs one generated field declaration.
-func (registryDeclarations) field4743() *genregistry.ToolFieldMetadata {
+// field4749 constructs one generated field declaration.
+func (registryDeclarations) field4749() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card identifier from your test assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -87117,8 +87210,8 @@ func (registryDeclarations) field4743() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4744 constructs one generated field declaration.
-func (registryDeclarations) field4744() *genregistry.ToolFieldMetadata {
+// field4750 constructs one generated field declaration.
+func (registryDeclarations) field4750() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision of your test assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -87130,8 +87223,8 @@ func (registryDeclarations) field4744() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4745 constructs one generated field declaration.
-func (registryDeclarations) field4745() *genregistry.ToolFieldMetadata {
+// field4751 constructs one generated field declaration.
+func (registryDeclarations) field4751() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning."
 	return &genregistry.ToolFieldMetadata{
@@ -87143,8 +87236,8 @@ func (registryDeclarations) field4745() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4746 constructs one generated field declaration.
-func (registryDeclarations) field4746() *genregistry.ToolFieldMetadata {
+// field4752 constructs one generated field declaration.
+func (registryDeclarations) field4752() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning."
 	return &genregistry.ToolFieldMetadata{
@@ -87157,8 +87250,8 @@ func (registryDeclarations) field4746() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4747 constructs one generated field declaration.
-func (registryDeclarations) field4747() *genregistry.ToolFieldMetadata {
+// field4753 constructs one generated field declaration.
+func (registryDeclarations) field4753() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact declared scenario identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -87172,8 +87265,8 @@ func (registryDeclarations) field4747() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4748 constructs one generated field declaration.
-func (registryDeclarations) field4748() *genregistry.ToolFieldMetadata {
+// field4754 constructs one generated field declaration.
+func (registryDeclarations) field4754() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -87187,8 +87280,8 @@ func (registryDeclarations) field4748() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4749 constructs one generated field declaration.
-func (registryDeclarations) field4749() *genregistry.ToolFieldMetadata {
+// field4755 constructs one generated field declaration.
+func (registryDeclarations) field4755() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -87203,8 +87296,8 @@ func (registryDeclarations) field4749() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4750 constructs one generated field declaration.
-func (registryDeclarations) field4750() *genregistry.ToolFieldMetadata {
+// field4756 constructs one generated field declaration.
+func (registryDeclarations) field4756() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -87218,8 +87311,8 @@ func (registryDeclarations) field4750() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4751 constructs one generated field declaration.
-func (registryDeclarations) field4751() *genregistry.ToolFieldMetadata {
+// field4757 constructs one generated field declaration.
+func (registryDeclarations) field4757() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -87234,8 +87327,8 @@ func (registryDeclarations) field4751() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4752 constructs one generated field declaration.
-func (registryDeclarations) field4752() *genregistry.ToolFieldMetadata {
+// field4758 constructs one generated field declaration.
+func (registryDeclarations) field4758() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design."
 	return &genregistry.ToolFieldMetadata{
@@ -87249,19 +87342,13 @@ func (registryDeclarations) field4752() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata4753 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4753() *genregistry.ToolTypeMetadata {
+// metadata4759 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4759() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReportTestsFinishedResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"TestWriterProgress\":{\"additionalProperties\":false,\"description\":\"Where the test writer's assignment for one build stands.\",\"properties\":{\"read\":{\"description\":\"True once the test writer read this assignment in full with get_test_writer_assignment.\",\"type\":\"boolean\"},\"report\":{\"description\":\"Number of the test writer's latest report of this build: 0 until its first report, and one more with each report_tests_finished.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"tests\":{\"description\":\"The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.\",\"properties\":{\"state\":{\"enum\":[\"not_used\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay assigned the tests for this build; the test writer has not reported them finished.\",\"properties\":{\"state\":{\"enum\":[\"assigned\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The test writer reported its tests finished at this build's revision. Highbay checks them right after each report; its verdict replaces this state.\",\"properties\":{\"state\":{\"enum\":[\"reported\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and found problems the test writer must fix before reporting again, including a working copy that is off its build's branch or holds another build's work. Their text is in get_test_writer_assignment and, for the user, in get_test_findings.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"finding_count\":{\"description\":\"Number of problems Highbay found.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"state\":{\"enum\":[\"needs_changes\"],\"type\":\"string\"}},\"required\":[\"finding_count\",\"checked_at\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and recorded them as a commit.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"commit\":{\"description\":\"Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"not_judged\":{\"description\":\"What Highbay's check did not judge, always the same sentence.\",\"enum\":[\"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.\"],\"type\":\"string\"},\"state\":{\"enum\":[\"accepted\"],\"type\":\"string\"}},\"required\":[\"commit\",\"checked_at\",\"not_judged\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check stopped.\",\"format\":\"date-time\",\"type\":\"string\"},\"reason\":{\"description\":\"Why the check could not run.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"state\":{\"enum\":[\"could_not_run\"],\"type\":\"string\"},\"step\":{\"description\":\"What the user does so the check can run.\",\"maxLength\":512,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reason\",\"step\",\"checked_at\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"tests\",\"read\",\"report\"],\"title\":\"TestWriterProgress\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One of the test writer's assignments as list_test_writer_assignments reports it.\",\"properties\":{\"change_id\":{\"description\":\"Change Card the tests are for; get_test_writer_assignment takes it.\",\"type\":\"string\"},\"in_force\":{\"description\":\"True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.\",\"type\":\"boolean\"},\"progress\":{\"$ref\":\"#/$defs/TestWriterProgress\",\"description\":\"Where this assignment stands.\"},\"request_revision\":{\"description\":\"Change Card revision the tests are for.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"in_force\",\"progress\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4754(),
-			declarations.field4755(),
-			declarations.field4756(),
-			declarations.field4757(),
-			declarations.field4758(),
-			declarations.field4759(),
 			declarations.field4760(),
 			declarations.field4761(),
 			declarations.field4762(),
@@ -87279,12 +87366,18 @@ func (declarations registryDeclarations) metadata4753() *genregistry.ToolTypeMet
 			declarations.field4774(),
 			declarations.field4775(),
 			declarations.field4776(),
+			declarations.field4777(),
+			declarations.field4778(),
+			declarations.field4779(),
+			declarations.field4780(),
+			declarations.field4781(),
+			declarations.field4782(),
 		},
 	}
 }
 
-// field4754 constructs one generated field declaration.
-func (registryDeclarations) field4754() *genregistry.ToolFieldMetadata {
+// field4760 constructs one generated field declaration.
+func (registryDeclarations) field4760() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "One of the test writer's assignments as list_test_writer_assignments reports it."
 	return &genregistry.ToolFieldMetadata{
@@ -87293,8 +87386,8 @@ func (registryDeclarations) field4754() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4755 constructs one generated field declaration.
-func (registryDeclarations) field4755() *genregistry.ToolFieldMetadata {
+// field4761 constructs one generated field declaration.
+func (registryDeclarations) field4761() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card the tests are for; get_test_writer_assignment takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -87306,8 +87399,8 @@ func (registryDeclarations) field4755() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4756 constructs one generated field declaration.
-func (registryDeclarations) field4756() *genregistry.ToolFieldMetadata {
+// field4762 constructs one generated field declaration.
+func (registryDeclarations) field4762() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card revision the tests are for."
 	return &genregistry.ToolFieldMetadata{
@@ -87319,8 +87412,8 @@ func (registryDeclarations) field4756() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4757 constructs one generated field declaration.
-func (registryDeclarations) field4757() *genregistry.ToolFieldMetadata {
+// field4763 constructs one generated field declaration.
+func (registryDeclarations) field4763() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again."
 	return &genregistry.ToolFieldMetadata{
@@ -87332,8 +87425,8 @@ func (registryDeclarations) field4757() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4758 constructs one generated field declaration.
-func (registryDeclarations) field4758() *genregistry.ToolFieldMetadata {
+// field4764 constructs one generated field declaration.
+func (registryDeclarations) field4764() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where this assignment stands."
 	return &genregistry.ToolFieldMetadata{
@@ -87345,8 +87438,8 @@ func (registryDeclarations) field4758() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4759 constructs one generated field declaration.
-func (registryDeclarations) field4759() *genregistry.ToolFieldMetadata {
+// field4765 constructs one generated field declaration.
+func (registryDeclarations) field4765() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it."
 	return &genregistry.ToolFieldMetadata{
@@ -87359,8 +87452,8 @@ func (registryDeclarations) field4759() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4760 constructs one generated field declaration.
-func (registryDeclarations) field4760() *genregistry.ToolFieldMetadata {
+// field4766 constructs one generated field declaration.
+func (registryDeclarations) field4766() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -87373,8 +87466,8 @@ func (registryDeclarations) field4760() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4761 constructs one generated field declaration.
-func (registryDeclarations) field4761() *genregistry.ToolFieldMetadata {
+// field4767 constructs one generated field declaration.
+func (registryDeclarations) field4767() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded."
 	return &genregistry.ToolFieldMetadata{
@@ -87392,8 +87485,8 @@ func (registryDeclarations) field4761() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4762 constructs one generated field declaration.
-func (registryDeclarations) field4762() *genregistry.ToolFieldMetadata {
+// field4768 constructs one generated field declaration.
+func (registryDeclarations) field4768() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay assigned the tests for this build; the test writer has not reported them finished."
 	return &genregistry.ToolFieldMetadata{
@@ -87411,8 +87504,8 @@ func (registryDeclarations) field4762() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4763 constructs one generated field declaration.
-func (registryDeclarations) field4763() *genregistry.ToolFieldMetadata {
+// field4769 constructs one generated field declaration.
+func (registryDeclarations) field4769() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The test writer reported its tests finished at this build's revision. Highbay checks them right after each report; its verdict replaces this state."
 	return &genregistry.ToolFieldMetadata{
@@ -87430,8 +87523,8 @@ func (registryDeclarations) field4763() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4764 constructs one generated field declaration.
-func (registryDeclarations) field4764() *genregistry.ToolFieldMetadata {
+// field4770 constructs one generated field declaration.
+func (registryDeclarations) field4770() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay checked the reported tests and found problems the test writer must fix before reporting again, including a working copy that is off its build's branch or holds another build's work. Their text is in get_test_writer_assignment and, for the user, in get_test_findings."
 	return &genregistry.ToolFieldMetadata{
@@ -87449,8 +87542,8 @@ func (registryDeclarations) field4764() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4765 constructs one generated field declaration.
-func (registryDeclarations) field4765() *genregistry.ToolFieldMetadata {
+// field4771 constructs one generated field declaration.
+func (registryDeclarations) field4771() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of problems Highbay found."
 	return &genregistry.ToolFieldMetadata{
@@ -87469,8 +87562,8 @@ func (registryDeclarations) field4765() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4766 constructs one generated field declaration.
-func (registryDeclarations) field4766() *genregistry.ToolFieldMetadata {
+// field4772 constructs one generated field declaration.
+func (registryDeclarations) field4772() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check reached this verdict."
 	return &genregistry.ToolFieldMetadata{
@@ -87489,8 +87582,8 @@ func (registryDeclarations) field4766() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4767 constructs one generated field declaration.
-func (registryDeclarations) field4767() *genregistry.ToolFieldMetadata {
+// field4773 constructs one generated field declaration.
+func (registryDeclarations) field4773() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay checked the reported tests and recorded them as a commit."
 	return &genregistry.ToolFieldMetadata{
@@ -87508,8 +87601,8 @@ func (registryDeclarations) field4767() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4768 constructs one generated field declaration.
-func (registryDeclarations) field4768() *genregistry.ToolFieldMetadata {
+// field4774 constructs one generated field declaration.
+func (registryDeclarations) field4774() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters)."
 	return &genregistry.ToolFieldMetadata{
@@ -87528,8 +87621,8 @@ func (registryDeclarations) field4768() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4769 constructs one generated field declaration.
-func (registryDeclarations) field4769() *genregistry.ToolFieldMetadata {
+// field4775 constructs one generated field declaration.
+func (registryDeclarations) field4775() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check reached this verdict."
 	return &genregistry.ToolFieldMetadata{
@@ -87548,8 +87641,8 @@ func (registryDeclarations) field4769() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4770 constructs one generated field declaration.
-func (registryDeclarations) field4770() *genregistry.ToolFieldMetadata {
+// field4776 constructs one generated field declaration.
+func (registryDeclarations) field4776() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What Highbay's check did not judge, always the same sentence."
 	return &genregistry.ToolFieldMetadata{
@@ -87568,8 +87661,8 @@ func (registryDeclarations) field4770() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4771 constructs one generated field declaration.
-func (registryDeclarations) field4771() *genregistry.ToolFieldMetadata {
+// field4777 constructs one generated field declaration.
+func (registryDeclarations) field4777() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible."
 	return &genregistry.ToolFieldMetadata{
@@ -87587,8 +87680,8 @@ func (registryDeclarations) field4771() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4772 constructs one generated field declaration.
-func (registryDeclarations) field4772() *genregistry.ToolFieldMetadata {
+// field4778 constructs one generated field declaration.
+func (registryDeclarations) field4778() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the check could not run."
 	return &genregistry.ToolFieldMetadata{
@@ -87607,8 +87700,8 @@ func (registryDeclarations) field4772() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4773 constructs one generated field declaration.
-func (registryDeclarations) field4773() *genregistry.ToolFieldMetadata {
+// field4779 constructs one generated field declaration.
+func (registryDeclarations) field4779() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the user does so the check can run."
 	return &genregistry.ToolFieldMetadata{
@@ -87627,8 +87720,8 @@ func (registryDeclarations) field4773() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4774 constructs one generated field declaration.
-func (registryDeclarations) field4774() *genregistry.ToolFieldMetadata {
+// field4780 constructs one generated field declaration.
+func (registryDeclarations) field4780() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check stopped."
 	return &genregistry.ToolFieldMetadata{
@@ -87647,8 +87740,8 @@ func (registryDeclarations) field4774() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4775 constructs one generated field declaration.
-func (registryDeclarations) field4775() *genregistry.ToolFieldMetadata {
+// field4781 constructs one generated field declaration.
+func (registryDeclarations) field4781() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True once the test writer read this assignment in full with get_test_writer_assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -87661,8 +87754,8 @@ func (registryDeclarations) field4775() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4776 constructs one generated field declaration.
-func (registryDeclarations) field4776() *genregistry.ToolFieldMetadata {
+// field4782 constructs one generated field declaration.
+func (registryDeclarations) field4782() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of the test writer's latest report of this build: 0 until its first report, and one more with each report_tests_finished."
 	return &genregistry.ToolFieldMetadata{
@@ -87675,38 +87768,38 @@ func (registryDeclarations) field4776() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata4777 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4777() *genregistry.ToolTypeMetadata {
+// metadata4783 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4783() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReportTestsFinishedPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"TestCoverageStatement\":{\"additionalProperties\":false,\"description\":\"The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.\",\"properties\":{\"example_ids\":{\"description\":\"Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"explanation\":{\"description\":\"Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.\",\"minLength\":1,\"type\":\"string\"},\"question_ids\":{\"description\":\"Question IDs from the assignment's answers[].id; empty when this statement names only examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"scenario\":{\"description\":\"Exact declared scenario identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"scenario\",\"question_ids\",\"example_ids\",\"explanation\"],\"title\":\"TestCoverageStatement\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card identifier from your test assignment.\",\"minLength\":1,\"type\":\"string\"},\"coverage_statements\":{\"description\":\"Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"request_revision of your test assignment.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"coverage_statements\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4778(),
-			declarations.field4779(),
-			declarations.field4780(),
-			declarations.field4781(),
-			declarations.field4782(),
-			declarations.field4783(),
 			declarations.field4784(),
 			declarations.field4785(),
 			declarations.field4786(),
 			declarations.field4787(),
 			declarations.field4788(),
+			declarations.field4789(),
+			declarations.field4790(),
+			declarations.field4791(),
+			declarations.field4792(),
+			declarations.field4793(),
+			declarations.field4794(),
 		},
 	}
 }
 
-// field4778 constructs one generated field declaration.
-func (registryDeclarations) field4778() *genregistry.ToolFieldMetadata {
+// field4784 constructs one generated field declaration.
+func (registryDeclarations) field4784() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field4779 constructs one generated field declaration.
-func (registryDeclarations) field4779() *genregistry.ToolFieldMetadata {
+// field4785 constructs one generated field declaration.
+func (registryDeclarations) field4785() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card identifier from your test assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -87718,8 +87811,8 @@ func (registryDeclarations) field4779() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4780 constructs one generated field declaration.
-func (registryDeclarations) field4780() *genregistry.ToolFieldMetadata {
+// field4786 constructs one generated field declaration.
+func (registryDeclarations) field4786() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision of your test assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -87731,8 +87824,8 @@ func (registryDeclarations) field4780() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4781 constructs one generated field declaration.
-func (registryDeclarations) field4781() *genregistry.ToolFieldMetadata {
+// field4787 constructs one generated field declaration.
+func (registryDeclarations) field4787() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning."
 	return &genregistry.ToolFieldMetadata{
@@ -87744,8 +87837,8 @@ func (registryDeclarations) field4781() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4782 constructs one generated field declaration.
-func (registryDeclarations) field4782() *genregistry.ToolFieldMetadata {
+// field4788 constructs one generated field declaration.
+func (registryDeclarations) field4788() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning."
 	return &genregistry.ToolFieldMetadata{
@@ -87758,8 +87851,8 @@ func (registryDeclarations) field4782() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4783 constructs one generated field declaration.
-func (registryDeclarations) field4783() *genregistry.ToolFieldMetadata {
+// field4789 constructs one generated field declaration.
+func (registryDeclarations) field4789() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact declared scenario identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -87773,8 +87866,8 @@ func (registryDeclarations) field4783() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4784 constructs one generated field declaration.
-func (registryDeclarations) field4784() *genregistry.ToolFieldMetadata {
+// field4790 constructs one generated field declaration.
+func (registryDeclarations) field4790() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -87788,8 +87881,8 @@ func (registryDeclarations) field4784() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4785 constructs one generated field declaration.
-func (registryDeclarations) field4785() *genregistry.ToolFieldMetadata {
+// field4791 constructs one generated field declaration.
+func (registryDeclarations) field4791() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -87804,8 +87897,8 @@ func (registryDeclarations) field4785() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4786 constructs one generated field declaration.
-func (registryDeclarations) field4786() *genregistry.ToolFieldMetadata {
+// field4792 constructs one generated field declaration.
+func (registryDeclarations) field4792() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -87819,8 +87912,8 @@ func (registryDeclarations) field4786() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4787 constructs one generated field declaration.
-func (registryDeclarations) field4787() *genregistry.ToolFieldMetadata {
+// field4793 constructs one generated field declaration.
+func (registryDeclarations) field4793() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -87835,8 +87928,8 @@ func (registryDeclarations) field4787() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4788 constructs one generated field declaration.
-func (registryDeclarations) field4788() *genregistry.ToolFieldMetadata {
+// field4794 constructs one generated field declaration.
+func (registryDeclarations) field4794() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design."
 	return &genregistry.ToolFieldMetadata{
@@ -87850,8 +87943,8 @@ func (registryDeclarations) field4788() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema4789 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema4789() *genregistry.ToolSchema {
+// schema4795 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema4795() *genregistry.ToolSchema {
 	registryText1 := "Read a selected run's Story evidence and current approval observation as the user; does not approve, merge or deploy."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.review_verification",
@@ -87875,37 +87968,37 @@ func (declarations registryDeclarations) schema4789() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 1, "and": 1, "approval": 1, "approve": 1, "as": 1, "current": 1, "deploy": 1, "does": 1, "evidence": 1, "highbay": 1, "merge": 1, "not": 1, "observation": 1, "or": 1, "read": 1, "review": 2, "run": 1, "s": 1, "selected": 1, "story": 1, "the": 1, "user": 1, "verification": 2},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"run_id\":{\"description\":\"Verification run identifier returned by verify_change.\",\"type\":\"string\"}},\"required\":[\"run_id\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata4996(),
+				Payload:       declarations.metadata5002(),
 			},
-			Payload: declarations.metadata4790(),
-			Result:  declarations.metadata4793(),
+			Payload: declarations.metadata4796(),
+			Result:  declarations.metadata4799(),
 		},
 	}
 }
 
-// metadata4790 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4790() *genregistry.ToolTypeMetadata {
+// metadata4796 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4796() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviewVerificationPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"run_id\":{\"description\":\"Verification run identifier returned by verify_change.\",\"type\":\"string\"}},\"required\":[\"run_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4791(),
-			declarations.field4792(),
+			declarations.field4797(),
+			declarations.field4798(),
 		},
 	}
 }
 
-// field4791 constructs one generated field declaration.
-func (registryDeclarations) field4791() *genregistry.ToolFieldMetadata {
+// field4797 constructs one generated field declaration.
+func (registryDeclarations) field4797() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field4792 constructs one generated field declaration.
-func (registryDeclarations) field4792() *genregistry.ToolFieldMetadata {
+// field4798 constructs one generated field declaration.
+func (registryDeclarations) field4798() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Verification run identifier returned by verify_change."
 	return &genregistry.ToolFieldMetadata{
@@ -87917,19 +88010,13 @@ func (registryDeclarations) field4792() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata4793 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4793() *genregistry.ToolTypeMetadata {
+// metadata4799 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata4799() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviewVerificationResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"AcceptanceExample\":{\"additionalProperties\":false,\"description\":\"Concrete input and expected outcome confirmed at Checkpoint 1.\",\"properties\":{\"expected_outcome\":{\"description\":\"Expected side effect and response behavior.\",\"type\":\"string\"},\"id\":{\"description\":\"Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.\",\"type\":\"string\"},\"input_summary\":{\"description\":\"Representative user request and domain fixture state.\",\"type\":\"string\"},\"scenario\":{\"description\":\"Plain-English scenario description.\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"Evaluator check classification (deterministic or model_judged).\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"id\",\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"AcceptanceExample\",\"type\":\"object\"},\"AgreedChangeSummary\":{\"additionalProperties\":false,\"description\":\"The summary of an agreement shown in the workspace, taken from the revision named by the reference.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"summary\":{\"description\":\"Summary the owner saw at Agreement.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"summary\",\"change_id\",\"request_revision\"],\"title\":\"AgreedChangeSummary\",\"type\":\"object\"},\"BuildAgreement\":{\"additionalProperties\":false,\"description\":\"A change and the exact revision the project owner agreed to. Each target records these agreements in design order.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\"],\"title\":\"BuildAgreement\",\"type\":\"object\"},\"BuilderVerificationReport\":{\"additionalProperties\":false,\"description\":\"The builder view of a Checkpoint 4 verification report: counts, verdict and repair scenario checks. Holdout details, evidence and logs stay with the evaluator.\",\"properties\":{\"counts\":{\"$ref\":\"#/$defs/VerificationCounts\",\"description\":\"Every declared scenario, counted by outcome.\"},\"passed\":{\"description\":\"The verdict: true only when every declared scenario passed and the suite ran cleanly.\",\"type\":\"boolean\"},\"report_digest\":{\"description\":\"SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest.\",\"type\":\"string\"},\"scenarios\":{\"description\":\"Every declared scenario in declaration order.\",\"items\":{\"$ref\":\"#/$defs/VerificationScenario\"},\"type\":\"array\"},\"suite_failed\":{\"description\":\"Whether the evaluator suite itself failed or ended abnormally.\",\"type\":\"boolean\"}},\"required\":[\"report_digest\",\"counts\",\"passed\",\"suite_failed\",\"scenarios\"],\"title\":\"BuilderVerificationReport\",\"type\":\"object\"},\"ConfirmedAnswer\":{\"additionalProperties\":false,\"description\":\"One question of the change as agreed at the built revision, with the option the user confirmed for it.\",\"properties\":{\"answer\":{\"description\":\"The option the user confirmed, exactly as confirmed.\",\"type\":\"string\"},\"id\":{\"description\":\"Question identifier on the Change Card.\",\"type\":\"string\"},\"question\":{\"description\":\"The question as the user answered it.\",\"type\":\"string\"}},\"required\":[\"id\",\"question\",\"answer\"],\"title\":\"ConfirmedAnswer\",\"type\":\"object\"},\"PromotionApproval\":{\"additionalProperties\":false,\"description\":\"Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.\",\"properties\":{\"agreements\":{\"description\":\"Agreements included in the approved run, in design order.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"approved_by\":{\"description\":\"User who approved the result.\",\"type\":\"string\"},\"artifacts\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.\",\"type\":\"object\"},\"candidate_commit\":{\"description\":\"Candidate commit the report was checked against.\",\"type\":\"string\"},\"environment\":{\"description\":\"Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the approved CP4 verification report.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact verification run the owner approved.\",\"minLength\":1,\"type\":\"string\"},\"scenario_count\":{\"description\":\"Number of declared scenarios in the report, every one of which passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"suite_commit\":{\"description\":\"Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.\",\"type\":\"string\"},\"suite_id\":{\"description\":\"Suite identifier the tests at suite_commit declared in the report (shown, not compared).\",\"type\":\"string\"},\"target_id\":{\"description\":\"Target whose verification run the owner approved.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"approved_by\",\"run_id\",\"target_id\",\"agreements\",\"report_digest\",\"candidate_commit\",\"suite_id\",\"suite_commit\",\"environment\",\"artifacts\",\"scenario_count\",\"test_source\"],\"title\":\"PromotionApproval\",\"type\":\"object\"},\"RequiredTest\":{\"additionalProperties\":false,\"description\":\"One test the agreed Story requires: the evaluation scenario Highbay generates for one finished flow, the hook method the test writer implements for it, and any concrete Example IDs declared on that flow.\",\"properties\":{\"example_ids\":{\"description\":\"Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"flow_key\":{\"description\":\"Key of the finished flow.\",\"type\":\"string\"},\"hook\":{\"description\":\"Hook method the test writer implements for the scenario.\",\"type\":\"string\"},\"scenario\":{\"description\":\"Scenario name the evaluation suite declares for the flow.\",\"type\":\"string\"},\"story\":{\"description\":\"Name of the Story the flow belongs to.\",\"type\":\"string\"},\"touching_agreements\":{\"description\":\"Agreements that added or changed this flow, in build order.\",\"items\":{\"$ref\":\"#/$defs/BuildAgreement\"},\"type\":\"array\"}},\"required\":[\"story\",\"flow_key\",\"scenario\",\"hook\",\"touching_agreements\"],\"title\":\"RequiredTest\",\"type\":\"object\"},\"StoryActor\":{\"additionalProperties\":false,\"description\":\"Domain role declared in a Story in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer explanation of the actor role.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped actor key.\",\"type\":\"string\"},\"title\":{\"description\":\"Human-facing actor label.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\"],\"title\":\"StoryActor\",\"type\":\"object\"},\"StoryFlow\":{\"additionalProperties\":false,\"description\":\"Ordered timeline path through a domain Story in declaration order.\",\"properties\":{\"complete\":{\"description\":\"True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.\",\"type\":\"boolean\"},\"description\":{\"description\":\"Optional longer explanation of the flow.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped flow key.\",\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved flow-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"steps\":{\"description\":\"Starting, intermediate, and outcome steps in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryStep\"},\"type\":\"array\"},\"title\":{\"description\":\"Human-facing flow title.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\",\"complete\",\"steps\",\"questions\"],\"title\":\"StoryFlow\",\"type\":\"object\"},\"StoryQuestion\":{\"additionalProperties\":false,\"description\":\"Unresolved decision attached to a Story flow or step in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer context for the question.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped question key.\",\"type\":\"string\"},\"options\":{\"description\":\"Suggested choices in declaration order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"Human-facing question text.\",\"type\":\"string\"}},\"required\":[\"key\",\"prompt\",\"options\"],\"title\":\"StoryQuestion\",\"type\":\"object\"},\"StoryStep\":{\"additionalProperties\":false,\"description\":\"Starting event, intermediate action, or outcome in a Story flow in declaration order.\",\"properties\":{\"actor_key\":{\"description\":\"Story-scoped key of the actor performing or observing the step.\",\"type\":\"string\"},\"description\":{\"description\":\"Optional longer explanation of the step.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped step key.\",\"type\":\"string\"},\"kind\":{\"description\":\"Step position in the flow: start, step, or outcome.\",\"enum\":[\"start\",\"step\",\"outcome\"],\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved step-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"summary\":{\"description\":\"Timeline sticky-note sentence for the step.\",\"type\":\"string\"}},\"required\":[\"key\",\"actor_key\",\"summary\",\"kind\",\"questions\"],\"title\":\"StoryStep\",\"type\":\"object\"},\"StorySummary\":{\"additionalProperties\":false,\"description\":\"Evaluated domain Story extracted from the bound workspace design in declaration order.\",\"properties\":{\"actors\":{\"description\":\"Domain roles declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryActor\"},\"type\":\"array\"},\"description\":{\"description\":\"Optional longer explanation of the Story.\",\"type\":\"string\"},\"flows\":{\"description\":\"Timeline paths declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryFlow\"},\"type\":\"array\"},\"name\":{\"description\":\"Human-facing Story title.\",\"type\":\"string\"}},\"required\":[\"name\",\"actors\",\"flows\"],\"title\":\"StorySummary\",\"type\":\"object\"},\"TestCoverageStatement\":{\"additionalProperties\":false,\"description\":\"The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.\",\"properties\":{\"example_ids\":{\"description\":\"Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"explanation\":{\"description\":\"Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.\",\"minLength\":1,\"type\":\"string\"},\"question_ids\":{\"description\":\"Question IDs from the assignment's answers[].id; empty when this statement names only examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"scenario\":{\"description\":\"Exact declared scenario identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"scenario\",\"question_ids\",\"example_ids\",\"explanation\"],\"title\":\"TestCoverageStatement\",\"type\":\"object\"},\"VerificationCheck\":{\"additionalProperties\":false,\"description\":\"One deterministic check of a repair scenario.\",\"properties\":{\"diagnostic\":{\"description\":\"Why the check failed; empty when it passed.\",\"type\":\"string\"},\"name\":{\"description\":\"Check name.\",\"type\":\"string\"},\"passed\":{\"description\":\"Whether the check passed.\",\"type\":\"boolean\"}},\"required\":[\"name\",\"passed\"],\"title\":\"VerificationCheck\",\"type\":\"object\"},\"VerificationCompleted\":{\"additionalProperties\":false,\"description\":\"The run produced a verification report. Its verdict is report.passed.\",\"properties\":{\"environment\":{\"description\":\"Dependency profile the suite ran the candidate with, such as sim.\",\"type\":\"string\"},\"report\":{\"$ref\":\"#/$defs/BuilderVerificationReport\",\"description\":\"The builder view of the report.\"},\"suite_id\":{\"description\":\"Evaluator suite the report was produced by.\",\"type\":\"string\"}},\"required\":[\"suite_id\",\"environment\",\"report\"],\"title\":\"VerificationCompleted\",\"type\":\"object\"},\"VerificationCounts\":{\"additionalProperties\":false,\"description\":\"Every declared scenario, counted by outcome.\",\"properties\":{\"failed\":{\"description\":\"Scenarios whose checks failed.\",\"format\":\"int64\",\"type\":\"integer\"},\"harness_error\":{\"description\":\"Scenarios that could not be evaluated.\",\"format\":\"int64\",\"type\":\"integer\"},\"not_run\":{\"description\":\"Declared scenarios the suite did not report.\",\"format\":\"int64\",\"type\":\"integer\"},\"passed\":{\"description\":\"Scenarios that passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"required\":{\"description\":\"Scenarios the suite declares.\",\"format\":\"int64\",\"type\":\"integer\"}},\"required\":[\"required\",\"passed\",\"failed\",\"not_run\",\"harness_error\"],\"title\":\"VerificationCounts\",\"type\":\"object\"},\"VerificationNotCompleted\":{\"additionalProperties\":false,\"description\":\"The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.\",\"properties\":{\"kind\":{\"description\":\"execution_failed when a step failed; interrupted when the run's process ended before it finished.\",\"enum\":[\"execution_failed\",\"interrupted\"],\"type\":\"string\"},\"stage\":{\"description\":\"Where the run stopped.\",\"enum\":[\"checkout\",\"build\",\"compile\",\"describe\",\"suite\",\"report\",\"supervise\"],\"type\":\"string\"},\"summary\":{\"description\":\"Builder-safe description of what stopped the run; never command output.\",\"type\":\"string\"}},\"required\":[\"kind\",\"stage\",\"summary\"],\"title\":\"VerificationNotCompleted\",\"type\":\"object\"},\"VerificationPreparation\":{\"additionalProperties\":false,\"description\":\"The verifier is preparing the candidate or tests, or reading the scenario declaration.\",\"properties\":{\"stage\":{\"description\":\"Current work before the scenario total is known.\",\"enum\":[\"checkout\",\"build\",\"compile\",\"describe\"],\"type\":\"string\"}},\"required\":[\"stage\"],\"title\":\"VerificationPreparation\",\"type\":\"object\"},\"VerificationReview\":{\"additionalProperties\":false,\"description\":\"The user's review of one selected run; no hidden scenario names, checks or logs are exposed.\",\"properties\":{\"approval\":{\"description\":\"The owner's current observation for this exact report, independent of inputs_current.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The owner checked this run against current approval requirements. approve_merge rechecks them and may refuse a later change; this read saves nothing.\",\"properties\":{\"state\":{\"enum\":[\"available\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Approval cannot currently be offered for this run.\",\"properties\":{\"reason\":{\"description\":\"Owner's safe explanation and enabling step.\",\"minLength\":1,\"type\":\"string\"},\"state\":{\"enum\":[\"blocked\"],\"type\":\"string\"}},\"required\":[\"reason\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.\",\"properties\":{\"agreements\":{\"description\":\"Agreements included in the approved run, in design order.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"approved_by\":{\"description\":\"User who approved the result.\",\"type\":\"string\"},\"artifacts\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.\",\"type\":\"object\"},\"candidate_commit\":{\"description\":\"Candidate commit the report was checked against.\",\"type\":\"string\"},\"environment\":{\"description\":\"Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the approved CP4 verification report.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact verification run the owner approved.\",\"minLength\":1,\"type\":\"string\"},\"scenario_count\":{\"description\":\"Number of declared scenarios in the report, every one of which passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"state\":{\"enum\":[\"recorded\"],\"type\":\"string\"},\"suite_commit\":{\"description\":\"Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.\",\"type\":\"string\"},\"suite_id\":{\"description\":\"Suite identifier the tests at suite_commit declared in the report (shown, not compared).\",\"type\":\"string\"},\"target_id\":{\"description\":\"Target whose verification run the owner approved.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"approved_by\",\"run_id\",\"target_id\",\"agreements\",\"report_digest\",\"candidate_commit\",\"suite_id\",\"suite_commit\",\"environment\",\"artifacts\",\"scenario_count\",\"test_source\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.\",\"properties\":{\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Recorded promotion approval from the Change Card.\"},\"reason\":{\"description\":\"Explanation of why the recorded approval could not be verified against current release binaries and how to recover.\",\"type\":\"string\"},\"state\":{\"enum\":[\"unverified\"],\"type\":\"string\"}},\"required\":[\"approval\",\"reason\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"},\"binary_digests\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available.\",\"type\":\"object\"},\"story_context\":{\"description\":\"The run's immutable Story context, or the explicit fact it was not recorded.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The Story copied from this run's accepted build, independent of later revisions or builds.\",\"properties\":{\"build_number\":{\"description\":\"Number of the build this run was accepted for.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"build_started_at\":{\"description\":\"Accepted build's saved start time.\",\"format\":\"date-time\",\"type\":\"string\"},\"changed_flow_keys\":{\"description\":\"Flow keys added or changed by any agreement included in the run.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"checked_services\":{\"description\":\"Services whose agreed existing checks the run used, in design order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"mapping\":{\"description\":\"The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Exact mapping produced by the same owner that generates Story tests; unfinished flows require no test.\",\"properties\":{\"required_tests\":{\"description\":\"One test per finished flow, in declaration order.\",\"items\":{\"$ref\":\"#/$defs/RequiredTest\"},\"type\":\"array\"},\"state\":{\"enum\":[\"mapped\"],\"type\":\"string\"}},\"required\":[\"required_tests\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The operator evaluator has no recorded relation between its declared tests and the Story flows. This does not prove the flows were untested.\",\"properties\":{\"state\":{\"enum\":[\"not_recorded_for_evaluator\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}],\"type\":\"object\"},\"state\":{\"enum\":[\"recorded\"],\"type\":\"string\"},\"stories\":{\"description\":\"Stories as agreed for this run, in declaration order; empty when the agreement declares none.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"test_coverage\":{\"description\":\"The writer's immutable statements for this run, or explicit missing historical/operator evidence.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The accepted writer report's statements and built answers/examples, copied with the exact tests selection for this run. Later reports and revisions cannot replace this evidence.\",\"properties\":{\"answers\":{\"description\":\"Answers saved for the built agreement, in question order.\",\"items\":{\"$ref\":\"#/$defs/ConfirmedAnswer\"},\"type\":\"array\"},\"coverage_statements\":{\"description\":\"Writer statements for this report; empty means Not stated.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"examples\":{\"description\":\"Examples saved for the built agreement, in confirmation order.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"report\":{\"description\":\"Accepted test-writer report number.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"state\":{\"enum\":[\"recorded\"],\"type\":\"string\"}},\"required\":[\"report\",\"answers\",\"examples\",\"coverage_statements\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"No test-writer coverage snapshot was recorded. Never infer it from today's agreement or accepted report.\",\"properties\":{\"state\":{\"enum\":[\"not_recorded\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"build_number\",\"build_started_at\",\"stories\",\"checked_services\",\"changed_flow_keys\",\"mapping\",\"test_coverage\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"No Story context was recorded for this run. Never substitute the current agreement's Story.\",\"properties\":{\"state\":{\"enum\":[\"not_recorded\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"story_context\",\"binary_digests\",\"approval\"],\"title\":\"VerificationReview\",\"type\":\"object\"},\"VerificationRunning\":{\"additionalProperties\":false,\"description\":\"The current work of an accepted verification run.\",\"properties\":{\"progress\":{\"description\":\"The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.\",\"oneOf\":[{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"preparing\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationPreparation\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"running_scenarios\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationScenarios\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"},\"started_at\":{\"description\":\"When the run was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"started_at\",\"progress\"],\"title\":\"VerificationRunning\",\"type\":\"object\"},\"VerificationScenario\":{\"additionalProperties\":false,\"description\":\"One declared scenario as builders see it. Repair scenarios carry their name, checks and environment error; holdout scenarios appear only as holdout-\\u003cn\\u003e with their outcome.\",\"properties\":{\"checks\":{\"description\":\"The repair scenario's checks; empty for holdouts.\",\"items\":{\"$ref\":\"#/$defs/VerificationCheck\"},\"type\":\"array\"},\"error\":{\"description\":\"The repair scenario's environment error; empty for holdouts.\",\"type\":\"string\"},\"id\":{\"description\":\"Scenario name for a repair scenario, or holdout-\\u003cn\\u003e for a holdout.\",\"type\":\"string\"},\"outcome\":{\"description\":\"How the scenario ended.\",\"enum\":[\"passed\",\"failed\",\"not_run\",\"harness_error\"],\"type\":\"string\"}},\"required\":[\"id\",\"outcome\"],\"title\":\"VerificationScenario\",\"type\":\"object\"},\"VerificationScenarios\":{\"additionalProperties\":false,\"description\":\"The verifier is running the declared scenarios or saving their report.\",\"properties\":{\"scenario_total\":{\"description\":\"Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"stage\":{\"description\":\"Current work after reading the scenario declaration.\",\"enum\":[\"suite\",\"report\"],\"type\":\"string\"}},\"required\":[\"stage\",\"scenario_total\"],\"title\":\"VerificationScenarios\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts.\",\"properties\":{\"accepted_at\":{\"description\":\"When the run was accepted.\",\"format\":\"date-time\",\"type\":\"string\"},\"agreements\":{\"description\":\"Agreements checked by this run in design order, including after another target replaces it.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"candidate_binaries_dir\":{\"description\":\"Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.\",\"minLength\":1,\"type\":\"string\"},\"candidate_commit\":{\"description\":\"Candidate commit the run builds and verifies.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Change Card whose agreement closes the ordered set checked by this run.\",\"type\":\"string\"},\"inputs_current\":{\"description\":\"Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.\",\"type\":\"boolean\"},\"request_revision\":{\"description\":\"Change Card revision the run verifies.\",\"type\":\"string\"},\"review\":{\"$ref\":\"#/$defs/VerificationReview\",\"description\":\"Immutable Story evidence and the owner's current approval observation.\"},\"run_id\":{\"description\":\"Verification run identifier; get_verification takes it.\",\"type\":\"string\"},\"state\":{\"description\":\"Exactly one of running, completed or not_completed.\",\"oneOf\":[{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"running\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationRunning\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"completed\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationCompleted\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"not_completed\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationNotCompleted\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"},\"suite_commit\":{\"description\":\"Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build.\",\"type\":\"string\"},\"target_id\":{\"description\":\"Exact build target Highbay accepted for this run.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"review\",\"run_id\",\"change_id\",\"target_id\",\"agreements\",\"request_revision\",\"candidate_commit\",\"suite_commit\",\"accepted_at\",\"inputs_current\",\"state\",\"test_source\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4794(),
-			declarations.field4795(),
-			declarations.field4796(),
-			declarations.field4797(),
-			declarations.field4798(),
-			declarations.field4799(),
 			declarations.field4800(),
 			declarations.field4801(),
 			declarations.field4802(),
@@ -88126,12 +88213,18 @@ func (declarations registryDeclarations) metadata4793() *genregistry.ToolTypeMet
 			declarations.field4993(),
 			declarations.field4994(),
 			declarations.field4995(),
+			declarations.field4996(),
+			declarations.field4997(),
+			declarations.field4998(),
+			declarations.field4999(),
+			declarations.field5000(),
+			declarations.field5001(),
 		},
 	}
 }
 
-// field4794 constructs one generated field declaration.
-func (registryDeclarations) field4794() *genregistry.ToolFieldMetadata {
+// field4800 constructs one generated field declaration.
+func (registryDeclarations) field4800() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "A selected verification run and its required user review. get_verification and list_verifications retain their existing report contracts."
 	return &genregistry.ToolFieldMetadata{
@@ -88140,8 +88233,8 @@ func (registryDeclarations) field4794() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4795 constructs one generated field declaration.
-func (registryDeclarations) field4795() *genregistry.ToolFieldMetadata {
+// field4801 constructs one generated field declaration.
+func (registryDeclarations) field4801() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Immutable Story evidence and the owner's current approval observation."
 	return &genregistry.ToolFieldMetadata{
@@ -88153,8 +88246,8 @@ func (registryDeclarations) field4795() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4796 constructs one generated field declaration.
-func (registryDeclarations) field4796() *genregistry.ToolFieldMetadata {
+// field4802 constructs one generated field declaration.
+func (registryDeclarations) field4802() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run's immutable Story context, or the explicit fact it was not recorded."
 	return &genregistry.ToolFieldMetadata{
@@ -88167,8 +88260,8 @@ func (registryDeclarations) field4796() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4797 constructs one generated field declaration.
-func (registryDeclarations) field4797() *genregistry.ToolFieldMetadata {
+// field4803 constructs one generated field declaration.
+func (registryDeclarations) field4803() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -88181,8 +88274,8 @@ func (registryDeclarations) field4797() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4798 constructs one generated field declaration.
-func (registryDeclarations) field4798() *genregistry.ToolFieldMetadata {
+// field4804 constructs one generated field declaration.
+func (registryDeclarations) field4804() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Story copied from this run's accepted build, independent of later revisions or builds."
 	return &genregistry.ToolFieldMetadata{
@@ -88200,8 +88293,8 @@ func (registryDeclarations) field4798() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4799 constructs one generated field declaration.
-func (registryDeclarations) field4799() *genregistry.ToolFieldMetadata {
+// field4805 constructs one generated field declaration.
+func (registryDeclarations) field4805() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of the build this run was accepted for."
 	return &genregistry.ToolFieldMetadata{
@@ -88220,8 +88313,8 @@ func (registryDeclarations) field4799() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4800 constructs one generated field declaration.
-func (registryDeclarations) field4800() *genregistry.ToolFieldMetadata {
+// field4806 constructs one generated field declaration.
+func (registryDeclarations) field4806() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Accepted build's saved start time."
 	return &genregistry.ToolFieldMetadata{
@@ -88240,8 +88333,8 @@ func (registryDeclarations) field4800() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4801 constructs one generated field declaration.
-func (registryDeclarations) field4801() *genregistry.ToolFieldMetadata {
+// field4807 constructs one generated field declaration.
+func (registryDeclarations) field4807() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Stories as agreed for this run, in declaration order; empty when the agreement declares none."
 	return &genregistry.ToolFieldMetadata{
@@ -88260,8 +88353,8 @@ func (registryDeclarations) field4801() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4802 constructs one generated field declaration.
-func (registryDeclarations) field4802() *genregistry.ToolFieldMetadata {
+// field4808 constructs one generated field declaration.
+func (registryDeclarations) field4808() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Stories as agreed for this run, in declaration order; empty when the agreement declares none."
 	return &genregistry.ToolFieldMetadata{
@@ -88281,8 +88374,8 @@ func (registryDeclarations) field4802() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4803 constructs one generated field declaration.
-func (registryDeclarations) field4803() *genregistry.ToolFieldMetadata {
+// field4809 constructs one generated field declaration.
+func (registryDeclarations) field4809() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing Story title."
 	return &genregistry.ToolFieldMetadata{
@@ -88303,8 +88396,8 @@ func (registryDeclarations) field4803() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4804 constructs one generated field declaration.
-func (registryDeclarations) field4804() *genregistry.ToolFieldMetadata {
+// field4810 constructs one generated field declaration.
+func (registryDeclarations) field4810() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the Story."
 	return &genregistry.ToolFieldMetadata{
@@ -88325,8 +88418,8 @@ func (registryDeclarations) field4804() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4805 constructs one generated field declaration.
-func (registryDeclarations) field4805() *genregistry.ToolFieldMetadata {
+// field4811 constructs one generated field declaration.
+func (registryDeclarations) field4811() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88347,8 +88440,8 @@ func (registryDeclarations) field4805() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4806 constructs one generated field declaration.
-func (registryDeclarations) field4806() *genregistry.ToolFieldMetadata {
+// field4812 constructs one generated field declaration.
+func (registryDeclarations) field4812() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88370,8 +88463,8 @@ func (registryDeclarations) field4806() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4807 constructs one generated field declaration.
-func (registryDeclarations) field4807() *genregistry.ToolFieldMetadata {
+// field4813 constructs one generated field declaration.
+func (registryDeclarations) field4813() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped actor key."
 	return &genregistry.ToolFieldMetadata{
@@ -88394,8 +88487,8 @@ func (registryDeclarations) field4807() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4808 constructs one generated field declaration.
-func (registryDeclarations) field4808() *genregistry.ToolFieldMetadata {
+// field4814 constructs one generated field declaration.
+func (registryDeclarations) field4814() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing actor label."
 	return &genregistry.ToolFieldMetadata{
@@ -88418,8 +88511,8 @@ func (registryDeclarations) field4808() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4809 constructs one generated field declaration.
-func (registryDeclarations) field4809() *genregistry.ToolFieldMetadata {
+// field4815 constructs one generated field declaration.
+func (registryDeclarations) field4815() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the actor role."
 	return &genregistry.ToolFieldMetadata{
@@ -88442,8 +88535,8 @@ func (registryDeclarations) field4809() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4810 constructs one generated field declaration.
-func (registryDeclarations) field4810() *genregistry.ToolFieldMetadata {
+// field4816 constructs one generated field declaration.
+func (registryDeclarations) field4816() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88464,8 +88557,8 @@ func (registryDeclarations) field4810() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4811 constructs one generated field declaration.
-func (registryDeclarations) field4811() *genregistry.ToolFieldMetadata {
+// field4817 constructs one generated field declaration.
+func (registryDeclarations) field4817() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88487,8 +88580,8 @@ func (registryDeclarations) field4811() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4812 constructs one generated field declaration.
-func (registryDeclarations) field4812() *genregistry.ToolFieldMetadata {
+// field4818 constructs one generated field declaration.
+func (registryDeclarations) field4818() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped flow key."
 	return &genregistry.ToolFieldMetadata{
@@ -88511,8 +88604,8 @@ func (registryDeclarations) field4812() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4813 constructs one generated field declaration.
-func (registryDeclarations) field4813() *genregistry.ToolFieldMetadata {
+// field4819 constructs one generated field declaration.
+func (registryDeclarations) field4819() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing flow title."
 	return &genregistry.ToolFieldMetadata{
@@ -88535,8 +88628,8 @@ func (registryDeclarations) field4813() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4814 constructs one generated field declaration.
-func (registryDeclarations) field4814() *genregistry.ToolFieldMetadata {
+// field4820 constructs one generated field declaration.
+func (registryDeclarations) field4820() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the flow."
 	return &genregistry.ToolFieldMetadata{
@@ -88559,8 +88652,8 @@ func (registryDeclarations) field4814() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4815 constructs one generated field declaration.
-func (registryDeclarations) field4815() *genregistry.ToolFieldMetadata {
+// field4821 constructs one generated field declaration.
+func (registryDeclarations) field4821() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps."
 	return &genregistry.ToolFieldMetadata{
@@ -88583,8 +88676,8 @@ func (registryDeclarations) field4815() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4816 constructs one generated field declaration.
-func (registryDeclarations) field4816() *genregistry.ToolFieldMetadata {
+// field4822 constructs one generated field declaration.
+func (registryDeclarations) field4822() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88607,8 +88700,8 @@ func (registryDeclarations) field4816() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4817 constructs one generated field declaration.
-func (registryDeclarations) field4817() *genregistry.ToolFieldMetadata {
+// field4823 constructs one generated field declaration.
+func (registryDeclarations) field4823() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88632,8 +88725,8 @@ func (registryDeclarations) field4817() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4818 constructs one generated field declaration.
-func (registryDeclarations) field4818() *genregistry.ToolFieldMetadata {
+// field4824 constructs one generated field declaration.
+func (registryDeclarations) field4824() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped step key."
 	return &genregistry.ToolFieldMetadata{
@@ -88658,8 +88751,8 @@ func (registryDeclarations) field4818() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4819 constructs one generated field declaration.
-func (registryDeclarations) field4819() *genregistry.ToolFieldMetadata {
+// field4825 constructs one generated field declaration.
+func (registryDeclarations) field4825() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped key of the actor performing or observing the step."
 	return &genregistry.ToolFieldMetadata{
@@ -88684,8 +88777,8 @@ func (registryDeclarations) field4819() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4820 constructs one generated field declaration.
-func (registryDeclarations) field4820() *genregistry.ToolFieldMetadata {
+// field4826 constructs one generated field declaration.
+func (registryDeclarations) field4826() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Timeline sticky-note sentence for the step."
 	return &genregistry.ToolFieldMetadata{
@@ -88710,8 +88803,8 @@ func (registryDeclarations) field4820() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4821 constructs one generated field declaration.
-func (registryDeclarations) field4821() *genregistry.ToolFieldMetadata {
+// field4827 constructs one generated field declaration.
+func (registryDeclarations) field4827() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the step."
 	return &genregistry.ToolFieldMetadata{
@@ -88736,8 +88829,8 @@ func (registryDeclarations) field4821() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4822 constructs one generated field declaration.
-func (registryDeclarations) field4822() *genregistry.ToolFieldMetadata {
+// field4828 constructs one generated field declaration.
+func (registryDeclarations) field4828() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Step position in the flow: start, step, or outcome."
 	return &genregistry.ToolFieldMetadata{
@@ -88762,8 +88855,8 @@ func (registryDeclarations) field4822() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4823 constructs one generated field declaration.
-func (registryDeclarations) field4823() *genregistry.ToolFieldMetadata {
+// field4829 constructs one generated field declaration.
+func (registryDeclarations) field4829() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88788,8 +88881,8 @@ func (registryDeclarations) field4823() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4824 constructs one generated field declaration.
-func (registryDeclarations) field4824() *genregistry.ToolFieldMetadata {
+// field4830 constructs one generated field declaration.
+func (registryDeclarations) field4830() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -88815,8 +88908,8 @@ func (registryDeclarations) field4824() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4825 constructs one generated field declaration.
-func (registryDeclarations) field4825() *genregistry.ToolFieldMetadata {
+// field4831 constructs one generated field declaration.
+func (registryDeclarations) field4831() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
@@ -88832,168 +88925,6 @@ func (registryDeclarations) field4825() *genregistry.ToolFieldMetadata {
 			{Segment: genregistry.NewToolFieldSegmentField("questions")},
 			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 			{Segment: genregistry.NewToolFieldSegmentField("key")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4826 constructs one generated field declaration.
-func (registryDeclarations) field4826() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Human-facing question text."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4827 constructs one generated field declaration.
-func (registryDeclarations) field4827() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Optional longer context for the question."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("description")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4828 constructs one generated field declaration.
-func (registryDeclarations) field4828() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4829 constructs one generated field declaration.
-func (registryDeclarations) field4829() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4830 constructs one generated field declaration.
-func (registryDeclarations) field4830() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4831 constructs one generated field declaration.
-func (registryDeclarations) field4831() *genregistry.ToolFieldMetadata {
-	registryText1 := "object"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 		},
 		JSONType:    &registryText1,
 		Description: &registryText2,
@@ -89008,6 +88939,168 @@ func (registryDeclarations) field4831() *genregistry.ToolFieldMetadata {
 // field4832 constructs one generated field declaration.
 func (registryDeclarations) field4832() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
+	registryText2 := "Human-facing question text."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4833 constructs one generated field declaration.
+func (registryDeclarations) field4833() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Optional longer context for the question."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("description")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4834 constructs one generated field declaration.
+func (registryDeclarations) field4834() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4835 constructs one generated field declaration.
+func (registryDeclarations) field4835() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4836 constructs one generated field declaration.
+func (registryDeclarations) field4836() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4837 constructs one generated field declaration.
+func (registryDeclarations) field4837() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4838 constructs one generated field declaration.
+func (registryDeclarations) field4838() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -89031,8 +89124,8 @@ func (registryDeclarations) field4832() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4833 constructs one generated field declaration.
-func (registryDeclarations) field4833() *genregistry.ToolFieldMetadata {
+// field4839 constructs one generated field declaration.
+func (registryDeclarations) field4839() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing question text."
 	return &genregistry.ToolFieldMetadata{
@@ -89057,8 +89150,8 @@ func (registryDeclarations) field4833() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4834 constructs one generated field declaration.
-func (registryDeclarations) field4834() *genregistry.ToolFieldMetadata {
+// field4840 constructs one generated field declaration.
+func (registryDeclarations) field4840() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer context for the question."
 	return &genregistry.ToolFieldMetadata{
@@ -89083,143 +89176,143 @@ func (registryDeclarations) field4834() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4835 constructs one generated field declaration.
-func (registryDeclarations) field4835() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4836 constructs one generated field declaration.
-func (registryDeclarations) field4836() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4837 constructs one generated field declaration.
-func (registryDeclarations) field4837() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Services whose agreed existing checks the run used, in design order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("checked_services")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4838 constructs one generated field declaration.
-func (registryDeclarations) field4838() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Services whose agreed existing checks the run used, in design order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("checked_services")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4839 constructs one generated field declaration.
-func (registryDeclarations) field4839() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Flow keys added or changed by any agreement included in the run."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("changed_flow_keys")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
-// field4840 constructs one generated field declaration.
-func (registryDeclarations) field4840() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Flow keys added or changed by any agreement included in the run."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("review")},
-			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
-			{Segment: genregistry.NewToolFieldSegmentField("changed_flow_keys")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-		Branches: []*genregistry.ToolUnionBranch{
-			{
-				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
-			},
-		},
-	}
-}
-
 // field4841 constructs one generated field declaration.
 func (registryDeclarations) field4841() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4842 constructs one generated field declaration.
+func (registryDeclarations) field4842() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4843 constructs one generated field declaration.
+func (registryDeclarations) field4843() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Services whose agreed existing checks the run used, in design order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("checked_services")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4844 constructs one generated field declaration.
+func (registryDeclarations) field4844() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Services whose agreed existing checks the run used, in design order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("checked_services")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4845 constructs one generated field declaration.
+func (registryDeclarations) field4845() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Flow keys added or changed by any agreement included in the run."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("changed_flow_keys")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4846 constructs one generated field declaration.
+func (registryDeclarations) field4846() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Flow keys added or changed by any agreement included in the run."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("review")},
+			{Segment: genregistry.NewToolFieldSegmentField("story_context")},
+			{Segment: genregistry.NewToolFieldSegmentField("changed_flow_keys")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+		Branches: []*genregistry.ToolUnionBranch{
+			{
+				Selection: genregistry.NewToolUnionSelectionTagged(&genregistry.ToolTaggedUnionBranch{Discriminator: []*genregistry.ToolFieldPathSegment{{Segment: genregistry.NewToolFieldSegmentField("review")}, {Segment: genregistry.NewToolFieldSegmentField("story_context")}, {Segment: genregistry.NewToolFieldSegmentField("state")}}, Value: "recorded"}),
+			},
+		},
+	}
+}
+
+// field4847 constructs one generated field declaration.
+func (registryDeclarations) field4847() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The owner's exact required-test mapping for written tests, or the explicit absence of such a mapping for an operator evaluator."
 	return &genregistry.ToolFieldMetadata{
@@ -89238,8 +89331,8 @@ func (registryDeclarations) field4841() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4842 constructs one generated field declaration.
-func (registryDeclarations) field4842() *genregistry.ToolFieldMetadata {
+// field4848 constructs one generated field declaration.
+func (registryDeclarations) field4848() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -89258,8 +89351,8 @@ func (registryDeclarations) field4842() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4843 constructs one generated field declaration.
-func (registryDeclarations) field4843() *genregistry.ToolFieldMetadata {
+// field4849 constructs one generated field declaration.
+func (registryDeclarations) field4849() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Exact mapping produced by the same owner that generates Story tests; unfinished flows require no test."
 	return &genregistry.ToolFieldMetadata{
@@ -89281,8 +89374,8 @@ func (registryDeclarations) field4843() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4844 constructs one generated field declaration.
-func (registryDeclarations) field4844() *genregistry.ToolFieldMetadata {
+// field4850 constructs one generated field declaration.
+func (registryDeclarations) field4850() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "One test per finished flow, in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -89305,8 +89398,8 @@ func (registryDeclarations) field4844() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4845 constructs one generated field declaration.
-func (registryDeclarations) field4845() *genregistry.ToolFieldMetadata {
+// field4851 constructs one generated field declaration.
+func (registryDeclarations) field4851() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "One test per finished flow, in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -89330,8 +89423,8 @@ func (registryDeclarations) field4845() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4846 constructs one generated field declaration.
-func (registryDeclarations) field4846() *genregistry.ToolFieldMetadata {
+// field4852 constructs one generated field declaration.
+func (registryDeclarations) field4852() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the Story the flow belongs to."
 	return &genregistry.ToolFieldMetadata{
@@ -89356,8 +89449,8 @@ func (registryDeclarations) field4846() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4847 constructs one generated field declaration.
-func (registryDeclarations) field4847() *genregistry.ToolFieldMetadata {
+// field4853 constructs one generated field declaration.
+func (registryDeclarations) field4853() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the finished flow."
 	return &genregistry.ToolFieldMetadata{
@@ -89382,8 +89475,8 @@ func (registryDeclarations) field4847() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4848 constructs one generated field declaration.
-func (registryDeclarations) field4848() *genregistry.ToolFieldMetadata {
+// field4854 constructs one generated field declaration.
+func (registryDeclarations) field4854() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Scenario name the evaluation suite declares for the flow."
 	return &genregistry.ToolFieldMetadata{
@@ -89408,8 +89501,8 @@ func (registryDeclarations) field4848() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4849 constructs one generated field declaration.
-func (registryDeclarations) field4849() *genregistry.ToolFieldMetadata {
+// field4855 constructs one generated field declaration.
+func (registryDeclarations) field4855() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Hook method the test writer implements for the scenario."
 	return &genregistry.ToolFieldMetadata{
@@ -89434,8 +89527,8 @@ func (registryDeclarations) field4849() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4850 constructs one generated field declaration.
-func (registryDeclarations) field4850() *genregistry.ToolFieldMetadata {
+// field4856 constructs one generated field declaration.
+func (registryDeclarations) field4856() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples."
 	return &genregistry.ToolFieldMetadata{
@@ -89460,8 +89553,8 @@ func (registryDeclarations) field4850() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4851 constructs one generated field declaration.
-func (registryDeclarations) field4851() *genregistry.ToolFieldMetadata {
+// field4857 constructs one generated field declaration.
+func (registryDeclarations) field4857() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples."
 	return &genregistry.ToolFieldMetadata{
@@ -89487,8 +89580,8 @@ func (registryDeclarations) field4851() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4852 constructs one generated field declaration.
-func (registryDeclarations) field4852() *genregistry.ToolFieldMetadata {
+// field4858 constructs one generated field declaration.
+func (registryDeclarations) field4858() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements that added or changed this flow, in build order."
 	return &genregistry.ToolFieldMetadata{
@@ -89513,8 +89606,8 @@ func (registryDeclarations) field4852() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4853 constructs one generated field declaration.
-func (registryDeclarations) field4853() *genregistry.ToolFieldMetadata {
+// field4859 constructs one generated field declaration.
+func (registryDeclarations) field4859() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements that added or changed this flow, in build order."
 	return &genregistry.ToolFieldMetadata{
@@ -89540,8 +89633,8 @@ func (registryDeclarations) field4853() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4854 constructs one generated field declaration.
-func (registryDeclarations) field4854() *genregistry.ToolFieldMetadata {
+// field4860 constructs one generated field declaration.
+func (registryDeclarations) field4860() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -89568,8 +89661,8 @@ func (registryDeclarations) field4854() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4855 constructs one generated field declaration.
-func (registryDeclarations) field4855() *genregistry.ToolFieldMetadata {
+// field4861 constructs one generated field declaration.
+func (registryDeclarations) field4861() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -89596,8 +89689,8 @@ func (registryDeclarations) field4855() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4856 constructs one generated field declaration.
-func (registryDeclarations) field4856() *genregistry.ToolFieldMetadata {
+// field4862 constructs one generated field declaration.
+func (registryDeclarations) field4862() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The operator evaluator has no recorded relation between its declared tests and the Story flows. This does not prove the flows were untested."
 	return &genregistry.ToolFieldMetadata{
@@ -89619,8 +89712,8 @@ func (registryDeclarations) field4856() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4857 constructs one generated field declaration.
-func (registryDeclarations) field4857() *genregistry.ToolFieldMetadata {
+// field4863 constructs one generated field declaration.
+func (registryDeclarations) field4863() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The writer's immutable statements for this run, or explicit missing historical/operator evidence."
 	return &genregistry.ToolFieldMetadata{
@@ -89639,8 +89732,8 @@ func (registryDeclarations) field4857() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4858 constructs one generated field declaration.
-func (registryDeclarations) field4858() *genregistry.ToolFieldMetadata {
+// field4864 constructs one generated field declaration.
+func (registryDeclarations) field4864() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -89659,8 +89752,8 @@ func (registryDeclarations) field4858() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4859 constructs one generated field declaration.
-func (registryDeclarations) field4859() *genregistry.ToolFieldMetadata {
+// field4865 constructs one generated field declaration.
+func (registryDeclarations) field4865() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The accepted writer report's statements and built answers/examples, copied with the exact tests selection for this run. Later reports and revisions cannot replace this evidence."
 	return &genregistry.ToolFieldMetadata{
@@ -89682,8 +89775,8 @@ func (registryDeclarations) field4859() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4860 constructs one generated field declaration.
-func (registryDeclarations) field4860() *genregistry.ToolFieldMetadata {
+// field4866 constructs one generated field declaration.
+func (registryDeclarations) field4866() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Accepted test-writer report number."
 	return &genregistry.ToolFieldMetadata{
@@ -89706,8 +89799,8 @@ func (registryDeclarations) field4860() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4861 constructs one generated field declaration.
-func (registryDeclarations) field4861() *genregistry.ToolFieldMetadata {
+// field4867 constructs one generated field declaration.
+func (registryDeclarations) field4867() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Answers saved for the built agreement, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -89730,8 +89823,8 @@ func (registryDeclarations) field4861() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4862 constructs one generated field declaration.
-func (registryDeclarations) field4862() *genregistry.ToolFieldMetadata {
+// field4868 constructs one generated field declaration.
+func (registryDeclarations) field4868() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Answers saved for the built agreement, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -89755,8 +89848,8 @@ func (registryDeclarations) field4862() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4863 constructs one generated field declaration.
-func (registryDeclarations) field4863() *genregistry.ToolFieldMetadata {
+// field4869 constructs one generated field declaration.
+func (registryDeclarations) field4869() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Question identifier on the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -89781,8 +89874,8 @@ func (registryDeclarations) field4863() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4864 constructs one generated field declaration.
-func (registryDeclarations) field4864() *genregistry.ToolFieldMetadata {
+// field4870 constructs one generated field declaration.
+func (registryDeclarations) field4870() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question as the user answered it."
 	return &genregistry.ToolFieldMetadata{
@@ -89807,8 +89900,8 @@ func (registryDeclarations) field4864() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4865 constructs one generated field declaration.
-func (registryDeclarations) field4865() *genregistry.ToolFieldMetadata {
+// field4871 constructs one generated field declaration.
+func (registryDeclarations) field4871() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the user confirmed, exactly as confirmed."
 	return &genregistry.ToolFieldMetadata{
@@ -89833,8 +89926,8 @@ func (registryDeclarations) field4865() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4866 constructs one generated field declaration.
-func (registryDeclarations) field4866() *genregistry.ToolFieldMetadata {
+// field4872 constructs one generated field declaration.
+func (registryDeclarations) field4872() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Examples saved for the built agreement, in confirmation order."
 	return &genregistry.ToolFieldMetadata{
@@ -89857,8 +89950,8 @@ func (registryDeclarations) field4866() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4867 constructs one generated field declaration.
-func (registryDeclarations) field4867() *genregistry.ToolFieldMetadata {
+// field4873 constructs one generated field declaration.
+func (registryDeclarations) field4873() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Examples saved for the built agreement, in confirmation order."
 	return &genregistry.ToolFieldMetadata{
@@ -89882,8 +89975,8 @@ func (registryDeclarations) field4867() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4868 constructs one generated field declaration.
-func (registryDeclarations) field4868() *genregistry.ToolFieldMetadata {
+// field4874 constructs one generated field declaration.
+func (registryDeclarations) field4874() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs."
 	return &genregistry.ToolFieldMetadata{
@@ -89908,8 +90001,8 @@ func (registryDeclarations) field4868() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4869 constructs one generated field declaration.
-func (registryDeclarations) field4869() *genregistry.ToolFieldMetadata {
+// field4875 constructs one generated field declaration.
+func (registryDeclarations) field4875() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English scenario description."
 	return &genregistry.ToolFieldMetadata{
@@ -89934,8 +90027,8 @@ func (registryDeclarations) field4869() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4870 constructs one generated field declaration.
-func (registryDeclarations) field4870() *genregistry.ToolFieldMetadata {
+// field4876 constructs one generated field declaration.
+func (registryDeclarations) field4876() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Representative user request and domain fixture state."
 	return &genregistry.ToolFieldMetadata{
@@ -89960,8 +90053,8 @@ func (registryDeclarations) field4870() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4871 constructs one generated field declaration.
-func (registryDeclarations) field4871() *genregistry.ToolFieldMetadata {
+// field4877 constructs one generated field declaration.
+func (registryDeclarations) field4877() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Expected side effect and response behavior."
 	return &genregistry.ToolFieldMetadata{
@@ -89986,8 +90079,8 @@ func (registryDeclarations) field4871() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4872 constructs one generated field declaration.
-func (registryDeclarations) field4872() *genregistry.ToolFieldMetadata {
+// field4878 constructs one generated field declaration.
+func (registryDeclarations) field4878() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluator check classification (deterministic or model_judged)."
 	return &genregistry.ToolFieldMetadata{
@@ -90012,8 +90105,8 @@ func (registryDeclarations) field4872() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4873 constructs one generated field declaration.
-func (registryDeclarations) field4873() *genregistry.ToolFieldMetadata {
+// field4879 constructs one generated field declaration.
+func (registryDeclarations) field4879() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Writer statements for this report; empty means Not stated."
 	return &genregistry.ToolFieldMetadata{
@@ -90036,8 +90129,8 @@ func (registryDeclarations) field4873() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4874 constructs one generated field declaration.
-func (registryDeclarations) field4874() *genregistry.ToolFieldMetadata {
+// field4880 constructs one generated field declaration.
+func (registryDeclarations) field4880() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Writer statements for this report; empty means Not stated."
 	return &genregistry.ToolFieldMetadata{
@@ -90061,8 +90154,8 @@ func (registryDeclarations) field4874() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4875 constructs one generated field declaration.
-func (registryDeclarations) field4875() *genregistry.ToolFieldMetadata {
+// field4881 constructs one generated field declaration.
+func (registryDeclarations) field4881() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact declared scenario identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -90087,8 +90180,8 @@ func (registryDeclarations) field4875() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4876 constructs one generated field declaration.
-func (registryDeclarations) field4876() *genregistry.ToolFieldMetadata {
+// field4882 constructs one generated field declaration.
+func (registryDeclarations) field4882() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -90113,8 +90206,8 @@ func (registryDeclarations) field4876() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4877 constructs one generated field declaration.
-func (registryDeclarations) field4877() *genregistry.ToolFieldMetadata {
+// field4883 constructs one generated field declaration.
+func (registryDeclarations) field4883() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Question IDs from the assignment's answers[].id; empty when this statement names only examples."
 	return &genregistry.ToolFieldMetadata{
@@ -90140,8 +90233,8 @@ func (registryDeclarations) field4877() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4878 constructs one generated field declaration.
-func (registryDeclarations) field4878() *genregistry.ToolFieldMetadata {
+// field4884 constructs one generated field declaration.
+func (registryDeclarations) field4884() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -90166,8 +90259,8 @@ func (registryDeclarations) field4878() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4879 constructs one generated field declaration.
-func (registryDeclarations) field4879() *genregistry.ToolFieldMetadata {
+// field4885 constructs one generated field declaration.
+func (registryDeclarations) field4885() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers."
 	return &genregistry.ToolFieldMetadata{
@@ -90193,8 +90286,8 @@ func (registryDeclarations) field4879() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4880 constructs one generated field declaration.
-func (registryDeclarations) field4880() *genregistry.ToolFieldMetadata {
+// field4886 constructs one generated field declaration.
+func (registryDeclarations) field4886() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design."
 	return &genregistry.ToolFieldMetadata{
@@ -90219,8 +90312,8 @@ func (registryDeclarations) field4880() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4881 constructs one generated field declaration.
-func (registryDeclarations) field4881() *genregistry.ToolFieldMetadata {
+// field4887 constructs one generated field declaration.
+func (registryDeclarations) field4887() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "No test-writer coverage snapshot was recorded. Never infer it from today's agreement or accepted report."
 	return &genregistry.ToolFieldMetadata{
@@ -90242,8 +90335,8 @@ func (registryDeclarations) field4881() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4882 constructs one generated field declaration.
-func (registryDeclarations) field4882() *genregistry.ToolFieldMetadata {
+// field4888 constructs one generated field declaration.
+func (registryDeclarations) field4888() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "No Story context was recorded for this run. Never substitute the current agreement's Story."
 	return &genregistry.ToolFieldMetadata{
@@ -90261,8 +90354,8 @@ func (registryDeclarations) field4882() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4883 constructs one generated field declaration.
-func (registryDeclarations) field4883() *genregistry.ToolFieldMetadata {
+// field4889 constructs one generated field declaration.
+func (registryDeclarations) field4889() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available."
 	return &genregistry.ToolFieldMetadata{
@@ -90275,8 +90368,8 @@ func (registryDeclarations) field4883() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4884 constructs one generated field declaration.
-func (registryDeclarations) field4884() *genregistry.ToolFieldMetadata {
+// field4890 constructs one generated field declaration.
+func (registryDeclarations) field4890() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digests of the binaries this run built and exercised, keyed by binary name. Empty until a report is available."
 	return &genregistry.ToolFieldMetadata{
@@ -90290,8 +90383,8 @@ func (registryDeclarations) field4884() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4885 constructs one generated field declaration.
-func (registryDeclarations) field4885() *genregistry.ToolFieldMetadata {
+// field4891 constructs one generated field declaration.
+func (registryDeclarations) field4891() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The owner's current observation for this exact report, independent of inputs_current."
 	return &genregistry.ToolFieldMetadata{
@@ -90304,8 +90397,8 @@ func (registryDeclarations) field4885() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4886 constructs one generated field declaration.
-func (registryDeclarations) field4886() *genregistry.ToolFieldMetadata {
+// field4892 constructs one generated field declaration.
+func (registryDeclarations) field4892() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -90318,8 +90411,8 @@ func (registryDeclarations) field4886() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4887 constructs one generated field declaration.
-func (registryDeclarations) field4887() *genregistry.ToolFieldMetadata {
+// field4893 constructs one generated field declaration.
+func (registryDeclarations) field4893() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The owner checked this run against current approval requirements. approve_merge rechecks them and may refuse a later change; this read saves nothing."
 	return &genregistry.ToolFieldMetadata{
@@ -90337,8 +90430,8 @@ func (registryDeclarations) field4887() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4888 constructs one generated field declaration.
-func (registryDeclarations) field4888() *genregistry.ToolFieldMetadata {
+// field4894 constructs one generated field declaration.
+func (registryDeclarations) field4894() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Approval cannot currently be offered for this run."
 	return &genregistry.ToolFieldMetadata{
@@ -90356,8 +90449,8 @@ func (registryDeclarations) field4888() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4889 constructs one generated field declaration.
-func (registryDeclarations) field4889() *genregistry.ToolFieldMetadata {
+// field4895 constructs one generated field declaration.
+func (registryDeclarations) field4895() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Owner's safe explanation and enabling step."
 	return &genregistry.ToolFieldMetadata{
@@ -90376,8 +90469,8 @@ func (registryDeclarations) field4889() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4890 constructs one generated field declaration.
-func (registryDeclarations) field4890() *genregistry.ToolFieldMetadata {
+// field4896 constructs one generated field declaration.
+func (registryDeclarations) field4896() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read."
 	return &genregistry.ToolFieldMetadata{
@@ -90395,8 +90488,8 @@ func (registryDeclarations) field4890() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4891 constructs one generated field declaration.
-func (registryDeclarations) field4891() *genregistry.ToolFieldMetadata {
+// field4897 constructs one generated field declaration.
+func (registryDeclarations) field4897() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who approved the result."
 	return &genregistry.ToolFieldMetadata{
@@ -90415,8 +90508,8 @@ func (registryDeclarations) field4891() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4892 constructs one generated field declaration.
-func (registryDeclarations) field4892() *genregistry.ToolFieldMetadata {
+// field4898 constructs one generated field declaration.
+func (registryDeclarations) field4898() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -90435,8 +90528,8 @@ func (registryDeclarations) field4892() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4893 constructs one generated field declaration.
-func (registryDeclarations) field4893() *genregistry.ToolFieldMetadata {
+// field4899 constructs one generated field declaration.
+func (registryDeclarations) field4899() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Target whose verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -90455,8 +90548,8 @@ func (registryDeclarations) field4893() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4894 constructs one generated field declaration.
-func (registryDeclarations) field4894() *genregistry.ToolFieldMetadata {
+// field4900 constructs one generated field declaration.
+func (registryDeclarations) field4900() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -90475,8 +90568,8 @@ func (registryDeclarations) field4894() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4895 constructs one generated field declaration.
-func (registryDeclarations) field4895() *genregistry.ToolFieldMetadata {
+// field4901 constructs one generated field declaration.
+func (registryDeclarations) field4901() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -90496,8 +90589,8 @@ func (registryDeclarations) field4895() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4896 constructs one generated field declaration.
-func (registryDeclarations) field4896() *genregistry.ToolFieldMetadata {
+// field4902 constructs one generated field declaration.
+func (registryDeclarations) field4902() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -90518,8 +90611,8 @@ func (registryDeclarations) field4896() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4897 constructs one generated field declaration.
-func (registryDeclarations) field4897() *genregistry.ToolFieldMetadata {
+// field4903 constructs one generated field declaration.
+func (registryDeclarations) field4903() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -90540,8 +90633,8 @@ func (registryDeclarations) field4897() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4898 constructs one generated field declaration.
-func (registryDeclarations) field4898() *genregistry.ToolFieldMetadata {
+// field4904 constructs one generated field declaration.
+func (registryDeclarations) field4904() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -90562,8 +90655,8 @@ func (registryDeclarations) field4898() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4899 constructs one generated field declaration.
-func (registryDeclarations) field4899() *genregistry.ToolFieldMetadata {
+// field4905 constructs one generated field declaration.
+func (registryDeclarations) field4905() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the approved CP4 verification report."
 	return &genregistry.ToolFieldMetadata{
@@ -90582,8 +90675,8 @@ func (registryDeclarations) field4899() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4900 constructs one generated field declaration.
-func (registryDeclarations) field4900() *genregistry.ToolFieldMetadata {
+// field4906 constructs one generated field declaration.
+func (registryDeclarations) field4906() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the report was checked against."
 	return &genregistry.ToolFieldMetadata{
@@ -90602,8 +90695,8 @@ func (registryDeclarations) field4900() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4901 constructs one generated field declaration.
-func (registryDeclarations) field4901() *genregistry.ToolFieldMetadata {
+// field4907 constructs one generated field declaration.
+func (registryDeclarations) field4907() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suite identifier the tests at suite_commit declared in the report (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -90622,8 +90715,8 @@ func (registryDeclarations) field4901() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4902 constructs one generated field declaration.
-func (registryDeclarations) field4902() *genregistry.ToolFieldMetadata {
+// field4908 constructs one generated field declaration.
+func (registryDeclarations) field4908() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -90642,8 +90735,8 @@ func (registryDeclarations) field4902() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4903 constructs one generated field declaration.
-func (registryDeclarations) field4903() *genregistry.ToolFieldMetadata {
+// field4909 constructs one generated field declaration.
+func (registryDeclarations) field4909() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -90662,8 +90755,8 @@ func (registryDeclarations) field4903() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4904 constructs one generated field declaration.
-func (registryDeclarations) field4904() *genregistry.ToolFieldMetadata {
+// field4910 constructs one generated field declaration.
+func (registryDeclarations) field4910() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -90682,8 +90775,8 @@ func (registryDeclarations) field4904() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4905 constructs one generated field declaration.
-func (registryDeclarations) field4905() *genregistry.ToolFieldMetadata {
+// field4911 constructs one generated field declaration.
+func (registryDeclarations) field4911() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -90703,8 +90796,8 @@ func (registryDeclarations) field4905() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4906 constructs one generated field declaration.
-func (registryDeclarations) field4906() *genregistry.ToolFieldMetadata {
+// field4912 constructs one generated field declaration.
+func (registryDeclarations) field4912() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios in the report, every one of which passed."
 	return &genregistry.ToolFieldMetadata{
@@ -90723,8 +90816,8 @@ func (registryDeclarations) field4906() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4907 constructs one generated field declaration.
-func (registryDeclarations) field4907() *genregistry.ToolFieldMetadata {
+// field4913 constructs one generated field declaration.
+func (registryDeclarations) field4913() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -90743,8 +90836,8 @@ func (registryDeclarations) field4907() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4908 constructs one generated field declaration.
-func (registryDeclarations) field4908() *genregistry.ToolFieldMetadata {
+// field4914 constructs one generated field declaration.
+func (registryDeclarations) field4914() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -90763,8 +90856,8 @@ func (registryDeclarations) field4908() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4909 constructs one generated field declaration.
-func (registryDeclarations) field4909() *genregistry.ToolFieldMetadata {
+// field4915 constructs one generated field declaration.
+func (registryDeclarations) field4915() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -90786,8 +90879,8 @@ func (registryDeclarations) field4909() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4910 constructs one generated field declaration.
-func (registryDeclarations) field4910() *genregistry.ToolFieldMetadata {
+// field4916 constructs one generated field declaration.
+func (registryDeclarations) field4916() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -90809,8 +90902,8 @@ func (registryDeclarations) field4910() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4911 constructs one generated field declaration.
-func (registryDeclarations) field4911() *genregistry.ToolFieldMetadata {
+// field4917 constructs one generated field declaration.
+func (registryDeclarations) field4917() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -90833,8 +90926,8 @@ func (registryDeclarations) field4911() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4912 constructs one generated field declaration.
-func (registryDeclarations) field4912() *genregistry.ToolFieldMetadata {
+// field4918 constructs one generated field declaration.
+func (registryDeclarations) field4918() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -90857,8 +90950,8 @@ func (registryDeclarations) field4912() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4913 constructs one generated field declaration.
-func (registryDeclarations) field4913() *genregistry.ToolFieldMetadata {
+// field4919 constructs one generated field declaration.
+func (registryDeclarations) field4919() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read."
 	return &genregistry.ToolFieldMetadata{
@@ -90876,8 +90969,8 @@ func (registryDeclarations) field4913() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4914 constructs one generated field declaration.
-func (registryDeclarations) field4914() *genregistry.ToolFieldMetadata {
+// field4920 constructs one generated field declaration.
+func (registryDeclarations) field4920() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Recorded promotion approval from the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -90896,8 +90989,8 @@ func (registryDeclarations) field4914() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4915 constructs one generated field declaration.
-func (registryDeclarations) field4915() *genregistry.ToolFieldMetadata {
+// field4921 constructs one generated field declaration.
+func (registryDeclarations) field4921() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who approved the result."
 	return &genregistry.ToolFieldMetadata{
@@ -90917,8 +91010,8 @@ func (registryDeclarations) field4915() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4916 constructs one generated field declaration.
-func (registryDeclarations) field4916() *genregistry.ToolFieldMetadata {
+// field4922 constructs one generated field declaration.
+func (registryDeclarations) field4922() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -90938,8 +91031,8 @@ func (registryDeclarations) field4916() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4917 constructs one generated field declaration.
-func (registryDeclarations) field4917() *genregistry.ToolFieldMetadata {
+// field4923 constructs one generated field declaration.
+func (registryDeclarations) field4923() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Target whose verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -90959,8 +91052,8 @@ func (registryDeclarations) field4917() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4918 constructs one generated field declaration.
-func (registryDeclarations) field4918() *genregistry.ToolFieldMetadata {
+// field4924 constructs one generated field declaration.
+func (registryDeclarations) field4924() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -90980,8 +91073,8 @@ func (registryDeclarations) field4918() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4919 constructs one generated field declaration.
-func (registryDeclarations) field4919() *genregistry.ToolFieldMetadata {
+// field4925 constructs one generated field declaration.
+func (registryDeclarations) field4925() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -91002,8 +91095,8 @@ func (registryDeclarations) field4919() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4920 constructs one generated field declaration.
-func (registryDeclarations) field4920() *genregistry.ToolFieldMetadata {
+// field4926 constructs one generated field declaration.
+func (registryDeclarations) field4926() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -91025,8 +91118,8 @@ func (registryDeclarations) field4920() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4921 constructs one generated field declaration.
-func (registryDeclarations) field4921() *genregistry.ToolFieldMetadata {
+// field4927 constructs one generated field declaration.
+func (registryDeclarations) field4927() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -91048,8 +91141,8 @@ func (registryDeclarations) field4921() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4922 constructs one generated field declaration.
-func (registryDeclarations) field4922() *genregistry.ToolFieldMetadata {
+// field4928 constructs one generated field declaration.
+func (registryDeclarations) field4928() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -91071,8 +91164,8 @@ func (registryDeclarations) field4922() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4923 constructs one generated field declaration.
-func (registryDeclarations) field4923() *genregistry.ToolFieldMetadata {
+// field4929 constructs one generated field declaration.
+func (registryDeclarations) field4929() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the approved CP4 verification report."
 	return &genregistry.ToolFieldMetadata{
@@ -91092,8 +91185,8 @@ func (registryDeclarations) field4923() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4924 constructs one generated field declaration.
-func (registryDeclarations) field4924() *genregistry.ToolFieldMetadata {
+// field4930 constructs one generated field declaration.
+func (registryDeclarations) field4930() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the report was checked against."
 	return &genregistry.ToolFieldMetadata{
@@ -91113,8 +91206,8 @@ func (registryDeclarations) field4924() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4925 constructs one generated field declaration.
-func (registryDeclarations) field4925() *genregistry.ToolFieldMetadata {
+// field4931 constructs one generated field declaration.
+func (registryDeclarations) field4931() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suite identifier the tests at suite_commit declared in the report (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -91134,8 +91227,8 @@ func (registryDeclarations) field4925() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4926 constructs one generated field declaration.
-func (registryDeclarations) field4926() *genregistry.ToolFieldMetadata {
+// field4932 constructs one generated field declaration.
+func (registryDeclarations) field4932() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -91155,8 +91248,8 @@ func (registryDeclarations) field4926() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4927 constructs one generated field declaration.
-func (registryDeclarations) field4927() *genregistry.ToolFieldMetadata {
+// field4933 constructs one generated field declaration.
+func (registryDeclarations) field4933() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -91176,8 +91269,8 @@ func (registryDeclarations) field4927() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4928 constructs one generated field declaration.
-func (registryDeclarations) field4928() *genregistry.ToolFieldMetadata {
+// field4934 constructs one generated field declaration.
+func (registryDeclarations) field4934() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -91197,8 +91290,8 @@ func (registryDeclarations) field4928() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4929 constructs one generated field declaration.
-func (registryDeclarations) field4929() *genregistry.ToolFieldMetadata {
+// field4935 constructs one generated field declaration.
+func (registryDeclarations) field4935() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -91219,8 +91312,8 @@ func (registryDeclarations) field4929() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4930 constructs one generated field declaration.
-func (registryDeclarations) field4930() *genregistry.ToolFieldMetadata {
+// field4936 constructs one generated field declaration.
+func (registryDeclarations) field4936() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios in the report, every one of which passed."
 	return &genregistry.ToolFieldMetadata{
@@ -91240,8 +91333,8 @@ func (registryDeclarations) field4930() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4931 constructs one generated field declaration.
-func (registryDeclarations) field4931() *genregistry.ToolFieldMetadata {
+// field4937 constructs one generated field declaration.
+func (registryDeclarations) field4937() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -91261,8 +91354,8 @@ func (registryDeclarations) field4931() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4932 constructs one generated field declaration.
-func (registryDeclarations) field4932() *genregistry.ToolFieldMetadata {
+// field4938 constructs one generated field declaration.
+func (registryDeclarations) field4938() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -91282,8 +91375,8 @@ func (registryDeclarations) field4932() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4933 constructs one generated field declaration.
-func (registryDeclarations) field4933() *genregistry.ToolFieldMetadata {
+// field4939 constructs one generated field declaration.
+func (registryDeclarations) field4939() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -91306,8 +91399,8 @@ func (registryDeclarations) field4933() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4934 constructs one generated field declaration.
-func (registryDeclarations) field4934() *genregistry.ToolFieldMetadata {
+// field4940 constructs one generated field declaration.
+func (registryDeclarations) field4940() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -91330,8 +91423,8 @@ func (registryDeclarations) field4934() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4935 constructs one generated field declaration.
-func (registryDeclarations) field4935() *genregistry.ToolFieldMetadata {
+// field4941 constructs one generated field declaration.
+func (registryDeclarations) field4941() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -91355,8 +91448,8 @@ func (registryDeclarations) field4935() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4936 constructs one generated field declaration.
-func (registryDeclarations) field4936() *genregistry.ToolFieldMetadata {
+// field4942 constructs one generated field declaration.
+func (registryDeclarations) field4942() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -91380,8 +91473,8 @@ func (registryDeclarations) field4936() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4937 constructs one generated field declaration.
-func (registryDeclarations) field4937() *genregistry.ToolFieldMetadata {
+// field4943 constructs one generated field declaration.
+func (registryDeclarations) field4943() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Explanation of why the recorded approval could not be verified against current release binaries and how to recover."
 	return &genregistry.ToolFieldMetadata{
@@ -91400,8 +91493,8 @@ func (registryDeclarations) field4937() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4938 constructs one generated field declaration.
-func (registryDeclarations) field4938() *genregistry.ToolFieldMetadata {
+// field4944 constructs one generated field declaration.
+func (registryDeclarations) field4944() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Verification run identifier; get_verification takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -91413,8 +91506,8 @@ func (registryDeclarations) field4938() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4939 constructs one generated field declaration.
-func (registryDeclarations) field4939() *genregistry.ToolFieldMetadata {
+// field4945 constructs one generated field declaration.
+func (registryDeclarations) field4945() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card whose agreement closes the ordered set checked by this run."
 	return &genregistry.ToolFieldMetadata{
@@ -91426,8 +91519,8 @@ func (registryDeclarations) field4939() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4940 constructs one generated field declaration.
-func (registryDeclarations) field4940() *genregistry.ToolFieldMetadata {
+// field4946 constructs one generated field declaration.
+func (registryDeclarations) field4946() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact build target Highbay accepted for this run."
 	return &genregistry.ToolFieldMetadata{
@@ -91439,8 +91532,8 @@ func (registryDeclarations) field4940() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4941 constructs one generated field declaration.
-func (registryDeclarations) field4941() *genregistry.ToolFieldMetadata {
+// field4947 constructs one generated field declaration.
+func (registryDeclarations) field4947() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements checked by this run in design order, including after another target replaces it."
 	return &genregistry.ToolFieldMetadata{
@@ -91452,8 +91545,8 @@ func (registryDeclarations) field4941() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4942 constructs one generated field declaration.
-func (registryDeclarations) field4942() *genregistry.ToolFieldMetadata {
+// field4948 constructs one generated field declaration.
+func (registryDeclarations) field4948() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements checked by this run in design order, including after another target replaces it."
 	return &genregistry.ToolFieldMetadata{
@@ -91466,8 +91559,8 @@ func (registryDeclarations) field4942() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4943 constructs one generated field declaration.
-func (registryDeclarations) field4943() *genregistry.ToolFieldMetadata {
+// field4949 constructs one generated field declaration.
+func (registryDeclarations) field4949() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -91481,8 +91574,8 @@ func (registryDeclarations) field4943() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4944 constructs one generated field declaration.
-func (registryDeclarations) field4944() *genregistry.ToolFieldMetadata {
+// field4950 constructs one generated field declaration.
+func (registryDeclarations) field4950() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -91496,8 +91589,8 @@ func (registryDeclarations) field4944() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4945 constructs one generated field declaration.
-func (registryDeclarations) field4945() *genregistry.ToolFieldMetadata {
+// field4951 constructs one generated field declaration.
+func (registryDeclarations) field4951() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -91511,8 +91604,8 @@ func (registryDeclarations) field4945() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4946 constructs one generated field declaration.
-func (registryDeclarations) field4946() *genregistry.ToolFieldMetadata {
+// field4952 constructs one generated field declaration.
+func (registryDeclarations) field4952() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card revision the run verifies."
 	return &genregistry.ToolFieldMetadata{
@@ -91524,8 +91617,8 @@ func (registryDeclarations) field4946() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4947 constructs one generated field declaration.
-func (registryDeclarations) field4947() *genregistry.ToolFieldMetadata {
+// field4953 constructs one generated field declaration.
+func (registryDeclarations) field4953() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the run builds and verifies."
 	return &genregistry.ToolFieldMetadata{
@@ -91537,8 +91630,8 @@ func (registryDeclarations) field4947() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4948 constructs one generated field declaration.
-func (registryDeclarations) field4948() *genregistry.ToolFieldMetadata {
+// field4954 constructs one generated field declaration.
+func (registryDeclarations) field4954() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -91550,8 +91643,8 @@ func (registryDeclarations) field4948() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4949 constructs one generated field declaration.
-func (registryDeclarations) field4949() *genregistry.ToolFieldMetadata {
+// field4955 constructs one generated field declaration.
+func (registryDeclarations) field4955() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When the run was accepted."
 	return &genregistry.ToolFieldMetadata{
@@ -91563,8 +91656,8 @@ func (registryDeclarations) field4949() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4950 constructs one generated field declaration.
-func (registryDeclarations) field4950() *genregistry.ToolFieldMetadata {
+// field4956 constructs one generated field declaration.
+func (registryDeclarations) field4956() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval."
 	return &genregistry.ToolFieldMetadata{
@@ -91576,8 +91669,8 @@ func (registryDeclarations) field4950() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4951 constructs one generated field declaration.
-func (registryDeclarations) field4951() *genregistry.ToolFieldMetadata {
+// field4957 constructs one generated field declaration.
+func (registryDeclarations) field4957() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path."
 	return &genregistry.ToolFieldMetadata{
@@ -91589,8 +91682,8 @@ func (registryDeclarations) field4951() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4952 constructs one generated field declaration.
-func (registryDeclarations) field4952() *genregistry.ToolFieldMetadata {
+// field4958 constructs one generated field declaration.
+func (registryDeclarations) field4958() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Exactly one of running, completed or not_completed."
 	return &genregistry.ToolFieldMetadata{
@@ -91602,8 +91695,8 @@ func (registryDeclarations) field4952() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4953 constructs one generated field declaration.
-func (registryDeclarations) field4953() *genregistry.ToolFieldMetadata {
+// field4959 constructs one generated field declaration.
+func (registryDeclarations) field4959() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -91615,8 +91708,8 @@ func (registryDeclarations) field4953() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4954 constructs one generated field declaration.
-func (registryDeclarations) field4954() *genregistry.ToolFieldMetadata {
+// field4960 constructs one generated field declaration.
+func (registryDeclarations) field4960() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The current work of an accepted verification run."
 	return &genregistry.ToolFieldMetadata{
@@ -91634,8 +91727,8 @@ func (registryDeclarations) field4954() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4955 constructs one generated field declaration.
-func (registryDeclarations) field4955() *genregistry.ToolFieldMetadata {
+// field4961 constructs one generated field declaration.
+func (registryDeclarations) field4961() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When the run was accepted."
 	return &genregistry.ToolFieldMetadata{
@@ -91654,8 +91747,8 @@ func (registryDeclarations) field4955() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4956 constructs one generated field declaration.
-func (registryDeclarations) field4956() *genregistry.ToolFieldMetadata {
+// field4962 constructs one generated field declaration.
+func (registryDeclarations) field4962() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running."
 	return &genregistry.ToolFieldMetadata{
@@ -91674,8 +91767,8 @@ func (registryDeclarations) field4956() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4957 constructs one generated field declaration.
-func (registryDeclarations) field4957() *genregistry.ToolFieldMetadata {
+// field4963 constructs one generated field declaration.
+func (registryDeclarations) field4963() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -91694,8 +91787,8 @@ func (registryDeclarations) field4957() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4958 constructs one generated field declaration.
-func (registryDeclarations) field4958() *genregistry.ToolFieldMetadata {
+// field4964 constructs one generated field declaration.
+func (registryDeclarations) field4964() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The verifier is preparing the candidate or tests, or reading the scenario declaration."
 	return &genregistry.ToolFieldMetadata{
@@ -91718,8 +91811,8 @@ func (registryDeclarations) field4958() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4959 constructs one generated field declaration.
-func (registryDeclarations) field4959() *genregistry.ToolFieldMetadata {
+// field4965 constructs one generated field declaration.
+func (registryDeclarations) field4965() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current work before the scenario total is known."
 	return &genregistry.ToolFieldMetadata{
@@ -91743,8 +91836,8 @@ func (registryDeclarations) field4959() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4960 constructs one generated field declaration.
-func (registryDeclarations) field4960() *genregistry.ToolFieldMetadata {
+// field4966 constructs one generated field declaration.
+func (registryDeclarations) field4966() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The verifier is running the declared scenarios or saving their report."
 	return &genregistry.ToolFieldMetadata{
@@ -91767,8 +91860,8 @@ func (registryDeclarations) field4960() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4961 constructs one generated field declaration.
-func (registryDeclarations) field4961() *genregistry.ToolFieldMetadata {
+// field4967 constructs one generated field declaration.
+func (registryDeclarations) field4967() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current work after reading the scenario declaration."
 	return &genregistry.ToolFieldMetadata{
@@ -91792,8 +91885,8 @@ func (registryDeclarations) field4961() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4962 constructs one generated field declaration.
-func (registryDeclarations) field4962() *genregistry.ToolFieldMetadata {
+// field4968 constructs one generated field declaration.
+func (registryDeclarations) field4968() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario."
 	return &genregistry.ToolFieldMetadata{
@@ -91817,8 +91910,8 @@ func (registryDeclarations) field4962() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4963 constructs one generated field declaration.
-func (registryDeclarations) field4963() *genregistry.ToolFieldMetadata {
+// field4969 constructs one generated field declaration.
+func (registryDeclarations) field4969() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run produced a verification report. Its verdict is report.passed."
 	return &genregistry.ToolFieldMetadata{
@@ -91836,8 +91929,8 @@ func (registryDeclarations) field4963() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4964 constructs one generated field declaration.
-func (registryDeclarations) field4964() *genregistry.ToolFieldMetadata {
+// field4970 constructs one generated field declaration.
+func (registryDeclarations) field4970() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluator suite the report was produced by."
 	return &genregistry.ToolFieldMetadata{
@@ -91856,8 +91949,8 @@ func (registryDeclarations) field4964() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4965 constructs one generated field declaration.
-func (registryDeclarations) field4965() *genregistry.ToolFieldMetadata {
+// field4971 constructs one generated field declaration.
+func (registryDeclarations) field4971() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the suite ran the candidate with, such as sim."
 	return &genregistry.ToolFieldMetadata{
@@ -91876,8 +91969,8 @@ func (registryDeclarations) field4965() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4966 constructs one generated field declaration.
-func (registryDeclarations) field4966() *genregistry.ToolFieldMetadata {
+// field4972 constructs one generated field declaration.
+func (registryDeclarations) field4972() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The builder view of the report."
 	return &genregistry.ToolFieldMetadata{
@@ -91896,8 +91989,8 @@ func (registryDeclarations) field4966() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4967 constructs one generated field declaration.
-func (registryDeclarations) field4967() *genregistry.ToolFieldMetadata {
+// field4973 constructs one generated field declaration.
+func (registryDeclarations) field4973() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest."
 	return &genregistry.ToolFieldMetadata{
@@ -91917,8 +92010,8 @@ func (registryDeclarations) field4967() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4968 constructs one generated field declaration.
-func (registryDeclarations) field4968() *genregistry.ToolFieldMetadata {
+// field4974 constructs one generated field declaration.
+func (registryDeclarations) field4974() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Every declared scenario, counted by outcome."
 	return &genregistry.ToolFieldMetadata{
@@ -91938,8 +92031,8 @@ func (registryDeclarations) field4968() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4969 constructs one generated field declaration.
-func (registryDeclarations) field4969() *genregistry.ToolFieldMetadata {
+// field4975 constructs one generated field declaration.
+func (registryDeclarations) field4975() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios the suite declares."
 	return &genregistry.ToolFieldMetadata{
@@ -91960,8 +92053,8 @@ func (registryDeclarations) field4969() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4970 constructs one generated field declaration.
-func (registryDeclarations) field4970() *genregistry.ToolFieldMetadata {
+// field4976 constructs one generated field declaration.
+func (registryDeclarations) field4976() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios that passed."
 	return &genregistry.ToolFieldMetadata{
@@ -91982,8 +92075,8 @@ func (registryDeclarations) field4970() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4971 constructs one generated field declaration.
-func (registryDeclarations) field4971() *genregistry.ToolFieldMetadata {
+// field4977 constructs one generated field declaration.
+func (registryDeclarations) field4977() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios whose checks failed."
 	return &genregistry.ToolFieldMetadata{
@@ -92004,8 +92097,8 @@ func (registryDeclarations) field4971() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4972 constructs one generated field declaration.
-func (registryDeclarations) field4972() *genregistry.ToolFieldMetadata {
+// field4978 constructs one generated field declaration.
+func (registryDeclarations) field4978() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Declared scenarios the suite did not report."
 	return &genregistry.ToolFieldMetadata{
@@ -92026,8 +92119,8 @@ func (registryDeclarations) field4972() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4973 constructs one generated field declaration.
-func (registryDeclarations) field4973() *genregistry.ToolFieldMetadata {
+// field4979 constructs one generated field declaration.
+func (registryDeclarations) field4979() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios that could not be evaluated."
 	return &genregistry.ToolFieldMetadata{
@@ -92048,8 +92141,8 @@ func (registryDeclarations) field4973() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4974 constructs one generated field declaration.
-func (registryDeclarations) field4974() *genregistry.ToolFieldMetadata {
+// field4980 constructs one generated field declaration.
+func (registryDeclarations) field4980() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "The verdict: true only when every declared scenario passed and the suite ran cleanly."
 	return &genregistry.ToolFieldMetadata{
@@ -92069,8 +92162,8 @@ func (registryDeclarations) field4974() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4975 constructs one generated field declaration.
-func (registryDeclarations) field4975() *genregistry.ToolFieldMetadata {
+// field4981 constructs one generated field declaration.
+func (registryDeclarations) field4981() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether the evaluator suite itself failed or ended abnormally."
 	return &genregistry.ToolFieldMetadata{
@@ -92090,8 +92183,8 @@ func (registryDeclarations) field4975() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4976 constructs one generated field declaration.
-func (registryDeclarations) field4976() *genregistry.ToolFieldMetadata {
+// field4982 constructs one generated field declaration.
+func (registryDeclarations) field4982() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Every declared scenario in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -92111,8 +92204,8 @@ func (registryDeclarations) field4976() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4977 constructs one generated field declaration.
-func (registryDeclarations) field4977() *genregistry.ToolFieldMetadata {
+// field4983 constructs one generated field declaration.
+func (registryDeclarations) field4983() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Every declared scenario in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -92133,8 +92226,8 @@ func (registryDeclarations) field4977() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4978 constructs one generated field declaration.
-func (registryDeclarations) field4978() *genregistry.ToolFieldMetadata {
+// field4984 constructs one generated field declaration.
+func (registryDeclarations) field4984() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Scenario name for a repair scenario, or holdout-<n> for a holdout."
 	return &genregistry.ToolFieldMetadata{
@@ -92156,8 +92249,8 @@ func (registryDeclarations) field4978() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4979 constructs one generated field declaration.
-func (registryDeclarations) field4979() *genregistry.ToolFieldMetadata {
+// field4985 constructs one generated field declaration.
+func (registryDeclarations) field4985() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How the scenario ended."
 	return &genregistry.ToolFieldMetadata{
@@ -92179,8 +92272,8 @@ func (registryDeclarations) field4979() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4980 constructs one generated field declaration.
-func (registryDeclarations) field4980() *genregistry.ToolFieldMetadata {
+// field4986 constructs one generated field declaration.
+func (registryDeclarations) field4986() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "The repair scenario's checks; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -92202,8 +92295,8 @@ func (registryDeclarations) field4980() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4981 constructs one generated field declaration.
-func (registryDeclarations) field4981() *genregistry.ToolFieldMetadata {
+// field4987 constructs one generated field declaration.
+func (registryDeclarations) field4987() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The repair scenario's checks; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -92226,8 +92319,8 @@ func (registryDeclarations) field4981() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4982 constructs one generated field declaration.
-func (registryDeclarations) field4982() *genregistry.ToolFieldMetadata {
+// field4988 constructs one generated field declaration.
+func (registryDeclarations) field4988() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Check name."
 	return &genregistry.ToolFieldMetadata{
@@ -92251,8 +92344,8 @@ func (registryDeclarations) field4982() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4983 constructs one generated field declaration.
-func (registryDeclarations) field4983() *genregistry.ToolFieldMetadata {
+// field4989 constructs one generated field declaration.
+func (registryDeclarations) field4989() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether the check passed."
 	return &genregistry.ToolFieldMetadata{
@@ -92276,8 +92369,8 @@ func (registryDeclarations) field4983() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4984 constructs one generated field declaration.
-func (registryDeclarations) field4984() *genregistry.ToolFieldMetadata {
+// field4990 constructs one generated field declaration.
+func (registryDeclarations) field4990() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the check failed; empty when it passed."
 	return &genregistry.ToolFieldMetadata{
@@ -92301,8 +92394,8 @@ func (registryDeclarations) field4984() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4985 constructs one generated field declaration.
-func (registryDeclarations) field4985() *genregistry.ToolFieldMetadata {
+// field4991 constructs one generated field declaration.
+func (registryDeclarations) field4991() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The repair scenario's environment error; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -92324,8 +92417,8 @@ func (registryDeclarations) field4985() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4986 constructs one generated field declaration.
-func (registryDeclarations) field4986() *genregistry.ToolFieldMetadata {
+// field4992 constructs one generated field declaration.
+func (registryDeclarations) field4992() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator."
 	return &genregistry.ToolFieldMetadata{
@@ -92343,8 +92436,8 @@ func (registryDeclarations) field4986() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4987 constructs one generated field declaration.
-func (registryDeclarations) field4987() *genregistry.ToolFieldMetadata {
+// field4993 constructs one generated field declaration.
+func (registryDeclarations) field4993() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "execution_failed when a step failed; interrupted when the run's process ended before it finished."
 	return &genregistry.ToolFieldMetadata{
@@ -92363,8 +92456,8 @@ func (registryDeclarations) field4987() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4988 constructs one generated field declaration.
-func (registryDeclarations) field4988() *genregistry.ToolFieldMetadata {
+// field4994 constructs one generated field declaration.
+func (registryDeclarations) field4994() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Where the run stopped."
 	return &genregistry.ToolFieldMetadata{
@@ -92383,8 +92476,8 @@ func (registryDeclarations) field4988() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4989 constructs one generated field declaration.
-func (registryDeclarations) field4989() *genregistry.ToolFieldMetadata {
+// field4995 constructs one generated field declaration.
+func (registryDeclarations) field4995() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Builder-safe description of what stopped the run; never command output."
 	return &genregistry.ToolFieldMetadata{
@@ -92403,8 +92496,8 @@ func (registryDeclarations) field4989() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4990 constructs one generated field declaration.
-func (registryDeclarations) field4990() *genregistry.ToolFieldMetadata {
+// field4996 constructs one generated field declaration.
+func (registryDeclarations) field4996() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -92416,8 +92509,8 @@ func (registryDeclarations) field4990() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4991 constructs one generated field declaration.
-func (registryDeclarations) field4991() *genregistry.ToolFieldMetadata {
+// field4997 constructs one generated field declaration.
+func (registryDeclarations) field4997() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -92429,8 +92522,8 @@ func (registryDeclarations) field4991() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4992 constructs one generated field declaration.
-func (registryDeclarations) field4992() *genregistry.ToolFieldMetadata {
+// field4998 constructs one generated field declaration.
+func (registryDeclarations) field4998() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -92447,8 +92540,8 @@ func (registryDeclarations) field4992() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4993 constructs one generated field declaration.
-func (registryDeclarations) field4993() *genregistry.ToolFieldMetadata {
+// field4999 constructs one generated field declaration.
+func (registryDeclarations) field4999() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -92465,8 +92558,8 @@ func (registryDeclarations) field4993() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4994 constructs one generated field declaration.
-func (registryDeclarations) field4994() *genregistry.ToolFieldMetadata {
+// field5000 constructs one generated field declaration.
+func (registryDeclarations) field5000() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -92484,8 +92577,8 @@ func (registryDeclarations) field4994() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field4995 constructs one generated field declaration.
-func (registryDeclarations) field4995() *genregistry.ToolFieldMetadata {
+// field5001 constructs one generated field declaration.
+func (registryDeclarations) field5001() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -92503,29 +92596,29 @@ func (registryDeclarations) field4995() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata4996 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata4996() *genregistry.ToolTypeMetadata {
+// metadata5002 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5002() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviewVerificationPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"run_id\":{\"description\":\"Verification run identifier returned by verify_change.\",\"type\":\"string\"}},\"required\":[\"run_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field4997(),
-			declarations.field4998(),
+			declarations.field5003(),
+			declarations.field5004(),
 		},
 	}
 }
 
-// field4997 constructs one generated field declaration.
-func (registryDeclarations) field4997() *genregistry.ToolFieldMetadata {
+// field5003 constructs one generated field declaration.
+func (registryDeclarations) field5003() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field4998 constructs one generated field declaration.
-func (registryDeclarations) field4998() *genregistry.ToolFieldMetadata {
+// field5004 constructs one generated field declaration.
+func (registryDeclarations) field5004() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Verification run identifier returned by verify_change."
 	return &genregistry.ToolFieldMetadata{
@@ -92537,8 +92630,8 @@ func (registryDeclarations) field4998() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema4999 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema4999() *genregistry.ToolSchema {
+// schema5005 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5005() *genregistry.ToolSchema {
 	registryText1 := "Revise an existing Checkpoint 1 Change Card with updated requirements. Name the latest revision you read in request_revision: proposed_revision.request_revision when get_change shows a proposal waiting, otherwise the card's. Send the complete feature request as it now stands in prompt, restating only what the user asked for and the answers they chose with additions, changes and removals applied (never only the change, and never adding unconfirmed capabilities, devices, or environment assumptions), say in revision_note what this revision changes and why, and send a new analysis made against that revision and the design in your draft folder: keep or edit each of its examples through prior_id, list the dropped ones in removed_example_ids, and restate the confirmed decisions that still hold in summary, examples or preserved_behaviors. When get_change shows pending_answers on that revision, the user is waiting for the draft to implement them: edit each saved question by ID in question_edits, include the user's exact answer in its options, set draft_option to that answer, and change the draft to match. Leave other questions alone unless the revision changes or removes them. On the first Story revision, use carry to name the implemented Decision option for an earlier answer, or remove to ask the person to approve dropping it. Draft only in the draft folder refresh_story returns, then pass its succeeded op_id as story_refresh_op_id. Omit it only to keep every snapshot field of the revision you revise: design, Stories, architecture, go.mod and made-from list, even with zero Stories. On a confirmed card your revision becomes a proposal beside the confirmed one, which stays in force until the user adopts or declines the proposal on the views page; you cannot withdraw a proposal, only replace it by revising again."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.revise_change",
@@ -92562,27 +92655,21 @@ func (declarations registryDeclarations) schema4999() *genregistry.ToolSchema {
 					Terms:  map[string]int{"1": 1, "a": 5, "adding": 1, "additions": 1, "adopts": 1, "again": 1, "against": 1, "alone": 1, "an": 2, "analysis": 1, "and": 9, "answer": 3, "answers": 2, "applied": 1, "approve": 1, "architecture": 1, "as": 2, "ask": 1, "asked": 1, "assumptions": 1, "becomes": 1, "behaviors": 1, "beside": 1, "by": 2, "cannot": 1, "capabilities": 1, "card": 3, "carry": 1, "change": 7, "changes": 3, "checkpoint": 1, "chose": 1, "complete": 1, "confirmed": 3, "decision": 1, "decisions": 1, "declines": 1, "design": 2, "devices": 1, "draft": 6, "dropped": 1, "dropping": 1, "each": 2, "earlier": 1, "edit": 2, "edits": 1, "environment": 1, "even": 1, "every": 1, "exact": 1, "example": 1, "examples": 2, "existing": 1, "feature": 1, "field": 1, "first": 1, "folder": 2, "for": 3, "force": 1, "from": 1, "get": 2, "go": 1, "highbay": 1, "hold": 1, "id": 4, "ids": 1, "implement": 1, "implemented": 1, "in": 10, "include": 1, "is": 1, "it": 4, "its": 3, "keep": 2, "latest": 1, "leave": 1, "list": 2, "made": 2, "match": 1, "mod": 1, "name": 2, "never": 2, "new": 1, "note": 1, "now": 1, "of": 2, "omit": 1, "on": 4, "one": 1, "ones": 1, "only": 5, "op": 2, "option": 2, "options": 1, "or": 6, "other": 1, "otherwise": 1, "page": 1, "pass": 1, "pending": 1, "person": 1, "preserved": 1, "prior": 1, "prompt": 1, "proposal": 4, "proposed": 1, "question": 2, "questions": 1, "read": 1, "refresh": 2, "removals": 1, "remove": 1, "removed": 1, "removes": 1, "replace": 1, "request": 3, "requirements": 1, "restate": 1, "restating": 1, "returns": 1, "revise": 4, "revising": 1, "revision": 12, "s": 2, "saved": 1, "say": 1, "send": 2, "set": 1, "shows": 2, "snapshot": 1, "stands": 1, "stays": 1, "still": 1, "stories": 2, "story": 3, "succeeded": 1, "summary": 1, "that": 4, "the": 23, "them": 2, "then": 1, "they": 1, "this": 1, "through": 1, "to": 7, "unconfirmed": 1, "unless": 1, "until": 1, "updated": 1, "use": 1, "user": 4, "views": 1, "waiting": 2, "what": 2, "when": 2, "which": 1, "why": 1, "with": 3, "withdraw": 1, "you": 3, "your": 2, "zero": 1},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"AmbiguityEdit\":{\"additionalProperties\":false,\"description\":\"An addition, edit, removal, or move to a Story Decision. Changes to existing questions name their saved IDs.\",\"properties\":{\"edit\":{\"description\":\"The question to add or the saved question to change.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Ask a new question. Highbay assigns its ID and adds it after the existing questions.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"add\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Change an existing question and keep its ID and place in the proposal.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"revise\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.\",\"properties\":{\"decision_key\":{\"description\":\"Stable key of the evaluated Story Decision.\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"enum\":[\"carry\"],\"type\":\"string\"},\"option\":{\"description\":\"Exact label of the Story option that carries the answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"Saved earlier question ID.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"decision_key\",\"option\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Remove a question that the new proposal no longer needs to ask.\",\"properties\":{\"kind\":{\"enum\":[\"remove\"],\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"edit\"],\"title\":\"AmbiguityEdit\",\"type\":\"object\"},\"CP1RevisionAnalysis\":{\"additionalProperties\":false,\"description\":\"Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. Send edits only for questions you change. A question that still asks for the same decision keeps its ID even if you reword it. For each answer in pending_answers, keep its question, include the exact answer in options, and set draft_option to it. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.\",\"properties\":{\"examples\":{\"description\":\"Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.\",\"items\":{\"$ref\":\"#/$defs/CP1RevisionAnalysisExample\"},\"type\":\"array\"},\"preserved_behaviors\":{\"description\":\"Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"type\":\"array\"},\"question_edits\":{\"description\":\"Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityEdit\"},\"type\":\"array\"},\"removed_example_ids\":{\"description\":\"IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"summary\":{\"description\":\"Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.\",\"maxLength\":280,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"summary\",\"question_edits\",\"examples\",\"removed_example_ids\",\"preserved_behaviors\"],\"title\":\"CP1RevisionAnalysis\",\"type\":\"object\"},\"CP1RevisionAnalysisExample\":{\"additionalProperties\":false,\"description\":\"One concrete acceptance example of the revised card: a current example kept or edited in place (prior_id set), or a new one.\",\"properties\":{\"expected_outcome\":{\"description\":\"The observable result or refusal that must hold.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"input_summary\":{\"description\":\"The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"prior_id\":{\"description\":\"ID of the current card's example this one keeps or edits, exactly as the card shows it; the example keeps that ID. Omit it for a new example, which gets the lowest check_NN ID the current and revised cards do not use.\",\"minLength\":1,\"type\":\"string\"},\"scenario\":{\"description\":\"Short name of the situation, in the requester's domain terms.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"deterministic when code can check the outcome directly; model_judged when checking it needs judgment.\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"CP1RevisionAnalysisExample\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The change's complete feature request as it now stands, a note saying what this revision changes and why, and the caller's analysis, saved as the next revision of an existing Checkpoint 1 Change Card.\",\"properties\":{\"analysis\":{\"$ref\":\"#/$defs/CP1RevisionAnalysis\",\"description\":\"Your analysis of the revised prompt against the current card and the target's current design.\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"design_update_id\":{\"description\":\"Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.\",\"minLength\":1,\"type\":\"string\"},\"prompt\":{\"description\":\"The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"request_revision of the latest revision you read: the proposed revision's when the change shows one waiting (proposed_revision.request_revision), otherwise the change's own.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, in the user's terms, for example \\\"Legal requires pre-approval before a listing goes live\\\".\",\"type\":\"string\"},\"story_refresh_op_id\":{\"description\":\"op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"prompt\",\"revision_note\",\"analysis\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5462(),
+				Payload:       declarations.metadata5468(),
 			},
-			Payload: declarations.metadata5000(),
-			Result:  declarations.metadata5044(),
+			Payload: declarations.metadata5006(),
+			Result:  declarations.metadata5050(),
 		},
 	}
 }
 
-// metadata5000 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5000() *genregistry.ToolTypeMetadata {
+// metadata5006 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5006() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviseChangePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"AmbiguityEdit\":{\"additionalProperties\":false,\"description\":\"An addition, edit, removal, or move to a Story Decision. Changes to existing questions name their saved IDs.\",\"properties\":{\"edit\":{\"description\":\"The question to add or the saved question to change.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Ask a new question. Highbay assigns its ID and adds it after the existing questions.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"add\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Change an existing question and keep its ID and place in the proposal.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"revise\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.\",\"properties\":{\"decision_key\":{\"description\":\"Stable key of the evaluated Story Decision.\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"enum\":[\"carry\"],\"type\":\"string\"},\"option\":{\"description\":\"Exact label of the Story option that carries the answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"Saved earlier question ID.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"decision_key\",\"option\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Remove a question that the new proposal no longer needs to ask.\",\"properties\":{\"kind\":{\"enum\":[\"remove\"],\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"edit\"],\"title\":\"AmbiguityEdit\",\"type\":\"object\"},\"CP1RevisionAnalysis\":{\"additionalProperties\":false,\"description\":\"Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. Send edits only for questions you change. A question that still asks for the same decision keeps its ID even if you reword it. For each answer in pending_answers, keep its question, include the exact answer in options, and set draft_option to it. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.\",\"properties\":{\"examples\":{\"description\":\"Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.\",\"items\":{\"$ref\":\"#/$defs/CP1RevisionAnalysisExample\"},\"type\":\"array\"},\"preserved_behaviors\":{\"description\":\"Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"type\":\"array\"},\"question_edits\":{\"description\":\"Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityEdit\"},\"type\":\"array\"},\"removed_example_ids\":{\"description\":\"IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"summary\":{\"description\":\"Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.\",\"maxLength\":280,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"summary\",\"question_edits\",\"examples\",\"removed_example_ids\",\"preserved_behaviors\"],\"title\":\"CP1RevisionAnalysis\",\"type\":\"object\"},\"CP1RevisionAnalysisExample\":{\"additionalProperties\":false,\"description\":\"One concrete acceptance example of the revised card: a current example kept or edited in place (prior_id set), or a new one.\",\"properties\":{\"expected_outcome\":{\"description\":\"The observable result or refusal that must hold.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"input_summary\":{\"description\":\"The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"prior_id\":{\"description\":\"ID of the current card's example this one keeps or edits, exactly as the card shows it; the example keeps that ID. Omit it for a new example, which gets the lowest check_NN ID the current and revised cards do not use.\",\"minLength\":1,\"type\":\"string\"},\"scenario\":{\"description\":\"Short name of the situation, in the requester's domain terms.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"deterministic when code can check the outcome directly; model_judged when checking it needs judgment.\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"CP1RevisionAnalysisExample\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The change's complete feature request as it now stands, a note saying what this revision changes and why, and the caller's analysis, saved as the next revision of an existing Checkpoint 1 Change Card.\",\"properties\":{\"analysis\":{\"$ref\":\"#/$defs/CP1RevisionAnalysis\",\"description\":\"Your analysis of the revised prompt against the current card and the target's current design.\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"design_update_id\":{\"description\":\"Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.\",\"minLength\":1,\"type\":\"string\"},\"prompt\":{\"description\":\"The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"request_revision of the latest revision you read: the proposed revision's when the change shows one waiting (proposed_revision.request_revision), otherwise the change's own.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, in the user's terms, for example \\\"Legal requires pre-approval before a listing goes live\\\".\",\"type\":\"string\"},\"story_refresh_op_id\":{\"description\":\"op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"prompt\",\"revision_note\",\"analysis\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5001(),
-			declarations.field5002(),
-			declarations.field5003(),
-			declarations.field5004(),
-			declarations.field5005(),
-			declarations.field5006(),
 			declarations.field5007(),
 			declarations.field5008(),
 			declarations.field5009(),
@@ -92620,12 +92707,18 @@ func (declarations registryDeclarations) metadata5000() *genregistry.ToolTypeMet
 			declarations.field5041(),
 			declarations.field5042(),
 			declarations.field5043(),
+			declarations.field5044(),
+			declarations.field5045(),
+			declarations.field5046(),
+			declarations.field5047(),
+			declarations.field5048(),
+			declarations.field5049(),
 		},
 	}
 }
 
-// field5001 constructs one generated field declaration.
-func (registryDeclarations) field5001() *genregistry.ToolFieldMetadata {
+// field5007 constructs one generated field declaration.
+func (registryDeclarations) field5007() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The change's complete feature request as it now stands, a note saying what this revision changes and why, and the caller's analysis, saved as the next revision of an existing Checkpoint 1 Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -92634,8 +92727,8 @@ func (registryDeclarations) field5001() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5002 constructs one generated field declaration.
-func (registryDeclarations) field5002() *genregistry.ToolFieldMetadata {
+// field5008 constructs one generated field declaration.
+func (registryDeclarations) field5008() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -92647,8 +92740,8 @@ func (registryDeclarations) field5002() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5003 constructs one generated field declaration.
-func (registryDeclarations) field5003() *genregistry.ToolFieldMetadata {
+// field5009 constructs one generated field declaration.
+func (registryDeclarations) field5009() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision of the latest revision you read: the proposed revision's when the change shows one waiting (proposed_revision.request_revision), otherwise the change's own."
 	return &genregistry.ToolFieldMetadata{
@@ -92660,8 +92753,8 @@ func (registryDeclarations) field5003() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5004 constructs one generated field declaration.
-func (registryDeclarations) field5004() *genregistry.ToolFieldMetadata {
+// field5010 constructs one generated field declaration.
+func (registryDeclarations) field5010() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note."
 	return &genregistry.ToolFieldMetadata{
@@ -92673,8 +92766,8 @@ func (registryDeclarations) field5004() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5005 constructs one generated field declaration.
-func (registryDeclarations) field5005() *genregistry.ToolFieldMetadata {
+// field5011 constructs one generated field declaration.
+func (registryDeclarations) field5011() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this revision changes and why, in the user's terms, for example \"Legal requires pre-approval before a listing goes live\"."
 	return &genregistry.ToolFieldMetadata{
@@ -92686,8 +92779,8 @@ func (registryDeclarations) field5005() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5006 constructs one generated field declaration.
-func (registryDeclarations) field5006() *genregistry.ToolFieldMetadata {
+// field5012 constructs one generated field declaration.
+func (registryDeclarations) field5012() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file."
 	return &genregistry.ToolFieldMetadata{
@@ -92699,8 +92792,8 @@ func (registryDeclarations) field5006() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5007 constructs one generated field declaration.
-func (registryDeclarations) field5007() *genregistry.ToolFieldMetadata {
+// field5013 constructs one generated field declaration.
+func (registryDeclarations) field5013() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it."
 	return &genregistry.ToolFieldMetadata{
@@ -92712,8 +92805,8 @@ func (registryDeclarations) field5007() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5008 constructs one generated field declaration.
-func (registryDeclarations) field5008() *genregistry.ToolFieldMetadata {
+// field5014 constructs one generated field declaration.
+func (registryDeclarations) field5014() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Your analysis of the revised prompt against the current card and the target's current design."
 	return &genregistry.ToolFieldMetadata{
@@ -92725,8 +92818,8 @@ func (registryDeclarations) field5008() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5009 constructs one generated field declaration.
-func (registryDeclarations) field5009() *genregistry.ToolFieldMetadata {
+// field5015 constructs one generated field declaration.
+func (registryDeclarations) field5015() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements."
 	return &genregistry.ToolFieldMetadata{
@@ -92739,8 +92832,8 @@ func (registryDeclarations) field5009() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5010 constructs one generated field declaration.
-func (registryDeclarations) field5010() *genregistry.ToolFieldMetadata {
+// field5016 constructs one generated field declaration.
+func (registryDeclarations) field5016() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change."
 	return &genregistry.ToolFieldMetadata{
@@ -92753,8 +92846,8 @@ func (registryDeclarations) field5010() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5011 constructs one generated field declaration.
-func (registryDeclarations) field5011() *genregistry.ToolFieldMetadata {
+// field5017 constructs one generated field declaration.
+func (registryDeclarations) field5017() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change."
 	return &genregistry.ToolFieldMetadata{
@@ -92768,8 +92861,8 @@ func (registryDeclarations) field5011() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5012 constructs one generated field declaration.
-func (registryDeclarations) field5012() *genregistry.ToolFieldMetadata {
+// field5018 constructs one generated field declaration.
+func (registryDeclarations) field5018() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The question to add or the saved question to change."
 	return &genregistry.ToolFieldMetadata{
@@ -92784,8 +92877,8 @@ func (registryDeclarations) field5012() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5013 constructs one generated field declaration.
-func (registryDeclarations) field5013() *genregistry.ToolFieldMetadata {
+// field5019 constructs one generated field declaration.
+func (registryDeclarations) field5019() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -92800,8 +92893,8 @@ func (registryDeclarations) field5013() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5014 constructs one generated field declaration.
-func (registryDeclarations) field5014() *genregistry.ToolFieldMetadata {
+// field5020 constructs one generated field declaration.
+func (registryDeclarations) field5020() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Ask a new question. Highbay assigns its ID and adds it after the existing questions."
 	return &genregistry.ToolFieldMetadata{
@@ -92821,8 +92914,8 @@ func (registryDeclarations) field5014() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5015 constructs one generated field declaration.
-func (registryDeclarations) field5015() *genregistry.ToolFieldMetadata {
+// field5021 constructs one generated field declaration.
+func (registryDeclarations) field5021() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -92843,8 +92936,8 @@ func (registryDeclarations) field5015() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5016 constructs one generated field declaration.
-func (registryDeclarations) field5016() *genregistry.ToolFieldMetadata {
+// field5022 constructs one generated field declaration.
+func (registryDeclarations) field5022() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything."
 	return &genregistry.ToolFieldMetadata{
@@ -92865,8 +92958,8 @@ func (registryDeclarations) field5016() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5017 constructs one generated field declaration.
-func (registryDeclarations) field5017() *genregistry.ToolFieldMetadata {
+// field5023 constructs one generated field declaration.
+func (registryDeclarations) field5023() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -92887,8 +92980,8 @@ func (registryDeclarations) field5017() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5018 constructs one generated field declaration.
-func (registryDeclarations) field5018() *genregistry.ToolFieldMetadata {
+// field5024 constructs one generated field declaration.
+func (registryDeclarations) field5024() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -92910,8 +93003,8 @@ func (registryDeclarations) field5018() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5019 constructs one generated field declaration.
-func (registryDeclarations) field5019() *genregistry.ToolFieldMetadata {
+// field5025 constructs one generated field declaration.
+func (registryDeclarations) field5025() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -92932,8 +93025,8 @@ func (registryDeclarations) field5019() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5020 constructs one generated field declaration.
-func (registryDeclarations) field5020() *genregistry.ToolFieldMetadata {
+// field5026 constructs one generated field declaration.
+func (registryDeclarations) field5026() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Change an existing question and keep its ID and place in the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -92953,8 +93046,8 @@ func (registryDeclarations) field5020() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5021 constructs one generated field declaration.
-func (registryDeclarations) field5021() *genregistry.ToolFieldMetadata {
+// field5027 constructs one generated field declaration.
+func (registryDeclarations) field5027() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the question on the revision being edited."
 	return &genregistry.ToolFieldMetadata{
@@ -92975,8 +93068,8 @@ func (registryDeclarations) field5021() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5022 constructs one generated field declaration.
-func (registryDeclarations) field5022() *genregistry.ToolFieldMetadata {
+// field5028 constructs one generated field declaration.
+func (registryDeclarations) field5028() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -92997,8 +93090,8 @@ func (registryDeclarations) field5022() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5023 constructs one generated field declaration.
-func (registryDeclarations) field5023() *genregistry.ToolFieldMetadata {
+// field5029 constructs one generated field declaration.
+func (registryDeclarations) field5029() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything."
 	return &genregistry.ToolFieldMetadata{
@@ -93019,8 +93112,8 @@ func (registryDeclarations) field5023() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5024 constructs one generated field declaration.
-func (registryDeclarations) field5024() *genregistry.ToolFieldMetadata {
+// field5030 constructs one generated field declaration.
+func (registryDeclarations) field5030() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -93041,8 +93134,8 @@ func (registryDeclarations) field5024() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5025 constructs one generated field declaration.
-func (registryDeclarations) field5025() *genregistry.ToolFieldMetadata {
+// field5031 constructs one generated field declaration.
+func (registryDeclarations) field5031() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -93064,8 +93157,8 @@ func (registryDeclarations) field5025() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5026 constructs one generated field declaration.
-func (registryDeclarations) field5026() *genregistry.ToolFieldMetadata {
+// field5032 constructs one generated field declaration.
+func (registryDeclarations) field5032() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -93086,8 +93179,8 @@ func (registryDeclarations) field5026() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5027 constructs one generated field declaration.
-func (registryDeclarations) field5027() *genregistry.ToolFieldMetadata {
+// field5033 constructs one generated field declaration.
+func (registryDeclarations) field5033() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -93107,8 +93200,8 @@ func (registryDeclarations) field5027() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5028 constructs one generated field declaration.
-func (registryDeclarations) field5028() *genregistry.ToolFieldMetadata {
+// field5034 constructs one generated field declaration.
+func (registryDeclarations) field5034() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Saved earlier question ID."
 	return &genregistry.ToolFieldMetadata{
@@ -93129,8 +93222,8 @@ func (registryDeclarations) field5028() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5029 constructs one generated field declaration.
-func (registryDeclarations) field5029() *genregistry.ToolFieldMetadata {
+// field5035 constructs one generated field declaration.
+func (registryDeclarations) field5035() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable key of the evaluated Story Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -93151,8 +93244,8 @@ func (registryDeclarations) field5029() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5030 constructs one generated field declaration.
-func (registryDeclarations) field5030() *genregistry.ToolFieldMetadata {
+// field5036 constructs one generated field declaration.
+func (registryDeclarations) field5036() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact label of the Story option that carries the answer."
 	return &genregistry.ToolFieldMetadata{
@@ -93173,8 +93266,8 @@ func (registryDeclarations) field5030() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5031 constructs one generated field declaration.
-func (registryDeclarations) field5031() *genregistry.ToolFieldMetadata {
+// field5037 constructs one generated field declaration.
+func (registryDeclarations) field5037() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Remove a question that the new proposal no longer needs to ask."
 	return &genregistry.ToolFieldMetadata{
@@ -93194,8 +93287,8 @@ func (registryDeclarations) field5031() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5032 constructs one generated field declaration.
-func (registryDeclarations) field5032() *genregistry.ToolFieldMetadata {
+// field5038 constructs one generated field declaration.
+func (registryDeclarations) field5038() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the question on the revision being edited."
 	return &genregistry.ToolFieldMetadata{
@@ -93216,8 +93309,8 @@ func (registryDeclarations) field5032() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5033 constructs one generated field declaration.
-func (registryDeclarations) field5033() *genregistry.ToolFieldMetadata {
+// field5039 constructs one generated field declaration.
+func (registryDeclarations) field5039() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example."
 	return &genregistry.ToolFieldMetadata{
@@ -93230,8 +93323,8 @@ func (registryDeclarations) field5033() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5034 constructs one generated field declaration.
-func (registryDeclarations) field5034() *genregistry.ToolFieldMetadata {
+// field5040 constructs one generated field declaration.
+func (registryDeclarations) field5040() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example."
 	return &genregistry.ToolFieldMetadata{
@@ -93245,8 +93338,8 @@ func (registryDeclarations) field5034() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5035 constructs one generated field declaration.
-func (registryDeclarations) field5035() *genregistry.ToolFieldMetadata {
+// field5041 constructs one generated field declaration.
+func (registryDeclarations) field5041() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the current card's example this one keeps or edits, exactly as the card shows it; the example keeps that ID. Omit it for a new example, which gets the lowest check_NN ID the current and revised cards do not use."
 	return &genregistry.ToolFieldMetadata{
@@ -93261,8 +93354,8 @@ func (registryDeclarations) field5035() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5036 constructs one generated field declaration.
-func (registryDeclarations) field5036() *genregistry.ToolFieldMetadata {
+// field5042 constructs one generated field declaration.
+func (registryDeclarations) field5042() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Short name of the situation, in the requester's domain terms."
 	return &genregistry.ToolFieldMetadata{
@@ -93277,8 +93370,8 @@ func (registryDeclarations) field5036() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5037 constructs one generated field declaration.
-func (registryDeclarations) field5037() *genregistry.ToolFieldMetadata {
+// field5043 constructs one generated field declaration.
+func (registryDeclarations) field5043() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities."
 	return &genregistry.ToolFieldMetadata{
@@ -93293,8 +93386,8 @@ func (registryDeclarations) field5037() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5038 constructs one generated field declaration.
-func (registryDeclarations) field5038() *genregistry.ToolFieldMetadata {
+// field5044 constructs one generated field declaration.
+func (registryDeclarations) field5044() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The observable result or refusal that must hold."
 	return &genregistry.ToolFieldMetadata{
@@ -93309,8 +93402,8 @@ func (registryDeclarations) field5038() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5039 constructs one generated field declaration.
-func (registryDeclarations) field5039() *genregistry.ToolFieldMetadata {
+// field5045 constructs one generated field declaration.
+func (registryDeclarations) field5045() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "deterministic when code can check the outcome directly; model_judged when checking it needs judgment."
 	return &genregistry.ToolFieldMetadata{
@@ -93325,8 +93418,8 @@ func (registryDeclarations) field5039() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5040 constructs one generated field declaration.
-func (registryDeclarations) field5040() *genregistry.ToolFieldMetadata {
+// field5046 constructs one generated field declaration.
+func (registryDeclarations) field5046() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped."
 	return &genregistry.ToolFieldMetadata{
@@ -93339,8 +93432,8 @@ func (registryDeclarations) field5040() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5041 constructs one generated field declaration.
-func (registryDeclarations) field5041() *genregistry.ToolFieldMetadata {
+// field5047 constructs one generated field declaration.
+func (registryDeclarations) field5047() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped."
 	return &genregistry.ToolFieldMetadata{
@@ -93354,8 +93447,8 @@ func (registryDeclarations) field5041() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5042 constructs one generated field declaration.
-func (registryDeclarations) field5042() *genregistry.ToolFieldMetadata {
+// field5048 constructs one generated field declaration.
+func (registryDeclarations) field5048() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply."
 	return &genregistry.ToolFieldMetadata{
@@ -93368,8 +93461,8 @@ func (registryDeclarations) field5042() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5043 constructs one generated field declaration.
-func (registryDeclarations) field5043() *genregistry.ToolFieldMetadata {
+// field5049 constructs one generated field declaration.
+func (registryDeclarations) field5049() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply."
 	return &genregistry.ToolFieldMetadata{
@@ -93383,19 +93476,13 @@ func (registryDeclarations) field5043() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5044 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5044() *genregistry.ToolTypeMetadata {
+// metadata5050 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5050() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviseChangeResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"AcceptanceExample\":{\"additionalProperties\":false,\"description\":\"Concrete input and expected outcome confirmed at Checkpoint 1.\",\"properties\":{\"expected_outcome\":{\"description\":\"Expected side effect and response behavior.\",\"type\":\"string\"},\"id\":{\"description\":\"Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.\",\"type\":\"string\"},\"input_summary\":{\"description\":\"Representative user request and domain fixture state.\",\"type\":\"string\"},\"scenario\":{\"description\":\"Plain-English scenario description.\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"Evaluator check classification (deterministic or model_judged).\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"id\",\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"AcceptanceExample\",\"type\":\"object\"},\"AgreedChangeSummary\":{\"additionalProperties\":false,\"description\":\"The summary of an agreement shown in the workspace, taken from the revision named by the reference.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"summary\":{\"description\":\"Summary the owner saw at Agreement.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"summary\",\"change_id\",\"request_revision\"],\"title\":\"AgreedChangeSummary\",\"type\":\"object\"},\"AmbiguityQuestion\":{\"additionalProperties\":false,\"description\":\"Domain ambiguity surfaced with concrete examples at Checkpoint 1.\",\"properties\":{\"draft_option\":{\"description\":\"The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.\",\"type\":\"string\"},\"id\":{\"description\":\"Stable question identifier.\",\"type\":\"string\"},\"options\":{\"description\":\"Concrete resolution choices.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"question\":{\"description\":\"Plain-English question for the user.\",\"type\":\"string\"}},\"required\":[\"id\",\"question\",\"options\"],\"title\":\"AmbiguityQuestion\",\"type\":\"object\"},\"BranchCommit\":{\"additionalProperties\":false,\"description\":\"A local project branch and the exact commit Highbay observed on it.\",\"properties\":{\"branch\":{\"description\":\"Local Git branch name.\",\"minLength\":1,\"type\":\"string\"},\"head_commit\":{\"description\":\"Full commit ID on that branch.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"}},\"required\":[\"branch\",\"head_commit\"],\"title\":\"BranchCommit\",\"type\":\"object\"},\"ChangeRevision\":{\"additionalProperties\":false,\"description\":\"The Change Card and the exact saved revision to read.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\"],\"title\":\"ChangeRevision\",\"type\":\"object\"},\"DesignAnswer\":{\"additionalProperties\":false,\"description\":\"The Decision and option label or custom words the person asked the Architect to use.\",\"properties\":{\"answer\":{\"description\":\"The person's exact answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"decision_key\":{\"description\":\"Decision whose answer will change.\",\"minLength\":1,\"type\":\"string\"},\"seen_revision\":{\"description\":\"Exact proposal that defined the question and choices when the person answered.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"selection\":{\"description\":\"Whether the person selected an option or entered words.\",\"enum\":[\"selected_option\",\"custom_answer\"],\"type\":\"string\"}},\"required\":[\"decision_key\",\"answer\",\"selection\",\"seen_revision\"],\"title\":\"DesignAnswer\",\"type\":\"object\"},\"DesignTextOrigin\":{\"additionalProperties\":false,\"description\":\"The saved revision or previously accepted edit that supplied the document's text.\",\"properties\":{\"from\":{\"description\":\"Select the recorded source of the original text.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The evaluated revision from which the document was opened.\",\"properties\":{\"kind\":{\"enum\":[\"revision\"],\"type\":\"string\"},\"request_revision\":{\"description\":\"Exact Change Card revision.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"request_revision\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The accepted words of an earlier edit to the same document.\",\"properties\":{\"kind\":{\"enum\":[\"update\"],\"type\":\"string\"},\"update_id\":{\"description\":\"Identifier of the accepted edit.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"update_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"from\"],\"title\":\"DesignTextOrigin\",\"type\":\"object\"},\"DesignUpdate\":{\"additionalProperties\":false,\"description\":\"One saved input in a change's ordered Design updates history.\",\"properties\":{\"accepted_at\":{\"description\":\"Time Highbay saved the input.\",\"format\":\"date-time\",\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/DesignTextOrigin\",\"description\":\"Saved text or revision which the input started from.\"},\"input\":{\"description\":\"The exact request Highbay accepted from the person.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The text the person saved to a document.\",\"properties\":{\"kind\":{\"enum\":[\"document_edit\"],\"type\":\"string\"},\"markdown\":{\"description\":\"Full accepted Markdown, including an outside edit to a generated block.\",\"type\":\"string\"},\"path\":{\"description\":\"Repository-relative path of the authored Markdown document.\",\"type\":\"string\"}},\"required\":[\"path\",\"markdown\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The ordered choices the person asked the Architect to implement together.\",\"properties\":{\"choices\":{\"description\":\"Accepted choices in order, each for a distinct Decision.\",\"items\":{\"$ref\":\"#/$defs/DesignAnswer\"},\"minItems\":1,\"type\":\"array\"},\"kind\":{\"enum\":[\"answer\"],\"type\":\"string\"}},\"required\":[\"choices\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person's response to a draft that changes or drops an accepted Story commitment.\",\"properties\":{\"action\":{\"description\":\"Whether the person allows removal or wants the earlier commitment restored.\",\"enum\":[\"remove\",\"keep\"],\"type\":\"string\"},\"decision_key\":{\"description\":\"Decision the person wants to keep or remove.\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"enum\":[\"resolve_removal\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedCommitment\",\"description\":\"Exact earlier choice the person wants to remove or restore.\"}},\"required\":[\"decision_key\",\"action\",\"previous\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The response to a proposal that changes or drops an earlier Change Card answer.\",\"properties\":{\"kind\":{\"enum\":[\"resolve_question_answer\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The exact earlier answer the person reviewed.\"},\"response\":{\"description\":\"The answer the revised plan must implement, or the person's approval to remove the question.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Restore the earlier answer on its saved question ID.\",\"properties\":{\"kind\":{\"enum\":[\"keep\"],\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Keep the question out of the proposal.\",\"properties\":{\"kind\":{\"enum\":[\"remove\"],\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Implement the person's new answer on the same question.\",\"properties\":{\"answer\":{\"description\":\"The exact words of the new answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"choose\"],\"type\":\"string\"}},\"required\":[\"answer\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"previous\",\"response\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An earlier design the person wants to restore as a new proposal.\",\"properties\":{\"kind\":{\"enum\":[\"restore\"],\"type\":\"string\"},\"target_revision\":{\"description\":\"Revision with the design to restore.\",\"type\":\"string\"}},\"required\":[\"target_revision\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An applied update the person wants to reverse while preserving later changes.\",\"properties\":{\"kind\":{\"enum\":[\"undo\"],\"type\":\"string\"},\"target_update_id\":{\"description\":\"Applied update to reverse.\",\"type\":\"string\"}},\"required\":[\"target_update_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"},\"reply\":{\"$ref\":\"#/$defs/DesignAnswer\",\"description\":\"Reply to an Architect question on this update, when the person has answered one.\"},\"source\":{\"description\":\"Where the accepted input came from.\",\"enum\":[\"document\",\"outside_file\",\"answer\",\"restore\",\"undo\"],\"type\":\"string\"},\"status\":{\"description\":\"The current outcome of the input.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The edit is saved and waiting for its turn.\",\"properties\":{\"state\":{\"enum\":[\"pending\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Architect is applying the edit in an isolated draft.\",\"properties\":{\"state\":{\"enum\":[\"applying\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An edit the Architect could not apply without the person's input.\",\"properties\":{\"attention\":{\"description\":\"The reason the queue is waiting for a specific response.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The person and the Architect changed overlapping parts of a document.\",\"properties\":{\"architect_text\":{\"description\":\"The replacement lines in the newer proposal.\",\"type\":\"string\"},\"base_text\":{\"description\":\"Original lines from which the edits began.\",\"type\":\"string\"},\"kind\":{\"enum\":[\"conflict\"],\"type\":\"string\"},\"path\":{\"description\":\"Path of the authored document.\",\"type\":\"string\"},\"section_id\":{\"description\":\"Affected heading anchor when the overlap is inside one section.\",\"type\":\"string\"},\"user_text\":{\"description\":\"The person's accepted replacement lines.\",\"type\":\"string\"}},\"required\":[\"path\",\"base_text\",\"user_text\",\"architect_text\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Architect opened a question the person must answer before the edit can proceed.\",\"properties\":{\"kind\":{\"enum\":[\"opened_question\"],\"type\":\"string\"},\"prompt\":{\"description\":\"Plain-English question the person needs to answer.\",\"minLength\":1,\"type\":\"string\"},\"question_id\":{\"description\":\"Identifier of the question on this change.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"prompt\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.\",\"properties\":{\"kind\":{\"enum\":[\"cannot_apply\"],\"type\":\"string\"},\"reason\":{\"description\":\"Plain-English reason and the step that can make progress.\",\"type\":\"string\"}},\"required\":[\"reason\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"},\"state\":{\"enum\":[\"needs_attention\"],\"type\":\"string\"}},\"required\":[\"attention\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The update produced an evaluated revision the person can reopen.\",\"properties\":{\"changes\":{\"description\":\"Changed design targets beyond the person's edited words. Empty for wording-only changes.\",\"items\":{\"$ref\":\"#/$defs/StudioChange\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"New proposal produced by this update.\",\"type\":\"string\"},\"reworded\":{\"description\":\"Whether the resulting authored document differs from the prepared merge of the person's edit.\",\"type\":\"boolean\"},\"state\":{\"enum\":[\"applied\"],\"type\":\"string\"}},\"required\":[\"request_revision\",\"changes\",\"reworded\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person kept the Architect's version and ended the update.\",\"properties\":{\"state\":{\"enum\":[\"not_applied\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person cancelled the pending update before the Architect took it.\",\"properties\":{\"state\":{\"enum\":[\"cancelled\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}],\"type\":\"object\"},\"update_id\":{\"description\":\"Identifier issued when Highbay saved the input.\",\"type\":\"string\"}},\"required\":[\"update_id\",\"accepted_at\",\"source\",\"base\",\"input\",\"status\"],\"title\":\"DesignUpdate\",\"type\":\"object\"},\"DesignUpdates\":{\"additionalProperties\":false,\"description\":\"The Design updates saved for one change, ordered by acceptance.\",\"properties\":{\"attention_count\":{\"description\":\"Number of updates waiting for input from the person.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"items\":{\"description\":\"Saved edits and their current outcomes.\",\"items\":{\"$ref\":\"#/$defs/DesignUpdate\"},\"type\":\"array\"},\"pending_count\":{\"description\":\"Number of pending and applying updates.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"items\",\"pending_count\",\"attention_count\"],\"title\":\"DesignUpdates\",\"type\":\"object\"},\"EarlierAnswerReview\":{\"additionalProperties\":false,\"description\":\"An earlier choice that the current proposal can no longer carry forward without the person's response.\",\"properties\":{\"change\":{\"description\":\"Whether the proposal drops the question, stops accepting the answer, or offers new options.\",\"enum\":[\"removed\",\"changed_answer\",\"new_options\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The question and the exact earlier answer the person can keep.\"}},\"required\":[\"previous\",\"change\"],\"title\":\"EarlierAnswerReview\",\"type\":\"object\"},\"EarlyAgreementReview\":{\"additionalProperties\":false,\"description\":\"Review evidence for an agreement made before the Skeptic finished. The findings describe design risks and checks observed after agreement. The verification result still describes the built candidate.\",\"properties\":{\"late_findings\":{\"description\":\"Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"proposal_revision\":{\"description\":\"Exact proposal revision the person accepted before its review finished.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"reported\":{\"description\":\"True after the Skeptic submitted the waived review, including a review with no findings.\",\"type\":\"boolean\"}},\"required\":[\"proposal_revision\",\"reported\",\"late_findings\"],\"title\":\"EarlyAgreementReview\",\"type\":\"object\"},\"MergedChange\":{\"additionalProperties\":false,\"description\":\"A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.\",\"properties\":{\"change_id\":{\"description\":\"Change Card identifier.\",\"minLength\":1,\"type\":\"string\"},\"landing\":{\"$ref\":\"#/$defs/BranchCommit\",\"description\":\"Exact branch and resulting commit when Highbay recorded the integration.\"},\"request_revision\":{\"description\":\"Exact agreed revision included in the landed target.\",\"minLength\":1,\"type\":\"string\"},\"run_id\":{\"description\":\"Passed verification run of the landed result.\",\"minLength\":1,\"type\":\"string\"},\"summary\":{\"description\":\"Summary of the agreed change that landed.\",\"minLength\":1,\"type\":\"string\"},\"target_id\":{\"description\":\"The target that landed.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"summary\",\"target_id\",\"run_id\"],\"title\":\"MergedChange\",\"type\":\"object\"},\"PromotionApproval\":{\"additionalProperties\":false,\"description\":\"Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.\",\"properties\":{\"agreements\":{\"description\":\"Agreements included in the approved run, in design order.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"approved_by\":{\"description\":\"User who approved the result.\",\"type\":\"string\"},\"artifacts\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.\",\"type\":\"object\"},\"candidate_commit\":{\"description\":\"Candidate commit the report was checked against.\",\"type\":\"string\"},\"environment\":{\"description\":\"Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the approved CP4 verification report.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact verification run the owner approved.\",\"minLength\":1,\"type\":\"string\"},\"scenario_count\":{\"description\":\"Number of declared scenarios in the report, every one of which passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"suite_commit\":{\"description\":\"Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.\",\"type\":\"string\"},\"suite_id\":{\"description\":\"Suite identifier the tests at suite_commit declared in the report (shown, not compared).\",\"type\":\"string\"},\"target_id\":{\"description\":\"Target whose verification run the owner approved.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"approved_by\",\"run_id\",\"target_id\",\"agreements\",\"report_digest\",\"candidate_commit\",\"suite_id\",\"suite_commit\",\"environment\",\"artifacts\",\"scenario_count\",\"test_source\"],\"title\":\"PromotionApproval\",\"type\":\"object\"},\"ProposedRevision\":{\"additionalProperties\":false,\"description\":\"A revision the guide proposed with revise_change beside the confirmed revision in force. It waits until the user adopts it, by answering its questions and confirming its request_revision with confirm_intent, or declines it with decline_revision. Until then the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source, and architecture preview, verification and approval keep working on it. A later revise_change naming this request_revision replaces it.\",\"properties\":{\"ambiguities\":{\"description\":\"Domain questions the user answers when adopting this revision.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityQuestion\"},\"type\":\"array\"},\"based_on\":{\"description\":\"Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.\",\"items\":{\"$ref\":\"#/$defs/ChangeRevision\"},\"type\":\"array\"},\"changed_design_files\":{\"description\":\"Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"draft_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.\",\"type\":\"object\"},\"earlier_answer_reviews\":{\"description\":\"Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.\",\"items\":{\"$ref\":\"#/$defs/EarlierAnswerReview\"},\"type\":\"array\"},\"examples\":{\"description\":\"Concrete examples mapped to evaluator checks.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"pending_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.\",\"type\":\"object\"},\"preserved_behaviors\":{\"description\":\"Existing contract invariants preserved by this change.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"The change's complete feature request as this revision states it.\",\"type\":\"string\"},\"question_carries\":{\"description\":\"Earlier Change Card answers shown beside the Story options that carry them, in question order.\",\"items\":{\"$ref\":\"#/$defs/QuestionCarry\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.\",\"type\":\"string\"},\"skeptic_findings\":{\"description\":\"Findings submitted by the Skeptic for this revision or carried forward by target key.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"skeptic_status\":{\"description\":\"Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"},\"stories\":{\"description\":\"Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"summary\":{\"description\":\"Plain-English summary of the proposed change.\",\"type\":\"string\"}},\"required\":[\"prompt\",\"summary\",\"question_carries\",\"earlier_answer_reviews\",\"examples\",\"preserved_behaviors\",\"based_on\",\"request_revision\",\"changed_design_files\"],\"title\":\"ProposedRevision\",\"type\":\"object\"},\"QuestionCarry\":{\"additionalProperties\":false,\"description\":\"The earlier answer and the Story option an Architect proposed to carry it. The user authorizes the Story commitment by agreeing to the proposal.\",\"properties\":{\"decision_key\":{\"description\":\"Evaluated Story Decision that now carries the answer.\",\"minLength\":1,\"type\":\"string\"},\"option\":{\"description\":\"Exact evaluated Story option label.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The earlier question and the person's exact answer.\"}},\"required\":[\"previous\",\"decision_key\",\"option\"],\"title\":\"QuestionCarry\",\"type\":\"object\"},\"RecordedCommitment\":{\"additionalProperties\":false,\"description\":\"A saved Decision choice, with the design revision that records its authorization.\",\"properties\":{\"commitment\":{\"description\":\"Exact promise the person authorized.\",\"minLength\":1,\"type\":\"string\"},\"option\":{\"description\":\"Label of the option the person chose.\",\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/ChangeRevision\",\"description\":\"Saved change and revision that recorded the choice.\"},\"summary\":{\"description\":\"Name of the change where this Decision belongs.\",\"type\":\"string\"}},\"required\":[\"option\",\"commitment\",\"source\",\"summary\"],\"title\":\"RecordedCommitment\",\"type\":\"object\"},\"RecordedQuestionAnswer\":{\"additionalProperties\":false,\"description\":\"The exact answer the person gave to a saved Change Card question and the revision where they gave it.\",\"properties\":{\"answer\":{\"description\":\"The option the person chose, exactly as saved.\",\"minLength\":1,\"type\":\"string\"},\"question\":{\"description\":\"The question the person read before answering.\",\"type\":\"string\"},\"question_id\":{\"description\":\"Stable ID of the answered question.\",\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/ChangeRevision\",\"description\":\"Saved change and revision that recorded the choice.\"},\"summary\":{\"description\":\"Name of the change where this Decision belongs.\",\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"answer\",\"source\",\"summary\"],\"title\":\"RecordedQuestionAnswer\",\"type\":\"object\"},\"SkepticDissentResponse\":{\"additionalProperties\":false,\"description\":\"The Architect's reason for keeping the design as proposed in response to a dissent.\",\"properties\":{\"reason\":{\"description\":\"Why the Architect kept the proposal.\",\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Proposal revision the Architect decided to keep.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"request_revision\",\"reason\"],\"title\":\"SkepticDissentResponse\",\"type\":\"object\"},\"SkepticFinding\":{\"additionalProperties\":false,\"description\":\"Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.\",\"properties\":{\"addressed_by_decision_key\":{\"description\":\"Decision key whose AddressesFinding(id) links to this finding, when present.\",\"type\":\"string\"},\"id\":{\"description\":\"Server-assigned identifier that follows the finding across proposal revisions.\",\"minLength\":1,\"type\":\"string\"},\"kept_as_designed\":{\"$ref\":\"#/$defs/SkepticDissentResponse\",\"description\":\"The Architect's recorded reason for keeping the design in response to this dissent.\"},\"kind\":{\"description\":\"What the Skeptic first observed and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"rechecks\":{\"description\":\"Results checked against the original defect, in the order the server saved them.\",\"items\":{\"$ref\":\"#/$defs/SkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"request_revision the Skeptic originally inspected.\",\"minLength\":1,\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Plain-English failure scenario or review note.\",\"minLength\":1,\"type\":\"string\"},\"stale_target\":{\"description\":\"True when carry-forward detected that target_key was modified or removed after reviewed_revision.\",\"type\":\"boolean\"},\"target_key\":{\"description\":\"Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.\",\"minLength\":1,\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"target_key\",\"kind\",\"title\",\"skeptic_view\",\"reviewed_revision\",\"rechecks\",\"stale_target\"],\"title\":\"SkepticFinding\",\"type\":\"object\"},\"SkepticRecheck\":{\"additionalProperties\":false,\"description\":\"A saved result of a Skeptic recheck of this finding on one exact proposal.\",\"properties\":{\"observation\":{\"description\":\"What the Skeptic verified or what still failed.\",\"minLength\":1,\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addressed the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"},\"reviewed_revision\":{\"description\":\"Proposal revision inspected by the Skeptic.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reviewed_revision\",\"outcome\",\"observation\"],\"title\":\"SkepticRecheck\",\"type\":\"object\"},\"StoryActor\":{\"additionalProperties\":false,\"description\":\"Domain role declared in a Story in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer explanation of the actor role.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped actor key.\",\"type\":\"string\"},\"title\":{\"description\":\"Human-facing actor label.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\"],\"title\":\"StoryActor\",\"type\":\"object\"},\"StoryFlow\":{\"additionalProperties\":false,\"description\":\"Ordered timeline path through a domain Story in declaration order.\",\"properties\":{\"complete\":{\"description\":\"True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.\",\"type\":\"boolean\"},\"description\":{\"description\":\"Optional longer explanation of the flow.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped flow key.\",\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved flow-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"steps\":{\"description\":\"Starting, intermediate, and outcome steps in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryStep\"},\"type\":\"array\"},\"title\":{\"description\":\"Human-facing flow title.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\",\"complete\",\"steps\",\"questions\"],\"title\":\"StoryFlow\",\"type\":\"object\"},\"StoryQuestion\":{\"additionalProperties\":false,\"description\":\"Unresolved decision attached to a Story flow or step in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer context for the question.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped question key.\",\"type\":\"string\"},\"options\":{\"description\":\"Suggested choices in declaration order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"Human-facing question text.\",\"type\":\"string\"}},\"required\":[\"key\",\"prompt\",\"options\"],\"title\":\"StoryQuestion\",\"type\":\"object\"},\"StoryStep\":{\"additionalProperties\":false,\"description\":\"Starting event, intermediate action, or outcome in a Story flow in declaration order.\",\"properties\":{\"actor_key\":{\"description\":\"Story-scoped key of the actor performing or observing the step.\",\"type\":\"string\"},\"description\":{\"description\":\"Optional longer explanation of the step.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped step key.\",\"type\":\"string\"},\"kind\":{\"description\":\"Step position in the flow: start, step, or outcome.\",\"enum\":[\"start\",\"step\",\"outcome\"],\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved step-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"summary\":{\"description\":\"Timeline sticky-note sentence for the step.\",\"type\":\"string\"}},\"required\":[\"key\",\"actor_key\",\"summary\",\"kind\",\"questions\"],\"title\":\"StoryStep\",\"type\":\"object\"},\"StorySummary\":{\"additionalProperties\":false,\"description\":\"Evaluated domain Story extracted from the bound workspace design in declaration order.\",\"properties\":{\"actors\":{\"description\":\"Domain roles declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryActor\"},\"type\":\"array\"},\"description\":{\"description\":\"Optional longer explanation of the Story.\",\"type\":\"string\"},\"flows\":{\"description\":\"Timeline paths declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryFlow\"},\"type\":\"array\"},\"name\":{\"description\":\"Human-facing Story title.\",\"type\":\"string\"}},\"required\":[\"name\",\"actors\",\"flows\"],\"title\":\"StorySummary\",\"type\":\"object\"},\"StudioChange\":{\"additionalProperties\":false,\"description\":\"One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.\",\"properties\":{\"after\":{\"description\":\"Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.\",\"maxLength\":2000,\"minLength\":1,\"type\":\"string\"},\"before\":{\"description\":\"Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.\",\"maxLength\":2000,\"minLength\":1,\"type\":\"string\"},\"change\":{\"description\":\"Diff classification against the comparison baseline.\",\"enum\":[\"added\",\"changed\",\"removed\"],\"type\":\"string\"},\"key\":{\"description\":\"Item key within its kind (or parent_key scope).\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"description\":\"Domain item category.\",\"enum\":[\"person\",\"software_system\",\"container\",\"component\",\"relationship\",\"area\",\"flow\",\"step\",\"branch\",\"decision\",\"example\",\"service\",\"method\",\"agent\",\"tool\",\"client\",\"stream\",\"pool\",\"doc\"],\"type\":\"string\"},\"parent_key\":{\"description\":\"Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.\",\"minLength\":1,\"type\":\"string\"},\"title\":{\"description\":\"Display title or summary (baseline title when change is removed, current title otherwise).\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"kind\",\"key\",\"change\",\"title\"],\"title\":\"StudioChange\",\"type\":\"object\"},\"UnverifiedApproval\":{\"additionalProperties\":false,\"description\":\"Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.\",\"properties\":{\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Recorded promotion approval from the Change Card.\"},\"reason\":{\"description\":\"Explanation of why the recorded approval could not be verified against current release binaries and how to recover.\",\"type\":\"string\"}},\"required\":[\"approval\",\"reason\"],\"title\":\"UnverifiedApproval\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Checkpoint 1 Change Card containing examples, preserved behaviors, optional adopted domain Stories, and audit metadata.\",\"properties\":{\"ambiguities\":{\"description\":\"Domain questions surfaced at CP1, retained for audit after confirmation.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityQuestion\"},\"type\":\"array\"},\"answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.\",\"type\":\"object\"},\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.\"},\"based_on\":{\"description\":\"Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.\",\"items\":{\"$ref\":\"#/$defs/ChangeRevision\"},\"type\":\"array\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"confirmed_by\":{\"description\":\"User who confirmed the Change Card.\",\"type\":\"string\"},\"design_updates\":{\"$ref\":\"#/$defs/DesignUpdates\",\"description\":\"The change owner's current Design updates history, available when the user reads this change with get_change.\"},\"draft_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.\",\"type\":\"object\"},\"earlier_answer_reviews\":{\"description\":\"Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.\",\"items\":{\"$ref\":\"#/$defs/EarlierAnswerReview\"},\"type\":\"array\"},\"early_agreement_review\":{\"$ref\":\"#/$defs/EarlyAgreementReview\",\"description\":\"The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.\"},\"examples\":{\"description\":\"Concrete examples mapped to evaluator checks.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"landed_approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.\"},\"last_merge\":{\"$ref\":\"#/$defs/MergedChange\",\"description\":\"The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.\"},\"pending_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.\",\"type\":\"object\"},\"preserved_behaviors\":{\"description\":\"Existing contract invariants preserved by this change.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"The change's complete feature request as this revision states it.\",\"type\":\"string\"},\"proposed_revision\":{\"$ref\":\"#/$defs/ProposedRevision\",\"description\":\"The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.\"},\"question_carries\":{\"description\":\"Earlier Change Card answers shown beside the Story options that carry them, in question order.\",\"items\":{\"$ref\":\"#/$defs/QuestionCarry\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"SHA-256 digest of the canonical versioned Change Card.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.\",\"type\":\"string\"},\"skeptic_findings\":{\"description\":\"Findings submitted by the Skeptic for this revision or carried forward by target key.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"skeptic_status\":{\"description\":\"Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"},\"status\":{\"description\":\"Checkpoint status (needs_confirmation or confirmed).\",\"enum\":[\"needs_confirmation\",\"confirmed\"],\"type\":\"string\"},\"stories\":{\"description\":\"Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"summary\":{\"description\":\"Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities.\",\"type\":\"string\"},\"unverified_approval\":{\"$ref\":\"#/$defs/UnverifiedApproval\",\"description\":\"Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.\"}},\"required\":[\"change_id\",\"status\",\"prompt\",\"summary\",\"question_carries\",\"earlier_answer_reviews\",\"examples\",\"preserved_behaviors\",\"based_on\",\"request_revision\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5045(),
-			declarations.field5046(),
-			declarations.field5047(),
-			declarations.field5048(),
-			declarations.field5049(),
-			declarations.field5050(),
 			declarations.field5051(),
 			declarations.field5052(),
 			declarations.field5053(),
@@ -93807,12 +93894,18 @@ func (declarations registryDeclarations) metadata5044() *genregistry.ToolTypeMet
 			declarations.field5459(),
 			declarations.field5460(),
 			declarations.field5461(),
+			declarations.field5462(),
+			declarations.field5463(),
+			declarations.field5464(),
+			declarations.field5465(),
+			declarations.field5466(),
+			declarations.field5467(),
 		},
 	}
 }
 
-// field5045 constructs one generated field declaration.
-func (registryDeclarations) field5045() *genregistry.ToolFieldMetadata {
+// field5051 constructs one generated field declaration.
+func (registryDeclarations) field5051() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Checkpoint 1 Change Card containing examples, preserved behaviors, optional adopted domain Stories, and audit metadata."
 	return &genregistry.ToolFieldMetadata{
@@ -93821,8 +93914,8 @@ func (registryDeclarations) field5045() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5046 constructs one generated field declaration.
-func (registryDeclarations) field5046() *genregistry.ToolFieldMetadata {
+// field5052 constructs one generated field declaration.
+func (registryDeclarations) field5052() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -93834,8 +93927,8 @@ func (registryDeclarations) field5046() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5047 constructs one generated field declaration.
-func (registryDeclarations) field5047() *genregistry.ToolFieldMetadata {
+// field5053 constructs one generated field declaration.
+func (registryDeclarations) field5053() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Checkpoint status (needs_confirmation or confirmed)."
 	return &genregistry.ToolFieldMetadata{
@@ -93847,8 +93940,8 @@ func (registryDeclarations) field5047() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5048 constructs one generated field declaration.
-func (registryDeclarations) field5048() *genregistry.ToolFieldMetadata {
+// field5054 constructs one generated field declaration.
+func (registryDeclarations) field5054() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The change's complete feature request as this revision states it."
 	return &genregistry.ToolFieldMetadata{
@@ -93860,8 +93953,8 @@ func (registryDeclarations) field5048() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5049 constructs one generated field declaration.
-func (registryDeclarations) field5049() *genregistry.ToolFieldMetadata {
+// field5055 constructs one generated field declaration.
+func (registryDeclarations) field5055() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content."
 	return &genregistry.ToolFieldMetadata{
@@ -93873,8 +93966,8 @@ func (registryDeclarations) field5049() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5050 constructs one generated field declaration.
-func (registryDeclarations) field5050() *genregistry.ToolFieldMetadata {
+// field5056 constructs one generated field declaration.
+func (registryDeclarations) field5056() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities."
 	return &genregistry.ToolFieldMetadata{
@@ -93886,8 +93979,8 @@ func (registryDeclarations) field5050() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5051 constructs one generated field declaration.
-func (registryDeclarations) field5051() *genregistry.ToolFieldMetadata {
+// field5057 constructs one generated field declaration.
+func (registryDeclarations) field5057() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Domain questions surfaced at CP1, retained for audit after confirmation."
 	return &genregistry.ToolFieldMetadata{
@@ -93899,8 +93992,8 @@ func (registryDeclarations) field5051() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5052 constructs one generated field declaration.
-func (registryDeclarations) field5052() *genregistry.ToolFieldMetadata {
+// field5058 constructs one generated field declaration.
+func (registryDeclarations) field5058() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Domain questions surfaced at CP1, retained for audit after confirmation."
 	return &genregistry.ToolFieldMetadata{
@@ -93913,8 +94006,8 @@ func (registryDeclarations) field5052() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5053 constructs one generated field declaration.
-func (registryDeclarations) field5053() *genregistry.ToolFieldMetadata {
+// field5059 constructs one generated field declaration.
+func (registryDeclarations) field5059() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable question identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -93928,8 +94021,8 @@ func (registryDeclarations) field5053() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5054 constructs one generated field declaration.
-func (registryDeclarations) field5054() *genregistry.ToolFieldMetadata {
+// field5060 constructs one generated field declaration.
+func (registryDeclarations) field5060() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English question for the user."
 	return &genregistry.ToolFieldMetadata{
@@ -93943,8 +94036,8 @@ func (registryDeclarations) field5054() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5055 constructs one generated field declaration.
-func (registryDeclarations) field5055() *genregistry.ToolFieldMetadata {
+// field5061 constructs one generated field declaration.
+func (registryDeclarations) field5061() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete resolution choices."
 	return &genregistry.ToolFieldMetadata{
@@ -93958,8 +94051,8 @@ func (registryDeclarations) field5055() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5056 constructs one generated field declaration.
-func (registryDeclarations) field5056() *genregistry.ToolFieldMetadata {
+// field5062 constructs one generated field declaration.
+func (registryDeclarations) field5062() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Concrete resolution choices."
 	return &genregistry.ToolFieldMetadata{
@@ -93974,8 +94067,8 @@ func (registryDeclarations) field5056() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5057 constructs one generated field declaration.
-func (registryDeclarations) field5057() *genregistry.ToolFieldMetadata {
+// field5063 constructs one generated field declaration.
+func (registryDeclarations) field5063() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -93989,8 +94082,8 @@ func (registryDeclarations) field5057() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5058 constructs one generated field declaration.
-func (registryDeclarations) field5058() *genregistry.ToolFieldMetadata {
+// field5064 constructs one generated field declaration.
+func (registryDeclarations) field5064() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none."
 	return &genregistry.ToolFieldMetadata{
@@ -94004,8 +94097,8 @@ func (registryDeclarations) field5058() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5059 constructs one generated field declaration.
-func (registryDeclarations) field5059() *genregistry.ToolFieldMetadata {
+// field5065 constructs one generated field declaration.
+func (registryDeclarations) field5065() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier Change Card answers shown beside the Story options that carry them, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -94017,8 +94110,8 @@ func (registryDeclarations) field5059() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5060 constructs one generated field declaration.
-func (registryDeclarations) field5060() *genregistry.ToolFieldMetadata {
+// field5066 constructs one generated field declaration.
+func (registryDeclarations) field5066() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier Change Card answers shown beside the Story options that carry them, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -94031,8 +94124,8 @@ func (registryDeclarations) field5060() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5061 constructs one generated field declaration.
-func (registryDeclarations) field5061() *genregistry.ToolFieldMetadata {
+// field5067 constructs one generated field declaration.
+func (registryDeclarations) field5067() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The earlier question and the person's exact answer."
 	return &genregistry.ToolFieldMetadata{
@@ -94046,8 +94139,8 @@ func (registryDeclarations) field5061() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5062 constructs one generated field declaration.
-func (registryDeclarations) field5062() *genregistry.ToolFieldMetadata {
+// field5068 constructs one generated field declaration.
+func (registryDeclarations) field5068() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable ID of the answered question."
 	return &genregistry.ToolFieldMetadata{
@@ -94062,8 +94155,8 @@ func (registryDeclarations) field5062() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5063 constructs one generated field declaration.
-func (registryDeclarations) field5063() *genregistry.ToolFieldMetadata {
+// field5069 constructs one generated field declaration.
+func (registryDeclarations) field5069() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question the person read before answering."
 	return &genregistry.ToolFieldMetadata{
@@ -94078,8 +94171,8 @@ func (registryDeclarations) field5063() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5064 constructs one generated field declaration.
-func (registryDeclarations) field5064() *genregistry.ToolFieldMetadata {
+// field5070 constructs one generated field declaration.
+func (registryDeclarations) field5070() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the person chose, exactly as saved."
 	return &genregistry.ToolFieldMetadata{
@@ -94094,8 +94187,8 @@ func (registryDeclarations) field5064() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5065 constructs one generated field declaration.
-func (registryDeclarations) field5065() *genregistry.ToolFieldMetadata {
+// field5071 constructs one generated field declaration.
+func (registryDeclarations) field5071() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -94110,8 +94203,8 @@ func (registryDeclarations) field5065() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5066 constructs one generated field declaration.
-func (registryDeclarations) field5066() *genregistry.ToolFieldMetadata {
+// field5072 constructs one generated field declaration.
+func (registryDeclarations) field5072() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -94127,8 +94220,8 @@ func (registryDeclarations) field5066() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5067 constructs one generated field declaration.
-func (registryDeclarations) field5067() *genregistry.ToolFieldMetadata {
+// field5073 constructs one generated field declaration.
+func (registryDeclarations) field5073() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94144,8 +94237,8 @@ func (registryDeclarations) field5067() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5068 constructs one generated field declaration.
-func (registryDeclarations) field5068() *genregistry.ToolFieldMetadata {
+// field5074 constructs one generated field declaration.
+func (registryDeclarations) field5074() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -94160,8 +94253,8 @@ func (registryDeclarations) field5068() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5069 constructs one generated field declaration.
-func (registryDeclarations) field5069() *genregistry.ToolFieldMetadata {
+// field5075 constructs one generated field declaration.
+func (registryDeclarations) field5075() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluated Story Decision that now carries the answer."
 	return &genregistry.ToolFieldMetadata{
@@ -94175,8 +94268,8 @@ func (registryDeclarations) field5069() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5070 constructs one generated field declaration.
-func (registryDeclarations) field5070() *genregistry.ToolFieldMetadata {
+// field5076 constructs one generated field declaration.
+func (registryDeclarations) field5076() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact evaluated Story option label."
 	return &genregistry.ToolFieldMetadata{
@@ -94190,8 +94283,8 @@ func (registryDeclarations) field5070() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5071 constructs one generated field declaration.
-func (registryDeclarations) field5071() *genregistry.ToolFieldMetadata {
+// field5077 constructs one generated field declaration.
+func (registryDeclarations) field5077() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94203,8 +94296,8 @@ func (registryDeclarations) field5071() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5072 constructs one generated field declaration.
-func (registryDeclarations) field5072() *genregistry.ToolFieldMetadata {
+// field5078 constructs one generated field declaration.
+func (registryDeclarations) field5078() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94217,8 +94310,8 @@ func (registryDeclarations) field5072() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5073 constructs one generated field declaration.
-func (registryDeclarations) field5073() *genregistry.ToolFieldMetadata {
+// field5079 constructs one generated field declaration.
+func (registryDeclarations) field5079() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The question and the exact earlier answer the person can keep."
 	return &genregistry.ToolFieldMetadata{
@@ -94232,8 +94325,8 @@ func (registryDeclarations) field5073() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5074 constructs one generated field declaration.
-func (registryDeclarations) field5074() *genregistry.ToolFieldMetadata {
+// field5080 constructs one generated field declaration.
+func (registryDeclarations) field5080() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable ID of the answered question."
 	return &genregistry.ToolFieldMetadata{
@@ -94248,8 +94341,8 @@ func (registryDeclarations) field5074() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5075 constructs one generated field declaration.
-func (registryDeclarations) field5075() *genregistry.ToolFieldMetadata {
+// field5081 constructs one generated field declaration.
+func (registryDeclarations) field5081() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question the person read before answering."
 	return &genregistry.ToolFieldMetadata{
@@ -94264,8 +94357,8 @@ func (registryDeclarations) field5075() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5076 constructs one generated field declaration.
-func (registryDeclarations) field5076() *genregistry.ToolFieldMetadata {
+// field5082 constructs one generated field declaration.
+func (registryDeclarations) field5082() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the person chose, exactly as saved."
 	return &genregistry.ToolFieldMetadata{
@@ -94280,8 +94373,8 @@ func (registryDeclarations) field5076() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5077 constructs one generated field declaration.
-func (registryDeclarations) field5077() *genregistry.ToolFieldMetadata {
+// field5083 constructs one generated field declaration.
+func (registryDeclarations) field5083() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -94296,8 +94389,8 @@ func (registryDeclarations) field5077() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5078 constructs one generated field declaration.
-func (registryDeclarations) field5078() *genregistry.ToolFieldMetadata {
+// field5084 constructs one generated field declaration.
+func (registryDeclarations) field5084() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -94313,8 +94406,8 @@ func (registryDeclarations) field5078() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5079 constructs one generated field declaration.
-func (registryDeclarations) field5079() *genregistry.ToolFieldMetadata {
+// field5085 constructs one generated field declaration.
+func (registryDeclarations) field5085() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94330,8 +94423,8 @@ func (registryDeclarations) field5079() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5080 constructs one generated field declaration.
-func (registryDeclarations) field5080() *genregistry.ToolFieldMetadata {
+// field5086 constructs one generated field declaration.
+func (registryDeclarations) field5086() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -94346,8 +94439,8 @@ func (registryDeclarations) field5080() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5081 constructs one generated field declaration.
-func (registryDeclarations) field5081() *genregistry.ToolFieldMetadata {
+// field5087 constructs one generated field declaration.
+func (registryDeclarations) field5087() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the proposal drops the question, stops accepting the answer, or offers new options."
 	return &genregistry.ToolFieldMetadata{
@@ -94361,8 +94454,8 @@ func (registryDeclarations) field5081() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5082 constructs one generated field declaration.
-func (registryDeclarations) field5082() *genregistry.ToolFieldMetadata {
+// field5088 constructs one generated field declaration.
+func (registryDeclarations) field5088() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary."
 	return &genregistry.ToolFieldMetadata{
@@ -94374,8 +94467,8 @@ func (registryDeclarations) field5082() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5083 constructs one generated field declaration.
-func (registryDeclarations) field5083() *genregistry.ToolFieldMetadata {
+// field5089 constructs one generated field declaration.
+func (registryDeclarations) field5089() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary."
 	return &genregistry.ToolFieldMetadata{
@@ -94388,8 +94481,8 @@ func (registryDeclarations) field5083() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5084 constructs one generated field declaration.
-func (registryDeclarations) field5084() *genregistry.ToolFieldMetadata {
+// field5090 constructs one generated field declaration.
+func (registryDeclarations) field5090() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete examples mapped to evaluator checks."
 	return &genregistry.ToolFieldMetadata{
@@ -94401,8 +94494,8 @@ func (registryDeclarations) field5084() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5085 constructs one generated field declaration.
-func (registryDeclarations) field5085() *genregistry.ToolFieldMetadata {
+// field5091 constructs one generated field declaration.
+func (registryDeclarations) field5091() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Concrete examples mapped to evaluator checks."
 	return &genregistry.ToolFieldMetadata{
@@ -94415,8 +94508,8 @@ func (registryDeclarations) field5085() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5086 constructs one generated field declaration.
-func (registryDeclarations) field5086() *genregistry.ToolFieldMetadata {
+// field5092 constructs one generated field declaration.
+func (registryDeclarations) field5092() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs."
 	return &genregistry.ToolFieldMetadata{
@@ -94430,8 +94523,8 @@ func (registryDeclarations) field5086() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5087 constructs one generated field declaration.
-func (registryDeclarations) field5087() *genregistry.ToolFieldMetadata {
+// field5093 constructs one generated field declaration.
+func (registryDeclarations) field5093() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English scenario description."
 	return &genregistry.ToolFieldMetadata{
@@ -94445,8 +94538,8 @@ func (registryDeclarations) field5087() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5088 constructs one generated field declaration.
-func (registryDeclarations) field5088() *genregistry.ToolFieldMetadata {
+// field5094 constructs one generated field declaration.
+func (registryDeclarations) field5094() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Representative user request and domain fixture state."
 	return &genregistry.ToolFieldMetadata{
@@ -94460,8 +94553,8 @@ func (registryDeclarations) field5088() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5089 constructs one generated field declaration.
-func (registryDeclarations) field5089() *genregistry.ToolFieldMetadata {
+// field5095 constructs one generated field declaration.
+func (registryDeclarations) field5095() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Expected side effect and response behavior."
 	return &genregistry.ToolFieldMetadata{
@@ -94475,8 +94568,8 @@ func (registryDeclarations) field5089() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5090 constructs one generated field declaration.
-func (registryDeclarations) field5090() *genregistry.ToolFieldMetadata {
+// field5096 constructs one generated field declaration.
+func (registryDeclarations) field5096() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluator check classification (deterministic or model_judged)."
 	return &genregistry.ToolFieldMetadata{
@@ -94490,8 +94583,8 @@ func (registryDeclarations) field5090() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5091 constructs one generated field declaration.
-func (registryDeclarations) field5091() *genregistry.ToolFieldMetadata {
+// field5097 constructs one generated field declaration.
+func (registryDeclarations) field5097() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Existing contract invariants preserved by this change."
 	return &genregistry.ToolFieldMetadata{
@@ -94503,8 +94596,8 @@ func (registryDeclarations) field5091() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5092 constructs one generated field declaration.
-func (registryDeclarations) field5092() *genregistry.ToolFieldMetadata {
+// field5098 constructs one generated field declaration.
+func (registryDeclarations) field5098() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Existing contract invariants preserved by this change."
 	return &genregistry.ToolFieldMetadata{
@@ -94517,8 +94610,8 @@ func (registryDeclarations) field5092() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5093 constructs one generated field declaration.
-func (registryDeclarations) field5093() *genregistry.ToolFieldMetadata {
+// field5099 constructs one generated field declaration.
+func (registryDeclarations) field5099() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94530,8 +94623,8 @@ func (registryDeclarations) field5093() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5094 constructs one generated field declaration.
-func (registryDeclarations) field5094() *genregistry.ToolFieldMetadata {
+// field5100 constructs one generated field declaration.
+func (registryDeclarations) field5100() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -94544,8 +94637,8 @@ func (registryDeclarations) field5094() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5095 constructs one generated field declaration.
-func (registryDeclarations) field5095() *genregistry.ToolFieldMetadata {
+// field5101 constructs one generated field declaration.
+func (registryDeclarations) field5101() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing Story title."
 	return &genregistry.ToolFieldMetadata{
@@ -94559,8 +94652,8 @@ func (registryDeclarations) field5095() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5096 constructs one generated field declaration.
-func (registryDeclarations) field5096() *genregistry.ToolFieldMetadata {
+// field5102 constructs one generated field declaration.
+func (registryDeclarations) field5102() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the Story."
 	return &genregistry.ToolFieldMetadata{
@@ -94574,8 +94667,8 @@ func (registryDeclarations) field5096() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5097 constructs one generated field declaration.
-func (registryDeclarations) field5097() *genregistry.ToolFieldMetadata {
+// field5103 constructs one generated field declaration.
+func (registryDeclarations) field5103() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94589,8 +94682,8 @@ func (registryDeclarations) field5097() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5098 constructs one generated field declaration.
-func (registryDeclarations) field5098() *genregistry.ToolFieldMetadata {
+// field5104 constructs one generated field declaration.
+func (registryDeclarations) field5104() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94605,8 +94698,8 @@ func (registryDeclarations) field5098() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5099 constructs one generated field declaration.
-func (registryDeclarations) field5099() *genregistry.ToolFieldMetadata {
+// field5105 constructs one generated field declaration.
+func (registryDeclarations) field5105() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped actor key."
 	return &genregistry.ToolFieldMetadata{
@@ -94622,8 +94715,8 @@ func (registryDeclarations) field5099() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5100 constructs one generated field declaration.
-func (registryDeclarations) field5100() *genregistry.ToolFieldMetadata {
+// field5106 constructs one generated field declaration.
+func (registryDeclarations) field5106() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing actor label."
 	return &genregistry.ToolFieldMetadata{
@@ -94639,8 +94732,8 @@ func (registryDeclarations) field5100() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5101 constructs one generated field declaration.
-func (registryDeclarations) field5101() *genregistry.ToolFieldMetadata {
+// field5107 constructs one generated field declaration.
+func (registryDeclarations) field5107() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the actor role."
 	return &genregistry.ToolFieldMetadata{
@@ -94656,8 +94749,8 @@ func (registryDeclarations) field5101() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5102 constructs one generated field declaration.
-func (registryDeclarations) field5102() *genregistry.ToolFieldMetadata {
+// field5108 constructs one generated field declaration.
+func (registryDeclarations) field5108() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94671,8 +94764,8 @@ func (registryDeclarations) field5102() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5103 constructs one generated field declaration.
-func (registryDeclarations) field5103() *genregistry.ToolFieldMetadata {
+// field5109 constructs one generated field declaration.
+func (registryDeclarations) field5109() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94687,8 +94780,8 @@ func (registryDeclarations) field5103() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5104 constructs one generated field declaration.
-func (registryDeclarations) field5104() *genregistry.ToolFieldMetadata {
+// field5110 constructs one generated field declaration.
+func (registryDeclarations) field5110() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped flow key."
 	return &genregistry.ToolFieldMetadata{
@@ -94704,8 +94797,8 @@ func (registryDeclarations) field5104() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5105 constructs one generated field declaration.
-func (registryDeclarations) field5105() *genregistry.ToolFieldMetadata {
+// field5111 constructs one generated field declaration.
+func (registryDeclarations) field5111() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing flow title."
 	return &genregistry.ToolFieldMetadata{
@@ -94721,8 +94814,8 @@ func (registryDeclarations) field5105() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5106 constructs one generated field declaration.
-func (registryDeclarations) field5106() *genregistry.ToolFieldMetadata {
+// field5112 constructs one generated field declaration.
+func (registryDeclarations) field5112() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the flow."
 	return &genregistry.ToolFieldMetadata{
@@ -94738,8 +94831,8 @@ func (registryDeclarations) field5106() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5107 constructs one generated field declaration.
-func (registryDeclarations) field5107() *genregistry.ToolFieldMetadata {
+// field5113 constructs one generated field declaration.
+func (registryDeclarations) field5113() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps."
 	return &genregistry.ToolFieldMetadata{
@@ -94755,8 +94848,8 @@ func (registryDeclarations) field5107() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5108 constructs one generated field declaration.
-func (registryDeclarations) field5108() *genregistry.ToolFieldMetadata {
+// field5114 constructs one generated field declaration.
+func (registryDeclarations) field5114() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94772,8 +94865,8 @@ func (registryDeclarations) field5108() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5109 constructs one generated field declaration.
-func (registryDeclarations) field5109() *genregistry.ToolFieldMetadata {
+// field5115 constructs one generated field declaration.
+func (registryDeclarations) field5115() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94790,8 +94883,8 @@ func (registryDeclarations) field5109() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5110 constructs one generated field declaration.
-func (registryDeclarations) field5110() *genregistry.ToolFieldMetadata {
+// field5116 constructs one generated field declaration.
+func (registryDeclarations) field5116() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped step key."
 	return &genregistry.ToolFieldMetadata{
@@ -94809,8 +94902,8 @@ func (registryDeclarations) field5110() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5111 constructs one generated field declaration.
-func (registryDeclarations) field5111() *genregistry.ToolFieldMetadata {
+// field5117 constructs one generated field declaration.
+func (registryDeclarations) field5117() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped key of the actor performing or observing the step."
 	return &genregistry.ToolFieldMetadata{
@@ -94828,8 +94921,8 @@ func (registryDeclarations) field5111() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5112 constructs one generated field declaration.
-func (registryDeclarations) field5112() *genregistry.ToolFieldMetadata {
+// field5118 constructs one generated field declaration.
+func (registryDeclarations) field5118() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Timeline sticky-note sentence for the step."
 	return &genregistry.ToolFieldMetadata{
@@ -94847,8 +94940,8 @@ func (registryDeclarations) field5112() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5113 constructs one generated field declaration.
-func (registryDeclarations) field5113() *genregistry.ToolFieldMetadata {
+// field5119 constructs one generated field declaration.
+func (registryDeclarations) field5119() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the step."
 	return &genregistry.ToolFieldMetadata{
@@ -94866,8 +94959,8 @@ func (registryDeclarations) field5113() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5114 constructs one generated field declaration.
-func (registryDeclarations) field5114() *genregistry.ToolFieldMetadata {
+// field5120 constructs one generated field declaration.
+func (registryDeclarations) field5120() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Step position in the flow: start, step, or outcome."
 	return &genregistry.ToolFieldMetadata{
@@ -94885,8 +94978,8 @@ func (registryDeclarations) field5114() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5115 constructs one generated field declaration.
-func (registryDeclarations) field5115() *genregistry.ToolFieldMetadata {
+// field5121 constructs one generated field declaration.
+func (registryDeclarations) field5121() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94904,8 +94997,8 @@ func (registryDeclarations) field5115() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5116 constructs one generated field declaration.
-func (registryDeclarations) field5116() *genregistry.ToolFieldMetadata {
+// field5122 constructs one generated field declaration.
+func (registryDeclarations) field5122() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -94924,8 +95017,8 @@ func (registryDeclarations) field5116() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5117 constructs one generated field declaration.
-func (registryDeclarations) field5117() *genregistry.ToolFieldMetadata {
+// field5123 constructs one generated field declaration.
+func (registryDeclarations) field5123() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
@@ -94939,126 +95032,6 @@ func (registryDeclarations) field5117() *genregistry.ToolFieldMetadata {
 			{Segment: genregistry.NewToolFieldSegmentField("questions")},
 			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 			{Segment: genregistry.NewToolFieldSegmentField("key")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5118 constructs one generated field declaration.
-func (registryDeclarations) field5118() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Human-facing question text."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5119 constructs one generated field declaration.
-func (registryDeclarations) field5119() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Optional longer context for the question."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("description")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5120 constructs one generated field declaration.
-func (registryDeclarations) field5120() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5121 constructs one generated field declaration.
-func (registryDeclarations) field5121() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5122 constructs one generated field declaration.
-func (registryDeclarations) field5122() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5123 constructs one generated field declaration.
-func (registryDeclarations) field5123() *genregistry.ToolFieldMetadata {
-	registryText1 := "object"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 		},
 		JSONType:    &registryText1,
 		Description: &registryText2,
@@ -95068,6 +95041,126 @@ func (registryDeclarations) field5123() *genregistry.ToolFieldMetadata {
 // field5124 constructs one generated field declaration.
 func (registryDeclarations) field5124() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
+	registryText2 := "Human-facing question text."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5125 constructs one generated field declaration.
+func (registryDeclarations) field5125() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Optional longer context for the question."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("description")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5126 constructs one generated field declaration.
+func (registryDeclarations) field5126() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5127 constructs one generated field declaration.
+func (registryDeclarations) field5127() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5128 constructs one generated field declaration.
+func (registryDeclarations) field5128() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5129 constructs one generated field declaration.
+func (registryDeclarations) field5129() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5130 constructs one generated field declaration.
+func (registryDeclarations) field5130() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -95084,8 +95177,8 @@ func (registryDeclarations) field5124() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5125 constructs one generated field declaration.
-func (registryDeclarations) field5125() *genregistry.ToolFieldMetadata {
+// field5131 constructs one generated field declaration.
+func (registryDeclarations) field5131() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing question text."
 	return &genregistry.ToolFieldMetadata{
@@ -95103,8 +95196,8 @@ func (registryDeclarations) field5125() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5126 constructs one generated field declaration.
-func (registryDeclarations) field5126() *genregistry.ToolFieldMetadata {
+// field5132 constructs one generated field declaration.
+func (registryDeclarations) field5132() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer context for the question."
 	return &genregistry.ToolFieldMetadata{
@@ -95122,8 +95215,8 @@ func (registryDeclarations) field5126() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5127 constructs one generated field declaration.
-func (registryDeclarations) field5127() *genregistry.ToolFieldMetadata {
+// field5133 constructs one generated field declaration.
+func (registryDeclarations) field5133() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Suggested choices in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -95141,8 +95234,8 @@ func (registryDeclarations) field5127() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5128 constructs one generated field declaration.
-func (registryDeclarations) field5128() *genregistry.ToolFieldMetadata {
+// field5134 constructs one generated field declaration.
+func (registryDeclarations) field5134() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suggested choices in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -95161,8 +95254,8 @@ func (registryDeclarations) field5128() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5129 constructs one generated field declaration.
-func (registryDeclarations) field5129() *genregistry.ToolFieldMetadata {
+// field5135 constructs one generated field declaration.
+func (registryDeclarations) field5135() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build."
 	return &genregistry.ToolFieldMetadata{
@@ -95174,8 +95267,8 @@ func (registryDeclarations) field5129() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5130 constructs one generated field declaration.
-func (registryDeclarations) field5130() *genregistry.ToolFieldMetadata {
+// field5136 constructs one generated field declaration.
+func (registryDeclarations) field5136() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build."
 	return &genregistry.ToolFieldMetadata{
@@ -95188,8 +95281,8 @@ func (registryDeclarations) field5130() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5131 constructs one generated field declaration.
-func (registryDeclarations) field5131() *genregistry.ToolFieldMetadata {
+// field5137 constructs one generated field declaration.
+func (registryDeclarations) field5137() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -95203,8 +95296,8 @@ func (registryDeclarations) field5131() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5132 constructs one generated field declaration.
-func (registryDeclarations) field5132() *genregistry.ToolFieldMetadata {
+// field5138 constructs one generated field declaration.
+func (registryDeclarations) field5138() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -95218,8 +95311,8 @@ func (registryDeclarations) field5132() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5133 constructs one generated field declaration.
-func (registryDeclarations) field5133() *genregistry.ToolFieldMetadata {
+// field5139 constructs one generated field declaration.
+func (registryDeclarations) field5139() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who confirmed the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -95231,8 +95324,8 @@ func (registryDeclarations) field5133() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5134 constructs one generated field declaration.
-func (registryDeclarations) field5134() *genregistry.ToolFieldMetadata {
+// field5140 constructs one generated field declaration.
+func (registryDeclarations) field5140() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the canonical versioned Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -95244,8 +95337,8 @@ func (registryDeclarations) field5134() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5135 constructs one generated field declaration.
-func (registryDeclarations) field5135() *genregistry.ToolFieldMetadata {
+// field5141 constructs one generated field declaration.
+func (registryDeclarations) field5141() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run."
 	return &genregistry.ToolFieldMetadata{
@@ -95257,8 +95350,8 @@ func (registryDeclarations) field5135() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5136 constructs one generated field declaration.
-func (registryDeclarations) field5136() *genregistry.ToolFieldMetadata {
+// field5142 constructs one generated field declaration.
+func (registryDeclarations) field5142() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Findings submitted by the Skeptic for this revision or carried forward by target key."
 	return &genregistry.ToolFieldMetadata{
@@ -95270,8 +95363,8 @@ func (registryDeclarations) field5136() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5137 constructs one generated field declaration.
-func (registryDeclarations) field5137() *genregistry.ToolFieldMetadata {
+// field5143 constructs one generated field declaration.
+func (registryDeclarations) field5143() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Findings submitted by the Skeptic for this revision or carried forward by target key."
 	return &genregistry.ToolFieldMetadata{
@@ -95284,8 +95377,8 @@ func (registryDeclarations) field5137() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5138 constructs one generated field declaration.
-func (registryDeclarations) field5138() *genregistry.ToolFieldMetadata {
+// field5144 constructs one generated field declaration.
+func (registryDeclarations) field5144() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned identifier that follows the finding across proposal revisions."
 	return &genregistry.ToolFieldMetadata{
@@ -95299,8 +95392,8 @@ func (registryDeclarations) field5138() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5139 constructs one generated field declaration.
-func (registryDeclarations) field5139() *genregistry.ToolFieldMetadata {
+// field5145 constructs one generated field declaration.
+func (registryDeclarations) field5145() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool."
 	return &genregistry.ToolFieldMetadata{
@@ -95314,8 +95407,8 @@ func (registryDeclarations) field5139() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5140 constructs one generated field declaration.
-func (registryDeclarations) field5140() *genregistry.ToolFieldMetadata {
+// field5146 constructs one generated field declaration.
+func (registryDeclarations) field5146() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic first observed and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -95329,8 +95422,8 @@ func (registryDeclarations) field5140() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5141 constructs one generated field declaration.
-func (registryDeclarations) field5141() *genregistry.ToolFieldMetadata {
+// field5147 constructs one generated field declaration.
+func (registryDeclarations) field5147() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -95344,8 +95437,8 @@ func (registryDeclarations) field5141() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5142 constructs one generated field declaration.
-func (registryDeclarations) field5142() *genregistry.ToolFieldMetadata {
+// field5148 constructs one generated field declaration.
+func (registryDeclarations) field5148() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English failure scenario or review note."
 	return &genregistry.ToolFieldMetadata{
@@ -95359,8 +95452,8 @@ func (registryDeclarations) field5142() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5143 constructs one generated field declaration.
-func (registryDeclarations) field5143() *genregistry.ToolFieldMetadata {
+// field5149 constructs one generated field declaration.
+func (registryDeclarations) field5149() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision the Skeptic originally inspected."
 	return &genregistry.ToolFieldMetadata{
@@ -95374,8 +95467,8 @@ func (registryDeclarations) field5143() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5144 constructs one generated field declaration.
-func (registryDeclarations) field5144() *genregistry.ToolFieldMetadata {
+// field5150 constructs one generated field declaration.
+func (registryDeclarations) field5150() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision key whose AddressesFinding(id) links to this finding, when present."
 	return &genregistry.ToolFieldMetadata{
@@ -95389,8 +95482,8 @@ func (registryDeclarations) field5144() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5145 constructs one generated field declaration.
-func (registryDeclarations) field5145() *genregistry.ToolFieldMetadata {
+// field5151 constructs one generated field declaration.
+func (registryDeclarations) field5151() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -95404,8 +95497,8 @@ func (registryDeclarations) field5145() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5146 constructs one generated field declaration.
-func (registryDeclarations) field5146() *genregistry.ToolFieldMetadata {
+// field5152 constructs one generated field declaration.
+func (registryDeclarations) field5152() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -95420,8 +95513,8 @@ func (registryDeclarations) field5146() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5147 constructs one generated field declaration.
-func (registryDeclarations) field5147() *genregistry.ToolFieldMetadata {
+// field5153 constructs one generated field declaration.
+func (registryDeclarations) field5153() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -95437,8 +95530,8 @@ func (registryDeclarations) field5147() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5148 constructs one generated field declaration.
-func (registryDeclarations) field5148() *genregistry.ToolFieldMetadata {
+// field5154 constructs one generated field declaration.
+func (registryDeclarations) field5154() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addressed the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -95454,8 +95547,8 @@ func (registryDeclarations) field5148() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5149 constructs one generated field declaration.
-func (registryDeclarations) field5149() *genregistry.ToolFieldMetadata {
+// field5155 constructs one generated field declaration.
+func (registryDeclarations) field5155() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic verified or what still failed."
 	return &genregistry.ToolFieldMetadata{
@@ -95471,8 +95564,8 @@ func (registryDeclarations) field5149() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5150 constructs one generated field declaration.
-func (registryDeclarations) field5150() *genregistry.ToolFieldMetadata {
+// field5156 constructs one generated field declaration.
+func (registryDeclarations) field5156() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect's recorded reason for keeping the design in response to this dissent."
 	return &genregistry.ToolFieldMetadata{
@@ -95486,8 +95579,8 @@ func (registryDeclarations) field5150() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5151 constructs one generated field declaration.
-func (registryDeclarations) field5151() *genregistry.ToolFieldMetadata {
+// field5157 constructs one generated field declaration.
+func (registryDeclarations) field5157() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision the Architect decided to keep."
 	return &genregistry.ToolFieldMetadata{
@@ -95502,8 +95595,8 @@ func (registryDeclarations) field5151() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5152 constructs one generated field declaration.
-func (registryDeclarations) field5152() *genregistry.ToolFieldMetadata {
+// field5158 constructs one generated field declaration.
+func (registryDeclarations) field5158() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the Architect kept the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -95518,8 +95611,8 @@ func (registryDeclarations) field5152() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5153 constructs one generated field declaration.
-func (registryDeclarations) field5153() *genregistry.ToolFieldMetadata {
+// field5159 constructs one generated field declaration.
+func (registryDeclarations) field5159() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when carry-forward detected that target_key was modified or removed after reviewed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -95533,8 +95626,8 @@ func (registryDeclarations) field5153() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5154 constructs one generated field declaration.
-func (registryDeclarations) field5154() *genregistry.ToolFieldMetadata {
+// field5160 constructs one generated field declaration.
+func (registryDeclarations) field5160() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -95546,8 +95639,8 @@ func (registryDeclarations) field5154() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5155 constructs one generated field declaration.
-func (registryDeclarations) field5155() *genregistry.ToolFieldMetadata {
+// field5161 constructs one generated field declaration.
+func (registryDeclarations) field5161() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who approved the result."
 	return &genregistry.ToolFieldMetadata{
@@ -95560,8 +95653,8 @@ func (registryDeclarations) field5155() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5156 constructs one generated field declaration.
-func (registryDeclarations) field5156() *genregistry.ToolFieldMetadata {
+// field5162 constructs one generated field declaration.
+func (registryDeclarations) field5162() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -95574,8 +95667,8 @@ func (registryDeclarations) field5156() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5157 constructs one generated field declaration.
-func (registryDeclarations) field5157() *genregistry.ToolFieldMetadata {
+// field5163 constructs one generated field declaration.
+func (registryDeclarations) field5163() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Target whose verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -95588,8 +95681,8 @@ func (registryDeclarations) field5157() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5158 constructs one generated field declaration.
-func (registryDeclarations) field5158() *genregistry.ToolFieldMetadata {
+// field5164 constructs one generated field declaration.
+func (registryDeclarations) field5164() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -95602,8 +95695,8 @@ func (registryDeclarations) field5158() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5159 constructs one generated field declaration.
-func (registryDeclarations) field5159() *genregistry.ToolFieldMetadata {
+// field5165 constructs one generated field declaration.
+func (registryDeclarations) field5165() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -95617,8 +95710,8 @@ func (registryDeclarations) field5159() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5160 constructs one generated field declaration.
-func (registryDeclarations) field5160() *genregistry.ToolFieldMetadata {
+// field5166 constructs one generated field declaration.
+func (registryDeclarations) field5166() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -95633,8 +95726,8 @@ func (registryDeclarations) field5160() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5161 constructs one generated field declaration.
-func (registryDeclarations) field5161() *genregistry.ToolFieldMetadata {
+// field5167 constructs one generated field declaration.
+func (registryDeclarations) field5167() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -95649,8 +95742,8 @@ func (registryDeclarations) field5161() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5162 constructs one generated field declaration.
-func (registryDeclarations) field5162() *genregistry.ToolFieldMetadata {
+// field5168 constructs one generated field declaration.
+func (registryDeclarations) field5168() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -95665,8 +95758,8 @@ func (registryDeclarations) field5162() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5163 constructs one generated field declaration.
-func (registryDeclarations) field5163() *genregistry.ToolFieldMetadata {
+// field5169 constructs one generated field declaration.
+func (registryDeclarations) field5169() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the approved CP4 verification report."
 	return &genregistry.ToolFieldMetadata{
@@ -95679,8 +95772,8 @@ func (registryDeclarations) field5163() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5164 constructs one generated field declaration.
-func (registryDeclarations) field5164() *genregistry.ToolFieldMetadata {
+// field5170 constructs one generated field declaration.
+func (registryDeclarations) field5170() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the report was checked against."
 	return &genregistry.ToolFieldMetadata{
@@ -95693,8 +95786,8 @@ func (registryDeclarations) field5164() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5165 constructs one generated field declaration.
-func (registryDeclarations) field5165() *genregistry.ToolFieldMetadata {
+// field5171 constructs one generated field declaration.
+func (registryDeclarations) field5171() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suite identifier the tests at suite_commit declared in the report (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -95707,8 +95800,8 @@ func (registryDeclarations) field5165() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5166 constructs one generated field declaration.
-func (registryDeclarations) field5166() *genregistry.ToolFieldMetadata {
+// field5172 constructs one generated field declaration.
+func (registryDeclarations) field5172() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -95721,8 +95814,8 @@ func (registryDeclarations) field5166() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5167 constructs one generated field declaration.
-func (registryDeclarations) field5167() *genregistry.ToolFieldMetadata {
+// field5173 constructs one generated field declaration.
+func (registryDeclarations) field5173() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -95735,8 +95828,8 @@ func (registryDeclarations) field5167() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5168 constructs one generated field declaration.
-func (registryDeclarations) field5168() *genregistry.ToolFieldMetadata {
+// field5174 constructs one generated field declaration.
+func (registryDeclarations) field5174() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -95749,8 +95842,8 @@ func (registryDeclarations) field5168() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5169 constructs one generated field declaration.
-func (registryDeclarations) field5169() *genregistry.ToolFieldMetadata {
+// field5175 constructs one generated field declaration.
+func (registryDeclarations) field5175() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -95764,8 +95857,8 @@ func (registryDeclarations) field5169() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5170 constructs one generated field declaration.
-func (registryDeclarations) field5170() *genregistry.ToolFieldMetadata {
+// field5176 constructs one generated field declaration.
+func (registryDeclarations) field5176() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios in the report, every one of which passed."
 	return &genregistry.ToolFieldMetadata{
@@ -95778,8 +95871,8 @@ func (registryDeclarations) field5170() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5171 constructs one generated field declaration.
-func (registryDeclarations) field5171() *genregistry.ToolFieldMetadata {
+// field5177 constructs one generated field declaration.
+func (registryDeclarations) field5177() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -95792,8 +95885,8 @@ func (registryDeclarations) field5171() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5172 constructs one generated field declaration.
-func (registryDeclarations) field5172() *genregistry.ToolFieldMetadata {
+// field5178 constructs one generated field declaration.
+func (registryDeclarations) field5178() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -95806,8 +95899,8 @@ func (registryDeclarations) field5172() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5173 constructs one generated field declaration.
-func (registryDeclarations) field5173() *genregistry.ToolFieldMetadata {
+// field5179 constructs one generated field declaration.
+func (registryDeclarations) field5179() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -95825,8 +95918,8 @@ func (registryDeclarations) field5173() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5174 constructs one generated field declaration.
-func (registryDeclarations) field5174() *genregistry.ToolFieldMetadata {
+// field5180 constructs one generated field declaration.
+func (registryDeclarations) field5180() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -95844,8 +95937,8 @@ func (registryDeclarations) field5174() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5175 constructs one generated field declaration.
-func (registryDeclarations) field5175() *genregistry.ToolFieldMetadata {
+// field5181 constructs one generated field declaration.
+func (registryDeclarations) field5181() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -95864,8 +95957,8 @@ func (registryDeclarations) field5175() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5176 constructs one generated field declaration.
-func (registryDeclarations) field5176() *genregistry.ToolFieldMetadata {
+// field5182 constructs one generated field declaration.
+func (registryDeclarations) field5182() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -95884,8 +95977,8 @@ func (registryDeclarations) field5176() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5177 constructs one generated field declaration.
-func (registryDeclarations) field5177() *genregistry.ToolFieldMetadata {
+// field5183 constructs one generated field declaration.
+func (registryDeclarations) field5183() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -95897,8 +95990,8 @@ func (registryDeclarations) field5177() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5178 constructs one generated field declaration.
-func (registryDeclarations) field5178() *genregistry.ToolFieldMetadata {
+// field5184 constructs one generated field declaration.
+func (registryDeclarations) field5184() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Recorded promotion approval from the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -95911,8 +96004,8 @@ func (registryDeclarations) field5178() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5179 constructs one generated field declaration.
-func (registryDeclarations) field5179() *genregistry.ToolFieldMetadata {
+// field5185 constructs one generated field declaration.
+func (registryDeclarations) field5185() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who approved the result."
 	return &genregistry.ToolFieldMetadata{
@@ -95926,8 +96019,8 @@ func (registryDeclarations) field5179() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5180 constructs one generated field declaration.
-func (registryDeclarations) field5180() *genregistry.ToolFieldMetadata {
+// field5186 constructs one generated field declaration.
+func (registryDeclarations) field5186() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -95941,8 +96034,8 @@ func (registryDeclarations) field5180() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5181 constructs one generated field declaration.
-func (registryDeclarations) field5181() *genregistry.ToolFieldMetadata {
+// field5187 constructs one generated field declaration.
+func (registryDeclarations) field5187() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Target whose verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -95956,8 +96049,8 @@ func (registryDeclarations) field5181() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5182 constructs one generated field declaration.
-func (registryDeclarations) field5182() *genregistry.ToolFieldMetadata {
+// field5188 constructs one generated field declaration.
+func (registryDeclarations) field5188() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -95971,8 +96064,8 @@ func (registryDeclarations) field5182() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5183 constructs one generated field declaration.
-func (registryDeclarations) field5183() *genregistry.ToolFieldMetadata {
+// field5189 constructs one generated field declaration.
+func (registryDeclarations) field5189() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -95987,8 +96080,8 @@ func (registryDeclarations) field5183() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5184 constructs one generated field declaration.
-func (registryDeclarations) field5184() *genregistry.ToolFieldMetadata {
+// field5190 constructs one generated field declaration.
+func (registryDeclarations) field5190() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -96004,8 +96097,8 @@ func (registryDeclarations) field5184() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5185 constructs one generated field declaration.
-func (registryDeclarations) field5185() *genregistry.ToolFieldMetadata {
+// field5191 constructs one generated field declaration.
+func (registryDeclarations) field5191() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -96021,8 +96114,8 @@ func (registryDeclarations) field5185() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5186 constructs one generated field declaration.
-func (registryDeclarations) field5186() *genregistry.ToolFieldMetadata {
+// field5192 constructs one generated field declaration.
+func (registryDeclarations) field5192() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96038,8 +96131,8 @@ func (registryDeclarations) field5186() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5187 constructs one generated field declaration.
-func (registryDeclarations) field5187() *genregistry.ToolFieldMetadata {
+// field5193 constructs one generated field declaration.
+func (registryDeclarations) field5193() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the approved CP4 verification report."
 	return &genregistry.ToolFieldMetadata{
@@ -96053,8 +96146,8 @@ func (registryDeclarations) field5187() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5188 constructs one generated field declaration.
-func (registryDeclarations) field5188() *genregistry.ToolFieldMetadata {
+// field5194 constructs one generated field declaration.
+func (registryDeclarations) field5194() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the report was checked against."
 	return &genregistry.ToolFieldMetadata{
@@ -96068,8 +96161,8 @@ func (registryDeclarations) field5188() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5189 constructs one generated field declaration.
-func (registryDeclarations) field5189() *genregistry.ToolFieldMetadata {
+// field5195 constructs one generated field declaration.
+func (registryDeclarations) field5195() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suite identifier the tests at suite_commit declared in the report (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -96083,8 +96176,8 @@ func (registryDeclarations) field5189() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5190 constructs one generated field declaration.
-func (registryDeclarations) field5190() *genregistry.ToolFieldMetadata {
+// field5196 constructs one generated field declaration.
+func (registryDeclarations) field5196() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -96098,8 +96191,8 @@ func (registryDeclarations) field5190() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5191 constructs one generated field declaration.
-func (registryDeclarations) field5191() *genregistry.ToolFieldMetadata {
+// field5197 constructs one generated field declaration.
+func (registryDeclarations) field5197() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -96113,8 +96206,8 @@ func (registryDeclarations) field5191() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5192 constructs one generated field declaration.
-func (registryDeclarations) field5192() *genregistry.ToolFieldMetadata {
+// field5198 constructs one generated field declaration.
+func (registryDeclarations) field5198() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -96128,8 +96221,8 @@ func (registryDeclarations) field5192() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5193 constructs one generated field declaration.
-func (registryDeclarations) field5193() *genregistry.ToolFieldMetadata {
+// field5199 constructs one generated field declaration.
+func (registryDeclarations) field5199() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -96144,8 +96237,8 @@ func (registryDeclarations) field5193() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5194 constructs one generated field declaration.
-func (registryDeclarations) field5194() *genregistry.ToolFieldMetadata {
+// field5200 constructs one generated field declaration.
+func (registryDeclarations) field5200() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios in the report, every one of which passed."
 	return &genregistry.ToolFieldMetadata{
@@ -96159,8 +96252,8 @@ func (registryDeclarations) field5194() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5195 constructs one generated field declaration.
-func (registryDeclarations) field5195() *genregistry.ToolFieldMetadata {
+// field5201 constructs one generated field declaration.
+func (registryDeclarations) field5201() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -96174,8 +96267,8 @@ func (registryDeclarations) field5195() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5196 constructs one generated field declaration.
-func (registryDeclarations) field5196() *genregistry.ToolFieldMetadata {
+// field5202 constructs one generated field declaration.
+func (registryDeclarations) field5202() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -96189,8 +96282,8 @@ func (registryDeclarations) field5196() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5197 constructs one generated field declaration.
-func (registryDeclarations) field5197() *genregistry.ToolFieldMetadata {
+// field5203 constructs one generated field declaration.
+func (registryDeclarations) field5203() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -96209,8 +96302,8 @@ func (registryDeclarations) field5197() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5198 constructs one generated field declaration.
-func (registryDeclarations) field5198() *genregistry.ToolFieldMetadata {
+// field5204 constructs one generated field declaration.
+func (registryDeclarations) field5204() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -96229,8 +96322,8 @@ func (registryDeclarations) field5198() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5199 constructs one generated field declaration.
-func (registryDeclarations) field5199() *genregistry.ToolFieldMetadata {
+// field5205 constructs one generated field declaration.
+func (registryDeclarations) field5205() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -96250,8 +96343,8 @@ func (registryDeclarations) field5199() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5200 constructs one generated field declaration.
-func (registryDeclarations) field5200() *genregistry.ToolFieldMetadata {
+// field5206 constructs one generated field declaration.
+func (registryDeclarations) field5206() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -96271,8 +96364,8 @@ func (registryDeclarations) field5200() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5201 constructs one generated field declaration.
-func (registryDeclarations) field5201() *genregistry.ToolFieldMetadata {
+// field5207 constructs one generated field declaration.
+func (registryDeclarations) field5207() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Explanation of why the recorded approval could not be verified against current release binaries and how to recover."
 	return &genregistry.ToolFieldMetadata{
@@ -96285,8 +96378,8 @@ func (registryDeclarations) field5201() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5202 constructs one generated field declaration.
-func (registryDeclarations) field5202() *genregistry.ToolFieldMetadata {
+// field5208 constructs one generated field declaration.
+func (registryDeclarations) field5208() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result."
 	return &genregistry.ToolFieldMetadata{
@@ -96298,8 +96391,8 @@ func (registryDeclarations) field5202() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5203 constructs one generated field declaration.
-func (registryDeclarations) field5203() *genregistry.ToolFieldMetadata {
+// field5209 constructs one generated field declaration.
+func (registryDeclarations) field5209() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -96312,8 +96405,8 @@ func (registryDeclarations) field5203() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5204 constructs one generated field declaration.
-func (registryDeclarations) field5204() *genregistry.ToolFieldMetadata {
+// field5210 constructs one generated field declaration.
+func (registryDeclarations) field5210() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact agreed revision included in the landed target."
 	return &genregistry.ToolFieldMetadata{
@@ -96326,8 +96419,8 @@ func (registryDeclarations) field5204() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5205 constructs one generated field declaration.
-func (registryDeclarations) field5205() *genregistry.ToolFieldMetadata {
+// field5211 constructs one generated field declaration.
+func (registryDeclarations) field5211() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary of the agreed change that landed."
 	return &genregistry.ToolFieldMetadata{
@@ -96340,8 +96433,8 @@ func (registryDeclarations) field5205() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5206 constructs one generated field declaration.
-func (registryDeclarations) field5206() *genregistry.ToolFieldMetadata {
+// field5212 constructs one generated field declaration.
+func (registryDeclarations) field5212() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The target that landed."
 	return &genregistry.ToolFieldMetadata{
@@ -96354,8 +96447,8 @@ func (registryDeclarations) field5206() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5207 constructs one generated field declaration.
-func (registryDeclarations) field5207() *genregistry.ToolFieldMetadata {
+// field5213 constructs one generated field declaration.
+func (registryDeclarations) field5213() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Passed verification run of the landed result."
 	return &genregistry.ToolFieldMetadata{
@@ -96368,8 +96461,8 @@ func (registryDeclarations) field5207() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5208 constructs one generated field declaration.
-func (registryDeclarations) field5208() *genregistry.ToolFieldMetadata {
+// field5214 constructs one generated field declaration.
+func (registryDeclarations) field5214() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Exact branch and resulting commit when Highbay recorded the integration."
 	return &genregistry.ToolFieldMetadata{
@@ -96382,8 +96475,8 @@ func (registryDeclarations) field5208() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5209 constructs one generated field declaration.
-func (registryDeclarations) field5209() *genregistry.ToolFieldMetadata {
+// field5215 constructs one generated field declaration.
+func (registryDeclarations) field5215() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Local Git branch name."
 	return &genregistry.ToolFieldMetadata{
@@ -96397,8 +96490,8 @@ func (registryDeclarations) field5209() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5210 constructs one generated field declaration.
-func (registryDeclarations) field5210() *genregistry.ToolFieldMetadata {
+// field5216 constructs one generated field declaration.
+func (registryDeclarations) field5216() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID on that branch."
 	return &genregistry.ToolFieldMetadata{
@@ -96412,8 +96505,8 @@ func (registryDeclarations) field5210() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5211 constructs one generated field declaration.
-func (registryDeclarations) field5211() *genregistry.ToolFieldMetadata {
+// field5217 constructs one generated field declaration.
+func (registryDeclarations) field5217() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion."
 	return &genregistry.ToolFieldMetadata{
@@ -96425,8 +96518,8 @@ func (registryDeclarations) field5211() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5212 constructs one generated field declaration.
-func (registryDeclarations) field5212() *genregistry.ToolFieldMetadata {
+// field5218 constructs one generated field declaration.
+func (registryDeclarations) field5218() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "User who approved the result."
 	return &genregistry.ToolFieldMetadata{
@@ -96439,8 +96532,8 @@ func (registryDeclarations) field5212() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5213 constructs one generated field declaration.
-func (registryDeclarations) field5213() *genregistry.ToolFieldMetadata {
+// field5219 constructs one generated field declaration.
+func (registryDeclarations) field5219() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -96453,8 +96546,8 @@ func (registryDeclarations) field5213() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5214 constructs one generated field declaration.
-func (registryDeclarations) field5214() *genregistry.ToolFieldMetadata {
+// field5220 constructs one generated field declaration.
+func (registryDeclarations) field5220() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Target whose verification run the owner approved."
 	return &genregistry.ToolFieldMetadata{
@@ -96467,8 +96560,8 @@ func (registryDeclarations) field5214() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5215 constructs one generated field declaration.
-func (registryDeclarations) field5215() *genregistry.ToolFieldMetadata {
+// field5221 constructs one generated field declaration.
+func (registryDeclarations) field5221() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -96481,8 +96574,8 @@ func (registryDeclarations) field5215() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5216 constructs one generated field declaration.
-func (registryDeclarations) field5216() *genregistry.ToolFieldMetadata {
+// field5222 constructs one generated field declaration.
+func (registryDeclarations) field5222() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements included in the approved run, in design order."
 	return &genregistry.ToolFieldMetadata{
@@ -96496,8 +96589,8 @@ func (registryDeclarations) field5216() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5217 constructs one generated field declaration.
-func (registryDeclarations) field5217() *genregistry.ToolFieldMetadata {
+// field5223 constructs one generated field declaration.
+func (registryDeclarations) field5223() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -96512,8 +96605,8 @@ func (registryDeclarations) field5217() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5218 constructs one generated field declaration.
-func (registryDeclarations) field5218() *genregistry.ToolFieldMetadata {
+// field5224 constructs one generated field declaration.
+func (registryDeclarations) field5224() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -96528,8 +96621,8 @@ func (registryDeclarations) field5218() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5219 constructs one generated field declaration.
-func (registryDeclarations) field5219() *genregistry.ToolFieldMetadata {
+// field5225 constructs one generated field declaration.
+func (registryDeclarations) field5225() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96544,8 +96637,8 @@ func (registryDeclarations) field5219() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5220 constructs one generated field declaration.
-func (registryDeclarations) field5220() *genregistry.ToolFieldMetadata {
+// field5226 constructs one generated field declaration.
+func (registryDeclarations) field5226() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the approved CP4 verification report."
 	return &genregistry.ToolFieldMetadata{
@@ -96558,8 +96651,8 @@ func (registryDeclarations) field5220() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5221 constructs one generated field declaration.
-func (registryDeclarations) field5221() *genregistry.ToolFieldMetadata {
+// field5227 constructs one generated field declaration.
+func (registryDeclarations) field5227() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the report was checked against."
 	return &genregistry.ToolFieldMetadata{
@@ -96572,8 +96665,8 @@ func (registryDeclarations) field5221() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5222 constructs one generated field declaration.
-func (registryDeclarations) field5222() *genregistry.ToolFieldMetadata {
+// field5228 constructs one generated field declaration.
+func (registryDeclarations) field5228() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suite identifier the tests at suite_commit declared in the report (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -96586,8 +96679,8 @@ func (registryDeclarations) field5222() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5223 constructs one generated field declaration.
-func (registryDeclarations) field5223() *genregistry.ToolFieldMetadata {
+// field5229 constructs one generated field declaration.
+func (registryDeclarations) field5229() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -96600,8 +96693,8 @@ func (registryDeclarations) field5223() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5224 constructs one generated field declaration.
-func (registryDeclarations) field5224() *genregistry.ToolFieldMetadata {
+// field5230 constructs one generated field declaration.
+func (registryDeclarations) field5230() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared)."
 	return &genregistry.ToolFieldMetadata{
@@ -96614,8 +96707,8 @@ func (registryDeclarations) field5224() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5225 constructs one generated field declaration.
-func (registryDeclarations) field5225() *genregistry.ToolFieldMetadata {
+// field5231 constructs one generated field declaration.
+func (registryDeclarations) field5231() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -96628,8 +96721,8 @@ func (registryDeclarations) field5225() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5226 constructs one generated field declaration.
-func (registryDeclarations) field5226() *genregistry.ToolFieldMetadata {
+// field5232 constructs one generated field declaration.
+func (registryDeclarations) field5232() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured."
 	return &genregistry.ToolFieldMetadata{
@@ -96643,8 +96736,8 @@ func (registryDeclarations) field5226() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5227 constructs one generated field declaration.
-func (registryDeclarations) field5227() *genregistry.ToolFieldMetadata {
+// field5233 constructs one generated field declaration.
+func (registryDeclarations) field5233() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios in the report, every one of which passed."
 	return &genregistry.ToolFieldMetadata{
@@ -96657,8 +96750,8 @@ func (registryDeclarations) field5227() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5228 constructs one generated field declaration.
-func (registryDeclarations) field5228() *genregistry.ToolFieldMetadata {
+// field5234 constructs one generated field declaration.
+func (registryDeclarations) field5234() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -96671,8 +96764,8 @@ func (registryDeclarations) field5228() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5229 constructs one generated field declaration.
-func (registryDeclarations) field5229() *genregistry.ToolFieldMetadata {
+// field5235 constructs one generated field declaration.
+func (registryDeclarations) field5235() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -96685,8 +96778,8 @@ func (registryDeclarations) field5229() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5230 constructs one generated field declaration.
-func (registryDeclarations) field5230() *genregistry.ToolFieldMetadata {
+// field5236 constructs one generated field declaration.
+func (registryDeclarations) field5236() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -96704,8 +96797,8 @@ func (registryDeclarations) field5230() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5231 constructs one generated field declaration.
-func (registryDeclarations) field5231() *genregistry.ToolFieldMetadata {
+// field5237 constructs one generated field declaration.
+func (registryDeclarations) field5237() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -96723,8 +96816,8 @@ func (registryDeclarations) field5231() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5232 constructs one generated field declaration.
-func (registryDeclarations) field5232() *genregistry.ToolFieldMetadata {
+// field5238 constructs one generated field declaration.
+func (registryDeclarations) field5238() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -96743,8 +96836,8 @@ func (registryDeclarations) field5232() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5233 constructs one generated field declaration.
-func (registryDeclarations) field5233() *genregistry.ToolFieldMetadata {
+// field5239 constructs one generated field declaration.
+func (registryDeclarations) field5239() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -96763,8 +96856,8 @@ func (registryDeclarations) field5233() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5234 constructs one generated field declaration.
-func (registryDeclarations) field5234() *genregistry.ToolFieldMetadata {
+// field5240 constructs one generated field declaration.
+func (registryDeclarations) field5240() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96776,8 +96869,8 @@ func (registryDeclarations) field5234() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5235 constructs one generated field declaration.
-func (registryDeclarations) field5235() *genregistry.ToolFieldMetadata {
+// field5241 constructs one generated field declaration.
+func (registryDeclarations) field5241() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96790,8 +96883,8 @@ func (registryDeclarations) field5235() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5236 constructs one generated field declaration.
-func (registryDeclarations) field5236() *genregistry.ToolFieldMetadata {
+// field5242 constructs one generated field declaration.
+func (registryDeclarations) field5242() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96803,8 +96896,8 @@ func (registryDeclarations) field5236() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5237 constructs one generated field declaration.
-func (registryDeclarations) field5237() *genregistry.ToolFieldMetadata {
+// field5243 constructs one generated field declaration.
+func (registryDeclarations) field5243() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96817,8 +96910,8 @@ func (registryDeclarations) field5237() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5238 constructs one generated field declaration.
-func (registryDeclarations) field5238() *genregistry.ToolFieldMetadata {
+// field5244 constructs one generated field declaration.
+func (registryDeclarations) field5244() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force."
 	return &genregistry.ToolFieldMetadata{
@@ -96830,8 +96923,8 @@ func (registryDeclarations) field5238() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5239 constructs one generated field declaration.
-func (registryDeclarations) field5239() *genregistry.ToolFieldMetadata {
+// field5245 constructs one generated field declaration.
+func (registryDeclarations) field5245() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The change's complete feature request as this revision states it."
 	return &genregistry.ToolFieldMetadata{
@@ -96844,8 +96937,8 @@ func (registryDeclarations) field5239() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5240 constructs one generated field declaration.
-func (registryDeclarations) field5240() *genregistry.ToolFieldMetadata {
+// field5246 constructs one generated field declaration.
+func (registryDeclarations) field5246() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96858,8 +96951,8 @@ func (registryDeclarations) field5240() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5241 constructs one generated field declaration.
-func (registryDeclarations) field5241() *genregistry.ToolFieldMetadata {
+// field5247 constructs one generated field declaration.
+func (registryDeclarations) field5247() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English summary of the proposed change."
 	return &genregistry.ToolFieldMetadata{
@@ -96872,8 +96965,8 @@ func (registryDeclarations) field5241() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5242 constructs one generated field declaration.
-func (registryDeclarations) field5242() *genregistry.ToolFieldMetadata {
+// field5248 constructs one generated field declaration.
+func (registryDeclarations) field5248() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Domain questions the user answers when adopting this revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96886,8 +96979,8 @@ func (registryDeclarations) field5242() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5243 constructs one generated field declaration.
-func (registryDeclarations) field5243() *genregistry.ToolFieldMetadata {
+// field5249 constructs one generated field declaration.
+func (registryDeclarations) field5249() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Domain questions the user answers when adopting this revision."
 	return &genregistry.ToolFieldMetadata{
@@ -96901,8 +96994,8 @@ func (registryDeclarations) field5243() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5244 constructs one generated field declaration.
-func (registryDeclarations) field5244() *genregistry.ToolFieldMetadata {
+// field5250 constructs one generated field declaration.
+func (registryDeclarations) field5250() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable question identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -96917,8 +97010,8 @@ func (registryDeclarations) field5244() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5245 constructs one generated field declaration.
-func (registryDeclarations) field5245() *genregistry.ToolFieldMetadata {
+// field5251 constructs one generated field declaration.
+func (registryDeclarations) field5251() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English question for the user."
 	return &genregistry.ToolFieldMetadata{
@@ -96933,8 +97026,8 @@ func (registryDeclarations) field5245() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5246 constructs one generated field declaration.
-func (registryDeclarations) field5246() *genregistry.ToolFieldMetadata {
+// field5252 constructs one generated field declaration.
+func (registryDeclarations) field5252() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete resolution choices."
 	return &genregistry.ToolFieldMetadata{
@@ -96949,8 +97042,8 @@ func (registryDeclarations) field5246() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5247 constructs one generated field declaration.
-func (registryDeclarations) field5247() *genregistry.ToolFieldMetadata {
+// field5253 constructs one generated field declaration.
+func (registryDeclarations) field5253() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Concrete resolution choices."
 	return &genregistry.ToolFieldMetadata{
@@ -96966,8 +97059,8 @@ func (registryDeclarations) field5247() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5248 constructs one generated field declaration.
-func (registryDeclarations) field5248() *genregistry.ToolFieldMetadata {
+// field5254 constructs one generated field declaration.
+func (registryDeclarations) field5254() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -96982,8 +97075,8 @@ func (registryDeclarations) field5248() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5249 constructs one generated field declaration.
-func (registryDeclarations) field5249() *genregistry.ToolFieldMetadata {
+// field5255 constructs one generated field declaration.
+func (registryDeclarations) field5255() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none."
 	return &genregistry.ToolFieldMetadata{
@@ -96998,8 +97091,8 @@ func (registryDeclarations) field5249() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5250 constructs one generated field declaration.
-func (registryDeclarations) field5250() *genregistry.ToolFieldMetadata {
+// field5256 constructs one generated field declaration.
+func (registryDeclarations) field5256() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier Change Card answers shown beside the Story options that carry them, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -97012,8 +97105,8 @@ func (registryDeclarations) field5250() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5251 constructs one generated field declaration.
-func (registryDeclarations) field5251() *genregistry.ToolFieldMetadata {
+// field5257 constructs one generated field declaration.
+func (registryDeclarations) field5257() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier Change Card answers shown beside the Story options that carry them, in question order."
 	return &genregistry.ToolFieldMetadata{
@@ -97027,8 +97120,8 @@ func (registryDeclarations) field5251() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5252 constructs one generated field declaration.
-func (registryDeclarations) field5252() *genregistry.ToolFieldMetadata {
+// field5258 constructs one generated field declaration.
+func (registryDeclarations) field5258() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The earlier question and the person's exact answer."
 	return &genregistry.ToolFieldMetadata{
@@ -97043,8 +97136,8 @@ func (registryDeclarations) field5252() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5253 constructs one generated field declaration.
-func (registryDeclarations) field5253() *genregistry.ToolFieldMetadata {
+// field5259 constructs one generated field declaration.
+func (registryDeclarations) field5259() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable ID of the answered question."
 	return &genregistry.ToolFieldMetadata{
@@ -97060,8 +97153,8 @@ func (registryDeclarations) field5253() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5254 constructs one generated field declaration.
-func (registryDeclarations) field5254() *genregistry.ToolFieldMetadata {
+// field5260 constructs one generated field declaration.
+func (registryDeclarations) field5260() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question the person read before answering."
 	return &genregistry.ToolFieldMetadata{
@@ -97077,8 +97170,8 @@ func (registryDeclarations) field5254() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5255 constructs one generated field declaration.
-func (registryDeclarations) field5255() *genregistry.ToolFieldMetadata {
+// field5261 constructs one generated field declaration.
+func (registryDeclarations) field5261() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the person chose, exactly as saved."
 	return &genregistry.ToolFieldMetadata{
@@ -97094,8 +97187,8 @@ func (registryDeclarations) field5255() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5256 constructs one generated field declaration.
-func (registryDeclarations) field5256() *genregistry.ToolFieldMetadata {
+// field5262 constructs one generated field declaration.
+func (registryDeclarations) field5262() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -97111,8 +97204,8 @@ func (registryDeclarations) field5256() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5257 constructs one generated field declaration.
-func (registryDeclarations) field5257() *genregistry.ToolFieldMetadata {
+// field5263 constructs one generated field declaration.
+func (registryDeclarations) field5263() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -97129,8 +97222,8 @@ func (registryDeclarations) field5257() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5258 constructs one generated field declaration.
-func (registryDeclarations) field5258() *genregistry.ToolFieldMetadata {
+// field5264 constructs one generated field declaration.
+func (registryDeclarations) field5264() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -97147,8 +97240,8 @@ func (registryDeclarations) field5258() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5259 constructs one generated field declaration.
-func (registryDeclarations) field5259() *genregistry.ToolFieldMetadata {
+// field5265 constructs one generated field declaration.
+func (registryDeclarations) field5265() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -97164,8 +97257,8 @@ func (registryDeclarations) field5259() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5260 constructs one generated field declaration.
-func (registryDeclarations) field5260() *genregistry.ToolFieldMetadata {
+// field5266 constructs one generated field declaration.
+func (registryDeclarations) field5266() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluated Story Decision that now carries the answer."
 	return &genregistry.ToolFieldMetadata{
@@ -97180,8 +97273,8 @@ func (registryDeclarations) field5260() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5261 constructs one generated field declaration.
-func (registryDeclarations) field5261() *genregistry.ToolFieldMetadata {
+// field5267 constructs one generated field declaration.
+func (registryDeclarations) field5267() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact evaluated Story option label."
 	return &genregistry.ToolFieldMetadata{
@@ -97196,8 +97289,8 @@ func (registryDeclarations) field5261() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5262 constructs one generated field declaration.
-func (registryDeclarations) field5262() *genregistry.ToolFieldMetadata {
+// field5268 constructs one generated field declaration.
+func (registryDeclarations) field5268() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward."
 	return &genregistry.ToolFieldMetadata{
@@ -97210,8 +97303,8 @@ func (registryDeclarations) field5262() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5263 constructs one generated field declaration.
-func (registryDeclarations) field5263() *genregistry.ToolFieldMetadata {
+// field5269 constructs one generated field declaration.
+func (registryDeclarations) field5269() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward."
 	return &genregistry.ToolFieldMetadata{
@@ -97225,8 +97318,8 @@ func (registryDeclarations) field5263() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5264 constructs one generated field declaration.
-func (registryDeclarations) field5264() *genregistry.ToolFieldMetadata {
+// field5270 constructs one generated field declaration.
+func (registryDeclarations) field5270() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The question and the exact earlier answer the person can keep."
 	return &genregistry.ToolFieldMetadata{
@@ -97241,8 +97334,8 @@ func (registryDeclarations) field5264() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5265 constructs one generated field declaration.
-func (registryDeclarations) field5265() *genregistry.ToolFieldMetadata {
+// field5271 constructs one generated field declaration.
+func (registryDeclarations) field5271() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable ID of the answered question."
 	return &genregistry.ToolFieldMetadata{
@@ -97258,8 +97351,8 @@ func (registryDeclarations) field5265() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5266 constructs one generated field declaration.
-func (registryDeclarations) field5266() *genregistry.ToolFieldMetadata {
+// field5272 constructs one generated field declaration.
+func (registryDeclarations) field5272() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question the person read before answering."
 	return &genregistry.ToolFieldMetadata{
@@ -97275,8 +97368,8 @@ func (registryDeclarations) field5266() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5267 constructs one generated field declaration.
-func (registryDeclarations) field5267() *genregistry.ToolFieldMetadata {
+// field5273 constructs one generated field declaration.
+func (registryDeclarations) field5273() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the person chose, exactly as saved."
 	return &genregistry.ToolFieldMetadata{
@@ -97292,8 +97385,8 @@ func (registryDeclarations) field5267() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5268 constructs one generated field declaration.
-func (registryDeclarations) field5268() *genregistry.ToolFieldMetadata {
+// field5274 constructs one generated field declaration.
+func (registryDeclarations) field5274() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -97309,8 +97402,8 @@ func (registryDeclarations) field5268() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5269 constructs one generated field declaration.
-func (registryDeclarations) field5269() *genregistry.ToolFieldMetadata {
+// field5275 constructs one generated field declaration.
+func (registryDeclarations) field5275() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -97327,8 +97420,8 @@ func (registryDeclarations) field5269() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5270 constructs one generated field declaration.
-func (registryDeclarations) field5270() *genregistry.ToolFieldMetadata {
+// field5276 constructs one generated field declaration.
+func (registryDeclarations) field5276() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -97345,8 +97438,8 @@ func (registryDeclarations) field5270() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5271 constructs one generated field declaration.
-func (registryDeclarations) field5271() *genregistry.ToolFieldMetadata {
+// field5277 constructs one generated field declaration.
+func (registryDeclarations) field5277() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -97362,8 +97455,8 @@ func (registryDeclarations) field5271() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5272 constructs one generated field declaration.
-func (registryDeclarations) field5272() *genregistry.ToolFieldMetadata {
+// field5278 constructs one generated field declaration.
+func (registryDeclarations) field5278() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the proposal drops the question, stops accepting the answer, or offers new options."
 	return &genregistry.ToolFieldMetadata{
@@ -97378,8 +97471,8 @@ func (registryDeclarations) field5272() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5273 constructs one generated field declaration.
-func (registryDeclarations) field5273() *genregistry.ToolFieldMetadata {
+// field5279 constructs one generated field declaration.
+func (registryDeclarations) field5279() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete examples mapped to evaluator checks."
 	return &genregistry.ToolFieldMetadata{
@@ -97392,8 +97485,8 @@ func (registryDeclarations) field5273() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5274 constructs one generated field declaration.
-func (registryDeclarations) field5274() *genregistry.ToolFieldMetadata {
+// field5280 constructs one generated field declaration.
+func (registryDeclarations) field5280() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Concrete examples mapped to evaluator checks."
 	return &genregistry.ToolFieldMetadata{
@@ -97407,8 +97500,8 @@ func (registryDeclarations) field5274() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5275 constructs one generated field declaration.
-func (registryDeclarations) field5275() *genregistry.ToolFieldMetadata {
+// field5281 constructs one generated field declaration.
+func (registryDeclarations) field5281() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs."
 	return &genregistry.ToolFieldMetadata{
@@ -97423,8 +97516,8 @@ func (registryDeclarations) field5275() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5276 constructs one generated field declaration.
-func (registryDeclarations) field5276() *genregistry.ToolFieldMetadata {
+// field5282 constructs one generated field declaration.
+func (registryDeclarations) field5282() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English scenario description."
 	return &genregistry.ToolFieldMetadata{
@@ -97439,8 +97532,8 @@ func (registryDeclarations) field5276() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5277 constructs one generated field declaration.
-func (registryDeclarations) field5277() *genregistry.ToolFieldMetadata {
+// field5283 constructs one generated field declaration.
+func (registryDeclarations) field5283() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Representative user request and domain fixture state."
 	return &genregistry.ToolFieldMetadata{
@@ -97455,8 +97548,8 @@ func (registryDeclarations) field5277() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5278 constructs one generated field declaration.
-func (registryDeclarations) field5278() *genregistry.ToolFieldMetadata {
+// field5284 constructs one generated field declaration.
+func (registryDeclarations) field5284() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Expected side effect and response behavior."
 	return &genregistry.ToolFieldMetadata{
@@ -97471,8 +97564,8 @@ func (registryDeclarations) field5278() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5279 constructs one generated field declaration.
-func (registryDeclarations) field5279() *genregistry.ToolFieldMetadata {
+// field5285 constructs one generated field declaration.
+func (registryDeclarations) field5285() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluator check classification (deterministic or model_judged)."
 	return &genregistry.ToolFieldMetadata{
@@ -97487,8 +97580,8 @@ func (registryDeclarations) field5279() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5280 constructs one generated field declaration.
-func (registryDeclarations) field5280() *genregistry.ToolFieldMetadata {
+// field5286 constructs one generated field declaration.
+func (registryDeclarations) field5286() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Existing contract invariants preserved by this change."
 	return &genregistry.ToolFieldMetadata{
@@ -97501,8 +97594,8 @@ func (registryDeclarations) field5280() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5281 constructs one generated field declaration.
-func (registryDeclarations) field5281() *genregistry.ToolFieldMetadata {
+// field5287 constructs one generated field declaration.
+func (registryDeclarations) field5287() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Existing contract invariants preserved by this change."
 	return &genregistry.ToolFieldMetadata{
@@ -97516,8 +97609,8 @@ func (registryDeclarations) field5281() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5282 constructs one generated field declaration.
-func (registryDeclarations) field5282() *genregistry.ToolFieldMetadata {
+// field5288 constructs one generated field declaration.
+func (registryDeclarations) field5288() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -97530,8 +97623,8 @@ func (registryDeclarations) field5282() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5283 constructs one generated field declaration.
-func (registryDeclarations) field5283() *genregistry.ToolFieldMetadata {
+// field5289 constructs one generated field declaration.
+func (registryDeclarations) field5289() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -97545,8 +97638,8 @@ func (registryDeclarations) field5283() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5284 constructs one generated field declaration.
-func (registryDeclarations) field5284() *genregistry.ToolFieldMetadata {
+// field5290 constructs one generated field declaration.
+func (registryDeclarations) field5290() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing Story title."
 	return &genregistry.ToolFieldMetadata{
@@ -97561,8 +97654,8 @@ func (registryDeclarations) field5284() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5285 constructs one generated field declaration.
-func (registryDeclarations) field5285() *genregistry.ToolFieldMetadata {
+// field5291 constructs one generated field declaration.
+func (registryDeclarations) field5291() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the Story."
 	return &genregistry.ToolFieldMetadata{
@@ -97577,8 +97670,8 @@ func (registryDeclarations) field5285() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5286 constructs one generated field declaration.
-func (registryDeclarations) field5286() *genregistry.ToolFieldMetadata {
+// field5292 constructs one generated field declaration.
+func (registryDeclarations) field5292() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97593,8 +97686,8 @@ func (registryDeclarations) field5286() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5287 constructs one generated field declaration.
-func (registryDeclarations) field5287() *genregistry.ToolFieldMetadata {
+// field5293 constructs one generated field declaration.
+func (registryDeclarations) field5293() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Domain roles declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97610,8 +97703,8 @@ func (registryDeclarations) field5287() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5288 constructs one generated field declaration.
-func (registryDeclarations) field5288() *genregistry.ToolFieldMetadata {
+// field5294 constructs one generated field declaration.
+func (registryDeclarations) field5294() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped actor key."
 	return &genregistry.ToolFieldMetadata{
@@ -97628,8 +97721,8 @@ func (registryDeclarations) field5288() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5289 constructs one generated field declaration.
-func (registryDeclarations) field5289() *genregistry.ToolFieldMetadata {
+// field5295 constructs one generated field declaration.
+func (registryDeclarations) field5295() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing actor label."
 	return &genregistry.ToolFieldMetadata{
@@ -97646,8 +97739,8 @@ func (registryDeclarations) field5289() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5290 constructs one generated field declaration.
-func (registryDeclarations) field5290() *genregistry.ToolFieldMetadata {
+// field5296 constructs one generated field declaration.
+func (registryDeclarations) field5296() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the actor role."
 	return &genregistry.ToolFieldMetadata{
@@ -97664,8 +97757,8 @@ func (registryDeclarations) field5290() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5291 constructs one generated field declaration.
-func (registryDeclarations) field5291() *genregistry.ToolFieldMetadata {
+// field5297 constructs one generated field declaration.
+func (registryDeclarations) field5297() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97680,8 +97773,8 @@ func (registryDeclarations) field5291() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5292 constructs one generated field declaration.
-func (registryDeclarations) field5292() *genregistry.ToolFieldMetadata {
+// field5298 constructs one generated field declaration.
+func (registryDeclarations) field5298() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Timeline paths declared in the Story in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97697,8 +97790,8 @@ func (registryDeclarations) field5292() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5293 constructs one generated field declaration.
-func (registryDeclarations) field5293() *genregistry.ToolFieldMetadata {
+// field5299 constructs one generated field declaration.
+func (registryDeclarations) field5299() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped flow key."
 	return &genregistry.ToolFieldMetadata{
@@ -97715,8 +97808,8 @@ func (registryDeclarations) field5293() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5294 constructs one generated field declaration.
-func (registryDeclarations) field5294() *genregistry.ToolFieldMetadata {
+// field5300 constructs one generated field declaration.
+func (registryDeclarations) field5300() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing flow title."
 	return &genregistry.ToolFieldMetadata{
@@ -97733,8 +97826,8 @@ func (registryDeclarations) field5294() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5295 constructs one generated field declaration.
-func (registryDeclarations) field5295() *genregistry.ToolFieldMetadata {
+// field5301 constructs one generated field declaration.
+func (registryDeclarations) field5301() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the flow."
 	return &genregistry.ToolFieldMetadata{
@@ -97751,8 +97844,8 @@ func (registryDeclarations) field5295() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5296 constructs one generated field declaration.
-func (registryDeclarations) field5296() *genregistry.ToolFieldMetadata {
+// field5302 constructs one generated field declaration.
+func (registryDeclarations) field5302() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps."
 	return &genregistry.ToolFieldMetadata{
@@ -97769,8 +97862,8 @@ func (registryDeclarations) field5296() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5297 constructs one generated field declaration.
-func (registryDeclarations) field5297() *genregistry.ToolFieldMetadata {
+// field5303 constructs one generated field declaration.
+func (registryDeclarations) field5303() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97787,8 +97880,8 @@ func (registryDeclarations) field5297() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5298 constructs one generated field declaration.
-func (registryDeclarations) field5298() *genregistry.ToolFieldMetadata {
+// field5304 constructs one generated field declaration.
+func (registryDeclarations) field5304() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Starting, intermediate, and outcome steps in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97806,8 +97899,8 @@ func (registryDeclarations) field5298() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5299 constructs one generated field declaration.
-func (registryDeclarations) field5299() *genregistry.ToolFieldMetadata {
+// field5305 constructs one generated field declaration.
+func (registryDeclarations) field5305() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped step key."
 	return &genregistry.ToolFieldMetadata{
@@ -97826,8 +97919,8 @@ func (registryDeclarations) field5299() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5300 constructs one generated field declaration.
-func (registryDeclarations) field5300() *genregistry.ToolFieldMetadata {
+// field5306 constructs one generated field declaration.
+func (registryDeclarations) field5306() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Story-scoped key of the actor performing or observing the step."
 	return &genregistry.ToolFieldMetadata{
@@ -97846,8 +97939,8 @@ func (registryDeclarations) field5300() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5301 constructs one generated field declaration.
-func (registryDeclarations) field5301() *genregistry.ToolFieldMetadata {
+// field5307 constructs one generated field declaration.
+func (registryDeclarations) field5307() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Timeline sticky-note sentence for the step."
 	return &genregistry.ToolFieldMetadata{
@@ -97866,8 +97959,8 @@ func (registryDeclarations) field5301() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5302 constructs one generated field declaration.
-func (registryDeclarations) field5302() *genregistry.ToolFieldMetadata {
+// field5308 constructs one generated field declaration.
+func (registryDeclarations) field5308() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer explanation of the step."
 	return &genregistry.ToolFieldMetadata{
@@ -97886,8 +97979,8 @@ func (registryDeclarations) field5302() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5303 constructs one generated field declaration.
-func (registryDeclarations) field5303() *genregistry.ToolFieldMetadata {
+// field5309 constructs one generated field declaration.
+func (registryDeclarations) field5309() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Step position in the flow: start, step, or outcome."
 	return &genregistry.ToolFieldMetadata{
@@ -97906,8 +97999,8 @@ func (registryDeclarations) field5303() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5304 constructs one generated field declaration.
-func (registryDeclarations) field5304() *genregistry.ToolFieldMetadata {
+// field5310 constructs one generated field declaration.
+func (registryDeclarations) field5310() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97926,8 +98019,8 @@ func (registryDeclarations) field5304() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5305 constructs one generated field declaration.
-func (registryDeclarations) field5305() *genregistry.ToolFieldMetadata {
+// field5311 constructs one generated field declaration.
+func (registryDeclarations) field5311() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Unresolved step-level decisions in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -97947,8 +98040,8 @@ func (registryDeclarations) field5305() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5306 constructs one generated field declaration.
-func (registryDeclarations) field5306() *genregistry.ToolFieldMetadata {
+// field5312 constructs one generated field declaration.
+func (registryDeclarations) field5312() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
@@ -97963,132 +98056,6 @@ func (registryDeclarations) field5306() *genregistry.ToolFieldMetadata {
 			{Segment: genregistry.NewToolFieldSegmentField("questions")},
 			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 			{Segment: genregistry.NewToolFieldSegmentField("key")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5307 constructs one generated field declaration.
-func (registryDeclarations) field5307() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Human-facing question text."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5308 constructs one generated field declaration.
-func (registryDeclarations) field5308() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Optional longer context for the question."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("description")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5309 constructs one generated field declaration.
-func (registryDeclarations) field5309() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5310 constructs one generated field declaration.
-func (registryDeclarations) field5310() *genregistry.ToolFieldMetadata {
-	registryText1 := "string"
-	registryText2 := "Suggested choices in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("steps")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("options")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5311 constructs one generated field declaration.
-func (registryDeclarations) field5311() *genregistry.ToolFieldMetadata {
-	registryText1 := "array"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-		},
-		JSONType:    &registryText1,
-		Description: &registryText2,
-	}
-}
-
-// field5312 constructs one generated field declaration.
-func (registryDeclarations) field5312() *genregistry.ToolFieldMetadata {
-	registryText1 := "object"
-	registryText2 := "Unresolved flow-level decisions in declaration order."
-	return &genregistry.ToolFieldMetadata{
-		Path: []*genregistry.ToolFieldPathSegment{
-			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
-			{Segment: genregistry.NewToolFieldSegmentField("stories")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("flows")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
-			{Segment: genregistry.NewToolFieldSegmentField("questions")},
-			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
 		},
 		JSONType:    &registryText1,
 		Description: &registryText2,
@@ -98098,6 +98065,132 @@ func (registryDeclarations) field5312() *genregistry.ToolFieldMetadata {
 // field5313 constructs one generated field declaration.
 func (registryDeclarations) field5313() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
+	registryText2 := "Human-facing question text."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("prompt")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5314 constructs one generated field declaration.
+func (registryDeclarations) field5314() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Optional longer context for the question."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("description")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5315 constructs one generated field declaration.
+func (registryDeclarations) field5315() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5316 constructs one generated field declaration.
+func (registryDeclarations) field5316() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
+	registryText2 := "Suggested choices in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("steps")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("options")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5317 constructs one generated field declaration.
+func (registryDeclarations) field5317() *genregistry.ToolFieldMetadata {
+	registryText1 := "array"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5318 constructs one generated field declaration.
+func (registryDeclarations) field5318() *genregistry.ToolFieldMetadata {
+	registryText1 := "object"
+	registryText2 := "Unresolved flow-level decisions in declaration order."
+	return &genregistry.ToolFieldMetadata{
+		Path: []*genregistry.ToolFieldPathSegment{
+			{Segment: genregistry.NewToolFieldSegmentField("proposed_revision")},
+			{Segment: genregistry.NewToolFieldSegmentField("stories")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("flows")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+			{Segment: genregistry.NewToolFieldSegmentField("questions")},
+			{Segment: genregistry.NewToolFieldSegmentElement(&genregistry.ToolCollectionElement{})},
+		},
+		JSONType:    &registryText1,
+		Description: &registryText2,
+	}
+}
+
+// field5319 constructs one generated field declaration.
+func (registryDeclarations) field5319() *genregistry.ToolFieldMetadata {
+	registryText1 := "string"
 	registryText2 := "Flow-scoped question key."
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -98115,8 +98208,8 @@ func (registryDeclarations) field5313() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5314 constructs one generated field declaration.
-func (registryDeclarations) field5314() *genregistry.ToolFieldMetadata {
+// field5320 constructs one generated field declaration.
+func (registryDeclarations) field5320() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Human-facing question text."
 	return &genregistry.ToolFieldMetadata{
@@ -98135,8 +98228,8 @@ func (registryDeclarations) field5314() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5315 constructs one generated field declaration.
-func (registryDeclarations) field5315() *genregistry.ToolFieldMetadata {
+// field5321 constructs one generated field declaration.
+func (registryDeclarations) field5321() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Optional longer context for the question."
 	return &genregistry.ToolFieldMetadata{
@@ -98155,8 +98248,8 @@ func (registryDeclarations) field5315() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5316 constructs one generated field declaration.
-func (registryDeclarations) field5316() *genregistry.ToolFieldMetadata {
+// field5322 constructs one generated field declaration.
+func (registryDeclarations) field5322() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Suggested choices in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -98175,8 +98268,8 @@ func (registryDeclarations) field5316() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5317 constructs one generated field declaration.
-func (registryDeclarations) field5317() *genregistry.ToolFieldMetadata {
+// field5323 constructs one generated field declaration.
+func (registryDeclarations) field5323() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Suggested choices in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -98196,8 +98289,8 @@ func (registryDeclarations) field5317() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5318 constructs one generated field declaration.
-func (registryDeclarations) field5318() *genregistry.ToolFieldMetadata {
+// field5324 constructs one generated field declaration.
+func (registryDeclarations) field5324() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination."
 	return &genregistry.ToolFieldMetadata{
@@ -98210,8 +98303,8 @@ func (registryDeclarations) field5318() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5319 constructs one generated field declaration.
-func (registryDeclarations) field5319() *genregistry.ToolFieldMetadata {
+// field5325 constructs one generated field declaration.
+func (registryDeclarations) field5325() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination."
 	return &genregistry.ToolFieldMetadata{
@@ -98225,8 +98318,8 @@ func (registryDeclarations) field5319() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5320 constructs one generated field declaration.
-func (registryDeclarations) field5320() *genregistry.ToolFieldMetadata {
+// field5326 constructs one generated field declaration.
+func (registryDeclarations) field5326() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -98241,8 +98334,8 @@ func (registryDeclarations) field5320() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5321 constructs one generated field declaration.
-func (registryDeclarations) field5321() *genregistry.ToolFieldMetadata {
+// field5327 constructs one generated field declaration.
+func (registryDeclarations) field5327() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98257,8 +98350,8 @@ func (registryDeclarations) field5321() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5322 constructs one generated field declaration.
-func (registryDeclarations) field5322() *genregistry.ToolFieldMetadata {
+// field5328 constructs one generated field declaration.
+func (registryDeclarations) field5328() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value."
 	return &genregistry.ToolFieldMetadata{
@@ -98271,8 +98364,8 @@ func (registryDeclarations) field5322() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5323 constructs one generated field declaration.
-func (registryDeclarations) field5323() *genregistry.ToolFieldMetadata {
+// field5329 constructs one generated field declaration.
+func (registryDeclarations) field5329() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run."
 	return &genregistry.ToolFieldMetadata{
@@ -98285,8 +98378,8 @@ func (registryDeclarations) field5323() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5324 constructs one generated field declaration.
-func (registryDeclarations) field5324() *genregistry.ToolFieldMetadata {
+// field5330 constructs one generated field declaration.
+func (registryDeclarations) field5330() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Findings submitted by the Skeptic for this revision or carried forward by target key."
 	return &genregistry.ToolFieldMetadata{
@@ -98299,8 +98392,8 @@ func (registryDeclarations) field5324() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5325 constructs one generated field declaration.
-func (registryDeclarations) field5325() *genregistry.ToolFieldMetadata {
+// field5331 constructs one generated field declaration.
+func (registryDeclarations) field5331() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Findings submitted by the Skeptic for this revision or carried forward by target key."
 	return &genregistry.ToolFieldMetadata{
@@ -98314,8 +98407,8 @@ func (registryDeclarations) field5325() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5326 constructs one generated field declaration.
-func (registryDeclarations) field5326() *genregistry.ToolFieldMetadata {
+// field5332 constructs one generated field declaration.
+func (registryDeclarations) field5332() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned identifier that follows the finding across proposal revisions."
 	return &genregistry.ToolFieldMetadata{
@@ -98330,8 +98423,8 @@ func (registryDeclarations) field5326() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5327 constructs one generated field declaration.
-func (registryDeclarations) field5327() *genregistry.ToolFieldMetadata {
+// field5333 constructs one generated field declaration.
+func (registryDeclarations) field5333() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool."
 	return &genregistry.ToolFieldMetadata{
@@ -98346,8 +98439,8 @@ func (registryDeclarations) field5327() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5328 constructs one generated field declaration.
-func (registryDeclarations) field5328() *genregistry.ToolFieldMetadata {
+// field5334 constructs one generated field declaration.
+func (registryDeclarations) field5334() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic first observed and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -98362,8 +98455,8 @@ func (registryDeclarations) field5328() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5329 constructs one generated field declaration.
-func (registryDeclarations) field5329() *genregistry.ToolFieldMetadata {
+// field5335 constructs one generated field declaration.
+func (registryDeclarations) field5335() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -98378,8 +98471,8 @@ func (registryDeclarations) field5329() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5330 constructs one generated field declaration.
-func (registryDeclarations) field5330() *genregistry.ToolFieldMetadata {
+// field5336 constructs one generated field declaration.
+func (registryDeclarations) field5336() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English failure scenario or review note."
 	return &genregistry.ToolFieldMetadata{
@@ -98394,8 +98487,8 @@ func (registryDeclarations) field5330() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5331 constructs one generated field declaration.
-func (registryDeclarations) field5331() *genregistry.ToolFieldMetadata {
+// field5337 constructs one generated field declaration.
+func (registryDeclarations) field5337() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision the Skeptic originally inspected."
 	return &genregistry.ToolFieldMetadata{
@@ -98410,8 +98503,8 @@ func (registryDeclarations) field5331() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5332 constructs one generated field declaration.
-func (registryDeclarations) field5332() *genregistry.ToolFieldMetadata {
+// field5338 constructs one generated field declaration.
+func (registryDeclarations) field5338() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision key whose AddressesFinding(id) links to this finding, when present."
 	return &genregistry.ToolFieldMetadata{
@@ -98426,8 +98519,8 @@ func (registryDeclarations) field5332() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5333 constructs one generated field declaration.
-func (registryDeclarations) field5333() *genregistry.ToolFieldMetadata {
+// field5339 constructs one generated field declaration.
+func (registryDeclarations) field5339() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -98442,8 +98535,8 @@ func (registryDeclarations) field5333() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5334 constructs one generated field declaration.
-func (registryDeclarations) field5334() *genregistry.ToolFieldMetadata {
+// field5340 constructs one generated field declaration.
+func (registryDeclarations) field5340() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -98459,8 +98552,8 @@ func (registryDeclarations) field5334() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5335 constructs one generated field declaration.
-func (registryDeclarations) field5335() *genregistry.ToolFieldMetadata {
+// field5341 constructs one generated field declaration.
+func (registryDeclarations) field5341() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -98477,8 +98570,8 @@ func (registryDeclarations) field5335() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5336 constructs one generated field declaration.
-func (registryDeclarations) field5336() *genregistry.ToolFieldMetadata {
+// field5342 constructs one generated field declaration.
+func (registryDeclarations) field5342() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addressed the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -98495,8 +98588,8 @@ func (registryDeclarations) field5336() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5337 constructs one generated field declaration.
-func (registryDeclarations) field5337() *genregistry.ToolFieldMetadata {
+// field5343 constructs one generated field declaration.
+func (registryDeclarations) field5343() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic verified or what still failed."
 	return &genregistry.ToolFieldMetadata{
@@ -98513,8 +98606,8 @@ func (registryDeclarations) field5337() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5338 constructs one generated field declaration.
-func (registryDeclarations) field5338() *genregistry.ToolFieldMetadata {
+// field5344 constructs one generated field declaration.
+func (registryDeclarations) field5344() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect's recorded reason for keeping the design in response to this dissent."
 	return &genregistry.ToolFieldMetadata{
@@ -98529,8 +98622,8 @@ func (registryDeclarations) field5338() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5339 constructs one generated field declaration.
-func (registryDeclarations) field5339() *genregistry.ToolFieldMetadata {
+// field5345 constructs one generated field declaration.
+func (registryDeclarations) field5345() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision the Architect decided to keep."
 	return &genregistry.ToolFieldMetadata{
@@ -98546,8 +98639,8 @@ func (registryDeclarations) field5339() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5340 constructs one generated field declaration.
-func (registryDeclarations) field5340() *genregistry.ToolFieldMetadata {
+// field5346 constructs one generated field declaration.
+func (registryDeclarations) field5346() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the Architect kept the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -98563,8 +98656,8 @@ func (registryDeclarations) field5340() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5341 constructs one generated field declaration.
-func (registryDeclarations) field5341() *genregistry.ToolFieldMetadata {
+// field5347 constructs one generated field declaration.
+func (registryDeclarations) field5347() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when carry-forward detected that target_key was modified or removed after reviewed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98579,8 +98672,8 @@ func (registryDeclarations) field5341() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5342 constructs one generated field declaration.
-func (registryDeclarations) field5342() *genregistry.ToolFieldMetadata {
+// field5348 constructs one generated field declaration.
+func (registryDeclarations) field5348() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98593,8 +98686,8 @@ func (registryDeclarations) field5342() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5343 constructs one generated field declaration.
-func (registryDeclarations) field5343() *genregistry.ToolFieldMetadata {
+// field5349 constructs one generated field declaration.
+func (registryDeclarations) field5349() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98608,8 +98701,8 @@ func (registryDeclarations) field5343() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5344 constructs one generated field declaration.
-func (registryDeclarations) field5344() *genregistry.ToolFieldMetadata {
+// field5350 constructs one generated field declaration.
+func (registryDeclarations) field5350() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98622,8 +98715,8 @@ func (registryDeclarations) field5344() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5345 constructs one generated field declaration.
-func (registryDeclarations) field5345() *genregistry.ToolFieldMetadata {
+// field5351 constructs one generated field declaration.
+func (registryDeclarations) field5351() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -98637,8 +98730,8 @@ func (registryDeclarations) field5345() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5346 constructs one generated field declaration.
-func (registryDeclarations) field5346() *genregistry.ToolFieldMetadata {
+// field5352 constructs one generated field declaration.
+func (registryDeclarations) field5352() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source."
 	return &genregistry.ToolFieldMetadata{
@@ -98651,8 +98744,8 @@ func (registryDeclarations) field5346() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5347 constructs one generated field declaration.
-func (registryDeclarations) field5347() *genregistry.ToolFieldMetadata {
+// field5353 constructs one generated field declaration.
+func (registryDeclarations) field5353() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source."
 	return &genregistry.ToolFieldMetadata{
@@ -98666,8 +98759,8 @@ func (registryDeclarations) field5347() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5348 constructs one generated field declaration.
-func (registryDeclarations) field5348() *genregistry.ToolFieldMetadata {
+// field5354 constructs one generated field declaration.
+func (registryDeclarations) field5354() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting."
 	return &genregistry.ToolFieldMetadata{
@@ -98679,8 +98772,8 @@ func (registryDeclarations) field5348() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5349 constructs one generated field declaration.
-func (registryDeclarations) field5349() *genregistry.ToolFieldMetadata {
+// field5355 constructs one generated field declaration.
+func (registryDeclarations) field5355() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact proposal revision the person accepted before its review finished."
 	return &genregistry.ToolFieldMetadata{
@@ -98693,8 +98786,8 @@ func (registryDeclarations) field5349() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5350 constructs one generated field declaration.
-func (registryDeclarations) field5350() *genregistry.ToolFieldMetadata {
+// field5356 constructs one generated field declaration.
+func (registryDeclarations) field5356() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True after the Skeptic submitted the waived review, including a review with no findings."
 	return &genregistry.ToolFieldMetadata{
@@ -98707,8 +98800,8 @@ func (registryDeclarations) field5350() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5351 constructs one generated field declaration.
-func (registryDeclarations) field5351() *genregistry.ToolFieldMetadata {
+// field5357 constructs one generated field declaration.
+func (registryDeclarations) field5357() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings."
 	return &genregistry.ToolFieldMetadata{
@@ -98721,8 +98814,8 @@ func (registryDeclarations) field5351() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5352 constructs one generated field declaration.
-func (registryDeclarations) field5352() *genregistry.ToolFieldMetadata {
+// field5358 constructs one generated field declaration.
+func (registryDeclarations) field5358() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings."
 	return &genregistry.ToolFieldMetadata{
@@ -98736,8 +98829,8 @@ func (registryDeclarations) field5352() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5353 constructs one generated field declaration.
-func (registryDeclarations) field5353() *genregistry.ToolFieldMetadata {
+// field5359 constructs one generated field declaration.
+func (registryDeclarations) field5359() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned identifier that follows the finding across proposal revisions."
 	return &genregistry.ToolFieldMetadata{
@@ -98752,8 +98845,8 @@ func (registryDeclarations) field5353() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5354 constructs one generated field declaration.
-func (registryDeclarations) field5354() *genregistry.ToolFieldMetadata {
+// field5360 constructs one generated field declaration.
+func (registryDeclarations) field5360() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool."
 	return &genregistry.ToolFieldMetadata{
@@ -98768,8 +98861,8 @@ func (registryDeclarations) field5354() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5355 constructs one generated field declaration.
-func (registryDeclarations) field5355() *genregistry.ToolFieldMetadata {
+// field5361 constructs one generated field declaration.
+func (registryDeclarations) field5361() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic first observed and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -98784,8 +98877,8 @@ func (registryDeclarations) field5355() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5356 constructs one generated field declaration.
-func (registryDeclarations) field5356() *genregistry.ToolFieldMetadata {
+// field5362 constructs one generated field declaration.
+func (registryDeclarations) field5362() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -98800,8 +98893,8 @@ func (registryDeclarations) field5356() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5357 constructs one generated field declaration.
-func (registryDeclarations) field5357() *genregistry.ToolFieldMetadata {
+// field5363 constructs one generated field declaration.
+func (registryDeclarations) field5363() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English failure scenario or review note."
 	return &genregistry.ToolFieldMetadata{
@@ -98816,8 +98909,8 @@ func (registryDeclarations) field5357() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5358 constructs one generated field declaration.
-func (registryDeclarations) field5358() *genregistry.ToolFieldMetadata {
+// field5364 constructs one generated field declaration.
+func (registryDeclarations) field5364() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision the Skeptic originally inspected."
 	return &genregistry.ToolFieldMetadata{
@@ -98832,8 +98925,8 @@ func (registryDeclarations) field5358() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5359 constructs one generated field declaration.
-func (registryDeclarations) field5359() *genregistry.ToolFieldMetadata {
+// field5365 constructs one generated field declaration.
+func (registryDeclarations) field5365() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision key whose AddressesFinding(id) links to this finding, when present."
 	return &genregistry.ToolFieldMetadata{
@@ -98848,8 +98941,8 @@ func (registryDeclarations) field5359() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5360 constructs one generated field declaration.
-func (registryDeclarations) field5360() *genregistry.ToolFieldMetadata {
+// field5366 constructs one generated field declaration.
+func (registryDeclarations) field5366() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -98864,8 +98957,8 @@ func (registryDeclarations) field5360() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5361 constructs one generated field declaration.
-func (registryDeclarations) field5361() *genregistry.ToolFieldMetadata {
+// field5367 constructs one generated field declaration.
+func (registryDeclarations) field5367() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -98881,8 +98974,8 @@ func (registryDeclarations) field5361() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5362 constructs one generated field declaration.
-func (registryDeclarations) field5362() *genregistry.ToolFieldMetadata {
+// field5368 constructs one generated field declaration.
+func (registryDeclarations) field5368() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -98899,8 +98992,8 @@ func (registryDeclarations) field5362() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5363 constructs one generated field declaration.
-func (registryDeclarations) field5363() *genregistry.ToolFieldMetadata {
+// field5369 constructs one generated field declaration.
+func (registryDeclarations) field5369() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addressed the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -98917,8 +99010,8 @@ func (registryDeclarations) field5363() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5364 constructs one generated field declaration.
-func (registryDeclarations) field5364() *genregistry.ToolFieldMetadata {
+// field5370 constructs one generated field declaration.
+func (registryDeclarations) field5370() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic verified or what still failed."
 	return &genregistry.ToolFieldMetadata{
@@ -98935,8 +99028,8 @@ func (registryDeclarations) field5364() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5365 constructs one generated field declaration.
-func (registryDeclarations) field5365() *genregistry.ToolFieldMetadata {
+// field5371 constructs one generated field declaration.
+func (registryDeclarations) field5371() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect's recorded reason for keeping the design in response to this dissent."
 	return &genregistry.ToolFieldMetadata{
@@ -98951,8 +99044,8 @@ func (registryDeclarations) field5365() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5366 constructs one generated field declaration.
-func (registryDeclarations) field5366() *genregistry.ToolFieldMetadata {
+// field5372 constructs one generated field declaration.
+func (registryDeclarations) field5372() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision the Architect decided to keep."
 	return &genregistry.ToolFieldMetadata{
@@ -98968,8 +99061,8 @@ func (registryDeclarations) field5366() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5367 constructs one generated field declaration.
-func (registryDeclarations) field5367() *genregistry.ToolFieldMetadata {
+// field5373 constructs one generated field declaration.
+func (registryDeclarations) field5373() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the Architect kept the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -98985,8 +99078,8 @@ func (registryDeclarations) field5367() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5368 constructs one generated field declaration.
-func (registryDeclarations) field5368() *genregistry.ToolFieldMetadata {
+// field5374 constructs one generated field declaration.
+func (registryDeclarations) field5374() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when carry-forward detected that target_key was modified or removed after reviewed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -99001,8 +99094,8 @@ func (registryDeclarations) field5368() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5369 constructs one generated field declaration.
-func (registryDeclarations) field5369() *genregistry.ToolFieldMetadata {
+// field5375 constructs one generated field declaration.
+func (registryDeclarations) field5375() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The change owner's current Design updates history, available when the user reads this change with get_change."
 	return &genregistry.ToolFieldMetadata{
@@ -99014,8 +99107,8 @@ func (registryDeclarations) field5369() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5370 constructs one generated field declaration.
-func (registryDeclarations) field5370() *genregistry.ToolFieldMetadata {
+// field5376 constructs one generated field declaration.
+func (registryDeclarations) field5376() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Saved edits and their current outcomes."
 	return &genregistry.ToolFieldMetadata{
@@ -99028,8 +99121,8 @@ func (registryDeclarations) field5370() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5371 constructs one generated field declaration.
-func (registryDeclarations) field5371() *genregistry.ToolFieldMetadata {
+// field5377 constructs one generated field declaration.
+func (registryDeclarations) field5377() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved edits and their current outcomes."
 	return &genregistry.ToolFieldMetadata{
@@ -99043,8 +99136,8 @@ func (registryDeclarations) field5371() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5372 constructs one generated field declaration.
-func (registryDeclarations) field5372() *genregistry.ToolFieldMetadata {
+// field5378 constructs one generated field declaration.
+func (registryDeclarations) field5378() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier issued when Highbay saved the input."
 	return &genregistry.ToolFieldMetadata{
@@ -99059,8 +99152,8 @@ func (registryDeclarations) field5372() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5373 constructs one generated field declaration.
-func (registryDeclarations) field5373() *genregistry.ToolFieldMetadata {
+// field5379 constructs one generated field declaration.
+func (registryDeclarations) field5379() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Time Highbay saved the input."
 	return &genregistry.ToolFieldMetadata{
@@ -99075,8 +99168,8 @@ func (registryDeclarations) field5373() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5374 constructs one generated field declaration.
-func (registryDeclarations) field5374() *genregistry.ToolFieldMetadata {
+// field5380 constructs one generated field declaration.
+func (registryDeclarations) field5380() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Where the accepted input came from."
 	return &genregistry.ToolFieldMetadata{
@@ -99091,8 +99184,8 @@ func (registryDeclarations) field5374() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5375 constructs one generated field declaration.
-func (registryDeclarations) field5375() *genregistry.ToolFieldMetadata {
+// field5381 constructs one generated field declaration.
+func (registryDeclarations) field5381() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved text or revision which the input started from."
 	return &genregistry.ToolFieldMetadata{
@@ -99107,8 +99200,8 @@ func (registryDeclarations) field5375() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5376 constructs one generated field declaration.
-func (registryDeclarations) field5376() *genregistry.ToolFieldMetadata {
+// field5382 constructs one generated field declaration.
+func (registryDeclarations) field5382() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Select the recorded source of the original text."
 	return &genregistry.ToolFieldMetadata{
@@ -99124,8 +99217,8 @@ func (registryDeclarations) field5376() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5377 constructs one generated field declaration.
-func (registryDeclarations) field5377() *genregistry.ToolFieldMetadata {
+// field5383 constructs one generated field declaration.
+func (registryDeclarations) field5383() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -99141,8 +99234,8 @@ func (registryDeclarations) field5377() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5378 constructs one generated field declaration.
-func (registryDeclarations) field5378() *genregistry.ToolFieldMetadata {
+// field5384 constructs one generated field declaration.
+func (registryDeclarations) field5384() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The evaluated revision from which the document was opened."
 	return &genregistry.ToolFieldMetadata{
@@ -99163,8 +99256,8 @@ func (registryDeclarations) field5378() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5379 constructs one generated field declaration.
-func (registryDeclarations) field5379() *genregistry.ToolFieldMetadata {
+// field5385 constructs one generated field declaration.
+func (registryDeclarations) field5385() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact Change Card revision."
 	return &genregistry.ToolFieldMetadata{
@@ -99186,8 +99279,8 @@ func (registryDeclarations) field5379() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5380 constructs one generated field declaration.
-func (registryDeclarations) field5380() *genregistry.ToolFieldMetadata {
+// field5386 constructs one generated field declaration.
+func (registryDeclarations) field5386() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The accepted words of an earlier edit to the same document."
 	return &genregistry.ToolFieldMetadata{
@@ -99208,8 +99301,8 @@ func (registryDeclarations) field5380() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5381 constructs one generated field declaration.
-func (registryDeclarations) field5381() *genregistry.ToolFieldMetadata {
+// field5387 constructs one generated field declaration.
+func (registryDeclarations) field5387() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the accepted edit."
 	return &genregistry.ToolFieldMetadata{
@@ -99231,8 +99324,8 @@ func (registryDeclarations) field5381() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5382 constructs one generated field declaration.
-func (registryDeclarations) field5382() *genregistry.ToolFieldMetadata {
+// field5388 constructs one generated field declaration.
+func (registryDeclarations) field5388() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Reply to an Architect question on this update, when the person has answered one."
 	return &genregistry.ToolFieldMetadata{
@@ -99247,8 +99340,8 @@ func (registryDeclarations) field5382() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5383 constructs one generated field declaration.
-func (registryDeclarations) field5383() *genregistry.ToolFieldMetadata {
+// field5389 constructs one generated field declaration.
+func (registryDeclarations) field5389() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision whose answer will change."
 	return &genregistry.ToolFieldMetadata{
@@ -99264,8 +99357,8 @@ func (registryDeclarations) field5383() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5384 constructs one generated field declaration.
-func (registryDeclarations) field5384() *genregistry.ToolFieldMetadata {
+// field5390 constructs one generated field declaration.
+func (registryDeclarations) field5390() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The person's exact answer."
 	return &genregistry.ToolFieldMetadata{
@@ -99281,8 +99374,8 @@ func (registryDeclarations) field5384() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5385 constructs one generated field declaration.
-func (registryDeclarations) field5385() *genregistry.ToolFieldMetadata {
+// field5391 constructs one generated field declaration.
+func (registryDeclarations) field5391() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the person selected an option or entered words."
 	return &genregistry.ToolFieldMetadata{
@@ -99298,8 +99391,8 @@ func (registryDeclarations) field5385() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5386 constructs one generated field declaration.
-func (registryDeclarations) field5386() *genregistry.ToolFieldMetadata {
+// field5392 constructs one generated field declaration.
+func (registryDeclarations) field5392() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact proposal that defined the question and choices when the person answered."
 	return &genregistry.ToolFieldMetadata{
@@ -99315,8 +99408,8 @@ func (registryDeclarations) field5386() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5387 constructs one generated field declaration.
-func (registryDeclarations) field5387() *genregistry.ToolFieldMetadata {
+// field5393 constructs one generated field declaration.
+func (registryDeclarations) field5393() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The exact request Highbay accepted from the person."
 	return &genregistry.ToolFieldMetadata{
@@ -99331,8 +99424,8 @@ func (registryDeclarations) field5387() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5388 constructs one generated field declaration.
-func (registryDeclarations) field5388() *genregistry.ToolFieldMetadata {
+// field5394 constructs one generated field declaration.
+func (registryDeclarations) field5394() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -99347,8 +99440,8 @@ func (registryDeclarations) field5388() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5389 constructs one generated field declaration.
-func (registryDeclarations) field5389() *genregistry.ToolFieldMetadata {
+// field5395 constructs one generated field declaration.
+func (registryDeclarations) field5395() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The text the person saved to a document."
 	return &genregistry.ToolFieldMetadata{
@@ -99368,8 +99461,8 @@ func (registryDeclarations) field5389() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5390 constructs one generated field declaration.
-func (registryDeclarations) field5390() *genregistry.ToolFieldMetadata {
+// field5396 constructs one generated field declaration.
+func (registryDeclarations) field5396() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Repository-relative path of the authored Markdown document."
 	return &genregistry.ToolFieldMetadata{
@@ -99390,8 +99483,8 @@ func (registryDeclarations) field5390() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5391 constructs one generated field declaration.
-func (registryDeclarations) field5391() *genregistry.ToolFieldMetadata {
+// field5397 constructs one generated field declaration.
+func (registryDeclarations) field5397() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full accepted Markdown, including an outside edit to a generated block."
 	return &genregistry.ToolFieldMetadata{
@@ -99412,8 +99505,8 @@ func (registryDeclarations) field5391() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5392 constructs one generated field declaration.
-func (registryDeclarations) field5392() *genregistry.ToolFieldMetadata {
+// field5398 constructs one generated field declaration.
+func (registryDeclarations) field5398() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The ordered choices the person asked the Architect to implement together."
 	return &genregistry.ToolFieldMetadata{
@@ -99433,8 +99526,8 @@ func (registryDeclarations) field5392() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5393 constructs one generated field declaration.
-func (registryDeclarations) field5393() *genregistry.ToolFieldMetadata {
+// field5399 constructs one generated field declaration.
+func (registryDeclarations) field5399() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Accepted choices in order, each for a distinct Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -99455,8 +99548,8 @@ func (registryDeclarations) field5393() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5394 constructs one generated field declaration.
-func (registryDeclarations) field5394() *genregistry.ToolFieldMetadata {
+// field5400 constructs one generated field declaration.
+func (registryDeclarations) field5400() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Accepted choices in order, each for a distinct Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -99478,8 +99571,8 @@ func (registryDeclarations) field5394() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5395 constructs one generated field declaration.
-func (registryDeclarations) field5395() *genregistry.ToolFieldMetadata {
+// field5401 constructs one generated field declaration.
+func (registryDeclarations) field5401() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision whose answer will change."
 	return &genregistry.ToolFieldMetadata{
@@ -99502,8 +99595,8 @@ func (registryDeclarations) field5395() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5396 constructs one generated field declaration.
-func (registryDeclarations) field5396() *genregistry.ToolFieldMetadata {
+// field5402 constructs one generated field declaration.
+func (registryDeclarations) field5402() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The person's exact answer."
 	return &genregistry.ToolFieldMetadata{
@@ -99526,8 +99619,8 @@ func (registryDeclarations) field5396() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5397 constructs one generated field declaration.
-func (registryDeclarations) field5397() *genregistry.ToolFieldMetadata {
+// field5403 constructs one generated field declaration.
+func (registryDeclarations) field5403() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the person selected an option or entered words."
 	return &genregistry.ToolFieldMetadata{
@@ -99550,8 +99643,8 @@ func (registryDeclarations) field5397() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5398 constructs one generated field declaration.
-func (registryDeclarations) field5398() *genregistry.ToolFieldMetadata {
+// field5404 constructs one generated field declaration.
+func (registryDeclarations) field5404() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact proposal that defined the question and choices when the person answered."
 	return &genregistry.ToolFieldMetadata{
@@ -99574,8 +99667,8 @@ func (registryDeclarations) field5398() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5399 constructs one generated field declaration.
-func (registryDeclarations) field5399() *genregistry.ToolFieldMetadata {
+// field5405 constructs one generated field declaration.
+func (registryDeclarations) field5405() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The person's response to a draft that changes or drops an accepted Story commitment."
 	return &genregistry.ToolFieldMetadata{
@@ -99595,8 +99688,8 @@ func (registryDeclarations) field5399() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5400 constructs one generated field declaration.
-func (registryDeclarations) field5400() *genregistry.ToolFieldMetadata {
+// field5406 constructs one generated field declaration.
+func (registryDeclarations) field5406() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision the person wants to keep or remove."
 	return &genregistry.ToolFieldMetadata{
@@ -99617,8 +99710,8 @@ func (registryDeclarations) field5400() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5401 constructs one generated field declaration.
-func (registryDeclarations) field5401() *genregistry.ToolFieldMetadata {
+// field5407 constructs one generated field declaration.
+func (registryDeclarations) field5407() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the person allows removal or wants the earlier commitment restored."
 	return &genregistry.ToolFieldMetadata{
@@ -99639,8 +99732,8 @@ func (registryDeclarations) field5401() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5402 constructs one generated field declaration.
-func (registryDeclarations) field5402() *genregistry.ToolFieldMetadata {
+// field5408 constructs one generated field declaration.
+func (registryDeclarations) field5408() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Exact earlier choice the person wants to remove or restore."
 	return &genregistry.ToolFieldMetadata{
@@ -99661,8 +99754,8 @@ func (registryDeclarations) field5402() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5403 constructs one generated field declaration.
-func (registryDeclarations) field5403() *genregistry.ToolFieldMetadata {
+// field5409 constructs one generated field declaration.
+func (registryDeclarations) field5409() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Label of the option the person chose."
 	return &genregistry.ToolFieldMetadata{
@@ -99684,8 +99777,8 @@ func (registryDeclarations) field5403() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5404 constructs one generated field declaration.
-func (registryDeclarations) field5404() *genregistry.ToolFieldMetadata {
+// field5410 constructs one generated field declaration.
+func (registryDeclarations) field5410() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact promise the person authorized."
 	return &genregistry.ToolFieldMetadata{
@@ -99707,8 +99800,8 @@ func (registryDeclarations) field5404() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5405 constructs one generated field declaration.
-func (registryDeclarations) field5405() *genregistry.ToolFieldMetadata {
+// field5411 constructs one generated field declaration.
+func (registryDeclarations) field5411() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -99730,8 +99823,8 @@ func (registryDeclarations) field5405() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5406 constructs one generated field declaration.
-func (registryDeclarations) field5406() *genregistry.ToolFieldMetadata {
+// field5412 constructs one generated field declaration.
+func (registryDeclarations) field5412() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -99754,8 +99847,8 @@ func (registryDeclarations) field5406() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5407 constructs one generated field declaration.
-func (registryDeclarations) field5407() *genregistry.ToolFieldMetadata {
+// field5413 constructs one generated field declaration.
+func (registryDeclarations) field5413() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -99778,8 +99871,8 @@ func (registryDeclarations) field5407() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5408 constructs one generated field declaration.
-func (registryDeclarations) field5408() *genregistry.ToolFieldMetadata {
+// field5414 constructs one generated field declaration.
+func (registryDeclarations) field5414() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -99801,8 +99894,8 @@ func (registryDeclarations) field5408() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5409 constructs one generated field declaration.
-func (registryDeclarations) field5409() *genregistry.ToolFieldMetadata {
+// field5415 constructs one generated field declaration.
+func (registryDeclarations) field5415() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The response to a proposal that changes or drops an earlier Change Card answer."
 	return &genregistry.ToolFieldMetadata{
@@ -99822,8 +99915,8 @@ func (registryDeclarations) field5409() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5410 constructs one generated field declaration.
-func (registryDeclarations) field5410() *genregistry.ToolFieldMetadata {
+// field5416 constructs one generated field declaration.
+func (registryDeclarations) field5416() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The exact earlier answer the person reviewed."
 	return &genregistry.ToolFieldMetadata{
@@ -99844,8 +99937,8 @@ func (registryDeclarations) field5410() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5411 constructs one generated field declaration.
-func (registryDeclarations) field5411() *genregistry.ToolFieldMetadata {
+// field5417 constructs one generated field declaration.
+func (registryDeclarations) field5417() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable ID of the answered question."
 	return &genregistry.ToolFieldMetadata{
@@ -99867,8 +99960,8 @@ func (registryDeclarations) field5411() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5412 constructs one generated field declaration.
-func (registryDeclarations) field5412() *genregistry.ToolFieldMetadata {
+// field5418 constructs one generated field declaration.
+func (registryDeclarations) field5418() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The question the person read before answering."
 	return &genregistry.ToolFieldMetadata{
@@ -99890,8 +99983,8 @@ func (registryDeclarations) field5412() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5413 constructs one generated field declaration.
-func (registryDeclarations) field5413() *genregistry.ToolFieldMetadata {
+// field5419 constructs one generated field declaration.
+func (registryDeclarations) field5419() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The option the person chose, exactly as saved."
 	return &genregistry.ToolFieldMetadata{
@@ -99913,8 +100006,8 @@ func (registryDeclarations) field5413() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5414 constructs one generated field declaration.
-func (registryDeclarations) field5414() *genregistry.ToolFieldMetadata {
+// field5420 constructs one generated field declaration.
+func (registryDeclarations) field5420() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Saved change and revision that recorded the choice."
 	return &genregistry.ToolFieldMetadata{
@@ -99936,8 +100029,8 @@ func (registryDeclarations) field5414() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5415 constructs one generated field declaration.
-func (registryDeclarations) field5415() *genregistry.ToolFieldMetadata {
+// field5421 constructs one generated field declaration.
+func (registryDeclarations) field5421() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -99960,8 +100053,8 @@ func (registryDeclarations) field5415() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5416 constructs one generated field declaration.
-func (registryDeclarations) field5416() *genregistry.ToolFieldMetadata {
+// field5422 constructs one generated field declaration.
+func (registryDeclarations) field5422() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -99984,8 +100077,8 @@ func (registryDeclarations) field5416() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5417 constructs one generated field declaration.
-func (registryDeclarations) field5417() *genregistry.ToolFieldMetadata {
+// field5423 constructs one generated field declaration.
+func (registryDeclarations) field5423() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Name of the change where this Decision belongs."
 	return &genregistry.ToolFieldMetadata{
@@ -100007,8 +100100,8 @@ func (registryDeclarations) field5417() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5418 constructs one generated field declaration.
-func (registryDeclarations) field5418() *genregistry.ToolFieldMetadata {
+// field5424 constructs one generated field declaration.
+func (registryDeclarations) field5424() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The answer the revised plan must implement, or the person's approval to remove the question."
 	return &genregistry.ToolFieldMetadata{
@@ -100029,8 +100122,8 @@ func (registryDeclarations) field5418() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5419 constructs one generated field declaration.
-func (registryDeclarations) field5419() *genregistry.ToolFieldMetadata {
+// field5425 constructs one generated field declaration.
+func (registryDeclarations) field5425() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -100051,8 +100144,8 @@ func (registryDeclarations) field5419() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5420 constructs one generated field declaration.
-func (registryDeclarations) field5420() *genregistry.ToolFieldMetadata {
+// field5426 constructs one generated field declaration.
+func (registryDeclarations) field5426() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Restore the earlier answer on its saved question ID."
 	return &genregistry.ToolFieldMetadata{
@@ -100076,8 +100169,8 @@ func (registryDeclarations) field5420() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5421 constructs one generated field declaration.
-func (registryDeclarations) field5421() *genregistry.ToolFieldMetadata {
+// field5427 constructs one generated field declaration.
+func (registryDeclarations) field5427() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Keep the question out of the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -100101,8 +100194,8 @@ func (registryDeclarations) field5421() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5422 constructs one generated field declaration.
-func (registryDeclarations) field5422() *genregistry.ToolFieldMetadata {
+// field5428 constructs one generated field declaration.
+func (registryDeclarations) field5428() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Implement the person's new answer on the same question."
 	return &genregistry.ToolFieldMetadata{
@@ -100126,8 +100219,8 @@ func (registryDeclarations) field5422() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5423 constructs one generated field declaration.
-func (registryDeclarations) field5423() *genregistry.ToolFieldMetadata {
+// field5429 constructs one generated field declaration.
+func (registryDeclarations) field5429() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The exact words of the new answer."
 	return &genregistry.ToolFieldMetadata{
@@ -100152,8 +100245,8 @@ func (registryDeclarations) field5423() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5424 constructs one generated field declaration.
-func (registryDeclarations) field5424() *genregistry.ToolFieldMetadata {
+// field5430 constructs one generated field declaration.
+func (registryDeclarations) field5430() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "An earlier design the person wants to restore as a new proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -100173,8 +100266,8 @@ func (registryDeclarations) field5424() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5425 constructs one generated field declaration.
-func (registryDeclarations) field5425() *genregistry.ToolFieldMetadata {
+// field5431 constructs one generated field declaration.
+func (registryDeclarations) field5431() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Revision with the design to restore."
 	return &genregistry.ToolFieldMetadata{
@@ -100195,8 +100288,8 @@ func (registryDeclarations) field5425() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5426 constructs one generated field declaration.
-func (registryDeclarations) field5426() *genregistry.ToolFieldMetadata {
+// field5432 constructs one generated field declaration.
+func (registryDeclarations) field5432() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "An applied update the person wants to reverse while preserving later changes."
 	return &genregistry.ToolFieldMetadata{
@@ -100216,8 +100309,8 @@ func (registryDeclarations) field5426() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5427 constructs one generated field declaration.
-func (registryDeclarations) field5427() *genregistry.ToolFieldMetadata {
+// field5433 constructs one generated field declaration.
+func (registryDeclarations) field5433() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Applied update to reverse."
 	return &genregistry.ToolFieldMetadata{
@@ -100238,8 +100331,8 @@ func (registryDeclarations) field5427() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5428 constructs one generated field declaration.
-func (registryDeclarations) field5428() *genregistry.ToolFieldMetadata {
+// field5434 constructs one generated field declaration.
+func (registryDeclarations) field5434() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The current outcome of the input."
 	return &genregistry.ToolFieldMetadata{
@@ -100254,8 +100347,8 @@ func (registryDeclarations) field5428() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5429 constructs one generated field declaration.
-func (registryDeclarations) field5429() *genregistry.ToolFieldMetadata {
+// field5435 constructs one generated field declaration.
+func (registryDeclarations) field5435() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -100270,8 +100363,8 @@ func (registryDeclarations) field5429() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5430 constructs one generated field declaration.
-func (registryDeclarations) field5430() *genregistry.ToolFieldMetadata {
+// field5436 constructs one generated field declaration.
+func (registryDeclarations) field5436() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The edit is saved and waiting for its turn."
 	return &genregistry.ToolFieldMetadata{
@@ -100291,8 +100384,8 @@ func (registryDeclarations) field5430() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5431 constructs one generated field declaration.
-func (registryDeclarations) field5431() *genregistry.ToolFieldMetadata {
+// field5437 constructs one generated field declaration.
+func (registryDeclarations) field5437() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect is applying the edit in an isolated draft."
 	return &genregistry.ToolFieldMetadata{
@@ -100312,8 +100405,8 @@ func (registryDeclarations) field5431() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5432 constructs one generated field declaration.
-func (registryDeclarations) field5432() *genregistry.ToolFieldMetadata {
+// field5438 constructs one generated field declaration.
+func (registryDeclarations) field5438() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "An edit the Architect could not apply without the person's input."
 	return &genregistry.ToolFieldMetadata{
@@ -100333,8 +100426,8 @@ func (registryDeclarations) field5432() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5433 constructs one generated field declaration.
-func (registryDeclarations) field5433() *genregistry.ToolFieldMetadata {
+// field5439 constructs one generated field declaration.
+func (registryDeclarations) field5439() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The reason the queue is waiting for a specific response."
 	return &genregistry.ToolFieldMetadata{
@@ -100355,8 +100448,8 @@ func (registryDeclarations) field5433() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5434 constructs one generated field declaration.
-func (registryDeclarations) field5434() *genregistry.ToolFieldMetadata {
+// field5440 constructs one generated field declaration.
+func (registryDeclarations) field5440() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -100377,8 +100470,8 @@ func (registryDeclarations) field5434() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5435 constructs one generated field declaration.
-func (registryDeclarations) field5435() *genregistry.ToolFieldMetadata {
+// field5441 constructs one generated field declaration.
+func (registryDeclarations) field5441() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The person and the Architect changed overlapping parts of a document."
 	return &genregistry.ToolFieldMetadata{
@@ -100402,8 +100495,8 @@ func (registryDeclarations) field5435() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5436 constructs one generated field declaration.
-func (registryDeclarations) field5436() *genregistry.ToolFieldMetadata {
+// field5442 constructs one generated field declaration.
+func (registryDeclarations) field5442() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Path of the authored document."
 	return &genregistry.ToolFieldMetadata{
@@ -100428,8 +100521,8 @@ func (registryDeclarations) field5436() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5437 constructs one generated field declaration.
-func (registryDeclarations) field5437() *genregistry.ToolFieldMetadata {
+// field5443 constructs one generated field declaration.
+func (registryDeclarations) field5443() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Affected heading anchor when the overlap is inside one section."
 	return &genregistry.ToolFieldMetadata{
@@ -100454,8 +100547,8 @@ func (registryDeclarations) field5437() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5438 constructs one generated field declaration.
-func (registryDeclarations) field5438() *genregistry.ToolFieldMetadata {
+// field5444 constructs one generated field declaration.
+func (registryDeclarations) field5444() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Original lines from which the edits began."
 	return &genregistry.ToolFieldMetadata{
@@ -100480,8 +100573,8 @@ func (registryDeclarations) field5438() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5439 constructs one generated field declaration.
-func (registryDeclarations) field5439() *genregistry.ToolFieldMetadata {
+// field5445 constructs one generated field declaration.
+func (registryDeclarations) field5445() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The person's accepted replacement lines."
 	return &genregistry.ToolFieldMetadata{
@@ -100506,8 +100599,8 @@ func (registryDeclarations) field5439() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5440 constructs one generated field declaration.
-func (registryDeclarations) field5440() *genregistry.ToolFieldMetadata {
+// field5446 constructs one generated field declaration.
+func (registryDeclarations) field5446() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The replacement lines in the newer proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -100532,8 +100625,8 @@ func (registryDeclarations) field5440() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5441 constructs one generated field declaration.
-func (registryDeclarations) field5441() *genregistry.ToolFieldMetadata {
+// field5447 constructs one generated field declaration.
+func (registryDeclarations) field5447() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect opened a question the person must answer before the edit can proceed."
 	return &genregistry.ToolFieldMetadata{
@@ -100557,8 +100650,8 @@ func (registryDeclarations) field5441() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5442 constructs one generated field declaration.
-func (registryDeclarations) field5442() *genregistry.ToolFieldMetadata {
+// field5448 constructs one generated field declaration.
+func (registryDeclarations) field5448() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the question on this change."
 	return &genregistry.ToolFieldMetadata{
@@ -100583,8 +100676,8 @@ func (registryDeclarations) field5442() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5443 constructs one generated field declaration.
-func (registryDeclarations) field5443() *genregistry.ToolFieldMetadata {
+// field5449 constructs one generated field declaration.
+func (registryDeclarations) field5449() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English question the person needs to answer."
 	return &genregistry.ToolFieldMetadata{
@@ -100609,8 +100702,8 @@ func (registryDeclarations) field5443() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5444 constructs one generated field declaration.
-func (registryDeclarations) field5444() *genregistry.ToolFieldMetadata {
+// field5450 constructs one generated field declaration.
+func (registryDeclarations) field5450() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start."
 	return &genregistry.ToolFieldMetadata{
@@ -100634,8 +100727,8 @@ func (registryDeclarations) field5444() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5445 constructs one generated field declaration.
-func (registryDeclarations) field5445() *genregistry.ToolFieldMetadata {
+// field5451 constructs one generated field declaration.
+func (registryDeclarations) field5451() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English reason and the step that can make progress."
 	return &genregistry.ToolFieldMetadata{
@@ -100660,8 +100753,8 @@ func (registryDeclarations) field5445() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5446 constructs one generated field declaration.
-func (registryDeclarations) field5446() *genregistry.ToolFieldMetadata {
+// field5452 constructs one generated field declaration.
+func (registryDeclarations) field5452() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The update produced an evaluated revision the person can reopen."
 	return &genregistry.ToolFieldMetadata{
@@ -100681,8 +100774,8 @@ func (registryDeclarations) field5446() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5447 constructs one generated field declaration.
-func (registryDeclarations) field5447() *genregistry.ToolFieldMetadata {
+// field5453 constructs one generated field declaration.
+func (registryDeclarations) field5453() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "New proposal produced by this update."
 	return &genregistry.ToolFieldMetadata{
@@ -100703,8 +100796,8 @@ func (registryDeclarations) field5447() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5448 constructs one generated field declaration.
-func (registryDeclarations) field5448() *genregistry.ToolFieldMetadata {
+// field5454 constructs one generated field declaration.
+func (registryDeclarations) field5454() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Changed design targets beyond the person's edited words. Empty for wording-only changes."
 	return &genregistry.ToolFieldMetadata{
@@ -100725,8 +100818,8 @@ func (registryDeclarations) field5448() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5449 constructs one generated field declaration.
-func (registryDeclarations) field5449() *genregistry.ToolFieldMetadata {
+// field5455 constructs one generated field declaration.
+func (registryDeclarations) field5455() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Changed design targets beyond the person's edited words. Empty for wording-only changes."
 	return &genregistry.ToolFieldMetadata{
@@ -100748,8 +100841,8 @@ func (registryDeclarations) field5449() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5450 constructs one generated field declaration.
-func (registryDeclarations) field5450() *genregistry.ToolFieldMetadata {
+// field5456 constructs one generated field declaration.
+func (registryDeclarations) field5456() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Domain item category."
 	return &genregistry.ToolFieldMetadata{
@@ -100772,8 +100865,8 @@ func (registryDeclarations) field5450() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5451 constructs one generated field declaration.
-func (registryDeclarations) field5451() *genregistry.ToolFieldMetadata {
+// field5457 constructs one generated field declaration.
+func (registryDeclarations) field5457() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Item key within its kind (or parent_key scope)."
 	return &genregistry.ToolFieldMetadata{
@@ -100796,8 +100889,8 @@ func (registryDeclarations) field5451() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5452 constructs one generated field declaration.
-func (registryDeclarations) field5452() *genregistry.ToolFieldMetadata {
+// field5458 constructs one generated field declaration.
+func (registryDeclarations) field5458() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component."
 	return &genregistry.ToolFieldMetadata{
@@ -100820,8 +100913,8 @@ func (registryDeclarations) field5452() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5453 constructs one generated field declaration.
-func (registryDeclarations) field5453() *genregistry.ToolFieldMetadata {
+// field5459 constructs one generated field declaration.
+func (registryDeclarations) field5459() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Diff classification against the comparison baseline."
 	return &genregistry.ToolFieldMetadata{
@@ -100844,8 +100937,8 @@ func (registryDeclarations) field5453() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5454 constructs one generated field declaration.
-func (registryDeclarations) field5454() *genregistry.ToolFieldMetadata {
+// field5460 constructs one generated field declaration.
+func (registryDeclarations) field5460() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Display title or summary (baseline title when change is removed, current title otherwise)."
 	return &genregistry.ToolFieldMetadata{
@@ -100868,8 +100961,8 @@ func (registryDeclarations) field5454() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5455 constructs one generated field declaration.
-func (registryDeclarations) field5455() *genregistry.ToolFieldMetadata {
+// field5461 constructs one generated field declaration.
+func (registryDeclarations) field5461() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed."
 	return &genregistry.ToolFieldMetadata{
@@ -100892,8 +100985,8 @@ func (registryDeclarations) field5455() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5456 constructs one generated field declaration.
-func (registryDeclarations) field5456() *genregistry.ToolFieldMetadata {
+// field5462 constructs one generated field declaration.
+func (registryDeclarations) field5462() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added."
 	return &genregistry.ToolFieldMetadata{
@@ -100916,8 +101009,8 @@ func (registryDeclarations) field5456() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5457 constructs one generated field declaration.
-func (registryDeclarations) field5457() *genregistry.ToolFieldMetadata {
+// field5463 constructs one generated field declaration.
+func (registryDeclarations) field5463() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether the resulting authored document differs from the prepared merge of the person's edit."
 	return &genregistry.ToolFieldMetadata{
@@ -100938,8 +101031,8 @@ func (registryDeclarations) field5457() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5458 constructs one generated field declaration.
-func (registryDeclarations) field5458() *genregistry.ToolFieldMetadata {
+// field5464 constructs one generated field declaration.
+func (registryDeclarations) field5464() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The person kept the Architect's version and ended the update."
 	return &genregistry.ToolFieldMetadata{
@@ -100959,8 +101052,8 @@ func (registryDeclarations) field5458() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5459 constructs one generated field declaration.
-func (registryDeclarations) field5459() *genregistry.ToolFieldMetadata {
+// field5465 constructs one generated field declaration.
+func (registryDeclarations) field5465() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The person cancelled the pending update before the Architect took it."
 	return &genregistry.ToolFieldMetadata{
@@ -100980,8 +101073,8 @@ func (registryDeclarations) field5459() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5460 constructs one generated field declaration.
-func (registryDeclarations) field5460() *genregistry.ToolFieldMetadata {
+// field5466 constructs one generated field declaration.
+func (registryDeclarations) field5466() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of pending and applying updates."
 	return &genregistry.ToolFieldMetadata{
@@ -100994,8 +101087,8 @@ func (registryDeclarations) field5460() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5461 constructs one generated field declaration.
-func (registryDeclarations) field5461() *genregistry.ToolFieldMetadata {
+// field5467 constructs one generated field declaration.
+func (registryDeclarations) field5467() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of updates waiting for input from the person."
 	return &genregistry.ToolFieldMetadata{
@@ -101008,19 +101101,13 @@ func (registryDeclarations) field5461() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5462 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5462() *genregistry.ToolTypeMetadata {
+// metadata5468 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5468() *genregistry.ToolTypeMetadata {
 	registryText1 := "ReviseChangePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"AmbiguityEdit\":{\"additionalProperties\":false,\"description\":\"An addition, edit, removal, or move to a Story Decision. Changes to existing questions name their saved IDs.\",\"properties\":{\"edit\":{\"description\":\"The question to add or the saved question to change.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Ask a new question. Highbay assigns its ID and adds it after the existing questions.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"add\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Change an existing question and keep its ID and place in the proposal.\",\"properties\":{\"draft_option\":{\"description\":\"The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything.\",\"maxLength\":600,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"revise\"],\"type\":\"string\"},\"options\":{\"description\":\"At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"minItems\":2,\"type\":\"array\"},\"question\":{\"description\":\"The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"options\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement.\",\"properties\":{\"decision_key\":{\"description\":\"Stable key of the evaluated Story Decision.\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"enum\":[\"carry\"],\"type\":\"string\"},\"option\":{\"description\":\"Exact label of the Story option that carries the answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"question_id\":{\"description\":\"Saved earlier question ID.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"decision_key\",\"option\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Remove a question that the new proposal no longer needs to ask.\",\"properties\":{\"kind\":{\"enum\":[\"remove\"],\"type\":\"string\"},\"question_id\":{\"description\":\"ID of the question on the revision being edited.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"edit\"],\"title\":\"AmbiguityEdit\",\"type\":\"object\"},\"CP1RevisionAnalysis\":{\"additionalProperties\":false,\"description\":\"Update to the current Change Card reflecting the revised request and draft design. Keep Highbay runner flags and repository file paths out of Change Card fields. Follow highbay://golden-path for what to ask and how to write it. Send edits only for questions you change. A question that still asks for the same decision keeps its ID even if you reword it. For each answer in pending_answers, keep its question, include the exact answer in options, and set draft_option to it. A question in draft_answers must still accept that answer if you keep it. Keep each confirmed answer unless the revised request or design changes it. When you drop a question whose answer still applies, state that commitment in the summary, examples or preserved behaviors. Apply explicit changes to the decisions, examples and preserved behaviors they affect. Highbay checks the structure and how every prior example is accounted for.\",\"properties\":{\"examples\":{\"description\":\"Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example.\",\"items\":{\"$ref\":\"#/$defs/CP1RevisionAnalysisExample\"},\"type\":\"array\"},\"preserved_behaviors\":{\"description\":\"Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply.\",\"items\":{\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"type\":\"array\"},\"question_edits\":{\"description\":\"Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityEdit\"},\"type\":\"array\"},\"removed_example_ids\":{\"description\":\"IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"summary\":{\"description\":\"Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements.\",\"maxLength\":280,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"summary\",\"question_edits\",\"examples\",\"removed_example_ids\",\"preserved_behaviors\"],\"title\":\"CP1RevisionAnalysis\",\"type\":\"object\"},\"CP1RevisionAnalysisExample\":{\"additionalProperties\":false,\"description\":\"One concrete acceptance example of the revised card: a current example kept or edited in place (prior_id set), or a new one.\",\"properties\":{\"expected_outcome\":{\"description\":\"The observable result or refusal that must hold.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"input_summary\":{\"description\":\"The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"prior_id\":{\"description\":\"ID of the current card's example this one keeps or edits, exactly as the card shows it; the example keeps that ID. Omit it for a new example, which gets the lowest check_NN ID the current and revised cards do not use.\",\"minLength\":1,\"type\":\"string\"},\"scenario\":{\"description\":\"Short name of the situation, in the requester's domain terms.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"deterministic when code can check the outcome directly; model_judged when checking it needs judgment.\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"CP1RevisionAnalysisExample\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The change's complete feature request as it now stands, a note saying what this revision changes and why, and the caller's analysis, saved as the next revision of an existing Checkpoint 1 Change Card.\",\"properties\":{\"analysis\":{\"$ref\":\"#/$defs/CP1RevisionAnalysis\",\"description\":\"Your analysis of the revised prompt against the current card and the target's current design.\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"design_update_id\":{\"description\":\"Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it.\",\"minLength\":1,\"type\":\"string\"},\"prompt\":{\"description\":\"The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"request_revision of the latest revision you read: the proposed revision's when the change shows one waiting (proposed_revision.request_revision), otherwise the change's own.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, in the user's terms, for example \\\"Legal requires pre-approval before a listing goes live\\\".\",\"type\":\"string\"},\"story_refresh_op_id\":{\"description\":\"op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"prompt\",\"revision_note\",\"analysis\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5463(),
-			declarations.field5464(),
-			declarations.field5465(),
-			declarations.field5466(),
-			declarations.field5467(),
-			declarations.field5468(),
 			declarations.field5469(),
 			declarations.field5470(),
 			declarations.field5471(),
@@ -101058,12 +101145,18 @@ func (declarations registryDeclarations) metadata5462() *genregistry.ToolTypeMet
 			declarations.field5503(),
 			declarations.field5504(),
 			declarations.field5505(),
+			declarations.field5506(),
+			declarations.field5507(),
+			declarations.field5508(),
+			declarations.field5509(),
+			declarations.field5510(),
+			declarations.field5511(),
 		},
 	}
 }
 
-// field5463 constructs one generated field declaration.
-func (registryDeclarations) field5463() *genregistry.ToolFieldMetadata {
+// field5469 constructs one generated field declaration.
+func (registryDeclarations) field5469() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The change's complete feature request as it now stands, a note saying what this revision changes and why, and the caller's analysis, saved as the next revision of an existing Checkpoint 1 Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -101072,8 +101165,8 @@ func (registryDeclarations) field5463() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5464 constructs one generated field declaration.
-func (registryDeclarations) field5464() *genregistry.ToolFieldMetadata {
+// field5470 constructs one generated field declaration.
+func (registryDeclarations) field5470() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -101085,8 +101178,8 @@ func (registryDeclarations) field5464() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5465 constructs one generated field declaration.
-func (registryDeclarations) field5465() *genregistry.ToolFieldMetadata {
+// field5471 constructs one generated field declaration.
+func (registryDeclarations) field5471() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision of the latest revision you read: the proposed revision's when the change shows one waiting (proposed_revision.request_revision), otherwise the change's own."
 	return &genregistry.ToolFieldMetadata{
@@ -101098,8 +101191,8 @@ func (registryDeclarations) field5465() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5466 constructs one generated field declaration.
-func (registryDeclarations) field5466() *genregistry.ToolFieldMetadata {
+// field5472 constructs one generated field declaration.
+func (registryDeclarations) field5472() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The change's complete feature request as it now stands, restated in full from what the user asked for and the answers they chose: every user-stated requirement that still applies, with this and earlier revisions' user-requested additions, changes and removals applied, so a dropped or replaced requirement no longer appears. Never add unconfirmed capabilities, devices, or environment assumptions, and never send only the difference; that goes in revision_note."
 	return &genregistry.ToolFieldMetadata{
@@ -101111,8 +101204,8 @@ func (registryDeclarations) field5466() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5467 constructs one generated field declaration.
-func (registryDeclarations) field5467() *genregistry.ToolFieldMetadata {
+// field5473 constructs one generated field declaration.
+func (registryDeclarations) field5473() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this revision changes and why, in the user's terms, for example \"Legal requires pre-approval before a listing goes live\"."
 	return &genregistry.ToolFieldMetadata{
@@ -101124,8 +101217,8 @@ func (registryDeclarations) field5467() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5468 constructs one generated field declaration.
-func (registryDeclarations) field5468() *genregistry.ToolFieldMetadata {
+// field5474 constructs one generated field declaration.
+func (registryDeclarations) field5474() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "op_id of a succeeded refresh_story operation whose evaluated draft this revision adopts. When omitted, the revision keeps every snapshot field of the revision it revises: design, Stories, architecture, go.mod and made-from list, even with zero Stories. A project with a go.mod refuses an omitted op_id when that revision has no design. Highbay reads no file."
 	return &genregistry.ToolFieldMetadata{
@@ -101137,8 +101230,8 @@ func (registryDeclarations) field5468() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5469 constructs one generated field declaration.
-func (registryDeclarations) field5469() *genregistry.ToolFieldMetadata {
+// field5475 constructs one generated field declaration.
+func (registryDeclarations) field5475() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Assigned update_id from take_design_update when this evaluated revision applies an accepted Design update. Supply the succeeded story_refresh_op_id with it."
 	return &genregistry.ToolFieldMetadata{
@@ -101150,8 +101243,8 @@ func (registryDeclarations) field5469() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5470 constructs one generated field declaration.
-func (registryDeclarations) field5470() *genregistry.ToolFieldMetadata {
+// field5476 constructs one generated field declaration.
+func (registryDeclarations) field5476() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Your analysis of the revised prompt against the current card and the target's current design."
 	return &genregistry.ToolFieldMetadata{
@@ -101163,8 +101256,8 @@ func (registryDeclarations) field5470() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5471 constructs one generated field declaration.
-func (registryDeclarations) field5471() *genregistry.ToolFieldMetadata {
+// field5477 constructs one generated field declaration.
+func (registryDeclarations) field5477() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Write a short proposal headline about what changes for the person, following highbay://golden-path. Ground it in what they asked for or confirmed and the options the draft already implements."
 	return &genregistry.ToolFieldMetadata{
@@ -101177,8 +101270,8 @@ func (registryDeclarations) field5471() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5472 constructs one generated field declaration.
-func (registryDeclarations) field5472() *genregistry.ToolFieldMetadata {
+// field5478 constructs one generated field declaration.
+func (registryDeclarations) field5478() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change."
 	return &genregistry.ToolFieldMetadata{
@@ -101191,8 +101284,8 @@ func (registryDeclarations) field5472() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5473 constructs one generated field declaration.
-func (registryDeclarations) field5473() *genregistry.ToolFieldMetadata {
+// field5479 constructs one generated field declaration.
+func (registryDeclarations) field5479() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Questions to add, edit, remove, or carry. Name each saved question at most once and leave all others out. When first adopting a Story, use carry for each earlier answer it implements or remove to ask the person to drop it. Remove unanswered Change Card questions and put open choices in Story Decisions. Send [] when no questions change."
 	return &genregistry.ToolFieldMetadata{
@@ -101206,8 +101299,8 @@ func (registryDeclarations) field5473() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5474 constructs one generated field declaration.
-func (registryDeclarations) field5474() *genregistry.ToolFieldMetadata {
+// field5480 constructs one generated field declaration.
+func (registryDeclarations) field5480() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The question to add or the saved question to change."
 	return &genregistry.ToolFieldMetadata{
@@ -101222,8 +101315,8 @@ func (registryDeclarations) field5474() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5475 constructs one generated field declaration.
-func (registryDeclarations) field5475() *genregistry.ToolFieldMetadata {
+// field5481 constructs one generated field declaration.
+func (registryDeclarations) field5481() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -101238,8 +101331,8 @@ func (registryDeclarations) field5475() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5476 constructs one generated field declaration.
-func (registryDeclarations) field5476() *genregistry.ToolFieldMetadata {
+// field5482 constructs one generated field declaration.
+func (registryDeclarations) field5482() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Ask a new question. Highbay assigns its ID and adds it after the existing questions."
 	return &genregistry.ToolFieldMetadata{
@@ -101259,8 +101352,8 @@ func (registryDeclarations) field5476() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5477 constructs one generated field declaration.
-func (registryDeclarations) field5477() *genregistry.ToolFieldMetadata {
+// field5483 constructs one generated field declaration.
+func (registryDeclarations) field5483() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -101281,8 +101374,8 @@ func (registryDeclarations) field5477() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5478 constructs one generated field declaration.
-func (registryDeclarations) field5478() *genregistry.ToolFieldMetadata {
+// field5484 constructs one generated field declaration.
+func (registryDeclarations) field5484() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything."
 	return &genregistry.ToolFieldMetadata{
@@ -101303,8 +101396,8 @@ func (registryDeclarations) field5478() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5479 constructs one generated field declaration.
-func (registryDeclarations) field5479() *genregistry.ToolFieldMetadata {
+// field5485 constructs one generated field declaration.
+func (registryDeclarations) field5485() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -101325,8 +101418,8 @@ func (registryDeclarations) field5479() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5480 constructs one generated field declaration.
-func (registryDeclarations) field5480() *genregistry.ToolFieldMetadata {
+// field5486 constructs one generated field declaration.
+func (registryDeclarations) field5486() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -101348,8 +101441,8 @@ func (registryDeclarations) field5480() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5481 constructs one generated field declaration.
-func (registryDeclarations) field5481() *genregistry.ToolFieldMetadata {
+// field5487 constructs one generated field declaration.
+func (registryDeclarations) field5487() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -101370,8 +101463,8 @@ func (registryDeclarations) field5481() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5482 constructs one generated field declaration.
-func (registryDeclarations) field5482() *genregistry.ToolFieldMetadata {
+// field5488 constructs one generated field declaration.
+func (registryDeclarations) field5488() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Change an existing question and keep its ID and place in the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -101391,8 +101484,8 @@ func (registryDeclarations) field5482() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5483 constructs one generated field declaration.
-func (registryDeclarations) field5483() *genregistry.ToolFieldMetadata {
+// field5489 constructs one generated field declaration.
+func (registryDeclarations) field5489() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the question on the revision being edited."
 	return &genregistry.ToolFieldMetadata{
@@ -101413,8 +101506,8 @@ func (registryDeclarations) field5483() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5484 constructs one generated field declaration.
-func (registryDeclarations) field5484() *genregistry.ToolFieldMetadata {
+// field5490 constructs one generated field declaration.
+func (registryDeclarations) field5490() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The decision as one plain sentence. Put what the choice changes, and the tradeoffs, in explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -101435,8 +101528,8 @@ func (registryDeclarations) field5484() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5485 constructs one generated field declaration.
-func (registryDeclarations) field5485() *genregistry.ToolFieldMetadata {
+// field5491 constructs one generated field declaration.
+func (registryDeclarations) field5491() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What this decision controls and the concrete tradeoffs between its options, in a few plain sentences. The page shows it only when the user asks for more information. Omit it when the question and its options already say everything."
 	return &genregistry.ToolFieldMetadata{
@@ -101457,8 +101550,8 @@ func (registryDeclarations) field5485() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5486 constructs one generated field declaration.
-func (registryDeclarations) field5486() *genregistry.ToolFieldMetadata {
+// field5492 constructs one generated field declaration.
+func (registryDeclarations) field5492() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -101479,8 +101572,8 @@ func (registryDeclarations) field5486() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5487 constructs one generated field declaration.
-func (registryDeclarations) field5487() *genregistry.ToolFieldMetadata {
+// field5493 constructs one generated field declaration.
+func (registryDeclarations) field5493() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "At least two distinct choices, each a short one-line label that names the behavior it selects on its own; what follows from a choice belongs in explanation. The requester's answer must be exactly one of these strings. When the user asked for an answer that is not listed, add their exact text as an option."
 	return &genregistry.ToolFieldMetadata{
@@ -101502,8 +101595,8 @@ func (registryDeclarations) field5487() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5488 constructs one generated field declaration.
-func (registryDeclarations) field5488() *genregistry.ToolFieldMetadata {
+// field5494 constructs one generated field declaration.
+func (registryDeclarations) field5494() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The one string in options, character for character, that the current design, examples and preserved behaviors already implement. Set it whenever choosing another option would require changing them. The user can then confirm only this option. Omit it when every option works with the draft as it stands."
 	return &genregistry.ToolFieldMetadata{
@@ -101524,8 +101617,8 @@ func (registryDeclarations) field5488() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5489 constructs one generated field declaration.
-func (registryDeclarations) field5489() *genregistry.ToolFieldMetadata {
+// field5495 constructs one generated field declaration.
+func (registryDeclarations) field5495() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Show how an evaluated Story carries an earlier Change Card answer. The person authorizes the Story commitment through Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -101545,8 +101638,8 @@ func (registryDeclarations) field5489() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5490 constructs one generated field declaration.
-func (registryDeclarations) field5490() *genregistry.ToolFieldMetadata {
+// field5496 constructs one generated field declaration.
+func (registryDeclarations) field5496() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Saved earlier question ID."
 	return &genregistry.ToolFieldMetadata{
@@ -101567,8 +101660,8 @@ func (registryDeclarations) field5490() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5491 constructs one generated field declaration.
-func (registryDeclarations) field5491() *genregistry.ToolFieldMetadata {
+// field5497 constructs one generated field declaration.
+func (registryDeclarations) field5497() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Stable key of the evaluated Story Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -101589,8 +101682,8 @@ func (registryDeclarations) field5491() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5492 constructs one generated field declaration.
-func (registryDeclarations) field5492() *genregistry.ToolFieldMetadata {
+// field5498 constructs one generated field declaration.
+func (registryDeclarations) field5498() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact label of the Story option that carries the answer."
 	return &genregistry.ToolFieldMetadata{
@@ -101611,8 +101704,8 @@ func (registryDeclarations) field5492() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5493 constructs one generated field declaration.
-func (registryDeclarations) field5493() *genregistry.ToolFieldMetadata {
+// field5499 constructs one generated field declaration.
+func (registryDeclarations) field5499() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Remove a question that the new proposal no longer needs to ask."
 	return &genregistry.ToolFieldMetadata{
@@ -101632,8 +101725,8 @@ func (registryDeclarations) field5493() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5494 constructs one generated field declaration.
-func (registryDeclarations) field5494() *genregistry.ToolFieldMetadata {
+// field5500 constructs one generated field declaration.
+func (registryDeclarations) field5500() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the question on the revision being edited."
 	return &genregistry.ToolFieldMetadata{
@@ -101654,8 +101747,8 @@ func (registryDeclarations) field5494() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5495 constructs one generated field declaration.
-func (registryDeclarations) field5495() *genregistry.ToolFieldMetadata {
+// field5501 constructs one generated field declaration.
+func (registryDeclarations) field5501() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example."
 	return &genregistry.ToolFieldMetadata{
@@ -101668,8 +101761,8 @@ func (registryDeclarations) field5495() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5496 constructs one generated field declaration.
-func (registryDeclarations) field5496() *genregistry.ToolFieldMetadata {
+// field5502 constructs one generated field declaration.
+func (registryDeclarations) field5502() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Concrete acceptance examples in plain domain terms. Give prior_id for each current example you keep or edit; omit it for new ones. For System Studio revisions whose concrete examples live on evaluated Story Flows, pass an empty list ([]) (accounting for any retired prior card examples in removed_example_ids). Non-Studio revisions require at least one example."
 	return &genregistry.ToolFieldMetadata{
@@ -101683,8 +101776,8 @@ func (registryDeclarations) field5496() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5497 constructs one generated field declaration.
-func (registryDeclarations) field5497() *genregistry.ToolFieldMetadata {
+// field5503 constructs one generated field declaration.
+func (registryDeclarations) field5503() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "ID of the current card's example this one keeps or edits, exactly as the card shows it; the example keeps that ID. Omit it for a new example, which gets the lowest check_NN ID the current and revised cards do not use."
 	return &genregistry.ToolFieldMetadata{
@@ -101699,8 +101792,8 @@ func (registryDeclarations) field5497() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5498 constructs one generated field declaration.
-func (registryDeclarations) field5498() *genregistry.ToolFieldMetadata {
+// field5504 constructs one generated field declaration.
+func (registryDeclarations) field5504() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Short name of the situation, in the requester's domain terms."
 	return &genregistry.ToolFieldMetadata{
@@ -101715,8 +101808,8 @@ func (registryDeclarations) field5498() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5499 constructs one generated field declaration.
-func (registryDeclarations) field5499() *genregistry.ToolFieldMetadata {
+// field5505 constructs one generated field declaration.
+func (registryDeclarations) field5505() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The actual request, inputs, and starting state in this scenario, using concrete values from the requester's stated domain and confirmed answers—never placeholders or unstated devices, client apps, or capabilities."
 	return &genregistry.ToolFieldMetadata{
@@ -101731,8 +101824,8 @@ func (registryDeclarations) field5499() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5500 constructs one generated field declaration.
-func (registryDeclarations) field5500() *genregistry.ToolFieldMetadata {
+// field5506 constructs one generated field declaration.
+func (registryDeclarations) field5506() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The observable result or refusal that must hold."
 	return &genregistry.ToolFieldMetadata{
@@ -101747,8 +101840,8 @@ func (registryDeclarations) field5500() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5501 constructs one generated field declaration.
-func (registryDeclarations) field5501() *genregistry.ToolFieldMetadata {
+// field5507 constructs one generated field declaration.
+func (registryDeclarations) field5507() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "deterministic when code can check the outcome directly; model_judged when checking it needs judgment."
 	return &genregistry.ToolFieldMetadata{
@@ -101763,8 +101856,8 @@ func (registryDeclarations) field5501() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5502 constructs one generated field declaration.
-func (registryDeclarations) field5502() *genregistry.ToolFieldMetadata {
+// field5508 constructs one generated field declaration.
+func (registryDeclarations) field5508() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped."
 	return &genregistry.ToolFieldMetadata{
@@ -101777,8 +101870,8 @@ func (registryDeclarations) field5502() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5503 constructs one generated field declaration.
-func (registryDeclarations) field5503() *genregistry.ToolFieldMetadata {
+// field5509 constructs one generated field declaration.
+func (registryDeclarations) field5509() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "IDs of the current card's examples this revision drops. Every current example ID appears exactly once, either as an examples[].prior_id or here; send an empty list when none are dropped."
 	return &genregistry.ToolFieldMetadata{
@@ -101792,8 +101885,8 @@ func (registryDeclarations) field5503() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5504 constructs one generated field declaration.
-func (registryDeclarations) field5504() *genregistry.ToolFieldMetadata {
+// field5510 constructs one generated field declaration.
+func (registryDeclarations) field5510() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply."
 	return &genregistry.ToolFieldMetadata{
@@ -101806,8 +101899,8 @@ func (registryDeclarations) field5504() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5505 constructs one generated field declaration.
-func (registryDeclarations) field5505() *genregistry.ToolFieldMetadata {
+// field5511 constructs one generated field declaration.
+func (registryDeclarations) field5511() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Existing user-facing behaviors of the product that this revision must keep, each stated in plain domain terms; empty when none apply."
 	return &genregistry.ToolFieldMetadata{
@@ -101821,8 +101914,8 @@ func (registryDeclarations) field5505() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5506 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5506() *genregistry.ToolSchema {
+// schema5512 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5512() *genregistry.ToolSchema {
 	registryText1 := "Start a live target for change_id from list_builder_assignments and candidate_commit so draft_override can try prompt text. The change must be owned and confirmed. Without stored verification settings its current build must have accepted tests, which start the target, and a model must be chosen. A refusal naming the user's step means tell the user. Refused preflight preserves a running target; an accepted replacement discards its drafts even if startup then fails. Commit prompt text to preserve it."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.start_live_target",
@@ -101846,30 +101939,30 @@ func (declarations registryDeclarations) schema5506() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 4, "accepted": 2, "an": 1, "and": 3, "assignments": 1, "be": 2, "build": 1, "builder": 1, "can": 1, "candidate": 1, "change": 2, "chosen": 1, "commit": 2, "confirmed": 1, "current": 1, "discards": 1, "draft": 1, "drafts": 1, "even": 1, "fails": 1, "for": 1, "from": 1, "have": 1, "highbay": 1, "id": 1, "if": 1, "it": 1, "its": 2, "list": 1, "live": 3, "means": 1, "model": 1, "must": 3, "naming": 1, "override": 1, "owned": 1, "preflight": 1, "preserve": 1, "preserves": 1, "prompt": 2, "refusal": 1, "refused": 1, "replacement": 1, "running": 1, "s": 1, "settings": 1, "so": 1, "start": 4, "startup": 1, "step": 1, "stored": 1, "target": 5, "tell": 1, "tests": 1, "text": 2, "the": 4, "then": 1, "to": 1, "try": 1, "user": 2, "verification": 1, "which": 1, "without": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID to build, in the candidate repository's object format.\",\"example\":\"4f0b3c1d2e5a6978877665544332211009988776\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Owned, confirmed change from list_builder_assignments.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"candidate_commit\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5516(),
+				Payload:       declarations.metadata5522(),
 			},
-			Payload: declarations.metadata5507(),
-			Result:  declarations.metadata5511(),
+			Payload: declarations.metadata5513(),
+			Result:  declarations.metadata5517(),
 		},
 	}
 }
 
-// metadata5507 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5507() *genregistry.ToolTypeMetadata {
+// metadata5513 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5513() *genregistry.ToolTypeMetadata {
 	registryText1 := "StartLiveTargetPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID to build, in the candidate repository's object format.\",\"example\":\"4f0b3c1d2e5a6978877665544332211009988776\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Owned, confirmed change from list_builder_assignments.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5508(),
-			declarations.field5509(),
-			declarations.field5510(),
+			declarations.field5514(),
+			declarations.field5515(),
+			declarations.field5516(),
 		},
 	}
 }
 
-// field5508 constructs one generated field declaration.
-func (registryDeclarations) field5508() *genregistry.ToolFieldMetadata {
+// field5514 constructs one generated field declaration.
+func (registryDeclarations) field5514() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Owned, confirmed change and candidate commit to build and run as this server's live CP3 target."
 	return &genregistry.ToolFieldMetadata{
@@ -101878,8 +101971,8 @@ func (registryDeclarations) field5508() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5509 constructs one generated field declaration.
-func (registryDeclarations) field5509() *genregistry.ToolFieldMetadata {
+// field5515 constructs one generated field declaration.
+func (registryDeclarations) field5515() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Owned, confirmed change from list_builder_assignments."
 	return &genregistry.ToolFieldMetadata{
@@ -101891,8 +101984,8 @@ func (registryDeclarations) field5509() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5510 constructs one generated field declaration.
-func (registryDeclarations) field5510() *genregistry.ToolFieldMetadata {
+// field5516 constructs one generated field declaration.
+func (registryDeclarations) field5516() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID to build, in the candidate repository's object format."
 	return &genregistry.ToolFieldMetadata{
@@ -101904,23 +101997,23 @@ func (registryDeclarations) field5510() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5511 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5511() *genregistry.ToolTypeMetadata {
+// metadata5517 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5517() *genregistry.ToolTypeMetadata {
 	registryText1 := "StartLiveTargetResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The live CP3 target this server runs and binds draft_override to.\",\"properties\":{\"candidate_commit\":{\"description\":\"The commit the live target was built from.\",\"type\":\"string\"},\"message\":{\"description\":\"Operator-facing status explanation.\",\"type\":\"string\"},\"url\":{\"description\":\"Loopback origin of the running candidate, for trying requests such as its own API directly.\",\"type\":\"string\"}},\"required\":[\"candidate_commit\",\"url\",\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5512(),
-			declarations.field5513(),
-			declarations.field5514(),
-			declarations.field5515(),
+			declarations.field5518(),
+			declarations.field5519(),
+			declarations.field5520(),
+			declarations.field5521(),
 		},
 	}
 }
 
-// field5512 constructs one generated field declaration.
-func (registryDeclarations) field5512() *genregistry.ToolFieldMetadata {
+// field5518 constructs one generated field declaration.
+func (registryDeclarations) field5518() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The live CP3 target this server runs and binds draft_override to."
 	return &genregistry.ToolFieldMetadata{
@@ -101929,8 +102022,8 @@ func (registryDeclarations) field5512() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5513 constructs one generated field declaration.
-func (registryDeclarations) field5513() *genregistry.ToolFieldMetadata {
+// field5519 constructs one generated field declaration.
+func (registryDeclarations) field5519() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The commit the live target was built from."
 	return &genregistry.ToolFieldMetadata{
@@ -101942,8 +102035,8 @@ func (registryDeclarations) field5513() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5514 constructs one generated field declaration.
-func (registryDeclarations) field5514() *genregistry.ToolFieldMetadata {
+// field5520 constructs one generated field declaration.
+func (registryDeclarations) field5520() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Loopback origin of the running candidate, for trying requests such as its own API directly."
 	return &genregistry.ToolFieldMetadata{
@@ -101955,8 +102048,8 @@ func (registryDeclarations) field5514() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5515 constructs one generated field declaration.
-func (registryDeclarations) field5515() *genregistry.ToolFieldMetadata {
+// field5521 constructs one generated field declaration.
+func (registryDeclarations) field5521() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Operator-facing status explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -101968,22 +102061,22 @@ func (registryDeclarations) field5515() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5516 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5516() *genregistry.ToolTypeMetadata {
+// metadata5522 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5522() *genregistry.ToolTypeMetadata {
 	registryText1 := "StartLiveTargetPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Owned, confirmed change and candidate commit to build and run as this server's live CP3 target.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID to build, in the candidate repository's object format.\",\"example\":\"4f0b3c1d2e5a6978877665544332211009988776\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Owned, confirmed change from list_builder_assignments.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5517(),
-			declarations.field5518(),
-			declarations.field5519(),
+			declarations.field5523(),
+			declarations.field5524(),
+			declarations.field5525(),
 		},
 	}
 }
 
-// field5517 constructs one generated field declaration.
-func (registryDeclarations) field5517() *genregistry.ToolFieldMetadata {
+// field5523 constructs one generated field declaration.
+func (registryDeclarations) field5523() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Owned, confirmed change and candidate commit to build and run as this server's live CP3 target."
 	return &genregistry.ToolFieldMetadata{
@@ -101992,8 +102085,8 @@ func (registryDeclarations) field5517() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5518 constructs one generated field declaration.
-func (registryDeclarations) field5518() *genregistry.ToolFieldMetadata {
+// field5524 constructs one generated field declaration.
+func (registryDeclarations) field5524() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Owned, confirmed change from list_builder_assignments."
 	return &genregistry.ToolFieldMetadata{
@@ -102005,8 +102098,8 @@ func (registryDeclarations) field5518() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5519 constructs one generated field declaration.
-func (registryDeclarations) field5519() *genregistry.ToolFieldMetadata {
+// field5525 constructs one generated field declaration.
+func (registryDeclarations) field5525() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID to build, in the candidate repository's object format."
 	return &genregistry.ToolFieldMetadata{
@@ -102018,8 +102111,8 @@ func (registryDeclarations) field5519() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5520 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5520() *genregistry.ToolSchema {
+// schema5526 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5526() *genregistry.ToolSchema {
 	registryText1 := "Stop the candidate_commit returned by start_live_target or get_live_target. This discards every prompt draft applied to it. If a different candidate is now running, read get_live_target again."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.stop_live_target",
@@ -102043,37 +102136,37 @@ func (declarations registryDeclarations) schema5520() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 1, "again": 1, "applied": 1, "by": 1, "candidate": 2, "commit": 1, "different": 1, "discards": 1, "draft": 1, "every": 1, "get": 2, "highbay": 1, "if": 1, "is": 1, "it": 1, "live": 5, "now": 1, "or": 1, "prompt": 1, "read": 1, "returned": 1, "running": 1, "start": 1, "stop": 3, "target": 5, "the": 1, "this": 1, "to": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"candidate_commit\":{\"description\":\"Full candidate commit returned by start_live_target or get_live_target.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"}},\"required\":[\"candidate_commit\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5528(),
+				Payload:       declarations.metadata5534(),
 			},
-			Payload: declarations.metadata5521(),
-			Result:  declarations.metadata5524(),
+			Payload: declarations.metadata5527(),
+			Result:  declarations.metadata5530(),
 		},
 	}
 }
 
-// metadata5521 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5521() *genregistry.ToolTypeMetadata {
+// metadata5527 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5527() *genregistry.ToolTypeMetadata {
 	registryText1 := "StopLiveTargetPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"candidate_commit\":{\"description\":\"Full candidate commit returned by start_live_target or get_live_target.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"}},\"required\":[\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5522(),
-			declarations.field5523(),
+			declarations.field5528(),
+			declarations.field5529(),
 		},
 	}
 }
 
-// field5522 constructs one generated field declaration.
-func (registryDeclarations) field5522() *genregistry.ToolFieldMetadata {
+// field5528 constructs one generated field declaration.
+func (registryDeclarations) field5528() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5523 constructs one generated field declaration.
-func (registryDeclarations) field5523() *genregistry.ToolFieldMetadata {
+// field5529 constructs one generated field declaration.
+func (registryDeclarations) field5529() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full candidate commit returned by start_live_target or get_live_target."
 	return &genregistry.ToolFieldMetadata{
@@ -102085,22 +102178,22 @@ func (registryDeclarations) field5523() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5524 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5524() *genregistry.ToolTypeMetadata {
+// metadata5530 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5530() *genregistry.ToolTypeMetadata {
 	registryText1 := "StopLiveTargetResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Result of stopping this server's live CP3 target.\",\"properties\":{\"message\":{\"description\":\"Operator-facing status explanation.\",\"type\":\"string\"},\"stopped\":{\"description\":\"True when a live target was running and is now stopped; false when none was running.\",\"type\":\"boolean\"}},\"required\":[\"stopped\",\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5525(),
-			declarations.field5526(),
-			declarations.field5527(),
+			declarations.field5531(),
+			declarations.field5532(),
+			declarations.field5533(),
 		},
 	}
 }
 
-// field5525 constructs one generated field declaration.
-func (registryDeclarations) field5525() *genregistry.ToolFieldMetadata {
+// field5531 constructs one generated field declaration.
+func (registryDeclarations) field5531() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Result of stopping this server's live CP3 target."
 	return &genregistry.ToolFieldMetadata{
@@ -102109,8 +102202,8 @@ func (registryDeclarations) field5525() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5526 constructs one generated field declaration.
-func (registryDeclarations) field5526() *genregistry.ToolFieldMetadata {
+// field5532 constructs one generated field declaration.
+func (registryDeclarations) field5532() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when a live target was running and is now stopped; false when none was running."
 	return &genregistry.ToolFieldMetadata{
@@ -102122,8 +102215,8 @@ func (registryDeclarations) field5526() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5527 constructs one generated field declaration.
-func (registryDeclarations) field5527() *genregistry.ToolFieldMetadata {
+// field5533 constructs one generated field declaration.
+func (registryDeclarations) field5533() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Operator-facing status explanation."
 	return &genregistry.ToolFieldMetadata{
@@ -102135,29 +102228,29 @@ func (registryDeclarations) field5527() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5528 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5528() *genregistry.ToolTypeMetadata {
+// metadata5534 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5534() *genregistry.ToolTypeMetadata {
 	registryText1 := "StopLiveTargetPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"candidate_commit\":{\"description\":\"Full candidate commit returned by start_live_target or get_live_target.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"}},\"required\":[\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5529(),
-			declarations.field5530(),
+			declarations.field5535(),
+			declarations.field5536(),
 		},
 	}
 }
 
-// field5529 constructs one generated field declaration.
-func (registryDeclarations) field5529() *genregistry.ToolFieldMetadata {
+// field5535 constructs one generated field declaration.
+func (registryDeclarations) field5535() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5530 constructs one generated field declaration.
-func (registryDeclarations) field5530() *genregistry.ToolFieldMetadata {
+// field5536 constructs one generated field declaration.
+func (registryDeclarations) field5536() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full candidate commit returned by start_live_target or get_live_target."
 	return &genregistry.ToolFieldMetadata{
@@ -102169,8 +102262,8 @@ func (registryDeclarations) field5530() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5531 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5531() *genregistry.ToolSchema {
+// schema5537 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5537() *genregistry.ToolSchema {
 	registryText1 := "Record the review of the exact proposal you inspected. Use reviewed for passed checks, defect for required repairs, dissent for an acceptable design you would change, and needs_decision for choices only the person can make. Supply one result for each assigned defect recheck."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.submit_design_review",
@@ -102194,27 +102287,21 @@ func (declarations registryDeclarations) schema5531() *genregistry.ToolSchema {
 					Terms:  map[string]int{"acceptable": 1, "an": 1, "and": 1, "assigned": 1, "can": 1, "change": 1, "checks": 1, "choices": 1, "decision": 1, "defect": 2, "design": 3, "dissent": 1, "each": 1, "exact": 1, "for": 5, "highbay": 1, "inspected": 1, "make": 1, "needs": 1, "of": 1, "one": 1, "only": 1, "passed": 1, "person": 1, "proposal": 1, "recheck": 1, "record": 1, "repairs": 1, "required": 1, "result": 1, "review": 3, "reviewed": 1, "submit": 2, "supply": 1, "the": 3, "use": 1, "would": 1, "you": 2},
 				},
 				PayloadSchema: []byte("{\"$defs\":{\"ReportedSkepticFinding\":{\"additionalProperties\":false,\"description\":\"One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.\",\"properties\":{\"kind\":{\"description\":\"What the review found and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.\",\"maxLength\":1200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"target_key\":{\"description\":\"Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"target_key\",\"kind\",\"title\",\"skeptic_view\"],\"title\":\"ReportedSkepticFinding\",\"type\":\"object\"},\"ReportedSkepticRecheck\":{\"additionalProperties\":false,\"description\":\"The result of checking one assigned defect on the proposal under review.\",\"properties\":{\"finding_id\":{\"description\":\"Server-assigned ID of the open defect check.\",\"minLength\":1,\"type\":\"string\"},\"observation\":{\"description\":\"What the Skeptic checked and what still fails, if anything.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addresses the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"}},\"required\":[\"finding_id\",\"outcome\",\"observation\"],\"title\":\"ReportedSkepticRecheck\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision.\",\"properties\":{\"change_id\":{\"description\":\"Reviewed Change Card identifier.\",\"minLength\":1,\"type\":\"string\"},\"findings\":{\"description\":\"New findings from this review. Empty if the review found nothing to record.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticFinding\"},\"type\":\"array\"},\"rechecks\":{\"description\":\"Results for the defects assigned on this proposal. Empty when no defects were assigned.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"Exact request_revision inspected by the Skeptic.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"reviewed_revision\",\"findings\",\"rechecks\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5570(),
+				Payload:       declarations.metadata5576(),
 			},
-			Payload: declarations.metadata5532(),
-			Result:  declarations.metadata5547(),
+			Payload: declarations.metadata5538(),
+			Result:  declarations.metadata5553(),
 		},
 	}
 }
 
-// metadata5532 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5532() *genregistry.ToolTypeMetadata {
+// metadata5538 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5538() *genregistry.ToolTypeMetadata {
 	registryText1 := "SubmitDesignReviewPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ReportedSkepticFinding\":{\"additionalProperties\":false,\"description\":\"One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.\",\"properties\":{\"kind\":{\"description\":\"What the review found and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.\",\"maxLength\":1200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"target_key\":{\"description\":\"Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"target_key\",\"kind\",\"title\",\"skeptic_view\"],\"title\":\"ReportedSkepticFinding\",\"type\":\"object\"},\"ReportedSkepticRecheck\":{\"additionalProperties\":false,\"description\":\"The result of checking one assigned defect on the proposal under review.\",\"properties\":{\"finding_id\":{\"description\":\"Server-assigned ID of the open defect check.\",\"minLength\":1,\"type\":\"string\"},\"observation\":{\"description\":\"What the Skeptic checked and what still fails, if anything.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addresses the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"}},\"required\":[\"finding_id\",\"outcome\",\"observation\"],\"title\":\"ReportedSkepticRecheck\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision.\",\"properties\":{\"change_id\":{\"description\":\"Reviewed Change Card identifier.\",\"minLength\":1,\"type\":\"string\"},\"findings\":{\"description\":\"New findings from this review. Empty if the review found nothing to record.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticFinding\"},\"type\":\"array\"},\"rechecks\":{\"description\":\"Results for the defects assigned on this proposal. Empty when no defects were assigned.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"Exact request_revision inspected by the Skeptic.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"reviewed_revision\",\"findings\",\"rechecks\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5533(),
-			declarations.field5534(),
-			declarations.field5535(),
-			declarations.field5536(),
-			declarations.field5537(),
-			declarations.field5538(),
 			declarations.field5539(),
 			declarations.field5540(),
 			declarations.field5541(),
@@ -102223,12 +102310,18 @@ func (declarations registryDeclarations) metadata5532() *genregistry.ToolTypeMet
 			declarations.field5544(),
 			declarations.field5545(),
 			declarations.field5546(),
+			declarations.field5547(),
+			declarations.field5548(),
+			declarations.field5549(),
+			declarations.field5550(),
+			declarations.field5551(),
+			declarations.field5552(),
 		},
 	}
 }
 
-// field5533 constructs one generated field declaration.
-func (registryDeclarations) field5533() *genregistry.ToolFieldMetadata {
+// field5539 constructs one generated field declaration.
+func (registryDeclarations) field5539() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision."
 	return &genregistry.ToolFieldMetadata{
@@ -102237,8 +102330,8 @@ func (registryDeclarations) field5533() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5534 constructs one generated field declaration.
-func (registryDeclarations) field5534() *genregistry.ToolFieldMetadata {
+// field5540 constructs one generated field declaration.
+func (registryDeclarations) field5540() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Reviewed Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -102250,8 +102343,8 @@ func (registryDeclarations) field5534() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5535 constructs one generated field declaration.
-func (registryDeclarations) field5535() *genregistry.ToolFieldMetadata {
+// field5541 constructs one generated field declaration.
+func (registryDeclarations) field5541() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact request_revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -102263,8 +102356,8 @@ func (registryDeclarations) field5535() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5536 constructs one generated field declaration.
-func (registryDeclarations) field5536() *genregistry.ToolFieldMetadata {
+// field5542 constructs one generated field declaration.
+func (registryDeclarations) field5542() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "New findings from this review. Empty if the review found nothing to record."
 	return &genregistry.ToolFieldMetadata{
@@ -102276,8 +102369,8 @@ func (registryDeclarations) field5536() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5537 constructs one generated field declaration.
-func (registryDeclarations) field5537() *genregistry.ToolFieldMetadata {
+// field5543 constructs one generated field declaration.
+func (registryDeclarations) field5543() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "New findings from this review. Empty if the review found nothing to record."
 	return &genregistry.ToolFieldMetadata{
@@ -102290,8 +102383,8 @@ func (registryDeclarations) field5537() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5538 constructs one generated field declaration.
-func (registryDeclarations) field5538() *genregistry.ToolFieldMetadata {
+// field5544 constructs one generated field declaration.
+func (registryDeclarations) field5544() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined."
 	return &genregistry.ToolFieldMetadata{
@@ -102305,8 +102398,8 @@ func (registryDeclarations) field5538() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5539 constructs one generated field declaration.
-func (registryDeclarations) field5539() *genregistry.ToolFieldMetadata {
+// field5545 constructs one generated field declaration.
+func (registryDeclarations) field5545() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the review found and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -102320,8 +102413,8 @@ func (registryDeclarations) field5539() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5540 constructs one generated field declaration.
-func (registryDeclarations) field5540() *genregistry.ToolFieldMetadata {
+// field5546 constructs one generated field declaration.
+func (registryDeclarations) field5546() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -102335,8 +102428,8 @@ func (registryDeclarations) field5540() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5541 constructs one generated field declaration.
-func (registryDeclarations) field5541() *genregistry.ToolFieldMetadata {
+// field5547 constructs one generated field declaration.
+func (registryDeclarations) field5547() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -102350,8 +102443,8 @@ func (registryDeclarations) field5541() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5542 constructs one generated field declaration.
-func (registryDeclarations) field5542() *genregistry.ToolFieldMetadata {
+// field5548 constructs one generated field declaration.
+func (registryDeclarations) field5548() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results for the defects assigned on this proposal. Empty when no defects were assigned."
 	return &genregistry.ToolFieldMetadata{
@@ -102363,8 +102456,8 @@ func (registryDeclarations) field5542() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5543 constructs one generated field declaration.
-func (registryDeclarations) field5543() *genregistry.ToolFieldMetadata {
+// field5549 constructs one generated field declaration.
+func (registryDeclarations) field5549() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results for the defects assigned on this proposal. Empty when no defects were assigned."
 	return &genregistry.ToolFieldMetadata{
@@ -102377,8 +102470,8 @@ func (registryDeclarations) field5543() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5544 constructs one generated field declaration.
-func (registryDeclarations) field5544() *genregistry.ToolFieldMetadata {
+// field5550 constructs one generated field declaration.
+func (registryDeclarations) field5550() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned ID of the open defect check."
 	return &genregistry.ToolFieldMetadata{
@@ -102392,8 +102485,8 @@ func (registryDeclarations) field5544() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5545 constructs one generated field declaration.
-func (registryDeclarations) field5545() *genregistry.ToolFieldMetadata {
+// field5551 constructs one generated field declaration.
+func (registryDeclarations) field5551() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addresses the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -102407,8 +102500,8 @@ func (registryDeclarations) field5545() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5546 constructs one generated field declaration.
-func (registryDeclarations) field5546() *genregistry.ToolFieldMetadata {
+// field5552 constructs one generated field declaration.
+func (registryDeclarations) field5552() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic checked and what still fails, if anything."
 	return &genregistry.ToolFieldMetadata{
@@ -102422,19 +102515,13 @@ func (registryDeclarations) field5546() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5547 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5547() *genregistry.ToolTypeMetadata {
+// metadata5553 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5553() *genregistry.ToolTypeMetadata {
 	registryText1 := "SubmitDesignReviewResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"SkepticDissentResponse\":{\"additionalProperties\":false,\"description\":\"The Architect's reason for keeping the design as proposed in response to a dissent.\",\"properties\":{\"reason\":{\"description\":\"Why the Architect kept the proposal.\",\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Proposal revision the Architect decided to keep.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"request_revision\",\"reason\"],\"title\":\"SkepticDissentResponse\",\"type\":\"object\"},\"SkepticFinding\":{\"additionalProperties\":false,\"description\":\"Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.\",\"properties\":{\"addressed_by_decision_key\":{\"description\":\"Decision key whose AddressesFinding(id) links to this finding, when present.\",\"type\":\"string\"},\"id\":{\"description\":\"Server-assigned identifier that follows the finding across proposal revisions.\",\"minLength\":1,\"type\":\"string\"},\"kept_as_designed\":{\"$ref\":\"#/$defs/SkepticDissentResponse\",\"description\":\"The Architect's recorded reason for keeping the design in response to this dissent.\"},\"kind\":{\"description\":\"What the Skeptic first observed and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"rechecks\":{\"description\":\"Results checked against the original defect, in the order the server saved them.\",\"items\":{\"$ref\":\"#/$defs/SkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"request_revision the Skeptic originally inspected.\",\"minLength\":1,\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Plain-English failure scenario or review note.\",\"minLength\":1,\"type\":\"string\"},\"stale_target\":{\"description\":\"True when carry-forward detected that target_key was modified or removed after reviewed_revision.\",\"type\":\"boolean\"},\"target_key\":{\"description\":\"Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.\",\"minLength\":1,\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"target_key\",\"kind\",\"title\",\"skeptic_view\",\"reviewed_revision\",\"rechecks\",\"stale_target\"],\"title\":\"SkepticFinding\",\"type\":\"object\"},\"SkepticRecheck\":{\"additionalProperties\":false,\"description\":\"A saved result of a Skeptic recheck of this finding on one exact proposal.\",\"properties\":{\"observation\":{\"description\":\"What the Skeptic verified or what still failed.\",\"minLength\":1,\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addressed the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"},\"reviewed_revision\":{\"description\":\"Proposal revision inspected by the Skeptic.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reviewed_revision\",\"outcome\",\"observation\"],\"title\":\"SkepticRecheck\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Recorded Skeptic review state and findings on the Change Card.\",\"properties\":{\"change_id\":{\"description\":\"Change Card identifier.\",\"type\":\"string\"},\"findings\":{\"description\":\"Active findings after carry-forward.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"Current latest request_revision on the Change Card.\",\"type\":\"string\"},\"skeptic_status\":{\"description\":\"Updated skeptic_status.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"skeptic_status\",\"findings\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5548(),
-			declarations.field5549(),
-			declarations.field5550(),
-			declarations.field5551(),
-			declarations.field5552(),
-			declarations.field5553(),
 			declarations.field5554(),
 			declarations.field5555(),
 			declarations.field5556(),
@@ -102451,12 +102538,18 @@ func (declarations registryDeclarations) metadata5547() *genregistry.ToolTypeMet
 			declarations.field5567(),
 			declarations.field5568(),
 			declarations.field5569(),
+			declarations.field5570(),
+			declarations.field5571(),
+			declarations.field5572(),
+			declarations.field5573(),
+			declarations.field5574(),
+			declarations.field5575(),
 		},
 	}
 }
 
-// field5548 constructs one generated field declaration.
-func (registryDeclarations) field5548() *genregistry.ToolFieldMetadata {
+// field5554 constructs one generated field declaration.
+func (registryDeclarations) field5554() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Recorded Skeptic review state and findings on the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -102465,8 +102558,8 @@ func (registryDeclarations) field5548() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5549 constructs one generated field declaration.
-func (registryDeclarations) field5549() *genregistry.ToolFieldMetadata {
+// field5555 constructs one generated field declaration.
+func (registryDeclarations) field5555() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -102478,8 +102571,8 @@ func (registryDeclarations) field5549() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5550 constructs one generated field declaration.
-func (registryDeclarations) field5550() *genregistry.ToolFieldMetadata {
+// field5556 constructs one generated field declaration.
+func (registryDeclarations) field5556() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current latest request_revision on the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -102491,8 +102584,8 @@ func (registryDeclarations) field5550() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5551 constructs one generated field declaration.
-func (registryDeclarations) field5551() *genregistry.ToolFieldMetadata {
+// field5557 constructs one generated field declaration.
+func (registryDeclarations) field5557() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Updated skeptic_status."
 	return &genregistry.ToolFieldMetadata{
@@ -102504,8 +102597,8 @@ func (registryDeclarations) field5551() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5552 constructs one generated field declaration.
-func (registryDeclarations) field5552() *genregistry.ToolFieldMetadata {
+// field5558 constructs one generated field declaration.
+func (registryDeclarations) field5558() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Active findings after carry-forward."
 	return &genregistry.ToolFieldMetadata{
@@ -102517,8 +102610,8 @@ func (registryDeclarations) field5552() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5553 constructs one generated field declaration.
-func (registryDeclarations) field5553() *genregistry.ToolFieldMetadata {
+// field5559 constructs one generated field declaration.
+func (registryDeclarations) field5559() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Active findings after carry-forward."
 	return &genregistry.ToolFieldMetadata{
@@ -102531,8 +102624,8 @@ func (registryDeclarations) field5553() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5554 constructs one generated field declaration.
-func (registryDeclarations) field5554() *genregistry.ToolFieldMetadata {
+// field5560 constructs one generated field declaration.
+func (registryDeclarations) field5560() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned identifier that follows the finding across proposal revisions."
 	return &genregistry.ToolFieldMetadata{
@@ -102546,8 +102639,8 @@ func (registryDeclarations) field5554() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5555 constructs one generated field declaration.
-func (registryDeclarations) field5555() *genregistry.ToolFieldMetadata {
+// field5561 constructs one generated field declaration.
+func (registryDeclarations) field5561() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool."
 	return &genregistry.ToolFieldMetadata{
@@ -102561,8 +102654,8 @@ func (registryDeclarations) field5555() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5556 constructs one generated field declaration.
-func (registryDeclarations) field5556() *genregistry.ToolFieldMetadata {
+// field5562 constructs one generated field declaration.
+func (registryDeclarations) field5562() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic first observed and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -102576,8 +102669,8 @@ func (registryDeclarations) field5556() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5557 constructs one generated field declaration.
-func (registryDeclarations) field5557() *genregistry.ToolFieldMetadata {
+// field5563 constructs one generated field declaration.
+func (registryDeclarations) field5563() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -102591,8 +102684,8 @@ func (registryDeclarations) field5557() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5558 constructs one generated field declaration.
-func (registryDeclarations) field5558() *genregistry.ToolFieldMetadata {
+// field5564 constructs one generated field declaration.
+func (registryDeclarations) field5564() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Plain-English failure scenario or review note."
 	return &genregistry.ToolFieldMetadata{
@@ -102606,8 +102699,8 @@ func (registryDeclarations) field5558() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5559 constructs one generated field declaration.
-func (registryDeclarations) field5559() *genregistry.ToolFieldMetadata {
+// field5565 constructs one generated field declaration.
+func (registryDeclarations) field5565() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "request_revision the Skeptic originally inspected."
 	return &genregistry.ToolFieldMetadata{
@@ -102621,8 +102714,8 @@ func (registryDeclarations) field5559() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5560 constructs one generated field declaration.
-func (registryDeclarations) field5560() *genregistry.ToolFieldMetadata {
+// field5566 constructs one generated field declaration.
+func (registryDeclarations) field5566() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Decision key whose AddressesFinding(id) links to this finding, when present."
 	return &genregistry.ToolFieldMetadata{
@@ -102636,8 +102729,8 @@ func (registryDeclarations) field5560() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5561 constructs one generated field declaration.
-func (registryDeclarations) field5561() *genregistry.ToolFieldMetadata {
+// field5567 constructs one generated field declaration.
+func (registryDeclarations) field5567() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -102651,8 +102744,8 @@ func (registryDeclarations) field5561() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5562 constructs one generated field declaration.
-func (registryDeclarations) field5562() *genregistry.ToolFieldMetadata {
+// field5568 constructs one generated field declaration.
+func (registryDeclarations) field5568() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results checked against the original defect, in the order the server saved them."
 	return &genregistry.ToolFieldMetadata{
@@ -102667,8 +102760,8 @@ func (registryDeclarations) field5562() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5563 constructs one generated field declaration.
-func (registryDeclarations) field5563() *genregistry.ToolFieldMetadata {
+// field5569 constructs one generated field declaration.
+func (registryDeclarations) field5569() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -102684,8 +102777,8 @@ func (registryDeclarations) field5563() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5564 constructs one generated field declaration.
-func (registryDeclarations) field5564() *genregistry.ToolFieldMetadata {
+// field5570 constructs one generated field declaration.
+func (registryDeclarations) field5570() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addressed the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -102701,8 +102794,8 @@ func (registryDeclarations) field5564() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5565 constructs one generated field declaration.
-func (registryDeclarations) field5565() *genregistry.ToolFieldMetadata {
+// field5571 constructs one generated field declaration.
+func (registryDeclarations) field5571() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic verified or what still failed."
 	return &genregistry.ToolFieldMetadata{
@@ -102718,8 +102811,8 @@ func (registryDeclarations) field5565() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5566 constructs one generated field declaration.
-func (registryDeclarations) field5566() *genregistry.ToolFieldMetadata {
+// field5572 constructs one generated field declaration.
+func (registryDeclarations) field5572() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The Architect's recorded reason for keeping the design in response to this dissent."
 	return &genregistry.ToolFieldMetadata{
@@ -102733,8 +102826,8 @@ func (registryDeclarations) field5566() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5567 constructs one generated field declaration.
-func (registryDeclarations) field5567() *genregistry.ToolFieldMetadata {
+// field5573 constructs one generated field declaration.
+func (registryDeclarations) field5573() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Proposal revision the Architect decided to keep."
 	return &genregistry.ToolFieldMetadata{
@@ -102749,8 +102842,8 @@ func (registryDeclarations) field5567() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5568 constructs one generated field declaration.
-func (registryDeclarations) field5568() *genregistry.ToolFieldMetadata {
+// field5574 constructs one generated field declaration.
+func (registryDeclarations) field5574() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the Architect kept the proposal."
 	return &genregistry.ToolFieldMetadata{
@@ -102765,8 +102858,8 @@ func (registryDeclarations) field5568() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5569 constructs one generated field declaration.
-func (registryDeclarations) field5569() *genregistry.ToolFieldMetadata {
+// field5575 constructs one generated field declaration.
+func (registryDeclarations) field5575() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when carry-forward detected that target_key was modified or removed after reviewed_revision."
 	return &genregistry.ToolFieldMetadata{
@@ -102780,19 +102873,13 @@ func (registryDeclarations) field5569() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5570 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5570() *genregistry.ToolTypeMetadata {
+// metadata5576 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5576() *genregistry.ToolTypeMetadata {
 	registryText1 := "SubmitDesignReviewPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"ReportedSkepticFinding\":{\"additionalProperties\":false,\"description\":\"One adversarial domain, failure-mode, or trust-boundary finding submitted by the Skeptic for a reviewed revision.\",\"properties\":{\"kind\":{\"description\":\"What the review found and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision.\",\"maxLength\":1200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"target_key\":{\"description\":\"Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"maxLength\":200,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"target_key\",\"kind\",\"title\",\"skeptic_view\"],\"title\":\"ReportedSkepticFinding\",\"type\":\"object\"},\"ReportedSkepticRecheck\":{\"additionalProperties\":false,\"description\":\"The result of checking one assigned defect on the proposal under review.\",\"properties\":{\"finding_id\":{\"description\":\"Server-assigned ID of the open defect check.\",\"minLength\":1,\"type\":\"string\"},\"observation\":{\"description\":\"What the Skeptic checked and what still fails, if anything.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addresses the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"}},\"required\":[\"finding_id\",\"outcome\",\"observation\"],\"title\":\"ReportedSkepticRecheck\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision.\",\"properties\":{\"change_id\":{\"description\":\"Reviewed Change Card identifier.\",\"minLength\":1,\"type\":\"string\"},\"findings\":{\"description\":\"New findings from this review. Empty if the review found nothing to record.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticFinding\"},\"type\":\"array\"},\"rechecks\":{\"description\":\"Results for the defects assigned on this proposal. Empty when no defects were assigned.\",\"items\":{\"$ref\":\"#/$defs/ReportedSkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"Exact request_revision inspected by the Skeptic.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"reviewed_revision\",\"findings\",\"rechecks\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5571(),
-			declarations.field5572(),
-			declarations.field5573(),
-			declarations.field5574(),
-			declarations.field5575(),
-			declarations.field5576(),
 			declarations.field5577(),
 			declarations.field5578(),
 			declarations.field5579(),
@@ -102801,12 +102888,18 @@ func (declarations registryDeclarations) metadata5570() *genregistry.ToolTypeMet
 			declarations.field5582(),
 			declarations.field5583(),
 			declarations.field5584(),
+			declarations.field5585(),
+			declarations.field5586(),
+			declarations.field5587(),
+			declarations.field5588(),
+			declarations.field5589(),
+			declarations.field5590(),
 		},
 	}
 }
 
-// field5571 constructs one generated field declaration.
-func (registryDeclarations) field5571() *genregistry.ToolFieldMetadata {
+// field5577 constructs one generated field declaration.
+func (registryDeclarations) field5577() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Adversarial domain and boundary review submitted by the Skeptic for a specific Change Card revision."
 	return &genregistry.ToolFieldMetadata{
@@ -102815,8 +102908,8 @@ func (registryDeclarations) field5571() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5572 constructs one generated field declaration.
-func (registryDeclarations) field5572() *genregistry.ToolFieldMetadata {
+// field5578 constructs one generated field declaration.
+func (registryDeclarations) field5578() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Reviewed Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -102828,8 +102921,8 @@ func (registryDeclarations) field5572() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5573 constructs one generated field declaration.
-func (registryDeclarations) field5573() *genregistry.ToolFieldMetadata {
+// field5579 constructs one generated field declaration.
+func (registryDeclarations) field5579() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact request_revision inspected by the Skeptic."
 	return &genregistry.ToolFieldMetadata{
@@ -102841,8 +102934,8 @@ func (registryDeclarations) field5573() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5574 constructs one generated field declaration.
-func (registryDeclarations) field5574() *genregistry.ToolFieldMetadata {
+// field5580 constructs one generated field declaration.
+func (registryDeclarations) field5580() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "New findings from this review. Empty if the review found nothing to record."
 	return &genregistry.ToolFieldMetadata{
@@ -102854,8 +102947,8 @@ func (registryDeclarations) field5574() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5575 constructs one generated field declaration.
-func (registryDeclarations) field5575() *genregistry.ToolFieldMetadata {
+// field5581 constructs one generated field declaration.
+func (registryDeclarations) field5581() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "New findings from this review. Empty if the review found nothing to record."
 	return &genregistry.ToolFieldMetadata{
@@ -102868,8 +102961,8 @@ func (registryDeclarations) field5575() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5576 constructs one generated field declaration.
-func (registryDeclarations) field5576() *genregistry.ToolFieldMetadata {
+// field5582 constructs one generated field declaration.
+func (registryDeclarations) field5582() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Key of the Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool examined."
 	return &genregistry.ToolFieldMetadata{
@@ -102883,8 +102976,8 @@ func (registryDeclarations) field5576() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5577 constructs one generated field declaration.
-func (registryDeclarations) field5577() *genregistry.ToolFieldMetadata {
+// field5583 constructs one generated field declaration.
+func (registryDeclarations) field5583() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the review found and who acts on it."
 	return &genregistry.ToolFieldMetadata{
@@ -102898,8 +102991,8 @@ func (registryDeclarations) field5577() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5578 constructs one generated field declaration.
-func (registryDeclarations) field5578() *genregistry.ToolFieldMetadata {
+// field5584 constructs one generated field declaration.
+func (registryDeclarations) field5584() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "A short title that names the consequence in everyday product language."
 	return &genregistry.ToolFieldMetadata{
@@ -102913,8 +103006,8 @@ func (registryDeclarations) field5578() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5579 constructs one generated field declaration.
-func (registryDeclarations) field5579() *genregistry.ToolFieldMetadata {
+// field5585 constructs one generated field declaration.
+func (registryDeclarations) field5585() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Explain when the problem can happen and what it means for the user in one or two plain sentences. For a check that passed, say what you verified. The note appears with any linked Decision."
 	return &genregistry.ToolFieldMetadata{
@@ -102928,8 +103021,8 @@ func (registryDeclarations) field5579() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5580 constructs one generated field declaration.
-func (registryDeclarations) field5580() *genregistry.ToolFieldMetadata {
+// field5586 constructs one generated field declaration.
+func (registryDeclarations) field5586() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Results for the defects assigned on this proposal. Empty when no defects were assigned."
 	return &genregistry.ToolFieldMetadata{
@@ -102941,8 +103034,8 @@ func (registryDeclarations) field5580() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5581 constructs one generated field declaration.
-func (registryDeclarations) field5581() *genregistry.ToolFieldMetadata {
+// field5587 constructs one generated field declaration.
+func (registryDeclarations) field5587() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Results for the defects assigned on this proposal. Empty when no defects were assigned."
 	return &genregistry.ToolFieldMetadata{
@@ -102955,8 +103048,8 @@ func (registryDeclarations) field5581() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5582 constructs one generated field declaration.
-func (registryDeclarations) field5582() *genregistry.ToolFieldMetadata {
+// field5588 constructs one generated field declaration.
+func (registryDeclarations) field5588() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Server-assigned ID of the open defect check."
 	return &genregistry.ToolFieldMetadata{
@@ -102970,8 +103063,8 @@ func (registryDeclarations) field5582() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5583 constructs one generated field declaration.
-func (registryDeclarations) field5583() *genregistry.ToolFieldMetadata {
+// field5589 constructs one generated field declaration.
+func (registryDeclarations) field5589() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Whether the repair addresses the defect."
 	return &genregistry.ToolFieldMetadata{
@@ -102985,8 +103078,8 @@ func (registryDeclarations) field5583() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5584 constructs one generated field declaration.
-func (registryDeclarations) field5584() *genregistry.ToolFieldMetadata {
+// field5590 constructs one generated field declaration.
+func (registryDeclarations) field5590() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the Skeptic checked and what still fails, if anything."
 	return &genregistry.ToolFieldMetadata{
@@ -103000,8 +103093,8 @@ func (registryDeclarations) field5584() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5585 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5585() *genregistry.ToolSchema {
+// schema5591 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5591() *genregistry.ToolSchema {
 	registryText1 := "Take the next saved Design update for the addressed change. An assignment returns the prepared source directory, the accepted input file, and the request_revision and update_id that identify the result to publish. A waiting result identifies the update that needs the person's input."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.take_design_update",
@@ -103025,37 +103118,37 @@ func (declarations registryDeclarations) schema5585() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 1, "accepted": 1, "addressed": 1, "an": 1, "and": 2, "assignment": 1, "change": 1, "design": 3, "directory": 1, "file": 1, "for": 1, "highbay": 1, "id": 1, "identifies": 1, "identify": 1, "input": 2, "needs": 1, "next": 1, "person": 1, "prepared": 1, "publish": 1, "request": 1, "result": 2, "returns": 1, "revision": 1, "s": 1, "saved": 1, "source": 1, "take": 3, "that": 2, "the": 8, "to": 1, "update": 5, "waiting": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card with an accepted Design update.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5601(),
+				Payload:       declarations.metadata5607(),
 			},
-			Payload: declarations.metadata5586(),
-			Result:  declarations.metadata5589(),
+			Payload: declarations.metadata5592(),
+			Result:  declarations.metadata5595(),
 		},
 	}
 }
 
-// metadata5586 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5586() *genregistry.ToolTypeMetadata {
+// metadata5592 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5592() *genregistry.ToolTypeMetadata {
 	registryText1 := "TakeDesignUpdatePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card with an accepted Design update.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5587(),
-			declarations.field5588(),
+			declarations.field5593(),
+			declarations.field5594(),
 		},
 	}
 }
 
-// field5587 constructs one generated field declaration.
-func (registryDeclarations) field5587() *genregistry.ToolFieldMetadata {
+// field5593 constructs one generated field declaration.
+func (registryDeclarations) field5593() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5588 constructs one generated field declaration.
-func (registryDeclarations) field5588() *genregistry.ToolFieldMetadata {
+// field5594 constructs one generated field declaration.
+func (registryDeclarations) field5594() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card with an accepted Design update."
 	return &genregistry.ToolFieldMetadata{
@@ -103067,30 +103160,30 @@ func (registryDeclarations) field5588() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5589 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5589() *genregistry.ToolTypeMetadata {
+// metadata5595 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5595() *genregistry.ToolTypeMetadata {
 	registryText1 := "TakeDesignUpdateResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The oldest available Design update or a reason the change has no work to take.\",\"properties\":{\"work\":{\"description\":\"Whether the Architect can apply an update now.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"There is no Design update waiting for the Architect.\",\"properties\":{\"state\":{\"enum\":[\"idle\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The update whose next step requires the person's input.\",\"properties\":{\"state\":{\"enum\":[\"waiting\"],\"type\":\"string\"},\"update_id\":{\"description\":\"Identifier of the saved Design update.\",\"type\":\"string\"}},\"required\":[\"update_id\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The update assigned to the Architect against an exact revision.\",\"properties\":{\"accepted_input_path\":{\"description\":\"Local JSON file with the person's exact accepted input.\",\"type\":\"string\"},\"input_directory\":{\"description\":\"Local, private folder containing the prepared source to apply in the Architect's draft.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Current revision on which to prepare the result.\",\"type\":\"string\"},\"state\":{\"enum\":[\"applying\"],\"type\":\"string\"},\"update_id\":{\"description\":\"Identifier of the accepted update to apply.\",\"type\":\"string\"}},\"required\":[\"update_id\",\"request_revision\",\"input_directory\",\"accepted_input_path\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"work\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5590(),
-			declarations.field5591(),
-			declarations.field5592(),
-			declarations.field5593(),
-			declarations.field5594(),
-			declarations.field5595(),
 			declarations.field5596(),
 			declarations.field5597(),
 			declarations.field5598(),
 			declarations.field5599(),
 			declarations.field5600(),
+			declarations.field5601(),
+			declarations.field5602(),
+			declarations.field5603(),
+			declarations.field5604(),
+			declarations.field5605(),
+			declarations.field5606(),
 		},
 	}
 }
 
-// field5590 constructs one generated field declaration.
-func (registryDeclarations) field5590() *genregistry.ToolFieldMetadata {
+// field5596 constructs one generated field declaration.
+func (registryDeclarations) field5596() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The oldest available Design update or a reason the change has no work to take."
 	return &genregistry.ToolFieldMetadata{
@@ -103099,8 +103192,8 @@ func (registryDeclarations) field5590() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5591 constructs one generated field declaration.
-func (registryDeclarations) field5591() *genregistry.ToolFieldMetadata {
+// field5597 constructs one generated field declaration.
+func (registryDeclarations) field5597() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Whether the Architect can apply an update now."
 	return &genregistry.ToolFieldMetadata{
@@ -103112,8 +103205,8 @@ func (registryDeclarations) field5591() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5592 constructs one generated field declaration.
-func (registryDeclarations) field5592() *genregistry.ToolFieldMetadata {
+// field5598 constructs one generated field declaration.
+func (registryDeclarations) field5598() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -103125,8 +103218,8 @@ func (registryDeclarations) field5592() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5593 constructs one generated field declaration.
-func (registryDeclarations) field5593() *genregistry.ToolFieldMetadata {
+// field5599 constructs one generated field declaration.
+func (registryDeclarations) field5599() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "There is no Design update waiting for the Architect."
 	return &genregistry.ToolFieldMetadata{
@@ -103143,8 +103236,8 @@ func (registryDeclarations) field5593() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5594 constructs one generated field declaration.
-func (registryDeclarations) field5594() *genregistry.ToolFieldMetadata {
+// field5600 constructs one generated field declaration.
+func (registryDeclarations) field5600() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The update whose next step requires the person's input."
 	return &genregistry.ToolFieldMetadata{
@@ -103161,8 +103254,8 @@ func (registryDeclarations) field5594() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5595 constructs one generated field declaration.
-func (registryDeclarations) field5595() *genregistry.ToolFieldMetadata {
+// field5601 constructs one generated field declaration.
+func (registryDeclarations) field5601() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the saved Design update."
 	return &genregistry.ToolFieldMetadata{
@@ -103180,8 +103273,8 @@ func (registryDeclarations) field5595() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5596 constructs one generated field declaration.
-func (registryDeclarations) field5596() *genregistry.ToolFieldMetadata {
+// field5602 constructs one generated field declaration.
+func (registryDeclarations) field5602() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The update assigned to the Architect against an exact revision."
 	return &genregistry.ToolFieldMetadata{
@@ -103198,8 +103291,8 @@ func (registryDeclarations) field5596() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5597 constructs one generated field declaration.
-func (registryDeclarations) field5597() *genregistry.ToolFieldMetadata {
+// field5603 constructs one generated field declaration.
+func (registryDeclarations) field5603() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the accepted update to apply."
 	return &genregistry.ToolFieldMetadata{
@@ -103217,8 +103310,8 @@ func (registryDeclarations) field5597() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5598 constructs one generated field declaration.
-func (registryDeclarations) field5598() *genregistry.ToolFieldMetadata {
+// field5604 constructs one generated field declaration.
+func (registryDeclarations) field5604() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current revision on which to prepare the result."
 	return &genregistry.ToolFieldMetadata{
@@ -103236,8 +103329,8 @@ func (registryDeclarations) field5598() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5599 constructs one generated field declaration.
-func (registryDeclarations) field5599() *genregistry.ToolFieldMetadata {
+// field5605 constructs one generated field declaration.
+func (registryDeclarations) field5605() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Local, private folder containing the prepared source to apply in the Architect's draft."
 	return &genregistry.ToolFieldMetadata{
@@ -103255,8 +103348,8 @@ func (registryDeclarations) field5599() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5600 constructs one generated field declaration.
-func (registryDeclarations) field5600() *genregistry.ToolFieldMetadata {
+// field5606 constructs one generated field declaration.
+func (registryDeclarations) field5606() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Local JSON file with the person's exact accepted input."
 	return &genregistry.ToolFieldMetadata{
@@ -103274,29 +103367,29 @@ func (registryDeclarations) field5600() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5601 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5601() *genregistry.ToolTypeMetadata {
+// metadata5607 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5607() *genregistry.ToolTypeMetadata {
 	registryText1 := "TakeDesignUpdatePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card with an accepted Design update.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5602(),
-			declarations.field5603(),
+			declarations.field5608(),
+			declarations.field5609(),
 		},
 	}
 }
 
-// field5602 constructs one generated field declaration.
-func (registryDeclarations) field5602() *genregistry.ToolFieldMetadata {
+// field5608 constructs one generated field declaration.
+func (registryDeclarations) field5608() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5603 constructs one generated field declaration.
-func (registryDeclarations) field5603() *genregistry.ToolFieldMetadata {
+// field5609 constructs one generated field declaration.
+func (registryDeclarations) field5609() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card with an accepted Design update."
 	return &genregistry.ToolFieldMetadata{
@@ -103308,8 +103401,8 @@ func (registryDeclarations) field5603() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5604 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5604() *genregistry.ToolSchema {
+// schema5610 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5610() *genregistry.ToolSchema {
 	registryText1 := "Resolve missing Go requirements or checksums that check_project reported. Read your current assignment first. For a Studio slice the result tells you whether Highbay advanced your working copy to the new build base. Commit your service changes before checking the slice for assembly."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.update_dependencies",
@@ -103333,52 +103426,52 @@ func (declarations registryDeclarations) schema5604() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 1, "advanced": 1, "assembly": 1, "assignment": 1, "base": 1, "before": 1, "build": 1, "changes": 1, "check": 1, "checking": 1, "checksums": 1, "commit": 1, "copy": 1, "current": 1, "dependencies": 2, "first": 1, "for": 2, "go": 1, "highbay": 2, "missing": 1, "new": 1, "or": 1, "project": 1, "read": 1, "reported": 1, "requirements": 1, "resolve": 1, "result": 1, "service": 1, "slice": 2, "studio": 1, "tells": 1, "that": 1, "the": 3, "to": 1, "update": 2, "whether": 1, "working": 1, "you": 1, "your": 3},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
-				Payload:       declarations.metadata5613(),
+				Payload:       declarations.metadata5619(),
 			},
-			Payload: declarations.metadata5605(),
-			Result:  declarations.metadata5607(),
+			Payload: declarations.metadata5611(),
+			Result:  declarations.metadata5613(),
 		},
 	}
 }
 
-// metadata5605 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5605() *genregistry.ToolTypeMetadata {
+// metadata5611 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5611() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDependenciesPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5606(),
+			declarations.field5612(),
 		},
 	}
 }
 
-// field5606 constructs one generated field declaration.
-func (registryDeclarations) field5606() *genregistry.ToolFieldMetadata {
+// field5612 constructs one generated field declaration.
+func (registryDeclarations) field5612() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// metadata5607 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5607() *genregistry.ToolTypeMetadata {
+// metadata5613 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5613() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDependenciesResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base.\",\"properties\":{\"files_written\":{\"description\":\"Working-folder-relative go.mod and go.sum files whose bytes changed and were written.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"message\":{\"description\":\"At most 16 KiB: what was updated, and Go's message for any module that could not be.\",\"type\":\"string\"},\"op_id\":{\"description\":\"Operation identifier; pass it to read_check_output to read the full output.\",\"type\":\"string\"}},\"required\":[\"op_id\",\"files_written\",\"message\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5608(),
-			declarations.field5609(),
-			declarations.field5610(),
-			declarations.field5611(),
-			declarations.field5612(),
+			declarations.field5614(),
+			declarations.field5615(),
+			declarations.field5616(),
+			declarations.field5617(),
+			declarations.field5618(),
 		},
 	}
 }
 
-// field5608 constructs one generated field declaration.
-func (registryDeclarations) field5608() *genregistry.ToolFieldMetadata {
+// field5614 constructs one generated field declaration.
+func (registryDeclarations) field5614() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Go module manifests written to the working folder after dependency resolution in a protected copy. For a Studio slice, the shared root manifests appear here once the working copy has moved to the new base."
 	return &genregistry.ToolFieldMetadata{
@@ -103387,8 +103480,8 @@ func (registryDeclarations) field5608() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5609 constructs one generated field declaration.
-func (registryDeclarations) field5609() *genregistry.ToolFieldMetadata {
+// field5615 constructs one generated field declaration.
+func (registryDeclarations) field5615() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Operation identifier; pass it to read_check_output to read the full output."
 	return &genregistry.ToolFieldMetadata{
@@ -103400,8 +103493,8 @@ func (registryDeclarations) field5609() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5610 constructs one generated field declaration.
-func (registryDeclarations) field5610() *genregistry.ToolFieldMetadata {
+// field5616 constructs one generated field declaration.
+func (registryDeclarations) field5616() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Working-folder-relative go.mod and go.sum files whose bytes changed and were written."
 	return &genregistry.ToolFieldMetadata{
@@ -103413,8 +103506,8 @@ func (registryDeclarations) field5610() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5611 constructs one generated field declaration.
-func (registryDeclarations) field5611() *genregistry.ToolFieldMetadata {
+// field5617 constructs one generated field declaration.
+func (registryDeclarations) field5617() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Working-folder-relative go.mod and go.sum files whose bytes changed and were written."
 	return &genregistry.ToolFieldMetadata{
@@ -103427,8 +103520,8 @@ func (registryDeclarations) field5611() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5612 constructs one generated field declaration.
-func (registryDeclarations) field5612() *genregistry.ToolFieldMetadata {
+// field5618 constructs one generated field declaration.
+func (registryDeclarations) field5618() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "At most 16 KiB: what was updated, and Go's message for any module that could not be."
 	return &genregistry.ToolFieldMetadata{
@@ -103440,28 +103533,28 @@ func (registryDeclarations) field5612() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5613 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5613() *genregistry.ToolTypeMetadata {
+// metadata5619 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5619() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDependenciesPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5614(),
+			declarations.field5620(),
 		},
 	}
 }
 
-// field5614 constructs one generated field declaration.
-func (registryDeclarations) field5614() *genregistry.ToolFieldMetadata {
+// field5620 constructs one generated field declaration.
+func (registryDeclarations) field5620() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// schema5615 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5615() *genregistry.ToolSchema {
+// schema5621 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5621() *genregistry.ToolSchema {
 	registryText1 := "Bring design changes made outside Highbay, in the project folder, into your draft. Call it before drafting each new change and whenever you are told a design file changed. Takes no input. It returns the files it took, the files it merged with your edits, and files to correct, each with the folder that holds it. Correct a file whose folder is draft_folder yourself, in your draft. For a file whose folder is project_folder, tell the user what to correct in the project folder and wait: never edit it. Call update_draft again until no file is listed, then call refresh_story. When it answers that the project or the draft changed while it prepared the update, it brought nothing: call update_draft again. When it answers that it could not read a file, the message names the file and says who corrects it."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.update_draft",
@@ -103485,58 +103578,58 @@ func (declarations registryDeclarations) schema5615() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 4, "again": 2, "and": 4, "answers": 2, "are": 1, "before": 1, "bring": 1, "brought": 1, "call": 4, "change": 1, "changed": 2, "changes": 1, "correct": 3, "corrects": 1, "could": 1, "design": 2, "draft": 8, "drafting": 1, "each": 2, "edit": 1, "edits": 1, "file": 6, "files": 3, "folder": 7, "for": 1, "highbay": 2, "holds": 1, "in": 3, "input": 1, "into": 1, "is": 3, "it": 12, "listed": 1, "made": 1, "merged": 1, "message": 1, "names": 1, "never": 1, "new": 1, "no": 2, "not": 1, "nothing": 1, "or": 1, "outside": 1, "prepared": 1, "project": 4, "read": 1, "refresh": 1, "returns": 1, "says": 1, "story": 1, "takes": 1, "tell": 1, "that": 3, "the": 11, "then": 1, "to": 2, "told": 1, "took": 1, "until": 1, "update": 5, "user": 1, "wait": 1, "what": 1, "when": 2, "whenever": 1, "while": 1, "who": 1, "whose": 2, "with": 2, "you": 1, "your": 3, "yourself": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
-				Payload:       declarations.metadata5630(),
+				Payload:       declarations.metadata5636(),
 			},
-			Payload: declarations.metadata5616(),
-			Result:  declarations.metadata5618(),
+			Payload: declarations.metadata5622(),
+			Result:  declarations.metadata5624(),
 		},
 	}
 }
 
-// metadata5616 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5616() *genregistry.ToolTypeMetadata {
+// metadata5622 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5622() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDraftPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5617(),
+			declarations.field5623(),
 		},
 	}
 }
 
-// field5617 constructs one generated field declaration.
-func (registryDeclarations) field5617() *genregistry.ToolFieldMetadata {
+// field5623 constructs one generated field declaration.
+func (registryDeclarations) field5623() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// metadata5618 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5618() *genregistry.ToolTypeMetadata {
+// metadata5624 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5624() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDraftResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"DraftCorrection\":{\"additionalProperties\":false,\"description\":\"A file to correct before update_draft can bring a change forward, and the folder that holds it. When folder is draft_folder, the guide corrects the file in its draft. When folder is project_folder, the file is the user's own, in the project folder: the guide tells the user what to correct there and waits, and never edits it. The guide calls update_draft again until none is listed, then refresh_story.\",\"properties\":{\"folder\":{\"description\":\"Which folder holds the file to correct: draft_folder is the guide's draft, at the result's draft_folder; project_folder is the user's project folder, which holds the draft.\",\"enum\":[\"draft_folder\",\"project_folder\"],\"type\":\"string\"},\"path\":{\"description\":\"Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod.\",\"type\":\"string\"},\"problem\":{\"description\":\"What to correct. In the draft: conflict markers where the draft and the project folder changed the same lines; a file removed on one side and changed on the other; a draft file Go cannot parse, with its line; a file whose project change Highbay took without merging, or was writing when it stopped, to check that it holds the intended edits once; or a module the project's go.mod requires at another version than the draft's, or that the draft's lacks, including differing replace directives and a differing module path. In the project folder: a design file or go.mod there that cannot be parsed, with its line, or a go.mod that declares no module.\",\"type\":\"string\"}},\"required\":[\"path\",\"folder\",\"problem\"],\"title\":\"DraftCorrection\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"What update_draft brought from the project folder into the guide's draft: design files the draft took as they are there, design files merged with the draft's own edits, and files to correct, each with the folder that holds it. The lists describe what this call applied and what remains to correct; empty lists do not prove that every outside design change is present.\",\"properties\":{\"draft_folder\":{\"description\":\"Absolute path of the guide's draft folder.\",\"type\":\"string\"},\"merged\":{\"description\":\"Design files where the project folder's change and the draft's edits merged without conflict, in path order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"taken\":{\"description\":\"Design files the draft took from the project folder because it had not changed them, in path order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"to_correct\":{\"description\":\"Files to correct before refreshing, each in the folder it names, in path order; empty when none.\",\"items\":{\"$ref\":\"#/$defs/DraftCorrection\"},\"type\":\"array\"}},\"required\":[\"draft_folder\",\"taken\",\"merged\",\"to_correct\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5619(),
-			declarations.field5620(),
-			declarations.field5621(),
-			declarations.field5622(),
-			declarations.field5623(),
-			declarations.field5624(),
 			declarations.field5625(),
 			declarations.field5626(),
 			declarations.field5627(),
 			declarations.field5628(),
 			declarations.field5629(),
+			declarations.field5630(),
+			declarations.field5631(),
+			declarations.field5632(),
+			declarations.field5633(),
+			declarations.field5634(),
+			declarations.field5635(),
 		},
 	}
 }
 
-// field5619 constructs one generated field declaration.
-func (registryDeclarations) field5619() *genregistry.ToolFieldMetadata {
+// field5625 constructs one generated field declaration.
+func (registryDeclarations) field5625() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "What update_draft brought from the project folder into the guide's draft: design files the draft took as they are there, design files merged with the draft's own edits, and files to correct, each with the folder that holds it. The lists describe what this call applied and what remains to correct; empty lists do not prove that every outside design change is present."
 	return &genregistry.ToolFieldMetadata{
@@ -103545,8 +103638,8 @@ func (registryDeclarations) field5619() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5620 constructs one generated field declaration.
-func (registryDeclarations) field5620() *genregistry.ToolFieldMetadata {
+// field5626 constructs one generated field declaration.
+func (registryDeclarations) field5626() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Absolute path of the guide's draft folder."
 	return &genregistry.ToolFieldMetadata{
@@ -103558,8 +103651,8 @@ func (registryDeclarations) field5620() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5621 constructs one generated field declaration.
-func (registryDeclarations) field5621() *genregistry.ToolFieldMetadata {
+// field5627 constructs one generated field declaration.
+func (registryDeclarations) field5627() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Design files the draft took from the project folder because it had not changed them, in path order."
 	return &genregistry.ToolFieldMetadata{
@@ -103571,8 +103664,8 @@ func (registryDeclarations) field5621() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5622 constructs one generated field declaration.
-func (registryDeclarations) field5622() *genregistry.ToolFieldMetadata {
+// field5628 constructs one generated field declaration.
+func (registryDeclarations) field5628() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Design files the draft took from the project folder because it had not changed them, in path order."
 	return &genregistry.ToolFieldMetadata{
@@ -103585,8 +103678,8 @@ func (registryDeclarations) field5622() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5623 constructs one generated field declaration.
-func (registryDeclarations) field5623() *genregistry.ToolFieldMetadata {
+// field5629 constructs one generated field declaration.
+func (registryDeclarations) field5629() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Design files where the project folder's change and the draft's edits merged without conflict, in path order."
 	return &genregistry.ToolFieldMetadata{
@@ -103598,8 +103691,8 @@ func (registryDeclarations) field5623() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5624 constructs one generated field declaration.
-func (registryDeclarations) field5624() *genregistry.ToolFieldMetadata {
+// field5630 constructs one generated field declaration.
+func (registryDeclarations) field5630() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Design files where the project folder's change and the draft's edits merged without conflict, in path order."
 	return &genregistry.ToolFieldMetadata{
@@ -103612,8 +103705,8 @@ func (registryDeclarations) field5624() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5625 constructs one generated field declaration.
-func (registryDeclarations) field5625() *genregistry.ToolFieldMetadata {
+// field5631 constructs one generated field declaration.
+func (registryDeclarations) field5631() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Files to correct before refreshing, each in the folder it names, in path order; empty when none."
 	return &genregistry.ToolFieldMetadata{
@@ -103625,8 +103718,8 @@ func (registryDeclarations) field5625() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5626 constructs one generated field declaration.
-func (registryDeclarations) field5626() *genregistry.ToolFieldMetadata {
+// field5632 constructs one generated field declaration.
+func (registryDeclarations) field5632() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Files to correct before refreshing, each in the folder it names, in path order; empty when none."
 	return &genregistry.ToolFieldMetadata{
@@ -103639,8 +103732,8 @@ func (registryDeclarations) field5626() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5627 constructs one generated field declaration.
-func (registryDeclarations) field5627() *genregistry.ToolFieldMetadata {
+// field5633 constructs one generated field declaration.
+func (registryDeclarations) field5633() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Path relative to the folder that folder names, such as design/types.go, services/orders/design/design.go, diagram/model/model.go, docs/design/orders.md, or go.mod."
 	return &genregistry.ToolFieldMetadata{
@@ -103654,8 +103747,8 @@ func (registryDeclarations) field5627() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5628 constructs one generated field declaration.
-func (registryDeclarations) field5628() *genregistry.ToolFieldMetadata {
+// field5634 constructs one generated field declaration.
+func (registryDeclarations) field5634() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Which folder holds the file to correct: draft_folder is the guide's draft, at the result's draft_folder; project_folder is the user's project folder, which holds the draft."
 	return &genregistry.ToolFieldMetadata{
@@ -103669,8 +103762,8 @@ func (registryDeclarations) field5628() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5629 constructs one generated field declaration.
-func (registryDeclarations) field5629() *genregistry.ToolFieldMetadata {
+// field5635 constructs one generated field declaration.
+func (registryDeclarations) field5635() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What to correct. In the draft: conflict markers where the draft and the project folder changed the same lines; a file removed on one side and changed on the other; a draft file Go cannot parse, with its line; a file whose project change Highbay took without merging, or was writing when it stopped, to check that it holds the intended edits once; or a module the project's go.mod requires at another version than the draft's, or that the draft's lacks, including differing replace directives and a differing module path. In the project folder: a design file or go.mod there that cannot be parsed, with its line, or a go.mod that declares no module."
 	return &genregistry.ToolFieldMetadata{
@@ -103684,28 +103777,28 @@ func (registryDeclarations) field5629() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5630 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5630() *genregistry.ToolTypeMetadata {
+// metadata5636 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5636() *genregistry.ToolTypeMetadata {
 	registryText1 := "UpdateDraftPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5631(),
+			declarations.field5637(),
 		},
 	}
 }
 
-// field5631 constructs one generated field declaration.
-func (registryDeclarations) field5631() *genregistry.ToolFieldMetadata {
+// field5637 constructs one generated field declaration.
+func (registryDeclarations) field5637() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// schema5632 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5632() *genregistry.ToolSchema {
+// schema5638 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5638() *genregistry.ToolSchema {
 	registryText1 := "Start CP4 verification of the current candidate commit for the agreed revision. On a Studio build with Builder slices, pass assembled_commit from get_builder_assignment after all slices pass their checks. If the project uses written tests, Highbay must first accept the Tester’s report. Read the returned run_id with get_verification."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.verify_change",
@@ -103729,31 +103822,31 @@ func (declarations registryDeclarations) schema5632() *genregistry.ToolSchema {
 					Terms:  map[string]int{"a": 1, "accept": 1, "after": 1, "agreed": 1, "all": 1, "assembled": 1, "assignment": 1, "build": 1, "builder": 2, "candidate": 1, "change": 2, "checks": 1, "commit": 2, "cp4": 1, "current": 1, "first": 1, "for": 1, "from": 1, "get": 2, "highbay": 2, "id": 1, "if": 1, "must": 1, "of": 1, "on": 1, "pass": 2, "project": 1, "read": 1, "report": 1, "returned": 1, "revision": 1, "run": 1, "s": 1, "slices": 2, "start": 1, "studio": 1, "tester": 1, "tests": 1, "the": 5, "their": 1, "uses": 1, "verification": 2, "verify": 2, "with": 2, "written": 1},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Confirmed Change Card identifier.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Current request_revision of the confirmed Change Card.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"candidate_commit\"],\"type\":\"object\"}"),
-				Payload:       declarations.metadata5698(),
+				Payload:       declarations.metadata5704(),
 			},
-			Payload: declarations.metadata5633(),
-			Result:  declarations.metadata5638(),
+			Payload: declarations.metadata5639(),
+			Result:  declarations.metadata5644(),
 		},
 	}
 }
 
-// metadata5633 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5633() *genregistry.ToolTypeMetadata {
+// metadata5639 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5639() *genregistry.ToolTypeMetadata {
 	registryText1 := "VerifyChangePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Confirmed Change Card identifier.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Current request_revision of the confirmed Change Card.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5634(),
-			declarations.field5635(),
-			declarations.field5636(),
-			declarations.field5637(),
+			declarations.field5640(),
+			declarations.field5641(),
+			declarations.field5642(),
+			declarations.field5643(),
 		},
 	}
 }
 
-// field5634 constructs one generated field declaration.
-func (registryDeclarations) field5634() *genregistry.ToolFieldMetadata {
+// field5640 constructs one generated field declaration.
+func (registryDeclarations) field5640() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name."
 	return &genregistry.ToolFieldMetadata{
@@ -103762,8 +103855,8 @@ func (registryDeclarations) field5634() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5635 constructs one generated field declaration.
-func (registryDeclarations) field5635() *genregistry.ToolFieldMetadata {
+// field5641 constructs one generated field declaration.
+func (registryDeclarations) field5641() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Confirmed Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -103775,8 +103868,8 @@ func (registryDeclarations) field5635() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5636 constructs one generated field declaration.
-func (registryDeclarations) field5636() *genregistry.ToolFieldMetadata {
+// field5642 constructs one generated field declaration.
+func (registryDeclarations) field5642() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current request_revision of the confirmed Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -103788,8 +103881,8 @@ func (registryDeclarations) field5636() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5637 constructs one generated field declaration.
-func (registryDeclarations) field5637() *genregistry.ToolFieldMetadata {
+// field5643 constructs one generated field declaration.
+func (registryDeclarations) field5643() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters)."
 	return &genregistry.ToolFieldMetadata{
@@ -103801,19 +103894,13 @@ func (registryDeclarations) field5637() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5638 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5638() *genregistry.ToolTypeMetadata {
+// metadata5644 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5644() *genregistry.ToolTypeMetadata {
 	registryText1 := "VerifyChangeResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"AgreedChangeSummary\":{\"additionalProperties\":false,\"description\":\"The summary of an agreement shown in the workspace, taken from the revision named by the reference.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"summary\":{\"description\":\"Summary the owner saw at Agreement.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"summary\",\"change_id\",\"request_revision\"],\"title\":\"AgreedChangeSummary\",\"type\":\"object\"},\"BuilderVerificationReport\":{\"additionalProperties\":false,\"description\":\"The builder view of a Checkpoint 4 verification report: counts, verdict and repair scenario checks. Holdout details, evidence and logs stay with the evaluator.\",\"properties\":{\"counts\":{\"$ref\":\"#/$defs/VerificationCounts\",\"description\":\"Every declared scenario, counted by outcome.\"},\"passed\":{\"description\":\"The verdict: true only when every declared scenario passed and the suite ran cleanly.\",\"type\":\"boolean\"},\"report_digest\":{\"description\":\"SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest.\",\"type\":\"string\"},\"scenarios\":{\"description\":\"Every declared scenario in declaration order.\",\"items\":{\"$ref\":\"#/$defs/VerificationScenario\"},\"type\":\"array\"},\"suite_failed\":{\"description\":\"Whether the evaluator suite itself failed or ended abnormally.\",\"type\":\"boolean\"}},\"required\":[\"report_digest\",\"counts\",\"passed\",\"suite_failed\",\"scenarios\"],\"title\":\"BuilderVerificationReport\",\"type\":\"object\"},\"VerificationCheck\":{\"additionalProperties\":false,\"description\":\"One deterministic check of a repair scenario.\",\"properties\":{\"diagnostic\":{\"description\":\"Why the check failed; empty when it passed.\",\"type\":\"string\"},\"name\":{\"description\":\"Check name.\",\"type\":\"string\"},\"passed\":{\"description\":\"Whether the check passed.\",\"type\":\"boolean\"}},\"required\":[\"name\",\"passed\"],\"title\":\"VerificationCheck\",\"type\":\"object\"},\"VerificationCompleted\":{\"additionalProperties\":false,\"description\":\"The run produced a verification report. Its verdict is report.passed.\",\"properties\":{\"environment\":{\"description\":\"Dependency profile the suite ran the candidate with, such as sim.\",\"type\":\"string\"},\"report\":{\"$ref\":\"#/$defs/BuilderVerificationReport\",\"description\":\"The builder view of the report.\"},\"suite_id\":{\"description\":\"Evaluator suite the report was produced by.\",\"type\":\"string\"}},\"required\":[\"suite_id\",\"environment\",\"report\"],\"title\":\"VerificationCompleted\",\"type\":\"object\"},\"VerificationCounts\":{\"additionalProperties\":false,\"description\":\"Every declared scenario, counted by outcome.\",\"properties\":{\"failed\":{\"description\":\"Scenarios whose checks failed.\",\"format\":\"int64\",\"type\":\"integer\"},\"harness_error\":{\"description\":\"Scenarios that could not be evaluated.\",\"format\":\"int64\",\"type\":\"integer\"},\"not_run\":{\"description\":\"Declared scenarios the suite did not report.\",\"format\":\"int64\",\"type\":\"integer\"},\"passed\":{\"description\":\"Scenarios that passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"required\":{\"description\":\"Scenarios the suite declares.\",\"format\":\"int64\",\"type\":\"integer\"}},\"required\":[\"required\",\"passed\",\"failed\",\"not_run\",\"harness_error\"],\"title\":\"VerificationCounts\",\"type\":\"object\"},\"VerificationNotCompleted\":{\"additionalProperties\":false,\"description\":\"The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.\",\"properties\":{\"kind\":{\"description\":\"execution_failed when a step failed; interrupted when the run's process ended before it finished.\",\"enum\":[\"execution_failed\",\"interrupted\"],\"type\":\"string\"},\"stage\":{\"description\":\"Where the run stopped.\",\"enum\":[\"checkout\",\"build\",\"compile\",\"describe\",\"suite\",\"report\",\"supervise\"],\"type\":\"string\"},\"summary\":{\"description\":\"Builder-safe description of what stopped the run; never command output.\",\"type\":\"string\"}},\"required\":[\"kind\",\"stage\",\"summary\"],\"title\":\"VerificationNotCompleted\",\"type\":\"object\"},\"VerificationPreparation\":{\"additionalProperties\":false,\"description\":\"The verifier is preparing the candidate or tests, or reading the scenario declaration.\",\"properties\":{\"stage\":{\"description\":\"Current work before the scenario total is known.\",\"enum\":[\"checkout\",\"build\",\"compile\",\"describe\"],\"type\":\"string\"}},\"required\":[\"stage\"],\"title\":\"VerificationPreparation\",\"type\":\"object\"},\"VerificationRunning\":{\"additionalProperties\":false,\"description\":\"The current work of an accepted verification run.\",\"properties\":{\"progress\":{\"description\":\"The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.\",\"oneOf\":[{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"preparing\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationPreparation\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"running_scenarios\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationScenarios\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"},\"started_at\":{\"description\":\"When the run was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"started_at\",\"progress\"],\"title\":\"VerificationRunning\",\"type\":\"object\"},\"VerificationScenario\":{\"additionalProperties\":false,\"description\":\"One declared scenario as builders see it. Repair scenarios carry their name, checks and environment error; holdout scenarios appear only as holdout-\\u003cn\\u003e with their outcome.\",\"properties\":{\"checks\":{\"description\":\"The repair scenario's checks; empty for holdouts.\",\"items\":{\"$ref\":\"#/$defs/VerificationCheck\"},\"type\":\"array\"},\"error\":{\"description\":\"The repair scenario's environment error; empty for holdouts.\",\"type\":\"string\"},\"id\":{\"description\":\"Scenario name for a repair scenario, or holdout-\\u003cn\\u003e for a holdout.\",\"type\":\"string\"},\"outcome\":{\"description\":\"How the scenario ended.\",\"enum\":[\"passed\",\"failed\",\"not_run\",\"harness_error\"],\"type\":\"string\"}},\"required\":[\"id\",\"outcome\"],\"title\":\"VerificationScenario\",\"type\":\"object\"},\"VerificationScenarios\":{\"additionalProperties\":false,\"description\":\"The verifier is running the declared scenarios or saving their report.\",\"properties\":{\"scenario_total\":{\"description\":\"Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"stage\":{\"description\":\"Current work after reading the scenario declaration.\",\"enum\":[\"suite\",\"report\"],\"type\":\"string\"}},\"required\":[\"stage\",\"scenario_total\"],\"title\":\"VerificationScenarios\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One Checkpoint 4 verification run of a candidate commit for a confirmed Change Card revision, and its current state. The run keeps the revision it was started for, so a later confirm_intent does not change it.\",\"properties\":{\"accepted_at\":{\"description\":\"When the run was accepted.\",\"format\":\"date-time\",\"type\":\"string\"},\"agreements\":{\"description\":\"Agreements checked by this run in design order, including after another target replaces it.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"candidate_binaries_dir\":{\"description\":\"Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.\",\"minLength\":1,\"type\":\"string\"},\"candidate_commit\":{\"description\":\"Candidate commit the run builds and verifies.\",\"type\":\"string\"},\"change_id\":{\"description\":\"Change Card whose agreement closes the ordered set checked by this run.\",\"type\":\"string\"},\"inputs_current\":{\"description\":\"Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.\",\"type\":\"boolean\"},\"request_revision\":{\"description\":\"Change Card revision the run verifies.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Verification run identifier; get_verification takes it.\",\"type\":\"string\"},\"state\":{\"description\":\"Exactly one of running, completed or not_completed.\",\"oneOf\":[{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"running\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationRunning\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"completed\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationCompleted\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"not_completed\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/VerificationNotCompleted\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"},\"suite_commit\":{\"description\":\"Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build.\",\"type\":\"string\"},\"target_id\":{\"description\":\"Exact build target Highbay accepted for this run.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"run_id\",\"change_id\",\"target_id\",\"agreements\",\"request_revision\",\"candidate_commit\",\"suite_commit\",\"accepted_at\",\"inputs_current\",\"state\",\"test_source\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5639(),
-			declarations.field5640(),
-			declarations.field5641(),
-			declarations.field5642(),
-			declarations.field5643(),
-			declarations.field5644(),
 			declarations.field5645(),
 			declarations.field5646(),
 			declarations.field5647(),
@@ -103867,12 +103954,18 @@ func (declarations registryDeclarations) metadata5638() *genregistry.ToolTypeMet
 			declarations.field5695(),
 			declarations.field5696(),
 			declarations.field5697(),
+			declarations.field5698(),
+			declarations.field5699(),
+			declarations.field5700(),
+			declarations.field5701(),
+			declarations.field5702(),
+			declarations.field5703(),
 		},
 	}
 }
 
-// field5639 constructs one generated field declaration.
-func (registryDeclarations) field5639() *genregistry.ToolFieldMetadata {
+// field5645 constructs one generated field declaration.
+func (registryDeclarations) field5645() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "One Checkpoint 4 verification run of a candidate commit for a confirmed Change Card revision, and its current state. The run keeps the revision it was started for, so a later confirm_intent does not change it."
 	return &genregistry.ToolFieldMetadata{
@@ -103881,8 +103974,8 @@ func (registryDeclarations) field5639() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5640 constructs one generated field declaration.
-func (registryDeclarations) field5640() *genregistry.ToolFieldMetadata {
+// field5646 constructs one generated field declaration.
+func (registryDeclarations) field5646() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Verification run identifier; get_verification takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -103894,8 +103987,8 @@ func (registryDeclarations) field5640() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5641 constructs one generated field declaration.
-func (registryDeclarations) field5641() *genregistry.ToolFieldMetadata {
+// field5647 constructs one generated field declaration.
+func (registryDeclarations) field5647() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card whose agreement closes the ordered set checked by this run."
 	return &genregistry.ToolFieldMetadata{
@@ -103907,8 +104000,8 @@ func (registryDeclarations) field5641() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5642 constructs one generated field declaration.
-func (registryDeclarations) field5642() *genregistry.ToolFieldMetadata {
+// field5648 constructs one generated field declaration.
+func (registryDeclarations) field5648() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Exact build target Highbay accepted for this run."
 	return &genregistry.ToolFieldMetadata{
@@ -103920,8 +104013,8 @@ func (registryDeclarations) field5642() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5643 constructs one generated field declaration.
-func (registryDeclarations) field5643() *genregistry.ToolFieldMetadata {
+// field5649 constructs one generated field declaration.
+func (registryDeclarations) field5649() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Agreements checked by this run in design order, including after another target replaces it."
 	return &genregistry.ToolFieldMetadata{
@@ -103933,8 +104026,8 @@ func (registryDeclarations) field5643() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5644 constructs one generated field declaration.
-func (registryDeclarations) field5644() *genregistry.ToolFieldMetadata {
+// field5650 constructs one generated field declaration.
+func (registryDeclarations) field5650() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Agreements checked by this run in design order, including after another target replaces it."
 	return &genregistry.ToolFieldMetadata{
@@ -103947,8 +104040,8 @@ func (registryDeclarations) field5644() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5645 constructs one generated field declaration.
-func (registryDeclarations) field5645() *genregistry.ToolFieldMetadata {
+// field5651 constructs one generated field declaration.
+func (registryDeclarations) field5651() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Summary the owner saw at Agreement."
 	return &genregistry.ToolFieldMetadata{
@@ -103962,8 +104055,8 @@ func (registryDeclarations) field5645() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5646 constructs one generated field declaration.
-func (registryDeclarations) field5646() *genregistry.ToolFieldMetadata {
+// field5652 constructs one generated field declaration.
+func (registryDeclarations) field5652() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -103977,8 +104070,8 @@ func (registryDeclarations) field5646() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5647 constructs one generated field declaration.
-func (registryDeclarations) field5647() *genregistry.ToolFieldMetadata {
+// field5653 constructs one generated field declaration.
+func (registryDeclarations) field5653() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Identifier of the exact saved revision."
 	return &genregistry.ToolFieldMetadata{
@@ -103992,8 +104085,8 @@ func (registryDeclarations) field5647() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5648 constructs one generated field declaration.
-func (registryDeclarations) field5648() *genregistry.ToolFieldMetadata {
+// field5654 constructs one generated field declaration.
+func (registryDeclarations) field5654() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card revision the run verifies."
 	return &genregistry.ToolFieldMetadata{
@@ -104005,8 +104098,8 @@ func (registryDeclarations) field5648() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5649 constructs one generated field declaration.
-func (registryDeclarations) field5649() *genregistry.ToolFieldMetadata {
+// field5655 constructs one generated field declaration.
+func (registryDeclarations) field5655() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Candidate commit the run builds and verifies."
 	return &genregistry.ToolFieldMetadata{
@@ -104018,8 +104111,8 @@ func (registryDeclarations) field5649() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5650 constructs one generated field declaration.
-func (registryDeclarations) field5650() *genregistry.ToolFieldMetadata {
+// field5656 constructs one generated field declaration.
+func (registryDeclarations) field5656() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build."
 	return &genregistry.ToolFieldMetadata{
@@ -104031,8 +104124,8 @@ func (registryDeclarations) field5650() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5651 constructs one generated field declaration.
-func (registryDeclarations) field5651() *genregistry.ToolFieldMetadata {
+// field5657 constructs one generated field declaration.
+func (registryDeclarations) field5657() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When the run was accepted."
 	return &genregistry.ToolFieldMetadata{
@@ -104044,8 +104137,8 @@ func (registryDeclarations) field5651() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5652 constructs one generated field declaration.
-func (registryDeclarations) field5652() *genregistry.ToolFieldMetadata {
+// field5658 constructs one generated field declaration.
+func (registryDeclarations) field5658() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval."
 	return &genregistry.ToolFieldMetadata{
@@ -104057,8 +104150,8 @@ func (registryDeclarations) field5652() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5653 constructs one generated field declaration.
-func (registryDeclarations) field5653() *genregistry.ToolFieldMetadata {
+// field5659 constructs one generated field declaration.
+func (registryDeclarations) field5659() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path."
 	return &genregistry.ToolFieldMetadata{
@@ -104070,8 +104163,8 @@ func (registryDeclarations) field5653() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5654 constructs one generated field declaration.
-func (registryDeclarations) field5654() *genregistry.ToolFieldMetadata {
+// field5660 constructs one generated field declaration.
+func (registryDeclarations) field5660() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Exactly one of running, completed or not_completed."
 	return &genregistry.ToolFieldMetadata{
@@ -104083,8 +104176,8 @@ func (registryDeclarations) field5654() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5655 constructs one generated field declaration.
-func (registryDeclarations) field5655() *genregistry.ToolFieldMetadata {
+// field5661 constructs one generated field declaration.
+func (registryDeclarations) field5661() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -104096,8 +104189,8 @@ func (registryDeclarations) field5655() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5656 constructs one generated field declaration.
-func (registryDeclarations) field5656() *genregistry.ToolFieldMetadata {
+// field5662 constructs one generated field declaration.
+func (registryDeclarations) field5662() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The current work of an accepted verification run."
 	return &genregistry.ToolFieldMetadata{
@@ -104115,8 +104208,8 @@ func (registryDeclarations) field5656() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5657 constructs one generated field declaration.
-func (registryDeclarations) field5657() *genregistry.ToolFieldMetadata {
+// field5663 constructs one generated field declaration.
+func (registryDeclarations) field5663() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When the run was accepted."
 	return &genregistry.ToolFieldMetadata{
@@ -104135,8 +104228,8 @@ func (registryDeclarations) field5657() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5658 constructs one generated field declaration.
-func (registryDeclarations) field5658() *genregistry.ToolFieldMetadata {
+// field5664 constructs one generated field declaration.
+func (registryDeclarations) field5664() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running."
 	return &genregistry.ToolFieldMetadata{
@@ -104155,8 +104248,8 @@ func (registryDeclarations) field5658() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5659 constructs one generated field declaration.
-func (registryDeclarations) field5659() *genregistry.ToolFieldMetadata {
+// field5665 constructs one generated field declaration.
+func (registryDeclarations) field5665() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -104175,8 +104268,8 @@ func (registryDeclarations) field5659() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5660 constructs one generated field declaration.
-func (registryDeclarations) field5660() *genregistry.ToolFieldMetadata {
+// field5666 constructs one generated field declaration.
+func (registryDeclarations) field5666() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The verifier is preparing the candidate or tests, or reading the scenario declaration."
 	return &genregistry.ToolFieldMetadata{
@@ -104199,8 +104292,8 @@ func (registryDeclarations) field5660() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5661 constructs one generated field declaration.
-func (registryDeclarations) field5661() *genregistry.ToolFieldMetadata {
+// field5667 constructs one generated field declaration.
+func (registryDeclarations) field5667() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current work before the scenario total is known."
 	return &genregistry.ToolFieldMetadata{
@@ -104224,8 +104317,8 @@ func (registryDeclarations) field5661() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5662 constructs one generated field declaration.
-func (registryDeclarations) field5662() *genregistry.ToolFieldMetadata {
+// field5668 constructs one generated field declaration.
+func (registryDeclarations) field5668() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The verifier is running the declared scenarios or saving their report."
 	return &genregistry.ToolFieldMetadata{
@@ -104248,8 +104341,8 @@ func (registryDeclarations) field5662() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5663 constructs one generated field declaration.
-func (registryDeclarations) field5663() *genregistry.ToolFieldMetadata {
+// field5669 constructs one generated field declaration.
+func (registryDeclarations) field5669() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current work after reading the scenario declaration."
 	return &genregistry.ToolFieldMetadata{
@@ -104273,8 +104366,8 @@ func (registryDeclarations) field5663() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5664 constructs one generated field declaration.
-func (registryDeclarations) field5664() *genregistry.ToolFieldMetadata {
+// field5670 constructs one generated field declaration.
+func (registryDeclarations) field5670() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario."
 	return &genregistry.ToolFieldMetadata{
@@ -104298,8 +104391,8 @@ func (registryDeclarations) field5664() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5665 constructs one generated field declaration.
-func (registryDeclarations) field5665() *genregistry.ToolFieldMetadata {
+// field5671 constructs one generated field declaration.
+func (registryDeclarations) field5671() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run produced a verification report. Its verdict is report.passed."
 	return &genregistry.ToolFieldMetadata{
@@ -104317,8 +104410,8 @@ func (registryDeclarations) field5665() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5666 constructs one generated field declaration.
-func (registryDeclarations) field5666() *genregistry.ToolFieldMetadata {
+// field5672 constructs one generated field declaration.
+func (registryDeclarations) field5672() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Evaluator suite the report was produced by."
 	return &genregistry.ToolFieldMetadata{
@@ -104337,8 +104430,8 @@ func (registryDeclarations) field5666() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5667 constructs one generated field declaration.
-func (registryDeclarations) field5667() *genregistry.ToolFieldMetadata {
+// field5673 constructs one generated field declaration.
+func (registryDeclarations) field5673() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Dependency profile the suite ran the candidate with, such as sim."
 	return &genregistry.ToolFieldMetadata{
@@ -104357,8 +104450,8 @@ func (registryDeclarations) field5667() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5668 constructs one generated field declaration.
-func (registryDeclarations) field5668() *genregistry.ToolFieldMetadata {
+// field5674 constructs one generated field declaration.
+func (registryDeclarations) field5674() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The builder view of the report."
 	return &genregistry.ToolFieldMetadata{
@@ -104377,8 +104470,8 @@ func (registryDeclarations) field5668() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5669 constructs one generated field declaration.
-func (registryDeclarations) field5669() *genregistry.ToolFieldMetadata {
+// field5675 constructs one generated field declaration.
+func (registryDeclarations) field5675() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "SHA-256 digest of the full report the evaluator saved; approve_merge and highbay approve take this digest."
 	return &genregistry.ToolFieldMetadata{
@@ -104398,8 +104491,8 @@ func (registryDeclarations) field5669() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5670 constructs one generated field declaration.
-func (registryDeclarations) field5670() *genregistry.ToolFieldMetadata {
+// field5676 constructs one generated field declaration.
+func (registryDeclarations) field5676() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Every declared scenario, counted by outcome."
 	return &genregistry.ToolFieldMetadata{
@@ -104419,8 +104512,8 @@ func (registryDeclarations) field5670() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5671 constructs one generated field declaration.
-func (registryDeclarations) field5671() *genregistry.ToolFieldMetadata {
+// field5677 constructs one generated field declaration.
+func (registryDeclarations) field5677() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios the suite declares."
 	return &genregistry.ToolFieldMetadata{
@@ -104441,8 +104534,8 @@ func (registryDeclarations) field5671() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5672 constructs one generated field declaration.
-func (registryDeclarations) field5672() *genregistry.ToolFieldMetadata {
+// field5678 constructs one generated field declaration.
+func (registryDeclarations) field5678() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios that passed."
 	return &genregistry.ToolFieldMetadata{
@@ -104463,8 +104556,8 @@ func (registryDeclarations) field5672() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5673 constructs one generated field declaration.
-func (registryDeclarations) field5673() *genregistry.ToolFieldMetadata {
+// field5679 constructs one generated field declaration.
+func (registryDeclarations) field5679() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios whose checks failed."
 	return &genregistry.ToolFieldMetadata{
@@ -104485,8 +104578,8 @@ func (registryDeclarations) field5673() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5674 constructs one generated field declaration.
-func (registryDeclarations) field5674() *genregistry.ToolFieldMetadata {
+// field5680 constructs one generated field declaration.
+func (registryDeclarations) field5680() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Declared scenarios the suite did not report."
 	return &genregistry.ToolFieldMetadata{
@@ -104507,8 +104600,8 @@ func (registryDeclarations) field5674() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5675 constructs one generated field declaration.
-func (registryDeclarations) field5675() *genregistry.ToolFieldMetadata {
+// field5681 constructs one generated field declaration.
+func (registryDeclarations) field5681() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Scenarios that could not be evaluated."
 	return &genregistry.ToolFieldMetadata{
@@ -104529,8 +104622,8 @@ func (registryDeclarations) field5675() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5676 constructs one generated field declaration.
-func (registryDeclarations) field5676() *genregistry.ToolFieldMetadata {
+// field5682 constructs one generated field declaration.
+func (registryDeclarations) field5682() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "The verdict: true only when every declared scenario passed and the suite ran cleanly."
 	return &genregistry.ToolFieldMetadata{
@@ -104550,8 +104643,8 @@ func (registryDeclarations) field5676() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5677 constructs one generated field declaration.
-func (registryDeclarations) field5677() *genregistry.ToolFieldMetadata {
+// field5683 constructs one generated field declaration.
+func (registryDeclarations) field5683() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether the evaluator suite itself failed or ended abnormally."
 	return &genregistry.ToolFieldMetadata{
@@ -104571,8 +104664,8 @@ func (registryDeclarations) field5677() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5678 constructs one generated field declaration.
-func (registryDeclarations) field5678() *genregistry.ToolFieldMetadata {
+// field5684 constructs one generated field declaration.
+func (registryDeclarations) field5684() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Every declared scenario in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -104592,8 +104685,8 @@ func (registryDeclarations) field5678() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5679 constructs one generated field declaration.
-func (registryDeclarations) field5679() *genregistry.ToolFieldMetadata {
+// field5685 constructs one generated field declaration.
+func (registryDeclarations) field5685() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Every declared scenario in declaration order."
 	return &genregistry.ToolFieldMetadata{
@@ -104614,8 +104707,8 @@ func (registryDeclarations) field5679() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5680 constructs one generated field declaration.
-func (registryDeclarations) field5680() *genregistry.ToolFieldMetadata {
+// field5686 constructs one generated field declaration.
+func (registryDeclarations) field5686() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Scenario name for a repair scenario, or holdout-<n> for a holdout."
 	return &genregistry.ToolFieldMetadata{
@@ -104637,8 +104730,8 @@ func (registryDeclarations) field5680() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5681 constructs one generated field declaration.
-func (registryDeclarations) field5681() *genregistry.ToolFieldMetadata {
+// field5687 constructs one generated field declaration.
+func (registryDeclarations) field5687() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "How the scenario ended."
 	return &genregistry.ToolFieldMetadata{
@@ -104660,8 +104753,8 @@ func (registryDeclarations) field5681() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5682 constructs one generated field declaration.
-func (registryDeclarations) field5682() *genregistry.ToolFieldMetadata {
+// field5688 constructs one generated field declaration.
+func (registryDeclarations) field5688() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "The repair scenario's checks; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -104683,8 +104776,8 @@ func (registryDeclarations) field5682() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5683 constructs one generated field declaration.
-func (registryDeclarations) field5683() *genregistry.ToolFieldMetadata {
+// field5689 constructs one generated field declaration.
+func (registryDeclarations) field5689() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The repair scenario's checks; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -104707,8 +104800,8 @@ func (registryDeclarations) field5683() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5684 constructs one generated field declaration.
-func (registryDeclarations) field5684() *genregistry.ToolFieldMetadata {
+// field5690 constructs one generated field declaration.
+func (registryDeclarations) field5690() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Check name."
 	return &genregistry.ToolFieldMetadata{
@@ -104732,8 +104825,8 @@ func (registryDeclarations) field5684() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5685 constructs one generated field declaration.
-func (registryDeclarations) field5685() *genregistry.ToolFieldMetadata {
+// field5691 constructs one generated field declaration.
+func (registryDeclarations) field5691() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "Whether the check passed."
 	return &genregistry.ToolFieldMetadata{
@@ -104757,8 +104850,8 @@ func (registryDeclarations) field5685() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5686 constructs one generated field declaration.
-func (registryDeclarations) field5686() *genregistry.ToolFieldMetadata {
+// field5692 constructs one generated field declaration.
+func (registryDeclarations) field5692() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the check failed; empty when it passed."
 	return &genregistry.ToolFieldMetadata{
@@ -104782,8 +104875,8 @@ func (registryDeclarations) field5686() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5687 constructs one generated field declaration.
-func (registryDeclarations) field5687() *genregistry.ToolFieldMetadata {
+// field5693 constructs one generated field declaration.
+func (registryDeclarations) field5693() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "The repair scenario's environment error; empty for holdouts."
 	return &genregistry.ToolFieldMetadata{
@@ -104805,8 +104898,8 @@ func (registryDeclarations) field5687() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5688 constructs one generated field declaration.
-func (registryDeclarations) field5688() *genregistry.ToolFieldMetadata {
+// field5694 constructs one generated field declaration.
+func (registryDeclarations) field5694() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator."
 	return &genregistry.ToolFieldMetadata{
@@ -104824,8 +104917,8 @@ func (registryDeclarations) field5688() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5689 constructs one generated field declaration.
-func (registryDeclarations) field5689() *genregistry.ToolFieldMetadata {
+// field5695 constructs one generated field declaration.
+func (registryDeclarations) field5695() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "execution_failed when a step failed; interrupted when the run's process ended before it finished."
 	return &genregistry.ToolFieldMetadata{
@@ -104844,8 +104937,8 @@ func (registryDeclarations) field5689() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5690 constructs one generated field declaration.
-func (registryDeclarations) field5690() *genregistry.ToolFieldMetadata {
+// field5696 constructs one generated field declaration.
+func (registryDeclarations) field5696() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Where the run stopped."
 	return &genregistry.ToolFieldMetadata{
@@ -104864,8 +104957,8 @@ func (registryDeclarations) field5690() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5691 constructs one generated field declaration.
-func (registryDeclarations) field5691() *genregistry.ToolFieldMetadata {
+// field5697 constructs one generated field declaration.
+func (registryDeclarations) field5697() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Builder-safe description of what stopped the run; never command output."
 	return &genregistry.ToolFieldMetadata{
@@ -104884,8 +104977,8 @@ func (registryDeclarations) field5691() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5692 constructs one generated field declaration.
-func (registryDeclarations) field5692() *genregistry.ToolFieldMetadata {
+// field5698 constructs one generated field declaration.
+func (registryDeclarations) field5698() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice."
 	return &genregistry.ToolFieldMetadata{
@@ -104897,8 +104990,8 @@ func (registryDeclarations) field5692() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5693 constructs one generated field declaration.
-func (registryDeclarations) field5693() *genregistry.ToolFieldMetadata {
+// field5699 constructs one generated field declaration.
+func (registryDeclarations) field5699() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -104910,8 +105003,8 @@ func (registryDeclarations) field5693() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5694 constructs one generated field declaration.
-func (registryDeclarations) field5694() *genregistry.ToolFieldMetadata {
+// field5700 constructs one generated field declaration.
+func (registryDeclarations) field5700() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line."
 	return &genregistry.ToolFieldMetadata{
@@ -104928,8 +105021,8 @@ func (registryDeclarations) field5694() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5695 constructs one generated field declaration.
-func (registryDeclarations) field5695() *genregistry.ToolFieldMetadata {
+// field5701 constructs one generated field declaration.
+func (registryDeclarations) field5701() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote."
 	return &genregistry.ToolFieldMetadata{
@@ -104946,8 +105039,8 @@ func (registryDeclarations) field5695() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5696 constructs one generated field declaration.
-func (registryDeclarations) field5696() *genregistry.ToolFieldMetadata {
+// field5702 constructs one generated field declaration.
+func (registryDeclarations) field5702() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Commit Highbay recorded the accepted tests at; the same as suite_commit."
 	return &genregistry.ToolFieldMetadata{
@@ -104965,8 +105058,8 @@ func (registryDeclarations) field5696() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5697 constructs one generated field declaration.
-func (registryDeclarations) field5697() *genregistry.ToolFieldMetadata {
+// field5703 constructs one generated field declaration.
+func (registryDeclarations) field5703() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Always: These tests were written by a separate agent on this machine and are not isolated from the builder."
 	return &genregistry.ToolFieldMetadata{
@@ -104984,23 +105077,23 @@ func (registryDeclarations) field5697() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5698 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5698() *genregistry.ToolTypeMetadata {
+// metadata5704 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5704() *genregistry.ToolTypeMetadata {
 	registryText1 := "VerifyChangePayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Confirmed Change Card identifier.\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Current request_revision of the confirmed Change Card.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"candidate_commit\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5699(),
-			declarations.field5700(),
-			declarations.field5701(),
-			declarations.field5702(),
+			declarations.field5705(),
+			declarations.field5706(),
+			declarations.field5707(),
+			declarations.field5708(),
 		},
 	}
 }
 
-// field5699 constructs one generated field declaration.
-func (registryDeclarations) field5699() *genregistry.ToolFieldMetadata {
+// field5705 constructs one generated field declaration.
+func (registryDeclarations) field5705() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Names the confirmed Change Card revision and the candidate commit to verify. What is built and which tests run come from the project, never from the caller: the candidate commit's programs and the tests Highbay accepted for the user's build of the revision or, with stored verification settings, the programs and evaluator suite those settings name."
 	return &genregistry.ToolFieldMetadata{
@@ -105009,8 +105102,8 @@ func (registryDeclarations) field5699() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5700 constructs one generated field declaration.
-func (registryDeclarations) field5700() *genregistry.ToolFieldMetadata {
+// field5706 constructs one generated field declaration.
+func (registryDeclarations) field5706() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Confirmed Change Card identifier."
 	return &genregistry.ToolFieldMetadata{
@@ -105022,8 +105115,8 @@ func (registryDeclarations) field5700() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5701 constructs one generated field declaration.
-func (registryDeclarations) field5701() *genregistry.ToolFieldMetadata {
+// field5707 constructs one generated field declaration.
+func (registryDeclarations) field5707() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Current request_revision of the confirmed Change Card."
 	return &genregistry.ToolFieldMetadata{
@@ -105035,8 +105128,8 @@ func (registryDeclarations) field5701() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5702 constructs one generated field declaration.
-func (registryDeclarations) field5702() *genregistry.ToolFieldMetadata {
+// field5708 constructs one generated field declaration.
+func (registryDeclarations) field5708() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID of the candidate to build and verify (40 or 64 lowercase hex characters)."
 	return &genregistry.ToolFieldMetadata{
@@ -105048,8 +105141,8 @@ func (registryDeclarations) field5702() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5703 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5703() *genregistry.ToolSchema {
+// schema5709 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5709() *genregistry.ToolSchema {
 	registryText1 := "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.wait_for_builder_assignment",
@@ -105073,37 +105166,37 @@ func (declarations registryDeclarations) schema5703() *genregistry.ToolSchema {
 					Terms:  map[string]int{"30": 1, "about": 1, "accepted": 2, "accepts": 1, "after": 1, "again": 3, "and": 3, "as": 3, "assignment": 3, "be": 1, "becomes": 1, "build": 1, "builder": 2, "call": 3, "change": 1, "chorus": 1, "differs": 1, "empty": 1, "example": 1, "for": 5, "get": 1, "highbay": 2, "is": 1, "it": 5, "its": 1, "list": 4, "longer": 1, "needs": 2, "no": 2, "of": 1, "once": 1, "or": 1, "otherwise": 1, "pass": 1, "reading": 1, "returns": 1, "same": 1, "seconds": 1, "since": 2, "soon": 1, "state": 1, "tests": 3, "that": 2, "the": 9, "then": 1, "to": 3, "use": 1, "version": 6, "wait": 4, "when": 1, "whenever": 1, "with": 2, "without": 2, "work": 1, "written": 1, "you": 1, "your": 2},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_builder_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
-				Payload:       declarations.metadata5731(),
+				Payload:       declarations.metadata5737(),
 			},
-			Payload: declarations.metadata5704(),
-			Result:  declarations.metadata5707(),
+			Payload: declarations.metadata5710(),
+			Result:  declarations.metadata5713(),
 		},
 	}
 }
 
-// metadata5704 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5704() *genregistry.ToolTypeMetadata {
+// metadata5710 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5710() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForBuilderAssignmentPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_builder_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5705(),
-			declarations.field5706(),
+			declarations.field5711(),
+			declarations.field5712(),
 		},
 	}
 }
 
-// field5705 constructs one generated field declaration.
-func (registryDeclarations) field5705() *genregistry.ToolFieldMetadata {
+// field5711 constructs one generated field declaration.
+func (registryDeclarations) field5711() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5706 constructs one generated field declaration.
-func (registryDeclarations) field5706() *genregistry.ToolFieldMetadata {
+// field5712 constructs one generated field declaration.
+func (registryDeclarations) field5712() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "version returned by your last wait_for_builder_assignment call. Omit it on the first call."
 	return &genregistry.ToolFieldMetadata{
@@ -105115,19 +105208,13 @@ func (registryDeclarations) field5706() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5707 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5707() *genregistry.ToolTypeMetadata {
+// metadata5713 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5713() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForBuilderAssignmentResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"BuilderAssignment\":{\"additionalProperties\":false,\"description\":\"The builder's assignment for the project's open build: build this change at this revision in working_folder, your own working copy of the project on the build's own branch, where generate_code, check_project and update_dependencies act and where verify_change looks for the candidate.\",\"properties\":{\"assembled_commit\":{\"description\":\"Assembled candidate commit on highbay/build-\\u003cn\\u003e once every service slice in the build is checked; pass this commit to verify_change.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"base_generation\":{\"description\":\"Current immutable numbered base commit generation (highbay/base-\\u003cn\\u003e-g\\u003ck\\u003e) this assignment is bound to.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"change_id\":{\"description\":\"Change Card to build; get_change takes it.\",\"type\":\"string\"},\"findings\":{\"description\":\"Open check, ownership, rebase, or verification repair findings on this slice assignment.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"in_force\":{\"description\":\"True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.\",\"type\":\"boolean\"},\"read\":{\"description\":\"True once you read this assignment in full with get_builder_assignment.\",\"type\":\"boolean\"},\"request_revision\":{\"description\":\"Change Card revision to build; verify_change takes it.\",\"type\":\"string\"},\"service_key\":{\"description\":\"Service key under services/\\u003cservice_key\\u003e/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/\\u003cservice_key\\u003e/ outside design/.\",\"minLength\":1,\"type\":\"string\"},\"slice_branch\":{\"description\":\"Slice Git branch (highbay/build-\\u003cn\\u003e-\\u003cservice_key\\u003e) checked out in working_folder when building a service slice.\",\"minLength\":1,\"type\":\"string\"},\"working_folder\":{\"description\":\"Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.\",\"type\":\"string\"},\"written_tests\":{\"description\":\"Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.\",\"properties\":{\"state\":{\"enum\":[\"not_used\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The build records no accepted tests.\",\"properties\":{\"state\":{\"enum\":[\"not_yet_accepted\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and recorded them as a commit.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"commit\":{\"description\":\"Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"not_judged\":{\"description\":\"What Highbay's check did not judge, always the same sentence.\",\"enum\":[\"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.\"],\"type\":\"string\"},\"state\":{\"enum\":[\"accepted\"],\"type\":\"string\"}},\"required\":[\"commit\",\"checked_at\",\"not_judged\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"change_id\",\"request_revision\",\"in_force\",\"read\",\"written_tests\",\"working_folder\"],\"title\":\"BuilderAssignment\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The builder's assignment list when wait_for_builder_assignment returned, with the version that names it.\",\"properties\":{\"assignments\":{\"description\":\"The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.\",\"items\":{\"$ref\":\"#/$defs/BuilderAssignment\"},\"type\":\"array\"},\"version\":{\"description\":\"Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.\",\"type\":\"string\"}},\"required\":[\"assignments\",\"version\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5708(),
-			declarations.field5709(),
-			declarations.field5710(),
-			declarations.field5711(),
-			declarations.field5712(),
-			declarations.field5713(),
 			declarations.field5714(),
 			declarations.field5715(),
 			declarations.field5716(),
@@ -105145,12 +105232,18 @@ func (declarations registryDeclarations) metadata5707() *genregistry.ToolTypeMet
 			declarations.field5728(),
 			declarations.field5729(),
 			declarations.field5730(),
+			declarations.field5731(),
+			declarations.field5732(),
+			declarations.field5733(),
+			declarations.field5734(),
+			declarations.field5735(),
+			declarations.field5736(),
 		},
 	}
 }
 
-// field5708 constructs one generated field declaration.
-func (registryDeclarations) field5708() *genregistry.ToolFieldMetadata {
+// field5714 constructs one generated field declaration.
+func (registryDeclarations) field5714() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The builder's assignment list when wait_for_builder_assignment returned, with the version that names it."
 	return &genregistry.ToolFieldMetadata{
@@ -105159,8 +105252,8 @@ func (registryDeclarations) field5708() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5709 constructs one generated field declaration.
-func (registryDeclarations) field5709() *genregistry.ToolFieldMetadata {
+// field5715 constructs one generated field declaration.
+func (registryDeclarations) field5715() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise."
 	return &genregistry.ToolFieldMetadata{
@@ -105172,8 +105265,8 @@ func (registryDeclarations) field5709() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5710 constructs one generated field declaration.
-func (registryDeclarations) field5710() *genregistry.ToolFieldMetadata {
+// field5716 constructs one generated field declaration.
+func (registryDeclarations) field5716() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise."
 	return &genregistry.ToolFieldMetadata{
@@ -105186,8 +105279,8 @@ func (registryDeclarations) field5710() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5711 constructs one generated field declaration.
-func (registryDeclarations) field5711() *genregistry.ToolFieldMetadata {
+// field5717 constructs one generated field declaration.
+func (registryDeclarations) field5717() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card to build; get_change takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -105201,8 +105294,8 @@ func (registryDeclarations) field5711() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5712 constructs one generated field declaration.
-func (registryDeclarations) field5712() *genregistry.ToolFieldMetadata {
+// field5718 constructs one generated field declaration.
+func (registryDeclarations) field5718() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card revision to build; verify_change takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -105216,8 +105309,8 @@ func (registryDeclarations) field5712() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5713 constructs one generated field declaration.
-func (registryDeclarations) field5713() *genregistry.ToolFieldMetadata {
+// field5719 constructs one generated field declaration.
+func (registryDeclarations) field5719() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again."
 	return &genregistry.ToolFieldMetadata{
@@ -105231,8 +105324,8 @@ func (registryDeclarations) field5713() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5714 constructs one generated field declaration.
-func (registryDeclarations) field5714() *genregistry.ToolFieldMetadata {
+// field5720 constructs one generated field declaration.
+func (registryDeclarations) field5720() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True once you read this assignment in full with get_builder_assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -105246,8 +105339,8 @@ func (registryDeclarations) field5714() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5715 constructs one generated field declaration.
-func (registryDeclarations) field5715() *genregistry.ToolFieldMetadata {
+// field5721 constructs one generated field declaration.
+func (registryDeclarations) field5721() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where the test writer's tests for this build stand: not_used when no test writer is used because the project has stored verification settings; otherwise accepted, with the commit and time, when the build records accepted tests, and not_yet_accepted when it records none."
 	return &genregistry.ToolFieldMetadata{
@@ -105261,8 +105354,8 @@ func (registryDeclarations) field5715() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5716 constructs one generated field declaration.
-func (registryDeclarations) field5716() *genregistry.ToolFieldMetadata {
+// field5722 constructs one generated field declaration.
+func (registryDeclarations) field5722() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -105276,8 +105369,8 @@ func (registryDeclarations) field5716() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5717 constructs one generated field declaration.
-func (registryDeclarations) field5717() *genregistry.ToolFieldMetadata {
+// field5723 constructs one generated field declaration.
+func (registryDeclarations) field5723() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded."
 	return &genregistry.ToolFieldMetadata{
@@ -105296,8 +105389,8 @@ func (registryDeclarations) field5717() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5718 constructs one generated field declaration.
-func (registryDeclarations) field5718() *genregistry.ToolFieldMetadata {
+// field5724 constructs one generated field declaration.
+func (registryDeclarations) field5724() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The build records no accepted tests."
 	return &genregistry.ToolFieldMetadata{
@@ -105316,8 +105409,8 @@ func (registryDeclarations) field5718() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5719 constructs one generated field declaration.
-func (registryDeclarations) field5719() *genregistry.ToolFieldMetadata {
+// field5725 constructs one generated field declaration.
+func (registryDeclarations) field5725() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay checked the reported tests and recorded them as a commit."
 	return &genregistry.ToolFieldMetadata{
@@ -105336,8 +105429,8 @@ func (registryDeclarations) field5719() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5720 constructs one generated field declaration.
-func (registryDeclarations) field5720() *genregistry.ToolFieldMetadata {
+// field5726 constructs one generated field declaration.
+func (registryDeclarations) field5726() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters)."
 	return &genregistry.ToolFieldMetadata{
@@ -105357,8 +105450,8 @@ func (registryDeclarations) field5720() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5721 constructs one generated field declaration.
-func (registryDeclarations) field5721() *genregistry.ToolFieldMetadata {
+// field5727 constructs one generated field declaration.
+func (registryDeclarations) field5727() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check reached this verdict."
 	return &genregistry.ToolFieldMetadata{
@@ -105378,8 +105471,8 @@ func (registryDeclarations) field5721() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5722 constructs one generated field declaration.
-func (registryDeclarations) field5722() *genregistry.ToolFieldMetadata {
+// field5728 constructs one generated field declaration.
+func (registryDeclarations) field5728() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What Highbay's check did not judge, always the same sentence."
 	return &genregistry.ToolFieldMetadata{
@@ -105399,8 +105492,8 @@ func (registryDeclarations) field5722() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5723 constructs one generated field declaration.
-func (registryDeclarations) field5723() *genregistry.ToolFieldMetadata {
+// field5729 constructs one generated field declaration.
+func (registryDeclarations) field5729() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder."
 	return &genregistry.ToolFieldMetadata{
@@ -105414,8 +105507,8 @@ func (registryDeclarations) field5723() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5724 constructs one generated field declaration.
-func (registryDeclarations) field5724() *genregistry.ToolFieldMetadata {
+// field5730 constructs one generated field declaration.
+func (registryDeclarations) field5730() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/."
 	return &genregistry.ToolFieldMetadata{
@@ -105429,8 +105522,8 @@ func (registryDeclarations) field5724() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5725 constructs one generated field declaration.
-func (registryDeclarations) field5725() *genregistry.ToolFieldMetadata {
+// field5731 constructs one generated field declaration.
+func (registryDeclarations) field5731() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice."
 	return &genregistry.ToolFieldMetadata{
@@ -105444,8 +105537,8 @@ func (registryDeclarations) field5725() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5726 constructs one generated field declaration.
-func (registryDeclarations) field5726() *genregistry.ToolFieldMetadata {
+// field5732 constructs one generated field declaration.
+func (registryDeclarations) field5732() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to."
 	return &genregistry.ToolFieldMetadata{
@@ -105459,8 +105552,8 @@ func (registryDeclarations) field5726() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5727 constructs one generated field declaration.
-func (registryDeclarations) field5727() *genregistry.ToolFieldMetadata {
+// field5733 constructs one generated field declaration.
+func (registryDeclarations) field5733() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change."
 	return &genregistry.ToolFieldMetadata{
@@ -105474,8 +105567,8 @@ func (registryDeclarations) field5727() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5728 constructs one generated field declaration.
-func (registryDeclarations) field5728() *genregistry.ToolFieldMetadata {
+// field5734 constructs one generated field declaration.
+func (registryDeclarations) field5734() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "Open check, ownership, rebase, or verification repair findings on this slice assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -105489,8 +105582,8 @@ func (registryDeclarations) field5728() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5729 constructs one generated field declaration.
-func (registryDeclarations) field5729() *genregistry.ToolFieldMetadata {
+// field5735 constructs one generated field declaration.
+func (registryDeclarations) field5735() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Open check, ownership, rebase, or verification repair findings on this slice assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -105505,8 +105598,8 @@ func (registryDeclarations) field5729() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5730 constructs one generated field declaration.
-func (registryDeclarations) field5730() *genregistry.ToolFieldMetadata {
+// field5736 constructs one generated field declaration.
+func (registryDeclarations) field5736() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality."
 	return &genregistry.ToolFieldMetadata{
@@ -105518,29 +105611,29 @@ func (registryDeclarations) field5730() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5731 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5731() *genregistry.ToolTypeMetadata {
+// metadata5737 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5737() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForBuilderAssignmentPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_builder_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5732(),
-			declarations.field5733(),
+			declarations.field5738(),
+			declarations.field5739(),
 		},
 	}
 }
 
-// field5732 constructs one generated field declaration.
-func (registryDeclarations) field5732() *genregistry.ToolFieldMetadata {
+// field5738 constructs one generated field declaration.
+func (registryDeclarations) field5738() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5733 constructs one generated field declaration.
-func (registryDeclarations) field5733() *genregistry.ToolFieldMetadata {
+// field5739 constructs one generated field declaration.
+func (registryDeclarations) field5739() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "version returned by your last wait_for_builder_assignment call. Omit it on the first call."
 	return &genregistry.ToolFieldMetadata{
@@ -105552,8 +105645,8 @@ func (registryDeclarations) field5733() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// schema5734 constructs one generated schema declaration.
-func (declarations registryDeclarations) schema5734() *genregistry.ToolSchema {
+// schema5740 constructs one generated schema declaration.
+func (declarations registryDeclarations) schema5740() *genregistry.ToolSchema {
 	registryText1 := "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs and otherwise after about 30 seconds with the same version. Use it after report_tests_finished while you wait for the verdict, and decide by what the list shows, not by whether it changed: Highbay may reach its verdict before your first call. While the list still shows your assignment with the tests' state reported, call again with the version it returned. As soon as it shows anything else, another state or no assignment at all, call get_test_writer_assignment(change_id) for what happened: the list is empty after Highbay accepted your tests and after the user dropped the build, and get_test_writer_assignment returns the accepted state, findings to fix, the no_build refusal after a drop, or a new build's assignment to read. It needs no Chorus."
 	return &genregistry.ToolSchema{
 		Name:                   "highbay.wait_for_test_writer_assignment",
@@ -105577,37 +105670,37 @@ func (declarations registryDeclarations) schema5734() *genregistry.ToolSchema {
 					Terms:  map[string]int{"30": 1, "a": 2, "about": 1, "accepted": 2, "after": 5, "again": 3, "all": 1, "and": 6, "another": 1, "anything": 1, "as": 5, "assignment": 8, "at": 1, "before": 1, "build": 3, "by": 2, "call": 5, "change": 2, "changed": 1, "chorus": 1, "decide": 1, "differs": 1, "drop": 1, "dropped": 1, "else": 1, "empty": 1, "findings": 1, "finished": 1, "first": 1, "fix": 1, "for": 5, "get": 3, "happened": 1, "highbay": 3, "id": 1, "is": 1, "it": 7, "its": 2, "list": 6, "may": 1, "needs": 1, "new": 1, "no": 3, "not": 1, "once": 1, "or": 2, "otherwise": 1, "pass": 1, "reach": 1, "read": 1, "reading": 1, "refusal": 1, "report": 1, "reported": 1, "returned": 1, "returns": 2, "s": 1, "same": 1, "seconds": 1, "shows": 3, "since": 2, "soon": 2, "state": 3, "still": 1, "test": 4, "tests": 3, "that": 1, "the": 14, "then": 1, "to": 4, "use": 1, "user": 1, "verdict": 2, "version": 6, "wait": 4, "what": 2, "whether": 1, "while": 2, "with": 3, "without": 2, "writer": 4, "you": 1, "your": 4},
 				},
 				PayloadSchema: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
-				Payload:       declarations.metadata5765(),
+				Payload:       declarations.metadata5771(),
 			},
-			Payload: declarations.metadata5735(),
-			Result:  declarations.metadata5738(),
+			Payload: declarations.metadata5741(),
+			Result:  declarations.metadata5744(),
 		},
 	}
 }
 
-// metadata5735 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5735() *genregistry.ToolTypeMetadata {
+// metadata5741 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5741() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForTestWriterAssignmentPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5736(),
-			declarations.field5737(),
+			declarations.field5742(),
+			declarations.field5743(),
 		},
 	}
 }
 
-// field5736 constructs one generated field declaration.
-func (registryDeclarations) field5736() *genregistry.ToolFieldMetadata {
+// field5742 constructs one generated field declaration.
+func (registryDeclarations) field5742() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5737 constructs one generated field declaration.
-func (registryDeclarations) field5737() *genregistry.ToolFieldMetadata {
+// field5743 constructs one generated field declaration.
+func (registryDeclarations) field5743() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "version returned by your last wait_for_test_writer_assignment call. Omit it on the first call."
 	return &genregistry.ToolFieldMetadata{
@@ -105619,19 +105712,13 @@ func (registryDeclarations) field5737() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5738 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5738() *genregistry.ToolTypeMetadata {
+// metadata5744 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5744() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForTestWriterAssignmentResult"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$defs\":{\"TestWriterAssignmentSummary\":{\"additionalProperties\":false,\"description\":\"One of the test writer's assignments as list_test_writer_assignments reports it.\",\"properties\":{\"change_id\":{\"description\":\"Change Card the tests are for; get_test_writer_assignment takes it.\",\"type\":\"string\"},\"in_force\":{\"description\":\"True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.\",\"type\":\"boolean\"},\"progress\":{\"$ref\":\"#/$defs/TestWriterProgress\",\"description\":\"Where this assignment stands.\"},\"request_revision\":{\"description\":\"Change Card revision the tests are for.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"in_force\",\"progress\"],\"title\":\"TestWriterAssignmentSummary\",\"type\":\"object\"},\"TestWriterProgress\":{\"additionalProperties\":false,\"description\":\"Where the test writer's assignment for one build stands.\",\"properties\":{\"read\":{\"description\":\"True once the test writer read this assignment in full with get_test_writer_assignment.\",\"type\":\"boolean\"},\"report\":{\"description\":\"Number of the test writer's latest report of this build: 0 until its first report, and one more with each report_tests_finished.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"tests\":{\"description\":\"The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.\",\"properties\":{\"state\":{\"enum\":[\"not_used\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay assigned the tests for this build; the test writer has not reported them finished.\",\"properties\":{\"state\":{\"enum\":[\"assigned\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The test writer reported its tests finished at this build's revision. Highbay checks them right after each report; its verdict replaces this state.\",\"properties\":{\"state\":{\"enum\":[\"reported\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and found problems the test writer must fix before reporting again, including a working copy that is off its build's branch or holds another build's work. Their text is in get_test_writer_assignment and, for the user, in get_test_findings.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"finding_count\":{\"description\":\"Number of problems Highbay found.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"state\":{\"enum\":[\"needs_changes\"],\"type\":\"string\"}},\"required\":[\"finding_count\",\"checked_at\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and recorded them as a commit.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"commit\":{\"description\":\"Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"not_judged\":{\"description\":\"What Highbay's check did not judge, always the same sentence.\",\"enum\":[\"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.\"],\"type\":\"string\"},\"state\":{\"enum\":[\"accepted\"],\"type\":\"string\"}},\"required\":[\"commit\",\"checked_at\",\"not_judged\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check stopped.\",\"format\":\"date-time\",\"type\":\"string\"},\"reason\":{\"description\":\"Why the check could not run.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"state\":{\"enum\":[\"could_not_run\"],\"type\":\"string\"},\"step\":{\"description\":\"What the user does so the check can run.\",\"maxLength\":512,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reason\",\"step\",\"checked_at\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"tests\",\"read\",\"report\"],\"title\":\"TestWriterProgress\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it.\",\"properties\":{\"assignments\":{\"description\":\"The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.\",\"items\":{\"$ref\":\"#/$defs/TestWriterAssignmentSummary\"},\"type\":\"array\"},\"version\":{\"description\":\"Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.\",\"type\":\"string\"}},\"required\":[\"assignments\",\"version\"],\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5739(),
-			declarations.field5740(),
-			declarations.field5741(),
-			declarations.field5742(),
-			declarations.field5743(),
-			declarations.field5744(),
 			declarations.field5745(),
 			declarations.field5746(),
 			declarations.field5747(),
@@ -105652,12 +105739,18 @@ func (declarations registryDeclarations) metadata5738() *genregistry.ToolTypeMet
 			declarations.field5762(),
 			declarations.field5763(),
 			declarations.field5764(),
+			declarations.field5765(),
+			declarations.field5766(),
+			declarations.field5767(),
+			declarations.field5768(),
+			declarations.field5769(),
+			declarations.field5770(),
 		},
 	}
 }
 
-// field5739 constructs one generated field declaration.
-func (registryDeclarations) field5739() *genregistry.ToolFieldMetadata {
+// field5745 constructs one generated field declaration.
+func (registryDeclarations) field5745() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it."
 	return &genregistry.ToolFieldMetadata{
@@ -105666,8 +105759,8 @@ func (registryDeclarations) field5739() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5740 constructs one generated field declaration.
-func (registryDeclarations) field5740() *genregistry.ToolFieldMetadata {
+// field5746 constructs one generated field declaration.
+func (registryDeclarations) field5746() *genregistry.ToolFieldMetadata {
 	registryText1 := "array"
 	registryText2 := "The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise."
 	return &genregistry.ToolFieldMetadata{
@@ -105679,8 +105772,8 @@ func (registryDeclarations) field5740() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5741 constructs one generated field declaration.
-func (registryDeclarations) field5741() *genregistry.ToolFieldMetadata {
+// field5747 constructs one generated field declaration.
+func (registryDeclarations) field5747() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise."
 	return &genregistry.ToolFieldMetadata{
@@ -105693,8 +105786,8 @@ func (registryDeclarations) field5741() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5742 constructs one generated field declaration.
-func (registryDeclarations) field5742() *genregistry.ToolFieldMetadata {
+// field5748 constructs one generated field declaration.
+func (registryDeclarations) field5748() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card the tests are for; get_test_writer_assignment takes it."
 	return &genregistry.ToolFieldMetadata{
@@ -105708,8 +105801,8 @@ func (registryDeclarations) field5742() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5743 constructs one generated field declaration.
-func (registryDeclarations) field5743() *genregistry.ToolFieldMetadata {
+// field5749 constructs one generated field declaration.
+func (registryDeclarations) field5749() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Change Card revision the tests are for."
 	return &genregistry.ToolFieldMetadata{
@@ -105723,8 +105816,8 @@ func (registryDeclarations) field5743() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5744 constructs one generated field declaration.
-func (registryDeclarations) field5744() *genregistry.ToolFieldMetadata {
+// field5750 constructs one generated field declaration.
+func (registryDeclarations) field5750() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again."
 	return &genregistry.ToolFieldMetadata{
@@ -105738,8 +105831,8 @@ func (registryDeclarations) field5744() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5745 constructs one generated field declaration.
-func (registryDeclarations) field5745() *genregistry.ToolFieldMetadata {
+// field5751 constructs one generated field declaration.
+func (registryDeclarations) field5751() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Where this assignment stands."
 	return &genregistry.ToolFieldMetadata{
@@ -105753,8 +105846,8 @@ func (registryDeclarations) field5745() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5746 constructs one generated field declaration.
-func (registryDeclarations) field5746() *genregistry.ToolFieldMetadata {
+// field5752 constructs one generated field declaration.
+func (registryDeclarations) field5752() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it."
 	return &genregistry.ToolFieldMetadata{
@@ -105769,8 +105862,8 @@ func (registryDeclarations) field5746() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5747 constructs one generated field declaration.
-func (registryDeclarations) field5747() *genregistry.ToolFieldMetadata {
+// field5753 constructs one generated field declaration.
+func (registryDeclarations) field5753() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	return &genregistry.ToolFieldMetadata{
 		Path: []*genregistry.ToolFieldPathSegment{
@@ -105785,8 +105878,8 @@ func (registryDeclarations) field5747() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5748 constructs one generated field declaration.
-func (registryDeclarations) field5748() *genregistry.ToolFieldMetadata {
+// field5754 constructs one generated field declaration.
+func (registryDeclarations) field5754() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded."
 	return &genregistry.ToolFieldMetadata{
@@ -105806,8 +105899,8 @@ func (registryDeclarations) field5748() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5749 constructs one generated field declaration.
-func (registryDeclarations) field5749() *genregistry.ToolFieldMetadata {
+// field5755 constructs one generated field declaration.
+func (registryDeclarations) field5755() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay assigned the tests for this build; the test writer has not reported them finished."
 	return &genregistry.ToolFieldMetadata{
@@ -105827,8 +105920,8 @@ func (registryDeclarations) field5749() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5750 constructs one generated field declaration.
-func (registryDeclarations) field5750() *genregistry.ToolFieldMetadata {
+// field5756 constructs one generated field declaration.
+func (registryDeclarations) field5756() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "The test writer reported its tests finished at this build's revision. Highbay checks them right after each report; its verdict replaces this state."
 	return &genregistry.ToolFieldMetadata{
@@ -105848,8 +105941,8 @@ func (registryDeclarations) field5750() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5751 constructs one generated field declaration.
-func (registryDeclarations) field5751() *genregistry.ToolFieldMetadata {
+// field5757 constructs one generated field declaration.
+func (registryDeclarations) field5757() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay checked the reported tests and found problems the test writer must fix before reporting again, including a working copy that is off its build's branch or holds another build's work. Their text is in get_test_writer_assignment and, for the user, in get_test_findings."
 	return &genregistry.ToolFieldMetadata{
@@ -105869,8 +105962,8 @@ func (registryDeclarations) field5751() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5752 constructs one generated field declaration.
-func (registryDeclarations) field5752() *genregistry.ToolFieldMetadata {
+// field5758 constructs one generated field declaration.
+func (registryDeclarations) field5758() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of problems Highbay found."
 	return &genregistry.ToolFieldMetadata{
@@ -105891,8 +105984,8 @@ func (registryDeclarations) field5752() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5753 constructs one generated field declaration.
-func (registryDeclarations) field5753() *genregistry.ToolFieldMetadata {
+// field5759 constructs one generated field declaration.
+func (registryDeclarations) field5759() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check reached this verdict."
 	return &genregistry.ToolFieldMetadata{
@@ -105913,8 +106006,8 @@ func (registryDeclarations) field5753() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5754 constructs one generated field declaration.
-func (registryDeclarations) field5754() *genregistry.ToolFieldMetadata {
+// field5760 constructs one generated field declaration.
+func (registryDeclarations) field5760() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay checked the reported tests and recorded them as a commit."
 	return &genregistry.ToolFieldMetadata{
@@ -105934,8 +106027,8 @@ func (registryDeclarations) field5754() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5755 constructs one generated field declaration.
-func (registryDeclarations) field5755() *genregistry.ToolFieldMetadata {
+// field5761 constructs one generated field declaration.
+func (registryDeclarations) field5761() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters)."
 	return &genregistry.ToolFieldMetadata{
@@ -105956,8 +106049,8 @@ func (registryDeclarations) field5755() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5756 constructs one generated field declaration.
-func (registryDeclarations) field5756() *genregistry.ToolFieldMetadata {
+// field5762 constructs one generated field declaration.
+func (registryDeclarations) field5762() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check reached this verdict."
 	return &genregistry.ToolFieldMetadata{
@@ -105978,8 +106071,8 @@ func (registryDeclarations) field5756() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5757 constructs one generated field declaration.
-func (registryDeclarations) field5757() *genregistry.ToolFieldMetadata {
+// field5763 constructs one generated field declaration.
+func (registryDeclarations) field5763() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What Highbay's check did not judge, always the same sentence."
 	return &genregistry.ToolFieldMetadata{
@@ -106000,8 +106093,8 @@ func (registryDeclarations) field5757() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5758 constructs one generated field declaration.
-func (registryDeclarations) field5758() *genregistry.ToolFieldMetadata {
+// field5764 constructs one generated field declaration.
+func (registryDeclarations) field5764() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	registryText2 := "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible."
 	return &genregistry.ToolFieldMetadata{
@@ -106021,8 +106114,8 @@ func (registryDeclarations) field5758() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5759 constructs one generated field declaration.
-func (registryDeclarations) field5759() *genregistry.ToolFieldMetadata {
+// field5765 constructs one generated field declaration.
+func (registryDeclarations) field5765() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Why the check could not run."
 	return &genregistry.ToolFieldMetadata{
@@ -106043,8 +106136,8 @@ func (registryDeclarations) field5759() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5760 constructs one generated field declaration.
-func (registryDeclarations) field5760() *genregistry.ToolFieldMetadata {
+// field5766 constructs one generated field declaration.
+func (registryDeclarations) field5766() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "What the user does so the check can run."
 	return &genregistry.ToolFieldMetadata{
@@ -106065,8 +106158,8 @@ func (registryDeclarations) field5760() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5761 constructs one generated field declaration.
-func (registryDeclarations) field5761() *genregistry.ToolFieldMetadata {
+// field5767 constructs one generated field declaration.
+func (registryDeclarations) field5767() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "When Highbay's check stopped."
 	return &genregistry.ToolFieldMetadata{
@@ -106087,8 +106180,8 @@ func (registryDeclarations) field5761() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5762 constructs one generated field declaration.
-func (registryDeclarations) field5762() *genregistry.ToolFieldMetadata {
+// field5768 constructs one generated field declaration.
+func (registryDeclarations) field5768() *genregistry.ToolFieldMetadata {
 	registryText1 := "boolean"
 	registryText2 := "True once the test writer read this assignment in full with get_test_writer_assignment."
 	return &genregistry.ToolFieldMetadata{
@@ -106103,8 +106196,8 @@ func (registryDeclarations) field5762() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5763 constructs one generated field declaration.
-func (registryDeclarations) field5763() *genregistry.ToolFieldMetadata {
+// field5769 constructs one generated field declaration.
+func (registryDeclarations) field5769() *genregistry.ToolFieldMetadata {
 	registryText1 := "integer"
 	registryText2 := "Number of the test writer's latest report of this build: 0 until its first report, and one more with each report_tests_finished."
 	return &genregistry.ToolFieldMetadata{
@@ -106119,8 +106212,8 @@ func (registryDeclarations) field5763() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// field5764 constructs one generated field declaration.
-func (registryDeclarations) field5764() *genregistry.ToolFieldMetadata {
+// field5770 constructs one generated field declaration.
+func (registryDeclarations) field5770() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality."
 	return &genregistry.ToolFieldMetadata{
@@ -106132,29 +106225,29 @@ func (registryDeclarations) field5764() *genregistry.ToolFieldMetadata {
 	}
 }
 
-// metadata5765 constructs one generated metadata declaration.
-func (declarations registryDeclarations) metadata5765() *genregistry.ToolTypeMetadata {
+// metadata5771 constructs one generated metadata declaration.
+func (declarations registryDeclarations) metadata5771() *genregistry.ToolTypeMetadata {
 	registryText1 := "WaitForTestWriterAssignmentPayload"
 	return &genregistry.ToolTypeMetadata{
 		Name:                     &registryText1,
 		SchemaWithoutRootExample: []byte("{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"type\":\"object\"}"),
 		Fields: []*genregistry.ToolFieldMetadata{
-			declarations.field5766(),
-			declarations.field5767(),
+			declarations.field5772(),
+			declarations.field5773(),
 		},
 	}
 }
 
-// field5766 constructs one generated field declaration.
-func (registryDeclarations) field5766() *genregistry.ToolFieldMetadata {
+// field5772 constructs one generated field declaration.
+func (registryDeclarations) field5772() *genregistry.ToolFieldMetadata {
 	registryText1 := "object"
 	return &genregistry.ToolFieldMetadata{
 		JSONType: &registryText1,
 	}
 }
 
-// field5767 constructs one generated field declaration.
-func (registryDeclarations) field5767() *genregistry.ToolFieldMetadata {
+// field5773 constructs one generated field declaration.
+func (registryDeclarations) field5773() *genregistry.ToolFieldMetadata {
 	registryText1 := "string"
 	registryText2 := "version returned by your last wait_for_test_writer_assignment call. Omit it on the first call."
 	return &genregistry.ToolFieldMetadata{

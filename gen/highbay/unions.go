@@ -582,6 +582,7 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 type AgentActivityState struct {
 	kind    AgentActivityStateKind
 	current *CurrentAgentActivity
+	idle    *IdleAgentActivity
 	stopped *StoppedAgentActivity
 }
 
@@ -591,6 +592,8 @@ type AgentActivityStateKind string
 const (
 	// AgentActivityStateKindCurrent identifies the current branch.
 	AgentActivityStateKindCurrent AgentActivityStateKind = "current"
+	// AgentActivityStateKindIdle identifies the idle branch.
+	AgentActivityStateKindIdle AgentActivityStateKind = "idle"
 	// AgentActivityStateKindStopped identifies the stopped branch.
 	AgentActivityStateKindStopped AgentActivityStateKind = "stopped"
 )
@@ -621,6 +624,30 @@ func (u *AgentActivityState) SetCurrent(v *CurrentAgentActivity) {
 	*u = AgentActivityState{
 		kind:    AgentActivityStateKindCurrent,
 		current: v,
+	}
+}
+
+// NewAgentActivityStateIdle constructs AgentActivityState with the idle branch set.
+func NewAgentActivityStateIdle(v *IdleAgentActivity) AgentActivityState {
+	return AgentActivityState{
+		kind: AgentActivityStateKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentActivityState) AsIdle() (_ *IdleAgentActivity, ok bool) {
+	if u.kind != AgentActivityStateKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentActivityState) SetIdle(v *IdleAgentActivity) {
+	*u = AgentActivityState{
+		kind: AgentActivityStateKindIdle,
+		idle: v,
 	}
 }
 
@@ -661,6 +688,7 @@ func (u AgentActivityState) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateKindCurrent),
+			string(AgentActivityStateKindIdle),
 			string(AgentActivityStateKindStopped),
 		})
 	case AgentActivityStateKindCurrent:
@@ -668,6 +696,11 @@ func (u AgentActivityState) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
 		}
 		return u.current, nil
+	case AgentActivityStateKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityState")
+		}
+		return u.idle, nil
 	case AgentActivityStateKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityState")
@@ -676,6 +709,7 @@ func (u AgentActivityState) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateKindCurrent),
+			string(AgentActivityStateKindIdle),
 			string(AgentActivityStateKindStopped),
 		})
 	}
@@ -718,6 +752,12 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCurrent(v)
+	case string(AgentActivityStateKindIdle):
+		var v *IdleAgentActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
 	case string(AgentActivityStateKindStopped):
 		var v *StoppedAgentActivity
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -730,6 +770,7 @@ func (u *AgentActivityState) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateKindCurrent),
+			string(AgentActivityStateKindIdle),
 			string(AgentActivityStateKindStopped),
 		})
 	}

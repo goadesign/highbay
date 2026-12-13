@@ -185,7 +185,9 @@ func selectAgentActivity(
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle}
 	if role.Availability == "stopped" {
 		worker := role.Role == "builder" || role.Role == "test_writer"
-		if facts.LastReport == nil && attention == "" && !unopened && !worker && (role.Role != "guide" || len(updates) == 0) {
+		// Derived milestone rows keep a stopped role's entry visible after its
+		// own report is gone; the rows are saved state, not model output.
+		if facts.LastReport == nil && attention == "" && !unopened && !worker && len(role.Milestones) == 0 && (role.Role != "guide" || len(updates) == 0) {
 			return nil, ""
 		}
 		stopped := &genhighbay.StoppedAgentActivity{
@@ -224,14 +226,24 @@ func selectAgentActivity(
 		current.Steps = nonNilSlice(role.Progress.Steps)
 	}
 	if current.Status == "working" && current.Headline == nil {
+		// Derived milestone rows keep the entry visible after the role's own
+		// checklist and activity label retire; the rows are saved state. A
+		// role that is not working has nothing in progress, so its entry
+		// carries no status at all. A working terminal keeps its current
+		// entry even when its assignment is complete: it is doing something,
+		// just not owed work.
 		if role.State != "working" {
-			return nil, ""
+			if len(role.Milestones) == 0 {
+				return nil, ""
+			}
+			result.State = genhighbay.NewAgentActivityStateIdle(&genhighbay.IdleAgentActivity{})
+			return result, changeID
 		}
 		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
 		// A worker can begin a turn before reporting its step or assignment.
 		if headline != "" {
 			current.Headline = &headline
-		} else if role.Assignment == "no_work" {
+		} else if role.Assignment == "no_work" && len(role.Milestones) == 0 {
 			return nil, ""
 		}
 	}

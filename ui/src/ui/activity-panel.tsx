@@ -1,6 +1,6 @@
 // The workspace shell uses one fixed panel for observed work and recovery.
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import type { ProgressStep } from "../types";
+import type { ProgressMilestone, ProgressStep } from "../types";
 import { Icon } from "./icon";
 import { animateLiveLayout, finishLiveLayout } from "./motion";
 import { Button, LinkButton } from "./primitives";
@@ -31,6 +31,7 @@ export interface ActivityPanelRole {
   working?: boolean;
   error?: string | null;
   steps?: readonly ProgressStep[];
+  milestones?: readonly ProgressMilestone[];
   messages?: ActivityPanelAction;
   actions?: readonly (ActivityPanelAction & { id: string })[];
 }
@@ -294,6 +295,24 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
                             </span>
                             <span>{step.title}
                               {step.detail === undefined ? null : <small>{step.detail}</small>}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {role.milestones === undefined || role.milestones.length === 0 ? null : (
+                      <ol className="activity-panel-checklist">
+                        {role.milestones.map((milestone, index) => (
+                          <li key={index} data-state={milestone.status} data-milestone={milestone.kind}>
+                            <span className="activity-panel-step-mark" aria-hidden="true">
+                              {milestone.status === "done" ? <Icon name="check" />
+                                : milestone.status === "failed" ? <Icon name="close" /> : null}
+                            </span>
+                            <span className="highbay-visually-hidden">
+                              {milestone.status === "done" ? "Done. " : milestone.status === "in_progress" ? "In progress. " : "Failed. "}
+                            </span>
+                            <span>{milestone.title}
+                              {milestone.detail === undefined ? null : <small>{milestone.detail}</small>}
                             </span>
                           </li>
                         ))}

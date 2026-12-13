@@ -18925,6 +18925,16 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	if v.Progress != nil {
 		res.Progress = unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v.Progress)
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*highbay.ProgressMilestone, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
+		}
+	}
 
 	return res
 }
@@ -18979,6 +18989,16 @@ func unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v *TeamRoleP
 			res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
 		}
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*highbay.ProgressMilestone, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
+		}
+	}
 
 	return res
 }
@@ -18987,6 +19007,20 @@ func unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v *TeamRoleP
 // type *highbay.ProgressStep from a value of type *ProgressStepResponseBody.
 func unmarshalProgressStepResponseBodyToHighbayProgressStep(v *ProgressStepResponseBody) *highbay.ProgressStep {
 	res := &highbay.ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone builds a
+// value of type *highbay.ProgressMilestone from a value of type
+// *ProgressMilestoneResponseBody.
+func unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(v *ProgressMilestoneResponseBody) *highbay.ProgressMilestone {
+	res := &highbay.ProgressMilestone{
+		Kind:   *v.Kind,
 		Title:  *v.Title,
 		Status: *v.Status,
 		Detail: v.Detail,
@@ -19611,6 +19645,15 @@ func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(
 		u := res.State
 		u.SetCurrent((*highbay.CurrentAgentActivity)(obj))
 		res.State = u
+	case "idle":
+		actual, _ := v.State.AsIdle()
+		var obj *highbay.IdleAgentActivity
+		if actual != nil {
+			obj = unmarshalIdleAgentActivityResponseBodyToHighbayIdleAgentActivity(actual)
+		}
+		u := res.State
+		u.SetIdle((*highbay.IdleAgentActivity)(obj))
+		res.State = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
 		var obj *highbay.StoppedAgentActivity
@@ -19641,6 +19684,15 @@ func unmarshalCurrentAgentActivityResponseBodyToHighbayCurrentAgentActivity(v *C
 		}
 		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
 	}
+
+	return res
+}
+
+// unmarshalIdleAgentActivityResponseBodyToHighbayIdleAgentActivity builds a
+// value of type *highbay.IdleAgentActivity from a value of type
+// *IdleAgentActivityResponseBody.
+func unmarshalIdleAgentActivityResponseBodyToHighbayIdleAgentActivity(v *IdleAgentActivityResponseBody) *highbay.IdleAgentActivity {
+	res := &highbay.IdleAgentActivity{}
 
 	return res
 }
