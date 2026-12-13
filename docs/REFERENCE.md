@@ -3687,6 +3687,7 @@ outcome, so no session spins.
 | `could_not_run` | The check could not run: `reason`, `step`, `checked_at`, `while_waiting`. `next_actions`: `report_progress`, plus the read for a `read_again` session. Once read, repeat reads wait for the next news. |
 | `dropped` | The build was dropped before a verdict: `while_waiting`. `next_actions`: none for a `finish_turn` session, the read for a `read_again` session. Once read, repeat reads wait for the next news (a new build). |
 | `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
+| `waiting` | The build has an assignment or findings, and Highbay waits up to 30 seconds for the material to become available. The reason is `owner` when the person must resume a paused build or `target_setup` when target setup must finish. `next_actions` is empty. |
 | `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: the read for a `read_again` session, none for a `finish_turn` session. |
 
 Only `assigned` and `findings` carry material, in `work.assignment`

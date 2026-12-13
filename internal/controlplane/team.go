@@ -762,8 +762,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				result.Target = buildTargetResult(target)
 				result.TargetReady = saved.targetSetupAcceptsWork()
 			}
-			setupReady := target == nil || result.TargetReady
-			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {
+			if !result.Dropped && saved.workerWaitReason() == "" && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
 			}
 			if result.Dropped && testerBuildUsesWriter(saved, c.storedEvaluator()) && !cycleFromBuild(saved).concluded() {

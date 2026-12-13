@@ -182,7 +182,7 @@ paths:
             tags:
                 - highbay
             summary: get_test_writer_assignment highbay
-            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds for the outcome to change before returning the current one. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.
+            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds before returning the current outcome. If the build is paused or still preparing its working copies after that wait, the read returns waiting with the reason and no next calls. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.
             operationId: highbay#get_test_writer_assignment
             responses:
                 "200":
@@ -74986,14 +74986,10 @@ definitions:
                     - get_test_writer_assignment
             work:
                 type: object
-                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, or no_work while waiting for a build.'
+                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, waiting while the build cannot serve material, or no_work while waiting for a build.'
                 example:
-                    change_id: Quis aliquid.
-                    checked_at: "1977-07-29T06:25:18Z"
-                    commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
-                    report: 853593116157313595
-                    request_revision: Dolore nemo qui.
-                    state: accepted
+                    reason: owner
+                    state: waiting
                 anyOf:
                     - type: object
                       properties:
@@ -75212,6 +75208,22 @@ definitions:
                       properties:
                         reason:
                             type: string
+                            description: owner means the person paused the build and must resume it. target_setup means Highbay can serve the assignment when target setup makes the working copy ready.
+                            example: owner
+                            enum:
+                                - owner
+                                - target_setup
+                        state:
+                            type: string
+                            enum:
+                                - waiting
+                      required:
+                        - reason
+                        - state
+                    - type: object
+                      properties:
+                        reason:
+                            type: string
                             description: Why there is no work.
                             example: none_yet
                             enum:
@@ -75237,12 +75249,8 @@ definitions:
                 - get_test_writer_assignment
                 - get_test_writer_assignment
             work:
-                change_id: Quis aliquid.
-                checked_at: "1977-07-29T06:25:18Z"
-                commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
-                report: 853593116157313595
-                request_revision: Dolore nemo qui.
-                state: accepted
+                reason: owner
+                state: waiting
         required:
             - work
             - next_actions
