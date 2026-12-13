@@ -341,8 +341,12 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 		})
 	}
 	cp := open()
-	card := buildableChange(t, cp, "chg-skeptic-review")
-	cardID := card.ChangeID
+	// The reviewed proposal still awaits the person's confirmation, so the
+	// settled-design branch alone would keep the Skeptic's labels; only the
+	// review-complete retirement clears them.
+	proposed := saveProposedCardFixture(t, cp, "alice@example.com", "chg-skeptic-review",
+		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	cardID := proposed.ChangeID
 
 	record := loadMetadataRecord(t, cp, cardID)
 	record.skepticStatus = skepticStatusReviewed
@@ -352,11 +356,14 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 	saveMetadataRecord(t, cp, record)
 
 	updatedAt := time.Now().UTC().Format(time.RFC3339)
+	skepticActivity := "Reviewing the design"
+	skepticActivitySince := "2026-12-12T00:00:00Z"
 	skepticRole := func(progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
 		return &genhighbay.TeamRoleState{
 			Role: string(CallerSkeptic), Handle: "skeptic-1", Availability: "unknown",
 			State: "working", Attention: "none", Assignment: "no_work",
-			ActiveChangeID: &cardID, Progress: progress,
+			ActiveChangeID: &cardID, Activity: &skepticActivity, ActivitySince: &skepticActivitySince,
+			Progress: progress,
 		}
 	}
 	unfinished := &genhighbay.TeamRoleProgress{
@@ -377,21 +384,25 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 		return nil
 	}
 	wantRow := []milestoneView{{Kind: "review_submitted", Title: "Review submitted", Status: "done"}}
+	assertRetired := func(role *genhighbay.TeamRoleState) {
+		t.Helper()
+		assert.Nil(t, role.Progress, "a submitted review retires the unfinished checklist")
+		assert.Nil(t, role.Activity, "the reviewing label retires with the checklist")
+		assert.Nil(t, role.ActivitySince)
+		assert.Nil(t, role.ActiveChangeID)
+		assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+	}
 
-	role := readSkeptic(cp, unfinished)
-	assert.Nil(t, role.Progress, "a submitted review retires the unfinished checklist")
-	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+	assertRetired(readSkeptic(cp, unfinished))
 
-	role = readSkeptic(cp, nil)
-	assert.Nil(t, role.Progress)
+	role := readSkeptic(cp, nil)
+	assertRetired(role)
 	assert.Equal(t, wantRow, milestoneViews(role.Milestones),
 		"a Skeptic that never reported progress still binds the row from the saved review")
 
 	require.NoError(t, cp.Close())
 	cp = open()
-	role = readSkeptic(cp, unfinished)
-	assert.Nil(t, role.Progress, "the retire derives from saved state after a restart")
-	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+	assertRetired(readSkeptic(cp, unfinished))
 }
 
 // TestReportProgressResultCarriesMilestones proves the report_progress

@@ -285,9 +285,16 @@ func retireSettledDesignWork(
 			continue
 		}
 		if role.Role == "skeptic" {
-			if record, ok := byID[skepticBoundChangeID(role)]; ok && skepticReviewComplete(record) {
+			boundID := skepticBoundChangeID(role)
+			if record, ok := byID[boundID]; ok && skepticReviewComplete(record) {
 				role.Progress = nil
 				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
+				if role.ActiveChangeID != nil && *role.ActiveChangeID == boundID &&
+					!pendingActivities[RoleActivityKey(role.Role, role.Handle)] {
+					role.Activity = nil
+					role.ActivitySince = nil
+					role.ActiveChangeID = nil
+				}
 			}
 		}
 		if role.Progress != nil &&
