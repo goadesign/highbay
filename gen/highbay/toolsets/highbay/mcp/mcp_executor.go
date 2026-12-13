@@ -25,6 +25,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 		switch call.Name {
 		case genhighbay.ApproveMerge:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "approve_merge", genhighbay.SpecApproveMerge())
+		case genhighbay.AskPerson:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "ask_person", genhighbay.SpecAskPerson())
 		case genhighbay.BeginChange:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "begin_change", genhighbay.SpecBeginChange())
 		case genhighbay.BeginMigrationChange:
@@ -119,6 +121,8 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "verify_change", genhighbay.SpecVerifyChange())
 		case genhighbay.WaitForBuilderAssignment:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "wait_for_builder_assignment", genhighbay.SpecWaitForBuilderAssignment())
+		case genhighbay.WithdrawQuestion:
+			return runtime.ExecuteMCPTool(ctx, caller, call, "withdraw_question", genhighbay.SpecWithdrawQuestion())
 		default:
 			return runtime.Executed(failedMCPToolResult(
 				call.Name,

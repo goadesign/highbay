@@ -179,6 +179,62 @@ func ValidateApproveMergeResultTransport(body *ApproveMergeResultTransport) (err
 	return
 }
 
+// ValidateAskPersonPayloadTransport runs the validations defined on AskPersonPayloadTransport.
+func ValidateAskPersonPayloadTransport(body *AskPersonPayloadTransport) (err error) {
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
+		}
+	}
+	if body.Subject != nil {
+		if err2 := ValidatePersonQuestionSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateAskPersonResultTransport runs the validations defined on AskPersonResultTransport.
+func ValidateAskPersonResultTransport(body *AskPersonResultTransport) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if body.Subject != nil {
+		if err2 := ValidatePersonQuestionSubjectTransport(body.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Message != nil {
+		if err2 := ValidateTeamMessageRefTransport(body.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateBeginChangePayloadTransport runs the validations defined on BeginChangePayloadTransport.
 func ValidateBeginChangePayloadTransport(body *BeginChangePayloadTransport) (err error) {
 	if body.Brief == nil {
@@ -2474,6 +2530,13 @@ func ValidateReportProgressResultTransport(body *ReportProgressResultTransport) 
 			}
 		}
 	}
+	for _, e := range body.Milestones {
+		if e != nil {
+			if err2 := ValidateProgressMilestoneTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
 	}
@@ -3240,6 +3303,49 @@ func ValidateWaitForBuilderAssignmentResultTransport(body *WaitForBuilderAssignm
 	for _, e := range body.Assignments {
 		if e != nil {
 			if err2 := ValidateBuilderAssignmentTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateWithdrawQuestionPayloadTransport runs the validations defined on WithdrawQuestionPayloadTransport.
+func ValidateWithdrawQuestionPayloadTransport(body *WithdrawQuestionPayloadTransport) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 160, false))
+		}
+	}
+	return
+}
+
+// ValidateWithdrawQuestionResultTransport runs the validations defined on WithdrawQuestionResultTransport.
+func ValidateWithdrawQuestionResultTransport(body *WithdrawQuestionResultTransport) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -5571,6 +5677,96 @@ func ValidateOpenBuildSummaryTransport(body *OpenBuildSummaryTransport) (err err
 	return
 }
 
+// ValidatePersonQuestionAnswerTransport runs the validations defined on PersonQuestionAnswerTransport.
+func ValidatePersonQuestionAnswerTransport(body *PersonQuestionAnswerTransport) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *body.AnsweredAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidatePersonQuestionSubjectTransport runs the validations defined on PersonQuestionSubjectTransport.
+func ValidatePersonQuestionSubjectTransport(body *PersonQuestionSubjectTransport) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change_id":
+				actual, _ := body.Subject.AsChangeID()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateProgressMilestoneTransport runs the validations defined on ProgressMilestoneTransport.
+func ValidateProgressMilestoneTransport(body *ProgressMilestoneTransport) (err error) {
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "tests_accepted" || *body.Kind == "slice_check_passed" || *body.Kind == "verification" || *body.Kind == "review_submitted" || *body.Kind == "design_update_taken") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
+		}
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "in_progress" || *body.Status == "done" || *body.Status == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"in_progress", "done", "failed"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
+	}
+	return
+}
+
 // ValidateProgressStepTransport runs the validations defined on ProgressStepTransport.
 func ValidateProgressStepTransport(body *ProgressStepTransport) (err error) {
 	if body.Title == nil {
@@ -5902,6 +6098,14 @@ func ValidateQuestionEditReviseTransport(body *QuestionEditReviseTransport) (err
 	}
 	if body.DraftOption != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.draft_option", *body.DraftOption, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateQuestionSubjectChangeIDTransport runs the validations defined on QuestionSubjectChangeIDTransport.
+func ValidateQuestionSubjectChangeIDTransport(body QuestionSubjectChangeIDTransport) (err error) {
+	if utf8.RuneCountInString(string(body)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(body), utf8.RuneCountInString(string(body)), 1, true))
 	}
 	return
 }
@@ -8274,6 +8478,33 @@ func ValidateStudioWireResponseTransport(body *StudioWireResponseTransport) (err
 	if body.Body != nil {
 		if err2 := ValidateStudioContractValueTransport(body.Body); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateTeamMessageRefTransport runs the validations defined on TeamMessageRefTransport.
+func ValidateTeamMessageRefTransport(body *TeamMessageRefTransport) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if body.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
+	}
+	if body.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if body.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Seq != nil {
+		if *body.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
+		}
+	}
+	if body.SentAtMs != nil {
+		if *body.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
 		}
 	}
 	return

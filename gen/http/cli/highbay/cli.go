@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -185,8 +185,8 @@ func ParseEndpoint(
 		highbaySendTeamMessageFlags    = flag.NewFlagSet("send-team-message", flag.ExitOnError)
 		highbaySendTeamMessageBodyFlag = new(cliStringFlag)
 
-		highbayDismissTeamMessageFlags    = flag.NewFlagSet("dismiss-team-message", flag.ExitOnError)
-		highbayDismissTeamMessageBodyFlag = new(cliStringFlag)
+		highbayDismissPersonQuestionFlags          = flag.NewFlagSet("dismiss-person-question", flag.ExitOnError)
+		highbayDismissPersonQuestionQuestionIDFlag = new(cliStringFlag)
 
 		highbayStartTeamAgentsFlags    = flag.NewFlagSet("start-team-agents", flag.ExitOnError)
 		highbayStartTeamAgentsBodyFlag = new(cliStringFlag)
@@ -232,6 +232,13 @@ func ParseEndpoint(
 
 		highbayReportProgressFlags    = flag.NewFlagSet("report-progress", flag.ExitOnError)
 		highbayReportProgressBodyFlag = new(cliStringFlag)
+
+		highbayAskPersonFlags    = flag.NewFlagSet("ask-person", flag.ExitOnError)
+		highbayAskPersonBodyFlag = new(cliStringFlag)
+
+		highbayWithdrawQuestionFlags          = flag.NewFlagSet("withdraw-question", flag.ExitOnError)
+		highbayWithdrawQuestionBodyFlag       = new(cliStringFlag)
+		highbayWithdrawQuestionQuestionIDFlag = new(cliStringFlag)
 
 		highbayOpenViewsFlags = flag.NewFlagSet("open-views", flag.ExitOnError)
 
@@ -485,7 +492,7 @@ func ParseEndpoint(
 	highbayReadCheckOutputFlags.Var(highbayReadCheckOutputBodyFlag, "body", "")
 	highbayListTracesFlags.Var(highbayListTracesCursorFlag, "cursor", "")
 	highbaySendTeamMessageFlags.Var(highbaySendTeamMessageBodyFlag, "body", "")
-	highbayDismissTeamMessageFlags.Var(highbayDismissTeamMessageBodyFlag, "body", "")
+	highbayDismissPersonQuestionFlags.Var(highbayDismissPersonQuestionQuestionIDFlag, "question-id", "Saved person question to dismiss.")
 	highbayStartTeamAgentsFlags.Var(highbayStartTeamAgentsBodyFlag, "body", "")
 	highbayStartTeamRoleFlags.Var(highbayStartTeamRoleBodyFlag, "body", "")
 	highbayStartTeamRoleFlags.Var(highbayStartTeamRoleRoleFlag, "role", "Role the user selected.")
@@ -506,6 +513,9 @@ func ParseEndpoint(
 	highbayAttachRoleTerminalFlags.Var(highbayAttachRoleTerminalTicketFlag, "ticket", "")
 	highbayDismissTeamNoticeFlags.Var(highbayDismissTeamNoticeBodyFlag, "body", "")
 	highbayReportProgressFlags.Var(highbayReportProgressBodyFlag, "body", "")
+	highbayAskPersonFlags.Var(highbayAskPersonBodyFlag, "body", "")
+	highbayWithdrawQuestionFlags.Var(highbayWithdrawQuestionBodyFlag, "body", "")
+	highbayWithdrawQuestionFlags.Var(highbayWithdrawQuestionQuestionIDFlag, "question-id", "Saved person question to withdraw.")
 	highbayMergeChangeFlags.Var(highbayMergeChangeBodyFlag, "body", "")
 	highbayMergeChangeFlags.Var(highbayMergeChangeChangeIDFlag, "change-id", "Approved change identifier.")
 	highbayApproveAndMergeFlags.Var(highbayApproveAndMergeBodyFlag, "body", "")
@@ -641,7 +651,7 @@ func ParseEndpoint(
 	highbayGetTeamFlags.Usage = highbayGetTeamUsage
 	highbayGetTeamConversationFlags.Usage = highbayGetTeamConversationUsage
 	highbaySendTeamMessageFlags.Usage = highbaySendTeamMessageUsage
-	highbayDismissTeamMessageFlags.Usage = highbayDismissTeamMessageUsage
+	highbayDismissPersonQuestionFlags.Usage = highbayDismissPersonQuestionUsage
 	highbayStartTeamAgentsFlags.Usage = highbayStartTeamAgentsUsage
 	highbayStartTeamRoleFlags.Usage = highbayStartTeamRoleUsage
 	highbaySetParallelBuilderLimitFlags.Usage = highbaySetParallelBuilderLimitUsage
@@ -653,6 +663,8 @@ func ParseEndpoint(
 	highbayListTeamAgentOptionsFlags.Usage = highbayListTeamAgentOptionsUsage
 	highbayDismissTeamNoticeFlags.Usage = highbayDismissTeamNoticeUsage
 	highbayReportProgressFlags.Usage = highbayReportProgressUsage
+	highbayAskPersonFlags.Usage = highbayAskPersonUsage
+	highbayWithdrawQuestionFlags.Usage = highbayWithdrawQuestionUsage
 	highbayOpenViewsFlags.Usage = highbayOpenViewsUsage
 	highbayMergeChangeFlags.Usage = highbayMergeChangeUsage
 	highbayApproveAndMergeFlags.Usage = highbayApproveAndMergeUsage
@@ -892,8 +904,8 @@ func ParseEndpoint(
 			case "send-team-message":
 				epf = highbaySendTeamMessageFlags
 
-			case "dismiss-team-message":
-				epf = highbayDismissTeamMessageFlags
+			case "dismiss-person-question":
+				epf = highbayDismissPersonQuestionFlags
 
 			case "start-team-agents":
 				epf = highbayStartTeamAgentsFlags
@@ -927,6 +939,12 @@ func ParseEndpoint(
 
 			case "report-progress":
 				epf = highbayReportProgressFlags
+
+			case "ask-person":
+				epf = highbayAskPersonFlags
+
+			case "withdraw-question":
+				epf = highbayWithdrawQuestionFlags
 
 			case "open-views":
 				epf = highbayOpenViewsFlags
@@ -1275,9 +1293,9 @@ func ParseEndpoint(
 			case "send-team-message":
 				endpoint = c.SendTeamMessage()
 				data, err = highbayc.BuildSendTeamMessagePayload(highbaySendTeamMessageBodyFlag.value)
-			case "dismiss-team-message":
-				endpoint = c.DismissTeamMessage()
-				data, err = highbayc.BuildDismissTeamMessagePayload(highbayDismissTeamMessageBodyFlag.value)
+			case "dismiss-person-question":
+				endpoint = c.DismissPersonQuestion()
+				data, err = highbayc.BuildDismissPersonQuestionPayload(highbayDismissPersonQuestionQuestionIDFlag.value)
 			case "start-team-agents":
 				endpoint = c.StartTeamAgents()
 				data, err = highbayc.BuildStartTeamAgentsPayload(highbayStartTeamAgentsBodyFlag.value)
@@ -1310,6 +1328,12 @@ func ParseEndpoint(
 			case "report-progress":
 				endpoint = c.ReportProgress()
 				data, err = highbayc.BuildReportProgressPayload(highbayReportProgressBodyFlag.value)
+			case "ask-person":
+				endpoint = c.AskPerson()
+				data, err = highbayc.BuildAskPersonPayload(highbayAskPersonBodyFlag.value)
+			case "withdraw-question":
+				endpoint = c.WithdrawQuestion()
+				data, err = highbayc.BuildWithdrawQuestionPayload(highbayWithdrawQuestionBodyFlag.value, highbayWithdrawQuestionQuestionIDFlag.value)
 			case "open-views":
 				endpoint = c.OpenViews()
 			case "merge-change":
@@ -1758,7 +1782,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    get-team: Read the project's registered agent roles and current herdr-core terminal, Chorus liveness, and unread-assignment facts. Reading creates nothing and marks no assignment read. Only the user's browser session may call it; wait_for_changes covers this snapshot.`)
 	fmt.Fprintln(os.Stderr, `    get-team-conversation: Read the project's Chorus conversation messages and active pin for the browser workspace. Only the user's browser session may call it; wait_for_changes advances whenever new Chorus messages arrive.`)
 	fmt.Fprintln(os.Stderr, `    send-team-message: Post a message from the user in the browser workspace to the project's Chorus channel. Highbay resolves role mentions to registered handles and addresses a plain team message to the Architect when it does not reply to a present agent. Highbay starts a missing Architect when addressed or when the user writes @all. It starts a missing Skeptic when directly addressed, or when a registered Skeptic is included in @all. Attached files and screenshots are saved in the project's isolated attachment folder for coding agents to read. A revise_answers context has its answers checked against the change's latest revision, and once the message is posted Highbay records them on that revision, each replacing the answer recorded earlier for its question, so get_change reports them as draft_answers and pending_answers and revise_change is held to them; on an agreed revision an answer equal to the confirmed one is recorded only when it replaces a recorded answer. A message that cannot be posted records nothing. Such messages are handled one at a time.`)
-	fmt.Fprintln(os.Stderr, `    dismiss-team-message: Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.`)
+	fmt.Fprintln(os.Stderr, `    dismiss-person-question: Silently dismiss one open person question from Needs you without posting to Chorus or waking any agent. The question's Project channel post stays readable; the asking agent can still withdraw it. Only the user's browser session may call it.`)
 	fmt.Fprintln(os.Stderr, `    start-team-agents: Start missing project agents in herdr-core using explicit choices, otherwise saved choices and installed cross-family defaults. Never replaces a running guide. Only the user's browser session may call it.`)
 	fmt.Fprintln(os.Stderr, `    start-team-role: Start one eligible project role in a managed terminal. A Builder must name the service it is currently assigned. A running or attached role keeps its terminal and a stale request returns conflict.`)
 	fmt.Fprintln(os.Stderr, `    set-parallel-builder-limit: Save the maximum number of Builders for the next build. Already assigned workers continue on their current build.`)
@@ -1769,7 +1793,9 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    attach-role-terminal: Upgrade to a bidirectional WebSocket attached to a role's live herdr-core PTY with 256 KiB credit flow control.`)
 	fmt.Fprintln(os.Stderr, `    list-team-agent-options: Discover installed coding-agent executables and their supported options on demand. Only the user may call it; ordinary team reads never run discovery subprocesses.`)
 	fmt.Fprintln(os.Stderr, `    dismiss-team-notice: Save the user's dismissal of one project notice without changing agent capability or startup behavior.`)
-	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.`)
+	fmt.Fprintln(os.Stderr, `    report-progress: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.`)
+	fmt.Fprintln(os.Stderr, `    ask-person: Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.`)
+	fmt.Fprintln(os.Stderr, `    withdraw-question: Withdraw one of the calling agent's own open person questions because the person no longer needs to answer it. Highbay derives the asking agent from authentication and refuses any other agent's question. The result also carries every answer to this agent's questions that no earlier result delivered.`)
 	fmt.Fprintln(os.Stderr, `    open-views: Open Highbay's browser workspace at the user's request and return the project's Chorus team, #channel, and guide handle. The project owner mints and opens the private browser link locally; no browser credential is returned to the caller.`)
 	fmt.Fprintln(os.Stderr, `    merge-change: Merge the user's current live-approved candidate and accepted tests into the clean checked-out local project branch the page showed. The page calls it to retry after approve_and_merge saved the approval but the merge was refused. Rechecks approval, report and build identity, and that the project is still on target_branch, before mutation. On failure restores the original branch and tracked state while preserving untracked files. After success stops only the merged build's workers and prepares waiting agreements against the new project commit. Repeating the exact already-taken approval is safe.`)
 	fmt.Fprintln(os.Stderr, `    approve-and-merge: The user's one final action on a passed result of the open build: record the Checkpoint 5 approval exactly as approve_merge does, then merge the approved candidate and accepted tests into target_branch exactly as merge_change does. Approval refusals return before anything is saved. Once the approval is saved, the merge runs to completion on the server even if the browser disconnects; when the merge is refused, the approval stays saved and the merge's refusal is returned, so the page shows the result as approved with the merge blocked and retries with merge_change. After a merge, only the merged build's workers stop, and Highbay prepares waiting agreements against the new project commit.`)
@@ -2403,22 +2429,22 @@ func highbaySendTeamMessageUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay send-team-message --body '{\n      \"attachments\": [\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         },\n         {\n            \"data\": \"djZ4\",\n            \"media_type\": \"xj9\",\n            \"name\": \"i76\"\n         }\n      ],\n      \"context\": {\n         \"type\": \"revise_answers\",\n         \"value\": {\n            \"answers\": {\n               \"Nihil ullam non culpa perspiciatis sit aut.\": \"\U000925d8\"\n            },\n            \"change_id\": \"o\",\n            \"request_revision\": \"ad2\"\n         }\n      },\n      \"guide_choice\": {\n         \"client\": \"antigravity\",\n         \"model\": \"Et voluptates occaecati consequatur eos.\",\n         \"program\": \"f\",\n         \"thinking\": \"Sapiente vero ut impedit.\",\n         \"yolo\": true\n      },\n      \"reply_to\": 8303348737552024948,\n      \"service_key\": \"pya\",\n      \"text\": \"n9i\",\n      \"to\": \"skeptic\"\n   }'")
 }
 
-func highbayDismissTeamMessageUsage() {
+func highbayDismissPersonQuestionUsage() {
 	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] highbay dismiss-team-message", os.Args[0])
-	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay dismiss-person-question", os.Args[0])
+	fmt.Fprint(os.Stderr, " -question-id STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.`)
+	fmt.Fprintln(os.Stderr, `Silently dismiss one open person question from Needs you without posting to Chorus or waking any agent. The question's Project channel post stays readable; the asking agent can still withdraw it. Only the user's browser session may call it.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -question-id STRING: Saved person question to dismiss.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay dismiss-team-message --body '{\n      \"channel\": \"#e\",\n      \"sent_at_ms\": 8169999617860786661,\n      \"seq\": 5173324593037025971\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay dismiss-person-question --question-id \"h2y\"")
 }
 
 func highbayStartTeamAgentsUsage() {
@@ -2633,7 +2659,7 @@ func highbayReportProgressUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.`)
+	fmt.Fprintln(os.Stderr, `Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -2641,6 +2667,44 @@ func highbayReportProgressUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay report-progress --body '{\n      \"change_id\": \"a\",\n      \"headline\": \"i8t\",\n      \"next_step\": \"pw\",\n      \"stage\": \"reviewing\",\n      \"steps\": [\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         }\n      ]\n   }'")
+}
+
+func highbayAskPersonUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay ask-person", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay ask-person --body '{\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
+}
+
+func highbayWithdrawQuestionUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay withdraw-question", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -question-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Withdraw one of the calling agent's own open person questions because the person no longer needs to answer it. Highbay derives the asking agent from authentication and refuses any other agent's question. The result also carries every answer to this agent's questions that no earlier result delivered.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -question-id STRING: Saved person question to withdraw.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay withdraw-question --body '{\n      \"reason\": \"a\"\n   }' --question-id \"h\"")
 }
 
 func highbayOpenViewsUsage() {

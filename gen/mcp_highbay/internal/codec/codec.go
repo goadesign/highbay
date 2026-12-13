@@ -2369,6 +2369,283 @@ func ValidateApproveMergeResultUnverifiedApprovalTransport(value *ApproveMergeRe
 	return err
 }
 
+// AskPersonPayloadPersonQuestionSubjectTransport stores JSON fields until they have been validated.
+type AskPersonPayloadPersonQuestionSubjectTransport struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject *AskPersonPayloadQuestionSubjectTransport `json:"subject"`
+}
+
+// ValidateAskPersonPayloadPersonQuestionSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonPayloadPersonQuestionSubjectTransport(value *AskPersonPayloadPersonQuestionSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Subject != nil {
+
+		if err2 := value.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Subject.Kind()) {
+			case "change_id":
+				actual, _ := value.Subject.AsChangeID()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// AskPersonPayloadProjectSubjectTransport stores JSON fields until they have been validated.
+type AskPersonPayloadProjectSubjectTransport struct {
+}
+
+// ValidateAskPersonPayloadProjectSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonPayloadProjectSubjectTransport(value *AskPersonPayloadProjectSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// AskPersonPayloadQuestionSubjectChangeIDTransport stores JSON fields until they have been validated.
+type AskPersonPayloadQuestionSubjectChangeIDTransport string
+
+// ValidateAskPersonPayloadQuestionSubjectChangeIDTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonPayloadQuestionSubjectChangeIDTransport(value AskPersonPayloadQuestionSubjectChangeIDTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// AskPersonPayloadTransport stores JSON fields until they have been validated.
+type AskPersonPayloadTransport struct {
+	// The exact question to ask the person, in Markdown.
+	Question *string `json:"question"`
+	// What the question is about. Required from the Architect; refused from every
+	// other role, whose subject Highbay derives.
+	Subject *AskPersonPayloadPersonQuestionSubjectTransport `json:"subject,omitempty"`
+}
+
+// ValidateAskPersonPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonPayloadTransport(value *AskPersonPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 3500, false))
+		}
+	}
+	if value.Subject != nil {
+		if err2 := ValidateAskPersonPayloadPersonQuestionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// AskPersonResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type AskPersonResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateAskPersonResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultPersonQuestionAnswerTransport(value *AskPersonResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// AskPersonResultPersonQuestionSubjectTransport stores JSON fields until they have been validated.
+type AskPersonResultPersonQuestionSubjectTransport struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject *AskPersonResultQuestionSubjectTransport `json:"subject"`
+}
+
+// ValidateAskPersonResultPersonQuestionSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultPersonQuestionSubjectTransport(value *AskPersonResultPersonQuestionSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Subject != nil {
+
+		if err2 := value.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Subject.Kind()) {
+			case "change_id":
+				actual, _ := value.Subject.AsChangeID()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// AskPersonResultProjectSubjectTransport stores JSON fields until they have been validated.
+type AskPersonResultProjectSubjectTransport struct {
+}
+
+// ValidateAskPersonResultProjectSubjectTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultProjectSubjectTransport(value *AskPersonResultProjectSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// AskPersonResultQuestionSubjectChangeIDTransport stores JSON fields until they have been validated.
+type AskPersonResultQuestionSubjectChangeIDTransport string
+
+// ValidateAskPersonResultQuestionSubjectChangeIDTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultQuestionSubjectChangeIDTransport(value AskPersonResultQuestionSubjectChangeIDTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// AskPersonResultTeamMessageRefTransport stores JSON fields until they have been validated.
+type AskPersonResultTeamMessageRefTransport struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel *string `json:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq *int `json:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs *int64 `json:"sent_at_ms"`
+}
+
+// ValidateAskPersonResultTeamMessageRefTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultTeamMessageRefTransport(value *AskPersonResultTeamMessageRefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if value.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
+	}
+	if value.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if value.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if value.Seq != nil {
+		if *value.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *value.Seq, 1, true))
+		}
+	}
+	if value.SentAtMs != nil {
+		if *value.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *value.SentAtMs, 0, true))
+		}
+	}
+	return err
+}
+
+// AskPersonResultTransport stores JSON fields until they have been validated.
+type AskPersonResultTransport struct {
+	// Saved person question identifier; withdraw_question takes it.
+	QuestionID *string `json:"question_id"`
+	// Saved change or whole project the question is about, as Highbay recorded it.
+	Subject *AskPersonResultPersonQuestionSubjectTransport `json:"subject"`
+	// Exact Project channel service post carrying the question.
+	Message *AskPersonResultTeamMessageRefTransport `json:"message"`
+	// Answers to this agent's earlier questions, each delivered once; empty when
+	// none await delivery.
+	Answers []*AskPersonResultPersonQuestionAnswerTransport `json:"answers"`
+}
+
+// ValidateAskPersonResultTransport checks decoded JSON before it becomes a service value.
+func ValidateAskPersonResultTransport(value *AskPersonResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := ValidateAskPersonResultPersonQuestionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if err2 := ValidateAskPersonResultTeamMessageRefTransport(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := ValidateAskPersonResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // BeginChangePayloadTransport stores JSON fields until they have been validated.
 type BeginChangePayloadTransport struct {
 	// The person's exact words asking for a new change in this session.
@@ -26597,6 +26874,64 @@ func ValidateReportProgressPayloadTransport(value *ReportProgressPayloadTranspor
 	return err
 }
 
+// ReportProgressResultProgressMilestoneTransport stores JSON fields until they have been validated.
+type ReportProgressResultProgressMilestoneTransport struct {
+	// Which server-owned transition this row records.
+	Kind *string `json:"kind"`
+	// Short plain-English name of the milestone, recorded by Highbay.
+	Title *string `json:"title"`
+	// Derived state of this milestone for the exact assignment the checklist
+	// belongs to.
+	Status *string `json:"status"`
+	// Optional short Highbay-recorded note, such as the verification outcome.
+	Detail *string `json:"detail,omitempty"`
+}
+
+// ValidateReportProgressResultProgressMilestoneTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressResultProgressMilestoneTransport(value *ReportProgressResultProgressMilestoneTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "tests_accepted" || *value.Kind == "slice_check_passed" || *value.Kind == "verification" || *value.Kind == "review_submitted" || *value.Kind == "design_update_taken") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
+		}
+	}
+	if value.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "in_progress" || *value.Status == "done" || *value.Status == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"in_progress", "done", "failed"}))
+		}
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
 // ReportProgressResultProgressStepTransport stores JSON fields until they have been validated.
 type ReportProgressResultProgressStepTransport struct {
 	// Short plain-English description of this step.
@@ -26658,6 +26993,10 @@ type ReportProgressResultTransport struct {
 	NextStep *string `json:"next_step,omitempty"`
 	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
+	// Server-owned milestone rows Highbay derived from saved state for this exact
+	// assignment when the checklist was read. Empty when no milestone binds to
+	// this assignment; never accepted from report_progress input.
+	Milestones []*ReportProgressResultProgressMilestoneTransport `json:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
 }
@@ -26710,6 +27049,13 @@ func ValidateReportProgressResultTransport(value *ReportProgressResultTransport)
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateReportProgressResultProgressStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Milestones {
+		if e != nil {
+			if err2 := ValidateReportProgressResultProgressMilestoneTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -34005,6 +34351,112 @@ func ValidateWaitForBuilderAssignmentResultTransport(value *WaitForBuilderAssign
 	return err
 }
 
+// WithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
+type WithdrawQuestionPayloadTransport struct {
+	// Saved person question to withdraw.
+	QuestionID *string `json:"question_id"`
+	// Short reason the question no longer needs the person's answer.
+	Reason *string `json:"reason"`
+}
+
+// ValidateWithdrawQuestionPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateWithdrawQuestionPayloadTransport(value *WithdrawQuestionPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 160, false))
+		}
+	}
+	return err
+}
+
+// WithdrawQuestionResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type WithdrawQuestionResultPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// ValidateWithdrawQuestionResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateWithdrawQuestionResultPersonQuestionAnswerTransport(value *WithdrawQuestionResultPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// WithdrawQuestionResultTransport stores JSON fields until they have been validated.
+type WithdrawQuestionResultTransport struct {
+	// Saved person question identifier that was withdrawn.
+	QuestionID *string `json:"question_id"`
+	// Answers to this agent's questions, each delivered once; empty when none
+	// await delivery.
+	Answers []*WithdrawQuestionResultPersonQuestionAnswerTransport `json:"answers"`
+}
+
+// ValidateWithdrawQuestionResultTransport checks decoded JSON before it becomes a service value.
+func ValidateWithdrawQuestionResultTransport(value *WithdrawQuestionResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := ValidateWithdrawQuestionResultPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // ApproveMergeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ApproveMergeResultDesignTextSourceTransport struct {
 	kind     ApproveMergeResultDesignTextSourceTransportKind
@@ -34967,6 +35419,227 @@ func (u ApproveMergeResultVerificationTestSourceTransport) MarshalJSON() ([]byte
 	}
 	fields["source"] = tag
 	return json.Marshal(fields)
+}
+
+// AskPersonPayloadQuestionSubjectTransport stores exactly one selected Goa OneOf branch.
+type AskPersonPayloadQuestionSubjectTransport struct {
+	kind     AskPersonPayloadQuestionSubjectTransportKind
+	ChangeID AskPersonPayloadQuestionSubjectChangeIDTransport
+	Project  *AskPersonPayloadProjectSubjectTransport
+}
+
+// AskPersonPayloadQuestionSubjectTransportKind identifies the selected branch of AskPersonPayloadQuestionSubjectTransport.
+type AskPersonPayloadQuestionSubjectTransportKind string
+
+const (
+	AskPersonPayloadQuestionSubjectTransportKindChangeID AskPersonPayloadQuestionSubjectTransportKind = "change_id"
+	AskPersonPayloadQuestionSubjectTransportKindProject  AskPersonPayloadQuestionSubjectTransportKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u AskPersonPayloadQuestionSubjectTransport) Kind() AskPersonPayloadQuestionSubjectTransportKind {
+	return u.kind
+}
+
+// NewAskPersonPayloadQuestionSubjectTransportChangeID creates AskPersonPayloadQuestionSubjectTransport with its change_id branch selected.
+func NewAskPersonPayloadQuestionSubjectTransportChangeID(value AskPersonPayloadQuestionSubjectChangeIDTransport) AskPersonPayloadQuestionSubjectTransport {
+	return AskPersonPayloadQuestionSubjectTransport{kind: AskPersonPayloadQuestionSubjectTransportKindChangeID, ChangeID: value}
+}
+
+// AsChangeID returns the change_id branch when it is selected.
+func (u AskPersonPayloadQuestionSubjectTransport) AsChangeID() (_ AskPersonPayloadQuestionSubjectChangeIDTransport, ok bool) {
+	if u.kind != AskPersonPayloadQuestionSubjectTransportKindChangeID {
+		return
+	}
+	return u.ChangeID, true
+}
+
+// SetChangeID selects the change_id branch.
+func (u *AskPersonPayloadQuestionSubjectTransport) SetChangeID(value AskPersonPayloadQuestionSubjectChangeIDTransport) {
+	u.kind = AskPersonPayloadQuestionSubjectTransportKindChangeID
+	u.ChangeID = value
+}
+
+// NewAskPersonPayloadQuestionSubjectTransportProject creates AskPersonPayloadQuestionSubjectTransport with its project branch selected.
+func NewAskPersonPayloadQuestionSubjectTransportProject(value *AskPersonPayloadProjectSubjectTransport) AskPersonPayloadQuestionSubjectTransport {
+	return AskPersonPayloadQuestionSubjectTransport{kind: AskPersonPayloadQuestionSubjectTransportKindProject, Project: value}
+}
+
+// AsProject returns the project branch when it is selected.
+func (u AskPersonPayloadQuestionSubjectTransport) AsProject() (_ *AskPersonPayloadProjectSubjectTransport, ok bool) {
+	if u.kind != AskPersonPayloadQuestionSubjectTransportKindProject {
+		return
+	}
+	return u.Project, true
+}
+
+// SetProject selects the project branch.
+func (u *AskPersonPayloadQuestionSubjectTransport) SetProject(value *AskPersonPayloadProjectSubjectTransport) {
+	u.kind = AskPersonPayloadQuestionSubjectTransportKindProject
+	u.Project = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u AskPersonPayloadQuestionSubjectTransport) Validate() error {
+	switch u.kind {
+	case AskPersonPayloadQuestionSubjectTransportKindChangeID:
+		return nil
+	case AskPersonPayloadQuestionSubjectTransportKindProject:
+		if u.Project == nil {
+			return goa.MissingFieldError("value", "AskPersonPayloadQuestionSubjectTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "AskPersonPayloadQuestionSubjectTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(AskPersonPayloadQuestionSubjectTransportKindChangeID), string(AskPersonPayloadQuestionSubjectTransportKindProject)})
+	}
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *AskPersonPayloadQuestionSubjectTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode AskPersonPayloadQuestionSubjectTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "AskPersonPayloadQuestionSubjectTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "AskPersonPayloadQuestionSubjectTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(AskPersonPayloadQuestionSubjectTransportKindChangeID):
+		var value AskPersonPayloadQuestionSubjectChangeIDTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = AskPersonPayloadQuestionSubjectTransportKindChangeID
+		u.ChangeID = value
+	case string(AskPersonPayloadQuestionSubjectTransportKindProject):
+		var value *AskPersonPayloadProjectSubjectTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = AskPersonPayloadQuestionSubjectTransportKindProject
+		u.Project = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(AskPersonPayloadQuestionSubjectTransportKindChangeID), string(AskPersonPayloadQuestionSubjectTransportKindProject)})
+	}
+	return u.Validate()
+}
+
+// AskPersonResultQuestionSubjectTransport stores exactly one selected Goa OneOf branch.
+type AskPersonResultQuestionSubjectTransport struct {
+	kind     AskPersonResultQuestionSubjectTransportKind
+	ChangeID AskPersonResultQuestionSubjectChangeIDTransport
+	Project  *AskPersonResultProjectSubjectTransport
+}
+
+// AskPersonResultQuestionSubjectTransportKind identifies the selected branch of AskPersonResultQuestionSubjectTransport.
+type AskPersonResultQuestionSubjectTransportKind string
+
+const (
+	AskPersonResultQuestionSubjectTransportKindChangeID AskPersonResultQuestionSubjectTransportKind = "change_id"
+	AskPersonResultQuestionSubjectTransportKindProject  AskPersonResultQuestionSubjectTransportKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u AskPersonResultQuestionSubjectTransport) Kind() AskPersonResultQuestionSubjectTransportKind {
+	return u.kind
+}
+
+// NewAskPersonResultQuestionSubjectTransportChangeID creates AskPersonResultQuestionSubjectTransport with its change_id branch selected.
+func NewAskPersonResultQuestionSubjectTransportChangeID(value AskPersonResultQuestionSubjectChangeIDTransport) AskPersonResultQuestionSubjectTransport {
+	return AskPersonResultQuestionSubjectTransport{kind: AskPersonResultQuestionSubjectTransportKindChangeID, ChangeID: value}
+}
+
+// AsChangeID returns the change_id branch when it is selected.
+func (u AskPersonResultQuestionSubjectTransport) AsChangeID() (_ AskPersonResultQuestionSubjectChangeIDTransport, ok bool) {
+	if u.kind != AskPersonResultQuestionSubjectTransportKindChangeID {
+		return
+	}
+	return u.ChangeID, true
+}
+
+// SetChangeID selects the change_id branch.
+func (u *AskPersonResultQuestionSubjectTransport) SetChangeID(value AskPersonResultQuestionSubjectChangeIDTransport) {
+	u.kind = AskPersonResultQuestionSubjectTransportKindChangeID
+	u.ChangeID = value
+}
+
+// NewAskPersonResultQuestionSubjectTransportProject creates AskPersonResultQuestionSubjectTransport with its project branch selected.
+func NewAskPersonResultQuestionSubjectTransportProject(value *AskPersonResultProjectSubjectTransport) AskPersonResultQuestionSubjectTransport {
+	return AskPersonResultQuestionSubjectTransport{kind: AskPersonResultQuestionSubjectTransportKindProject, Project: value}
+}
+
+// AsProject returns the project branch when it is selected.
+func (u AskPersonResultQuestionSubjectTransport) AsProject() (_ *AskPersonResultProjectSubjectTransport, ok bool) {
+	if u.kind != AskPersonResultQuestionSubjectTransportKindProject {
+		return
+	}
+	return u.Project, true
+}
+
+// SetProject selects the project branch.
+func (u *AskPersonResultQuestionSubjectTransport) SetProject(value *AskPersonResultProjectSubjectTransport) {
+	u.kind = AskPersonResultQuestionSubjectTransportKindProject
+	u.Project = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u AskPersonResultQuestionSubjectTransport) Validate() error {
+	switch u.kind {
+	case AskPersonResultQuestionSubjectTransportKindChangeID:
+		return nil
+	case AskPersonResultQuestionSubjectTransportKindProject:
+		if u.Project == nil {
+			return goa.MissingFieldError("value", "AskPersonResultQuestionSubjectTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "AskPersonResultQuestionSubjectTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(AskPersonResultQuestionSubjectTransportKindChangeID), string(AskPersonResultQuestionSubjectTransportKindProject)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u AskPersonResultQuestionSubjectTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case AskPersonResultQuestionSubjectTransportKindChangeID:
+		value = u.ChangeID
+	case AskPersonResultQuestionSubjectTransportKindProject:
+		value = u.Project
+	default:
+		return nil, fmt.Errorf("unexpected AskPersonResultQuestionSubjectTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
 }
 
 // BeginChangeResultBriefNextActionTransport stores exactly one selected Goa OneOf branch.
@@ -46879,6 +47552,62 @@ func EncodeApproveMergeResult(in *highbay.ChangeCard) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeAskPersonPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeAskPersonPayload(data []byte) (out *highbay.AskPersonPayload, err error) {
+	var body *AskPersonPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AskPersonPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AskPersonPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AskPersonPayload JSON after first value: %w", err)
+	}
+	if err := ValidateAskPersonPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate AskPersonPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.AskPersonPayload{
+			Question: *body.Question,
+		}
+		if body.Subject != nil {
+			out.Subject = decodeAskPersonPayloadPersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
+		}
+	}
+	return out, nil
+}
+
+// EncodeAskPersonResult turns a service value into JSON using the field names in the Goa design.
+func EncodeAskPersonResult(in *highbay.AskPersonResult) ([]byte, error) {
+	var body *AskPersonResultTransport
+	{
+		body = &AskPersonResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Subject = encodePersonQuestionSubjectToAskPersonResultPersonQuestionSubjectTransport(in.Subject)
+		body.Message = encodeTeamMessageRefToAskPersonResultTeamMessageRefTransport(in.Message)
+		body.Answers = make([]*AskPersonResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := ValidateAskPersonResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AskPersonResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AskPersonResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeBeginChangePayload checks JSON field names from the Goa design and returns a service value.
 func DecodeBeginChangePayload(data []byte) (out *highbay.BeginChangePayload, err error) {
 	var body *BeginChangePayloadTransport
@@ -49419,6 +50148,16 @@ func EncodeReportProgressResult(in *highbay.TeamRoleProgress) ([]byte, error) {
 				body.Steps[i] = encodeProgressStepToReportProgressResultProgressStepTransport(val)
 			}
 		}
+		if in.Milestones != nil {
+			body.Milestones = make([]*ReportProgressResultProgressMilestoneTransport, len(in.Milestones))
+			for i, val := range in.Milestones {
+				if val == nil {
+					body.Milestones[i] = nil
+					continue
+				}
+				body.Milestones[i] = encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(val)
+			}
+		}
 	}
 	if err := ValidateReportProgressResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportProgressResult JSON: %w", err)
@@ -50296,6 +51035,88 @@ func EncodeWaitForBuilderAssignmentResult(in *highbay.BuilderAssignmentWait) ([]
 		return nil, fmt.Errorf("encode WaitForBuilderAssignmentResult JSON: %w", err)
 	}
 	return data, nil
+}
+
+// DecodeWithdrawQuestionPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeWithdrawQuestionPayload(data []byte) (out *highbay.WithdrawQuestionPayload, err error) {
+	var body *WithdrawQuestionPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON after first value: %w", err)
+	}
+	if err := ValidateWithdrawQuestionPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate WithdrawQuestionPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.WithdrawQuestionPayload{
+			QuestionID: *body.QuestionID,
+			Reason:     *body.Reason,
+		}
+	}
+	return out, nil
+}
+
+// EncodeWithdrawQuestionResult turns a service value into JSON using the field names in the Goa design.
+func EncodeWithdrawQuestionResult(in *highbay.WithdrawQuestionResult) ([]byte, error) {
+	var body *WithdrawQuestionResultTransport
+	{
+		body = &WithdrawQuestionResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Answers = make([]*WithdrawQuestionResultPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToWithdrawQuestionResultPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := ValidateWithdrawQuestionResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WithdrawQuestionResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WithdrawQuestionResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+func decodeAskPersonPayloadPersonQuestionSubjectTransportToPersonQuestionSubject(v *AskPersonPayloadPersonQuestionSubjectTransport) *highbay.PersonQuestionSubject {
+	res := &highbay.PersonQuestionSubject{}
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := highbay.QuestionSubjectBranchChangeID(actual)
+
+		u := res.Subject
+		u.SetChangeID((highbay.QuestionSubjectBranchChangeID)(obj))
+		res.Subject = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *highbay.ProjectSubject
+		if actual != nil {
+			obj = decodeAskPersonPayloadProjectSubjectTransportToProjectSubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*highbay.ProjectSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+
+func decodeAskPersonPayloadProjectSubjectTransportToProjectSubject(v *AskPersonPayloadProjectSubjectTransport) *highbay.ProjectSubject {
+	res := &highbay.ProjectSubject{}
+
+	return res
 }
 
 func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *ConfirmIntentPayloadAcceptanceExampleTransport) *highbay.AcceptanceExample {
@@ -57167,6 +57988,65 @@ func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTrans
 	return res
 }
 
+func encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *AskPersonResultPersonQuestionAnswerTransport {
+	res := &AskPersonResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionAnswerToWithdrawQuestionResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *WithdrawQuestionResultPersonQuestionAnswerTransport {
+	res := &WithdrawQuestionResultPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionSubjectToAskPersonResultPersonQuestionSubjectTransport(v *highbay.PersonQuestionSubject) *AskPersonResultPersonQuestionSubjectTransport {
+	res := &AskPersonResultPersonQuestionSubjectTransport{}
+	var subjectValue AskPersonResultQuestionSubjectTransport
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := AskPersonResultQuestionSubjectChangeIDTransport(actual)
+
+		u := subjectValue
+		u.SetChangeID((AskPersonResultQuestionSubjectChangeIDTransport)(obj))
+		subjectValue = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *AskPersonResultProjectSubjectTransport
+		if actual != nil {
+			obj = encodeProjectSubjectToAskPersonResultProjectSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*AskPersonResultProjectSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+
+func encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(v *highbay.ProgressMilestone) *ReportProgressResultProgressMilestoneTransport {
+	res := &ReportProgressResultProgressMilestoneTransport{
+		Kind:   &v.Kind,
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
 func encodeProgressStepToReportProgressResultProgressStepTransport(v *highbay.ProgressStep) *ReportProgressResultProgressStepTransport {
 	res := &ReportProgressResultProgressStepTransport{
 		Title:  &v.Title,
@@ -57190,6 +58070,12 @@ func encodeProjectCheckRunningToCheckProjectResultProjectCheckRunningTransport(v
 	res := &CheckProjectResultProjectCheckRunningTransport{
 		Message: &v.Message,
 	}
+
+	return res
+}
+
+func encodeProjectSubjectToAskPersonResultProjectSubjectTransport(v *highbay.ProjectSubject) *AskPersonResultProjectSubjectTransport {
+	res := &AskPersonResultProjectSubjectTransport{}
 
 	return res
 }
@@ -65956,6 +66842,16 @@ func encodeStudioWireResponseToGetStudioSnapshotResultStudioWireResponseTranspor
 	}
 	if v.Body != nil {
 		res.Body = encodeStudioContractValueToGetStudioSnapshotResultStudioContractValueTransport10(v.Body)
+	}
+
+	return res
+}
+
+func encodeTeamMessageRefToAskPersonResultTeamMessageRefTransport(v *highbay.TeamMessageRef) *AskPersonResultTeamMessageRefTransport {
+	res := &AskPersonResultTeamMessageRefTransport{
+		Channel:  &v.Channel,
+		Seq:      &v.Seq,
+		SentAtMs: &v.SentAtMs,
 	}
 
 	return res

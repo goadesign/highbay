@@ -138,6 +138,32 @@ type (
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
+	// AskPersonPayloadTransport is the internal JSON transport type for AskPersonPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AskPersonPayloadTransport struct {
+		// The exact question to ask the person, in Markdown.
+		Question *string `json:"question"`
+		// What the question is about. Required from the Architect; refused from every
+		// other role, whose subject Highbay derives.
+		Subject *PersonQuestionSubjectTransport `json:"subject,omitempty"`
+	}
+	// AskPersonResultTransport is the internal JSON transport type for AskPersonResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AskPersonResultTransport struct {
+		// Saved person question identifier; withdraw_question takes it.
+		QuestionID *string `json:"question_id"`
+		// Saved change or whole project the question is about, as Highbay recorded it.
+		Subject *PersonQuestionSubjectTransport `json:"subject"`
+		// Exact Project channel service post carrying the question.
+		Message *TeamMessageRefTransport `json:"message"`
+		// Answers to this agent's earlier questions, each delivered once; empty when
+		// none await delivery.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
+	}
 	// BeginChangePayloadTransport is the internal JSON transport type for BeginChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1643,6 +1669,10 @@ type (
 		NextStep *string `json:"next_step,omitempty"`
 		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStepTransport `json:"steps,omitempty"`
+		// Server-owned milestone rows Highbay derived from saved state for this exact
+		// assignment when the checklist was read. Empty when no milestone binds to
+		// this assignment; never accepted from report_progress input.
+		Milestones []*ProgressMilestoneTransport `json:"milestones,omitempty"`
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt *string `json:"updated_at"`
 	}
@@ -2073,6 +2103,27 @@ type (
 		// Opaque value naming this list. Pass it as since_version to wait until the
 		// list differs; compare it only for equality.
 		Version *string `json:"version"`
+	}
+	// WithdrawQuestionPayloadTransport is the internal JSON transport type for WithdrawQuestionPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WithdrawQuestionPayloadTransport struct {
+		// Saved person question to withdraw.
+		QuestionID *string `json:"question_id"`
+		// Short reason the question no longer needs the person's answer.
+		Reason *string `json:"reason"`
+	}
+	// WithdrawQuestionResultTransport is the internal JSON transport type for WithdrawQuestionResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WithdrawQuestionResultTransport struct {
+		// Saved person question identifier that was withdrawn.
+		QuestionID *string `json:"question_id"`
+		// Answers to this agent's questions, each delivered once; empty when none
+		// await delivery.
+		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// AcceptanceExampleTransport is the internal JSON transport type for AcceptanceExampleTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3394,6 +3445,43 @@ type (
 	// the public tool type.
 	OperatorEvaluatorTestsTransport struct {
 	}
+	// PersonQuestionAnswerTransport is the internal JSON transport type for PersonQuestionAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	PersonQuestionAnswerTransport struct {
+		// Saved person question this answer settles.
+		QuestionID *string `json:"question_id"`
+		// The exact question the agent asked.
+		Question *string `json:"question"`
+		// The person's exact answer text.
+		Answer *string `json:"answer"`
+		// When the person sent the answer.
+		AnsweredAt *string `json:"answered_at"`
+	}
+	// PersonQuestionSubjectTransport is the internal JSON transport type for PersonQuestionSubjectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	PersonQuestionSubjectTransport struct {
+		// Exactly one subject: a saved change, or the whole project.
+		Subject *QuestionSubject `json:"subject"`
+	}
+	// ProgressMilestoneTransport is the internal JSON transport type for ProgressMilestoneTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProgressMilestoneTransport struct {
+		// Which server-owned transition this row records.
+		Kind *string `json:"kind"`
+		// Short plain-English name of the milestone, recorded by Highbay.
+		Title *string `json:"title"`
+		// Derived state of this milestone for the exact assignment the checklist
+		// belongs to.
+		Status *string `json:"status"`
+		// Optional short Highbay-recorded note, such as the verification outcome.
+		Detail *string `json:"detail,omitempty"`
+	}
 	// ProgressStepTransport is the internal JSON transport type for ProgressStepTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3426,6 +3514,12 @@ type (
 		// Guidance explaining that the check is still running on the server and that
 		// calling check_project again waits on the same operation.
 		Message *string `json:"message"`
+	}
+	// ProjectSubjectTransport is the internal JSON transport type for ProjectSubjectTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProjectSubjectTransport struct {
 	}
 	// PromotionApprovalTransport is the internal JSON transport type for PromotionApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3596,6 +3690,11 @@ type (
 		// this option. Omit it when every option works with the draft as it stands.
 		DraftOption *string `json:"draft_option,omitempty"`
 	}
+	// QuestionSubjectChangeIDTransport is the internal JSON transport type for QuestionSubjectChangeIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionSubjectChangeIDTransport string
 	// RecordedCommitmentTransport is the internal JSON transport type for RecordedCommitmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4852,6 +4951,19 @@ type (
 		Fields []*StudioWireFieldTransport `json:"fields"`
 		// Response body or message shape.
 		Body *StudioContractValueTransport `json:"body,omitempty"`
+	}
+	// TeamMessageRefTransport is the internal JSON transport type for TeamMessageRefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TeamMessageRefTransport struct {
+		// Chorus target (#channel or @handle) carrying the message.
+		Channel *string `json:"channel"`
+		// Monotonic sequence number of the message within channel.
+		Seq *int `json:"seq"`
+		// Unix timestamp in milliseconds recorded by Chorus when the message was
+		// posted.
+		SentAtMs *int64 `json:"sent_at_ms"`
 	}
 	// TestCoverageNotRecordedTransport is the internal JSON transport type for TestCoverageNotRecordedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
