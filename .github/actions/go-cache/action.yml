@@ -7,9 +7,12 @@ inputs:
   cold:
     description: Give this job empty Go caches and skip both archive restores.
     default: 'false'
+  reuse-compatible:
+    description: Restore an earlier archive for the same Go toolchain and platform when the exact archive is missing.
+    default: 'false'
 outputs:
   modules-hit:
-    description: Whether the module archive was restored.
+    description: Whether the exact module archive was restored.
     value: ${{ steps.module-reader.outputs.cache-hit }}
   build-hit:
     description: Whether the complete compiler archive was restored.
@@ -38,6 +41,7 @@ runs:
       working-directory: ${{ github.workspace }}
       env:
         COLD: ${{ inputs.cold }}
+        CACHE_GO_VERSION: ${{ inputs.go-version }}
       run: |
         exec </dev/null
         build="$RUNNER_TEMP/highbay-go-build"
@@ -56,39 +60,45 @@ runs:
         # race runtime. ImageOS bounds the system ABI; Go keys compiler changes.
         # Weekly image builds coexist and must be able to restore this family.
         : "${ImageOS:?hosted runner image family is required}"
-        echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+        echo "modules-prefix=highbay-go-v4-modules-$RUNNER_OS-$RUNNER_ARCH-$CACHE_GO_VERSION-" >> "$GITHUB_OUTPUT"
+        echo "build-prefix=highbay-go-v4-native-race-plain-$RUNNER_OS-$RUNNER_ARCH-$ImageOS-$CACHE_GO_VERSION-" >> "$GITHUB_OUTPUT"
         # Hash the shared fixture version declarations and primer profiles.
         versions=$(shasum -a 256 internal/testmodule/testmodule.go internal/testmodule/prime.go \
           | shasum -a 256 | cut -d ' ' -f 1)
         echo "versions=$versions" >> "$GITHUB_OUTPUT"
         echo "GOCACHE=$build" >> "$GITHUB_ENV"
         echo "HIGHBAY_TEST_BUILD_CACHE=$build" >> "$GITHUB_ENV"
+    # modprime downloads committed and synthetic test modules. Real starter
+    # initialization resolves its own inputs in the starter and generation jobs.
     - name: Restore modules
       id: module-reader
       if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.modules }}
-        key: highbay-go-v4-modules-${{ runner.os }}-${{ runner.arch }}-${{ inputs.go-version }}-${{ hashFiles('**/go.mod', '**/go.sum', 'internal/scaffold/templates/**') }}-${{ steps.paths.outputs.versions }}
+        key: ${{ steps.paths.outputs.modules-prefix }}${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ steps.paths.outputs.versions }}
+        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.modules-prefix || '' }}
     - name: Restore compiled packages
       id: build-reader
       if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.build }}
-        key: highbay-go-v4-native-race-plain-${{ runner.os }}-${{ runner.arch }}-${{ steps.paths.outputs.image }}-${{ inputs.go-version }}-${{ hashFiles('**/go.mod', '**/go.sum', 'internal/scaffold/templates/**', '.github/race-packages.txt') }}-${{ steps.paths.outputs.versions }}
+        key: ${{ steps.paths.outputs.build-prefix }}${{ hashFiles('**/go.mod', '**/go.sum', '.github/race-packages.txt') }}-${{ steps.paths.outputs.versions }}
+        restore-keys: ${{ inputs.reuse-compatible == 'true' && steps.paths.outputs.build-prefix || '' }}
     - name: Report compiler cache state
       shell: bash
       working-directory: ${{ github.workspace }}
       env:
         BUILD_HIT: ${{ steps.build-reader.outputs.cache-hit }}
         MODULES_HIT: ${{ steps.module-reader.outputs.cache-hit }}
+        BUILD_MATCH: ${{ steps.build-reader.outputs.cache-matched-key }}
+        MODULES_MATCH: ${{ steps.module-reader.outputs.cache-matched-key }}
       run: |
         exec </dev/null
-        if [ "$BUILD_HIT" = true ] && [ "$MODULES_HIT" = true ]; then
-          echo "Go compiler inputs: warm archives restored; checks still execute." >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$BUILD_MATCH" ] && [ -n "$MODULES_MATCH" ]; then
+          echo "Both Go compiler archives were restored. All checks still run." >> "$GITHUB_STEP_SUMMARY"
         else
-          echo "Go compiler inputs: cold or partial restore; report this job's whole duration separately." >> "$GITHUB_STEP_SUMMARY"
+          echo "At least one Go compiler archive was missing. Timing includes cold preparation." >> "$GITHUB_STEP_SUMMARY"
         fi
-        echo "Build archive hit: $BUILD_HIT. Module archive hit: $MODULES_HIT." >> "$GITHUB_STEP_SUMMARY"
-        echo "Native race/plain profile; restoring inputs never skips a check." >> "$GITHUB_STEP_SUMMARY"
+        echo "Exact build archive hit: $BUILD_HIT. Exact module archive hit: $MODULES_HIT." >> "$GITHUB_STEP_SUMMARY"
