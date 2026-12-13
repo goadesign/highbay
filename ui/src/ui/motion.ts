@@ -18,34 +18,45 @@ export function motionDuration(style: CSSStyleDeclaration, token: `--dur-${strin
   return Number(duration[1]) * (duration[2].toLowerCase() === "s" ? 1000 : 1);
 }
 
-// animateLiveLayout moves surviving rows from their previous positions and
-// reveals an insertion only after the rows that cross its space move away.
+// animateLiveLayout moves surviving rows from their previous positions along
+// one axis and reveals an insertion only after the rows that cross its space
+// move away. The axis is "y" for stacked rows and "x" for the stage column
+// when the Activity panel opens or closes.
 export function animateLiveLayout(
   before: ReadonlyMap<HTMLElement, number>,
   after: ReadonlyMap<HTMLElement, number>,
   container: HTMLElement,
   durationToken: `--dur-${string}`,
   easingToken: `--ease-${string}`,
+  axis: "x" | "y" = "y",
 ): void {
   if (typeof container.getAnimations !== "function") return;
   const style = getComputedStyle(container);
   const slide = motionDuration(style, durationToken);
   if (!(slide > 0)) return;
   const slideEase = style.getPropertyValue(easingToken).trim();
-  const moves: { top: number; bottom: number }[] = [];
-  for (const [element, top] of after) {
+  const horizontal = axis === "x";
+  const moves: { start: number; end: number }[] = [];
+  for (const [element, position] of after) {
     const previous = before.get(element);
-    if (previous === undefined || previous === top) continue;
+    if (previous === undefined || previous === position) continue;
     const running = element.getAnimations().find((animation) => animation.id === LIVE_ITEM_POSITION);
     const transform = running === undefined ? "none" : getComputedStyle(element).transform;
-    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-    const shift = previous - top + offset;
+    const matrix = transform === "none" ? undefined : new DOMMatrixReadOnly(transform);
+    const offset = matrix === undefined ? 0 : horizontal ? matrix.m41 : matrix.m42;
+    const shift = previous - position + offset;
     running?.cancel();
     const bounds = element.getBoundingClientRect();
-    moves.push({ top: Math.min(bounds.top, bounds.top + shift), bottom: Math.max(bounds.bottom, bounds.bottom + shift) });
+    const start = horizontal ? bounds.left : bounds.top;
+    const size = horizontal ? bounds.width : bounds.height;
+    moves.push({
+      start: Math.min(start, start + shift),
+      end: Math.max(start + size, start + shift + size),
+    });
+    const move = horizontal ? "translateX" : "translateY";
     element.animate([
-      { transform: `translateY(${shift}px)` },
-      { transform: "translateY(0)" },
+      { transform: `${move}(${shift}px)` },
+      { transform: `${move}(0)` },
     ], { id: LIVE_ITEM_POSITION, duration: slide, fill: "backwards", easing: slideEase });
   }
   if (moves.length === 0) return;
@@ -56,8 +67,10 @@ export function animateLiveLayout(
     const pending = element.getAnimations().find((animation) =>
       animation.id === REVEAL_AFTER_MOVE && animation.effect?.getComputedTiming().progress === 0);
     if (before.has(element) && pending === undefined) continue;
-    const { top, bottom } = element.getBoundingClientRect();
-    if (!moves.some((move) => top < move.bottom && bottom > move.top)) continue;
+    const bounds = element.getBoundingClientRect();
+    const start = horizontal ? bounds.left : bounds.top;
+    const end = horizontal ? bounds.right : bounds.bottom;
+    if (!moves.some((move) => start < move.end && end > move.start)) continue;
     pending?.cancel();
     element.animate([
       { opacity: 0, visibility: "hidden" },

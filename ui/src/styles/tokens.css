@@ -105,6 +105,9 @@
   --sticky-top: var(--topbar-h);
   --workspace-dock-h: 0px;
   --workspace-activity-h: 0px;
+  --activity-panel-w: 384px;
+  --activity-col-w: 700px;
+  --activity-overlap: 0px;
   --activity-opening-height: 100dvh;
   --select-opening-height: 380px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));

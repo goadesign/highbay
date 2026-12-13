@@ -195,6 +195,7 @@
 .inspect-page {
   margin-inline: auto;
   inline-size: min(100%, 1520px);
+  --activity-col-w: 1520px;
 }
 
 .inspect-page:has([data-diagram-full="true"]) {

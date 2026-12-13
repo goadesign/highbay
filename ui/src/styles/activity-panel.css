@@ -5,7 +5,7 @@
   inset-inline-end: var(--s6);
   inset-block-start: calc(100dvh - var(--workspace-dock-h) - var(--s6));
   translate: 0 -100%;
-  inline-size: min(384px, calc(100vw - 2 * var(--s6)));
+  inline-size: min(var(--activity-panel-w), calc(100vw - 2 * var(--s6)));
   max-block-size: min(var(--activity-opening-height), 68dvh, 560px,
     max(48px, calc(100dvh - var(--workspace-dock-h) - var(--topbar-h) - 48px)));
   display: flex;
@@ -301,6 +301,56 @@
     border-inline: 0;
     border-block-end: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;
+  }
+
+  /* The expanded phone panel docks in flow between the stage and the dock, so
+     opening it shrinks the stage's scrollport instead of covering it. The
+     shell becomes a constrained column while open (as it already is while
+     the dock is open), so the stage scrolls inside the space that remains. */
+  #highbay-workspace-view:has(> [data-activity-reserved="true"]) {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  /* While the phone panel is docked the stage is the only scroller: tall
+     stage content (for example the diagram) must not keep the document
+     scrollable, or focus reveal scrolls the whole shell instead of the
+     stage. */
+  html:has(#highbay-workspace-view > [data-activity-reserved="true"]) {
+    overflow: hidden;
+  }
+
+  #highbay-workspace-view:has(> [data-activity-reserved="true"]) > main {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    /* In flow the panel needs no clearance margin below the stage. */
+    margin-block-end: 0;
+    scroll-padding-block-end: 0;
+  }
+
+  #highbay-workspace-view:has(> [data-activity-reserved="true"]) [data-proposal-arrival] {
+    scroll-margin-block-end: 0;
+  }
+
+  .workspace-activity-panel[data-reserved="true"] {
+    position: static;
+    flex: none;
+    translate: none;
+    order: 1;
+    /* Docked in flow, the panel keeps at most 45% of the viewport height so
+       the stage above it stays usable; its rows scroll inside it. */
+    max-block-size: min(var(--activity-opening-height), 45dvh,
+      calc(100dvh - var(--topbar-h) - var(--workspace-dock-h) - 40dvh));
+  }
+
+  .workspace-activity-panel[data-reserved="true"] .activity-panel-details {
+    min-height: 0;
+  }
+
+  #highbay-workspace-view > .ui-dock {
+    order: 2;
   }
 
   .activity-panel-header > :is(.ui-button[aria-expanded], .activity-panel-summary) {
