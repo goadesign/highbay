@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -211,7 +212,7 @@ func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
 }
 
 // TestBuilderReadDeliversReplacementBeforeJoining checks that a new build
-// ends the earlier assignment before the Builder opens its replacement.
+// ends the earlier assignment while the replacement is still preparing.
 func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -225,6 +226,8 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 
 	replacement := fixtureOpenBuild(t, cp, second, buildRolesBuilderAndTestWriter)
 	replacement.Number = initial.Number + 1
+	replacement.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
+	cp.assignmentWait = 100 * time.Millisecond
 	cp.mu.Lock()
 	state, readErr := cp.cards.loadProjectBuilds()
 	var saveErr error
@@ -246,9 +249,25 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	assert.Equal(t, second.ChangeID, work.ReplacementChangeID)
 	assert.Equal(t, second.RequestRevision, work.ReplacementRequestRevision)
 	assert.Equal(t, []genhighbay.BuilderNextAction{"get_builder_assignment"}, replaced.NextActions)
+
+	waiting, err := cp.GetBuilderAssignment(builder)
+	require.NoError(t, err)
+	blocked, ok := waiting.Work.AsWaiting()
+	require.True(t, ok, "Builder outcome: %s", waiting.Work.Kind())
+	assert.Equal(t, second.ChangeID, blocked.ChangeID)
+	assert.Equal(t, second.RequestRevision, blocked.RequestRevision)
+	assert.Equal(t, "target_setup", blocked.Reason)
+	assert.Empty(t, waiting.NextActions)
 	assert.Equal(t, old.Branch, productionBuildGit(t, old.WorkingFolder, "symbolic-ref", "--short", "HEAD"),
-		"the notice leaves the previous working copy in place")
-	assert.False(t, mustOpenBuildFile(t, cp).Builder.Read)
+		"the replacement notice and waiting read leave the previous working copy in place")
+
+	ready := mustOpenBuildFile(t, cp)
+	assert.False(t, ready.Builder.Read)
+	ready.TargetSetup = buildTargetSetup{State: "ready"}
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(ready)
+	cp.mu.Unlock()
+	require.NoError(t, err)
 
 	current, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)

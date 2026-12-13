@@ -133,11 +133,12 @@ func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapsh
 	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: heldBuild{
 		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
 	}}
-	if reason := saved.workerWaitReason(); reason != "" {
-		return work.wait(reason), nil
-	}
 	if closed.changeID != "" && !closed.read {
 		work.kind, work.closure = genhighbay.BuilderWorkKindReplaced, closed
+		return work, nil
+	}
+	if reason := saved.workerWaitReason(); reason != "" {
+		return work.wait(reason), nil
 	}
 	return work, nil
 }
