@@ -122,6 +122,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		Lifetime:           ctx,
 		DialTerminals:      dialTerminals(loginEnv),
 		ConnectChorus:      commands.connectChorus,
+		Processes:          psProcessReader{},
 		InstalledAgents:    commands.installedAgents,
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),

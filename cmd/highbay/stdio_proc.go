@@ -13,6 +13,7 @@ import (
 	"time"
 
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/project"
 )
 
 type (
@@ -23,8 +24,8 @@ type (
 		selfPID func() int
 		// selfPPID returns the immediate parent process ID.
 		selfPPID func() int
-		// parentProcess returns pid's parent PID and full command line.
-		parentProcess func(ctx context.Context, pid int) (int, string, error)
+		// processTable returns the local OS process table by process ID.
+		processTable func(ctx context.Context) (map[int]project.ProcessInfo, error)
 	}
 )
 
@@ -46,9 +47,9 @@ func buildAttachGuidePayload(ctx context.Context, terminal, client string) *genp
 // defaultStdioLineageInspector binds real OS process queries.
 func defaultStdioLineageInspector() stdioLineageInspector {
 	return stdioLineageInspector{
-		selfPID:       os.Getpid,
-		selfPPID:      os.Getppid,
-		parentProcess: readProcessParentAndArgs,
+		selfPID:      os.Getpid,
+		selfPPID:     os.Getppid,
+		processTable: readProcessTable,
 	}
 }
 
@@ -100,6 +101,12 @@ func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool)
 		seen          = make(map[int]bool)
 		daemonSpawner bool
 	)
+	// A table that could not be read leaves every lookup missing, which
+	// takes the same fallback below as one unreadable process did.
+	var table map[int]project.ProcessInfo
+	if i.processTable != nil {
+		table, _ = i.processTable(inspectCtx)
+	}
 	pid := i.selfPID()
 	for range maxStdioAncestorHops {
 		if pid <= 1 || seen[pid] {
@@ -107,8 +114,8 @@ func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool)
 		}
 		seen[pid] = true
 		ancestors = append(ancestors, pid)
-		ppid, args, err := i.parentProcess(inspectCtx, pid)
-		if err != nil {
+		info, found := table[pid]
+		if !found {
 			if len(ancestors) == 1 {
 				if fallback := i.selfPPID(); fallback > 1 && !seen[fallback] {
 					ancestors = append(ancestors, fallback)
@@ -116,10 +123,10 @@ func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool)
 			}
 			break
 		}
-		if isCodexManagedDaemon(args) {
+		if isCodexManagedDaemon(info.Args) {
 			daemonSpawner = true
 		}
-		pid = ppid
+		pid = info.PPID
 	}
 	return ancestors, daemonSpawner
 }
@@ -159,27 +166,84 @@ func isCodexManagedDaemon(args string) bool {
 	return false
 }
 
-// readProcessParentAndArgs queries `ps` for one process's parent PID and command line.
-func readProcessParentAndArgs(ctx context.Context, pid int) (int, string, error) {
-	cmd := exec.CommandContext(ctx, "ps", "-ww", "-o", "ppid=,args=", "-p", strconv.Itoa(pid))
+// psProcessReader is the project server's ProcessReader: it snapshots the
+// local OS process table with the same one `ps` reading the stdio lineage
+// walk uses, so the machine has exactly one process-table reader.
+type psProcessReader struct{}
+
+// Snapshot returns the local OS process table by process ID.
+func (psProcessReader) Snapshot(ctx context.Context) (map[int]project.ProcessInfo, error) {
+	return readProcessTable(ctx)
+}
+
+// readProcessTable queries `ps` once for every process's ID, parent ID,
+// elapsed seconds and command line.
+func readProcessTable(ctx context.Context) (map[int]project.ProcessInfo, error) {
+	cmd := exec.CommandContext(ctx, "ps", "-axo", "pid=,ppid=,etime=,args=")
 	cmd.Stdin = nil
 	out, err := cmd.Output()
 	if err != nil {
-		return 0, "", err
+		return nil, err
 	}
-	line := strings.TrimSpace(string(out))
-	if line == "" {
-		return 0, "", fmt.Errorf("process %d not found", pid)
+	return parseProcessTable(out)
+}
+
+// parseProcessTable reads `ps -axo pid=,ppid=,etime=,args=` output. A line
+// that does not parse is skipped: the snapshot reader caller treats a
+// missing process as unknown, never as a job.
+func parseProcessTable(out []byte) (map[int]project.ProcessInfo, error) {
+	processes := make(map[int]project.ProcessInfo)
+	for line := range strings.Lines(string(out)) {
+		rest := line
+		var fields [3]string
+		parsed := true
+		for i := range fields {
+			rest = strings.TrimLeft(rest, " \t")
+			end := strings.IndexAny(rest, " \t")
+			if end < 0 {
+				parsed = false
+				break
+			}
+			fields[i], rest = rest[:end], rest[end:]
+		}
+		args := strings.TrimSpace(rest)
+		if !parsed || args == "" {
+			continue
+		}
+		pid, pidErr := strconv.Atoi(fields[0])
+		ppid, ppidErr := strconv.Atoi(fields[1])
+		age, ageErr := parseElapsedSeconds(fields[2])
+		if pidErr != nil || ppidErr != nil || ageErr != nil {
+			continue
+		}
+		processes[pid] = project.ProcessInfo{PPID: ppid, AgeSeconds: age, Args: args}
 	}
-	ppidField, rest, _ := strings.Cut(line, " ")
-	ppidField = strings.TrimSpace(ppidField)
-	if idx := strings.IndexAny(line, " \t"); idx >= 0 {
-		ppidField = line[:idx]
-		rest = strings.TrimSpace(line[idx+1:])
+	if len(processes) == 0 {
+		return nil, fmt.Errorf("process table is empty")
 	}
-	ppid, err := strconv.Atoi(ppidField)
-	if err != nil {
-		return 0, "", err
+	return processes, nil
+}
+
+// parseElapsedSeconds reads a ps etime value ([[days-]hours:]minutes:seconds)
+// as whole seconds.
+func parseElapsedSeconds(token string) (int, error) {
+	days := 0
+	rest := token
+	if dayPart, after, found := strings.Cut(rest, "-"); found {
+		dayCount, err := strconv.Atoi(dayPart)
+		if err != nil {
+			return 0, err
+		}
+		days = dayCount * 86400
+		rest = after
 	}
-	return ppid, rest, nil
+	total := 0
+	for _, part := range strings.Split(rest, ":") {
+		value, err := strconv.Atoi(part)
+		if err != nil {
+			return 0, err
+		}
+		total = total*60 + value
+	}
+	return days + total, nil
 }

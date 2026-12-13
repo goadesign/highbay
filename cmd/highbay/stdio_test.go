@@ -994,12 +994,12 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 900 },
 			selfPPID: func() int { return 800 },
-			parentProcess: func(_ context.Context, pid int) (int, string, error) {
-				entry, ok := tree[pid]
-				if !ok {
-					return 0, "", os.ErrNotExist
+			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+				table := make(map[int]project.ProcessInfo, len(tree))
+				for pid, entry := range tree {
+					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
 				}
-				return entry.ppid, entry.args, nil
+				return table, nil
 			},
 		}
 
@@ -1023,12 +1023,12 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 73900 },
 			selfPPID: func() int { return 73230 },
-			parentProcess: func(_ context.Context, pid int) (int, string, error) {
-				entry, ok := tree[pid]
-				if !ok {
-					return 0, "", os.ErrNotExist
+			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+				table := make(map[int]project.ProcessInfo, len(tree))
+				for pid, entry := range tree {
+					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
 				}
-				return entry.ppid, entry.args, nil
+				return table, nil
 			},
 		}
 
@@ -1081,34 +1081,27 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
-	var parentLookups atomic.Int32
+	var tableReads atomic.Int32
 	directLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		parentProcess: func(_ context.Context, pid int) (int, string, error) {
-			parentLookups.Add(1)
-			switch pid {
-			case 900:
-				return 800, "/opt/highbay/bin/highbay stdio", nil
-			case 800:
-				return 700, "codex", nil
-			default:
-				return 1, "-zsh", nil
-			}
+		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+			tableReads.Add(1)
+			return map[int]project.ProcessInfo{
+				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
+				800: {PPID: 700, Args: "codex"},
+				700: {PPID: 1, Args: "-zsh"},
+			}, nil
 		},
 	}
 	daemonLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		parentProcess: func(_ context.Context, pid int) (int, string, error) {
-			switch pid {
-			case 900:
-				return 800, "/opt/highbay/bin/highbay stdio", nil
-			case 800:
-				return 1, "/usr/local/bin/codex app-server --managed-daemon", nil
-			default:
-				return 0, "", os.ErrNotExist
-			}
+		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+			return map[int]project.ProcessInfo{
+				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
+				800: {PPID: 1, Args: "/usr/local/bin/codex app-server --managed-daemon"},
+			}, nil
 		},
 	}
 
@@ -1231,7 +1224,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
 	} {
 		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
-			parentLookups.Store(0)
+			tableReads.Store(0)
 			session, sessErr := newStdioSessionWithLineage(runtime, workspace, tc.terminal, io.Discard, tc.lineage)
 			require.NoError(t, sessErr)
 
@@ -1244,7 +1237,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 			require.Nil(t, results["2"].Error)
 			assert.NotContains(t, string(results["2"].Result), "Running Highbay: ")
 			if tc.checkZeroProcs {
-				assert.Zero(t, parentLookups.Load(), "unrecorded Herdr terminals must not spawn ps during discovery")
+				assert.Zero(t, tableReads.Load(), "unrecorded Herdr terminals must not read the process table during discovery")
 			}
 			callResult := runStdioFrames(t, session, stdioCall(3, "list_changes"))["3"]
 			require.NotNil(t, callResult.Error)
