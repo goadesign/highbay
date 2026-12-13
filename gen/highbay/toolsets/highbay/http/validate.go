@@ -5449,11 +5449,19 @@ func ValidateDesignUpdateWorkApplyingTransport(body *DesignUpdateWorkApplyingTra
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
+	if body.ApplyWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("apply_with", "body"))
+	}
 	if body.InputDirectory == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("input_directory", "body"))
 	}
 	if body.AcceptedInputPath == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_input_path", "body"))
+	}
+	if body.ApplyWith != nil {
+		if !(*body.ApplyWith == "revise_change" || *body.ApplyWith == "refresh_story_then_revise_change") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.apply_with", *body.ApplyWith, []any{"revise_change", "refresh_story_then_revise_change"}))
+		}
 	}
 	return
 }

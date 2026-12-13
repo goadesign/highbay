@@ -291,9 +291,11 @@ func recordAppliedPreservedReview(
 }
 
 // cardOnlyDesignUpdate reports whether an update changes only the Change
-// Card, so it needs neither an evaluated design to attach to nor a Story
-// refresh before its result is proposed. Earlier-agreement responses
-// (answers, acceptance examples, preserved behaviors) are card-only.
+// Card, so it needs no evaluated design to attach to. This is the one list
+// of card-only kinds: designUpdateNeedsStoryRefresh consults it for the
+// example and preserved-behavior responses, which also revise directly,
+// while a question-answer response's refresh need follows that rule's
+// finer keep/remove/choose cases.
 func cardOnlyDesignUpdate(kind genhighbay.DesignUpdateEditKind) bool {
 	return slices.Contains([]genhighbay.DesignUpdateEditKind{
 		genhighbay.DesignUpdateEditKindResolveQuestionAnswer,

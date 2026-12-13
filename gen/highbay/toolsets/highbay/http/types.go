@@ -3221,6 +3221,11 @@ type (
 		UpdateID *string `json:"update_id"`
 		// Current revision on which to prepare the result.
 		RequestRevision *string `json:"request_revision"`
+		// How the Architect publishes this update: revise_change directly, or
+		// refresh_story first and name the succeeded op_id as story_refresh_op_id.
+		// Highbay derives it from the update kind and whether the current proposal has
+		// an evaluated design.
+		ApplyWith *string `json:"apply_with"`
 		// Local, private folder containing the prepared source to apply in the
 		// Architect's draft.
 		InputDirectory *string `json:"input_directory"`

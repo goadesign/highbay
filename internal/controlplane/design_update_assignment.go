@@ -50,7 +50,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 		if update.AppliedFrom != revision {
 			return nil, genhighbay.MakeConflict(errors.New("the proposal changed after this Design update was taken; reopen the update"))
 		}
-		return assignedDesignUpdate(update.Item.UpdateID, revision, directory), nil
+		return assignedDesignUpdate(update.Item.UpdateID, revision, designUpdateApplyWith(record, *update), directory), nil
 	}
 	files, attention, err := c.prepareDesignUpdate(ctx, record, *update)
 	if err != nil {
@@ -103,7 +103,7 @@ func (c *ControlPlane) TakeDesignUpdate(
 		return nil, err
 	}
 	notifyAssignmentsChanged(c.cards.assignmentsChanged)
-	return assignedDesignUpdate(first.Item.UpdateID, revision, directory), nil
+	return assignedDesignUpdate(first.Item.UpdateID, revision, designUpdateApplyWith(current, *first), directory), nil
 }
 
 // ReportDesignUpdateAttention records why the assigned update cannot advance.
@@ -485,10 +485,49 @@ func waitingDesignUpdate(updateID string) *genhighbay.DesignUpdateAssignment {
 	}
 }
 
+// designUpdateNeedsStoryRefresh is the one rule deciding whether
+// publishing an assigned update requires a succeeded Story refresh.
+// TakeDesignUpdate reports it as apply_with, and revise_change refuses a
+// missing refresh op by the same rule, so the field and the refusal
+// cannot disagree. Every kind refreshes first, except saved responses to
+// earlier agreements: a response about an acceptance example or a
+// preserved behavior changes only the Change Card (see
+// cardOnlyDesignUpdate, the one list of card-only kinds), so it revises
+// directly; a saved response to an earlier Change Card question also
+// revises directly for an approved removal or a chosen replacement
+// answer (a designed latest proposal never still carries the question,
+// so those cases never need the refresh), and keeping the earlier answer
+// revises directly only until the latest proposal has an evaluated
+// design to refresh.
+func designUpdateNeedsStoryRefresh(record storedChangeCard, update savedDesignUpdate) bool {
+	if kind := update.Item.Input.Kind(); cardOnlyDesignUpdate(kind) &&
+		kind != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+		return false
+	}
+	response, ok := update.Item.Input.AsResolveQuestionAnswer()
+	if !ok {
+		return true
+	}
+	if response.Response.Kind() != genhighbay.QuestionAnswerResponseKindKeep {
+		return false
+	}
+	return record.latest().systemEval != nil
+}
+
+// designUpdateApplyWith names the publishing follow-up for an assigned
+// update from designUpdateNeedsStoryRefresh: revise_change directly, or
+// refresh_story first and name the succeeded op_id.
+func designUpdateApplyWith(record storedChangeCard, update savedDesignUpdate) string {
+	if designUpdateNeedsStoryRefresh(record, update) {
+		return "refresh_story_then_revise_change"
+	}
+	return "revise_change"
+}
+
 // assignedDesignUpdate tells the Architect where to read the prepared source and request.
-func assignedDesignUpdate(updateID, revision, directory string) *genhighbay.DesignUpdateAssignment {
+func assignedDesignUpdate(updateID, revision, applyWith, directory string) *genhighbay.DesignUpdateAssignment {
 	return &genhighbay.DesignUpdateAssignment{Work: genhighbay.NewDesignUpdateWorkApplying(&genhighbay.DesignUpdateWorkBranchApplying{
-		UpdateID: updateID, RequestRevision: revision,
+		UpdateID: updateID, RequestRevision: revision, ApplyWith: applyWith,
 		InputDirectory: filepath.Join(directory, "source"), AcceptedInputPath: filepath.Join(directory, "update.json"),
 	})}
 }

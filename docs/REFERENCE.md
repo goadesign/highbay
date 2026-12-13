@@ -2103,14 +2103,19 @@ one reminder. An Architect attached through Chorus alone receives the first
 notice.
 
 The Architect calls `take_design_update` and receives the prepared source,
-accepted input and exact assignment. For Story updates, it evaluates the result
-with `refresh_story`. For a response to an earlier Change Card answer, it uses
-the accepted input to revise the Change Card. When a Story proposal drops an
-earlier answer and the person chooses to keep it, the Architect refreshes the
-Story and names the implemented option using a `carry` question edit. Design
-shows the earlier answer beside the Story commitment. Agreement authorizes
-that commitment. The Architect calls `revise_change` with the assignment's
-`update_id` as `design_update_id`. When an existing Decision or a constraint
+accepted input and the exact assignment: the update's `update_id`, the
+revision to prepare against, and `apply_with`, the publishing follow-up
+Highbay derived from the update kind and whether the current proposal has
+an evaluated design. `apply_with` is `revise_change`, publishing directly,
+or `refresh_story_then_revise_change`, evaluating the result with
+`refresh_story` and naming the succeeded `op_id`. A response to an earlier
+Change Card answer uses the accepted input to revise the Change Card. When
+a Story proposal drops an earlier answer and the person chooses to keep it,
+the assignment's `apply_with` is `refresh_story_then_revise_change`, and the
+Architect names the implemented option using a `carry` question edit.
+Design shows the earlier answer beside the Story commitment. Agreement
+authorizes that commitment. The Architect calls `revise_change` with the
+assignment's `update_id` as `design_update_id`. When an existing Decision or a constraint
 blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's

@@ -61227,6 +61227,13 @@ components:
                                 type: string
                                 description: Local JSON file with the person's exact accepted input.
                                 example: Atque deserunt.
+                            apply_with:
+                                type: string
+                                description: 'How the Architect publishes this update: revise_change directly, or refresh_story first and name the succeeded op_id as story_refresh_op_id. Highbay derives it from the update kind and whether the current proposal has an evaluated design.'
+                                example: refresh_story_then_revise_change
+                                enum:
+                                    - revise_change
+                                    - refresh_story_then_revise_change
                             input_directory:
                                 type: string
                                 description: Local, private folder containing the prepared source to apply in the Architect's draft.
@@ -61246,12 +61253,14 @@ components:
                           description: The update assigned to the Architect against an exact revision.
                           example:
                             accepted_input_path: Atque deserunt.
+                            apply_with: refresh_story_then_revise_change
                             input_directory: Atque dolorum.
                             request_revision: Est officiis magnam vero aliquam esse.
                             update_id: Architecto quasi dignissimos quod nam.
                           required:
                             - update_id
                             - request_revision
+                            - apply_with
                             - input_directory
                             - accepted_input_path
                             - state
