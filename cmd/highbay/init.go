@@ -38,8 +38,9 @@ where you confirm changes and approve results.
 
 README.md in the project explains each change's steps. Run
 check_project before committing, then check the clean committed slice again.
-Use get_builder_assignment for the assembled_commit and verify it against the
-confirmed Change Card's request_revision. Coding agents read the architecture
+Highbay starts Studio verification after every service slice passes its checks
+and the tests are ready. Builders read get_builder_assignment without arguments
+and follow the next actions. Coding agents read the architecture
 and evaluator guide at highbay://golden-path. Tool inputs and results:
 https://github.com/goadesign/highbay/blob/main/docs/REFERENCE.md#mcp-tools
 

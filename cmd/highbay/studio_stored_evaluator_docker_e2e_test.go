@@ -65,8 +65,11 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
-		AddToBuildEndpoint: userTransport.AddToBuild(),
-		GetBuildEndpoint:   userTransport.GetBuild(),
+		AddToBuildEndpoint:              userTransport.AddToBuild(),
+		GetBuildEndpoint:                userTransport.GetBuild(),
+		GetWorkspaceEndpoint:            userTransport.GetWorkspace(),
+		ListTargetVerificationsEndpoint: userTransport.ListTargetVerifications(),
+		WaitForChangesEndpoint:          userTransport.WaitForChanges(),
 	}
 	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, promotion)
 }

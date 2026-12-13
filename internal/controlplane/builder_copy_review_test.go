@@ -50,7 +50,7 @@ func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 		return Principal{ID: owner, CallerID: "builder", Kind: CallerBuilder}, nil
 	}))
 	defer mcp.Close()
-	message, result := mcpToolCall(t, mcp.URL, "fixture", "get_builder_assignment", `{"change_id":"refunds"}`)
+	message, result := mcpToolCall(t, mcp.URL, "fixture", "get_builder_assignment", `{}`)
 	assert.Empty(t, result)
 	assert.Contains(t, message, "Affected paths (2)")
 	assert.Contains(t, message, branch)

@@ -276,7 +276,7 @@ func TestVerifyChangeRefusesWhatItCannotRunWithItsStep(t *testing.T) {
 		{
 			name: "tests not accepted", build: assigned, candidate: repo.candidate,
 			refusal: "tests_not_accepted", reason: "the tests of this build are not accepted; their state is assigned",
-			step: "the test writer writes the required tests and reports them finished; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions",
+			step: "the test writer writes the required tests and reports them finished; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
 		},
 		{
 			name: "unknown candidate commit", build: accepted, tests: repo.tests, candidate: unknown,
@@ -482,18 +482,18 @@ func TestVerifyChangeSaysWhoActsUntilTheTestsAreAccepted(t *testing.T) {
 	}{
 		{
 			name: "reported", tw: testWriterAssignment{State: testsReported, Findings: []string{}},
-			want: "reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions",
+			want: "reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
 		},
 		{
 			name: "needs changes", tw: testWriterAssignment{State: testsNeedChanges, Findings: []string{"refund_over_limit is missing"}, CheckedAt: time.Now()},
-			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions",
+			want: "needs changes: the test writer fixes Highbay's findings and reports again; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
 		},
 		{
 			name: "could not run", tw: testWriterAssignment{
 				State: testsCouldNotRun, Findings: []string{}, Reason: "git could not write the tests branch",
 				Step: "Free disk space, then report again.", CheckedAt: time.Now(),
 			},
-			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions",
+			want: "could not run: Highbay's check could not run (git could not write the tests branch); the user's step: Free disk space, then report again; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target",
 		},
 	}
 	for _, tc := range cases {
@@ -555,7 +555,7 @@ func TestTestsNotAcceptedIsWordedForEachReader(t *testing.T) {
 		err    error
 		want   string
 	}{
-		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions"},
+		{"builder", verifyErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; your step: wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"},
 		{"user", approveErr, "the tests of this build are not accepted; their state is reported: Highbay is checking the test writer's report; the builder verifies again after its verdict"},
 	} {
 		t.Run(tc.reader, func(t *testing.T) {

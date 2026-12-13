@@ -168,10 +168,9 @@ const (
 	refusedNoCommonBase
 )
 
-// testsNotAcceptedBuilderStep is the one step a builder refused with
-// tests_not_accepted can take in every state. It waits for acceptance through
-// the same assignment tool used by the Builder's launch instructions.
-const testsNotAcceptedBuilderStep = "wait for the tests accepted notice in Project channel; then read get_builder_assignment and follow its next actions"
+// testsNotAcceptedBuilderStep tells the Builder how to resume after a tests
+// acceptance notice, including when the refused call opened a live target.
+const testsNotAcceptedBuilderStep = "wait for the tests accepted notice in Project channel, then read get_builder_assignment and follow its next actions. If you were opening a live target, retry start_live_target"
 
 // Error says what is refused, why and who acts.
 func (r *layoutRefusal) Error() string {
@@ -813,10 +812,8 @@ func refuseNoBuild(changeID, revision string, build buildFile, found bool) error
 		changeID, build.RequestRevision, revision, revision))
 }
 
-// refuseTestsNotAccepted is verify_change's tests_not_accepted refusal of a
-// build whose tests are not accepted, worded for the builder who calls
-// verify_change: it names the test writer's state in the state's own words,
-// then who acts, and ends with the builder's step.
+// refuseTestsNotAccepted names the Tester state and who acts next when the
+// Builder calls verify_change or start_live_target before tests are accepted.
 func refuseTestsNotAccepted(saved testWriterAssignment) error {
 	var state, who string
 	switch saved.State {

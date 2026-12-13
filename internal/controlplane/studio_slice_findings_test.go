@@ -82,7 +82,11 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	require.Len(t, progress, 1)
 	assert.Equal(t, "checked", progress[0].State)
 	assert.Zero(t, progress[0].FindingCount)
-	assigned, err = getBuilderMaterial(cp, builder)
+	sealed := mustOpenBuildFile(t, cp).Slices[0]
+	assert.Empty(t, sealed.Findings)
+	assert.Nil(t, sealed.LatestCheckFailure)
+	work, err := builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, assigned.Findings)
+	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, work.kind)
+	assert.Equal(t, "accepted_tests", work.reason)
 }

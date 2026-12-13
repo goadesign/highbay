@@ -42,7 +42,7 @@ func TestMCPWorkerRefusalKeepsItsNameAndFacts(t *testing.T) {
 					return Principal{ID: "alice@example.com", Kind: CallerBuilder}, nil
 				}))
 			defer server.Close()
-			shown, result := mcpToolCall(t, server.URL, "fixture", "get_builder_assignment", `{"change_id":"exports"}`)
+			shown, result := mcpToolCall(t, server.URL, "fixture", "get_builder_assignment", `{}`)
 			assert.Empty(t, result)
 			assert.Equal(t, "copy_off_branch: "+message, shown)
 			assert.NotContains(t, shown, "private wrapper context")

@@ -377,6 +377,13 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 		RequestRevision: card2.RequestRevision,
 	})
 	require.NoError(t, err)
+	replacement, err := cp.GetBuilderAssignment(builderCtx)
+	require.NoError(t, err)
+	replaced, ok := replacement.Work.AsReplaced()
+	require.True(t, ok, "Builder outcome: %s", replacement.Work.Kind())
+	assert.Equal(t, card.ChangeID, replaced.ChangeID)
+	assert.Equal(t, card2.ChangeID, replaced.ReplacementChangeID)
+
 	assign2Alpha, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(assign2Alpha.WorkingFolder, "services", "alpha", "handler.go"), []byte("package alpha\n\nconst Ready = true\n"), 0o600))
@@ -901,6 +908,14 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	cp.assignmentWait, cp.assignmentPoll = 0, 0
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, twList.Work.Kind())
+
+	replacement, err := cp.GetBuilderAssignment(builderCtx)
+	require.NoError(t, err)
+	replaced, ok := replacement.Work.AsReplaced()
+	require.True(t, ok, "Builder outcome: %s", replacement.Work.Kind())
+	assert.Equal(t, smallCard.ChangeID, replaced.ChangeID)
+	assert.Equal(t, spec.ChangeID, replaced.ReplacementChangeID)
+
 	builder, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind())

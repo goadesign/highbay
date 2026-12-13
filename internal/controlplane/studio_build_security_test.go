@@ -543,10 +543,13 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 
 			if !tc.testWriterOnly {
 				// Assembled Studio build waiting on Tester owes Builder zero polling work.
-				builderCtx := asCaller("alice@example.com", CallerBuilder)
-				listed, listErr := builderStateForTest(cp, builderCtx)
-				require.NoError(t, listErr)
-				assert.Equal(t, "accepted_tests", listed.reason)
+				builderCtx := WithPrincipal(t.Context(), Principal{
+					ID: "alice@example.com", CallerID: saved.WorkerSlots[0].Handle, Kind: CallerBuilder,
+				})
+				work, err := builderStateForTest(cp, builderCtx)
+				require.NoError(t, err)
+				assert.Equal(t, genhighbay.BuilderWorkKindWaiting, work.kind)
+				assert.Equal(t, "accepted_tests", work.reason)
 			}
 
 			_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
