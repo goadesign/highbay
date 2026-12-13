@@ -255,11 +255,16 @@ func roleHasOpenDesign(role string, record storedChangeCard) bool {
 // design progress checklists (discovering/designing/reviewing with every step
 // done) and completed settled design operation labels from a freshly read
 // TeamSnapshot once the bound Change Card has no open design or review work
-// for that role. In-flight operations listed in pendingActivities (such as a
-// running revise_change call on an already-confirmed card), unfinished
-// checklists, plain headline-only reports, verification/build work, newer
-// proposals, pending design updates, in-flight early-agreement Skeptic
-// reviews, other active changes, pending briefs, and unbound work stay visible.
+// for that role. A Skeptic whose saved review is complete has its checklist
+// retired whatever its steps say and whether or not design work is open: the
+// saved review, not the model's last report, is the completion fact, and the
+// derived "Review submitted" row is composed here from the loaded record so
+// retiring the checklist cannot take the row with it. In-flight operations
+// listed in pendingActivities (such as a running revise_change call on an
+// already-confirmed card), unfinished checklists, plain headline-only
+// reports, verification/build work, newer proposals, pending design updates,
+// in-flight early-agreement Skeptic reviews, other active changes, pending
+// briefs, and unbound work stay visible.
 func retireSettledDesignWork(
 	snapshot *genhighbay.TeamSnapshot, pendingActivities map[string]bool, records []storedChangeCard,
 ) {
@@ -278,6 +283,14 @@ func retireSettledDesignWork(
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
+		}
+		if role.Role == "skeptic" {
+			if record, ok := byID[skepticBoundChangeID(role)]; ok && skepticReviewComplete(record) {
+				role.Progress = nil
+				role.Milestones = []*genhighbay.ProgressMilestone{{
+					Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
+				}}
+			}
 		}
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&
@@ -315,6 +328,11 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
+		}
+		if role.Role == "skeptic" {
+			if id := skepticBoundChangeID(role); id != "" && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
 		}
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&

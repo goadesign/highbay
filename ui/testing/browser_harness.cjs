@@ -908,7 +908,7 @@ async function runMilestonesScenario(dt, input, facts) {
   await expandPanel();
   await waitForPanel(
     ["Tests accepted", "Slice check passed", "Verification", "Running", "Review submitted"],
-    [],
+    ["Review the design"],
     "The recorded milestone rows",
   );
   const initialText = await panelText();

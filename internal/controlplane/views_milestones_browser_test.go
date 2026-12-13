@@ -62,7 +62,6 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 
 	runsDir := t.TempDir()
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{}}
-	cardID := ""
 	cp := newBuildControlPlane(t, Options{
 		Team:            &TeamBinding{Owner: pageOwner, Service: team},
 		RunsDir:         runsDir,
@@ -72,19 +71,30 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	cp.changesPoll = 20 * time.Millisecond
 
 	card := buildableChange(t, cp, "chg")
-	cardID = card.ChangeID
 	builderActivity := "Building the shop service"
-	// The Skeptic's last saved report predates its review submission: the
-	// checklist stays bound to the change (and so does the derived review
-	// row) after the settled assignment label is retired.
+	// The Skeptic reviewed a second change whose proposal still awaits the
+	// person's confirmation. Its last saved report predates the submission
+	// (one step still in progress); the completed review retires that
+	// checklist in the workspace read, leaving the derived row beside the
+	// observed activity label.
+	reviewChange := saveProposedCardFixture(t, cp, "alice@example.com", "chg-review",
+		"Refunds up to $50 are instant.", refundAnalysis("Refunds up to $50 are instant."))
+	reviewChangeID := reviewChange.ChangeID
+	reviewRecord := loadMetadataRecord(t, cp, reviewChangeID)
+	reviewRecord.skepticStatus = skepticStatusReviewed
+	if reviewRecord.proposed != nil {
+		reviewRecord.proposed.skepticStatus = skepticStatusReviewed
+	}
+	saveMetadataRecord(t, cp, reviewRecord)
+	skepticActivity := "Reviewing the refund design"
 	skepticProgress := &genhighbay.TeamRoleProgress{
-		ChangeID: &cardID, Stage: "reviewing", Headline: "Reviewing the refund design",
+		ChangeID: &reviewChangeID, Stage: "reviewing", Headline: "Reviewing the refund design",
 		Steps:     []*genhighbay.ProgressStep{{Title: "Review the design", Status: "in_progress"}},
 		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", Handle: "guide-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work"},
-		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work", Progress: skepticProgress},
+		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work", ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, Progress: skepticProgress},
 		{Role: "builder", Handle: "builder-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed", Activity: &builderActivity},
 		{Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed"},
 	}
@@ -98,13 +108,6 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 
 	commit := strings.Repeat("3", 40)
 	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
-
-	record := loadMetadataRecord(t, cp, card.ChangeID)
-	record.skepticStatus = skepticStatusReviewed
-	if record.proposed != nil {
-		record.proposed.skepticStatus = skepticStatusReviewed
-	}
-	saveMetadataRecord(t, cp, record)
 
 	loaded := mustOpenBuildFile(t, cp)
 	targetID := loaded.Targets[len(loaded.Targets)-1].ID

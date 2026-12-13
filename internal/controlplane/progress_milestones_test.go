@@ -323,6 +323,77 @@ func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
 	assert.Empty(t, snapshot.Roles[1].Milestones)
 }
 
+// TestSkepticReviewRetiresChecklist proves the workspace read a person sees
+// through GetWorkspace: once saved state records the Skeptic's submitted
+// review, the role entry carries no checklist of its own (whatever its steps
+// say) and still carries the derived "Review submitted" row — including for
+// a Skeptic that never reported progress, and after the control plane
+// reopens over the same saved directories.
+func TestSkepticReviewRetiresChecklist(t *testing.T) {
+	t.Parallel()
+	workspaceDir := t.TempDir()
+	cardsDir := t.TempDir()
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{}}
+	open := func() *ControlPlane {
+		return newBuildControlPlane(t, Options{
+			WorkspaceDir: workspaceDir, CardsDir: cardsDir,
+			Team: &TeamBinding{Owner: "alice@example.com", Service: team},
+		})
+	}
+	cp := open()
+	card := buildableChange(t, cp, "chg-skeptic-review")
+	cardID := card.ChangeID
+
+	record := loadMetadataRecord(t, cp, cardID)
+	record.skepticStatus = skepticStatusReviewed
+	if record.proposed != nil {
+		record.proposed.skepticStatus = skepticStatusReviewed
+	}
+	saveMetadataRecord(t, cp, record)
+
+	updatedAt := time.Now().UTC().Format(time.RFC3339)
+	skepticRole := func(progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
+		return &genhighbay.TeamRoleState{
+			Role: string(CallerSkeptic), Handle: "skeptic-1", Availability: "unknown",
+			State: "working", Attention: "none", Assignment: "no_work",
+			ActiveChangeID: &cardID, Progress: progress,
+		}
+	}
+	unfinished := &genhighbay.TeamRoleProgress{
+		ChangeID: &cardID, Stage: "reviewing", Headline: "Reviewing the design",
+		Steps:     []*genhighbay.ProgressStep{{Title: "Review the design", Status: "in_progress"}},
+		UpdatedAt: updatedAt,
+	}
+	readSkeptic := func(cp *ControlPlane, progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
+		team.snapshot.Roles = []*genhighbay.TeamRoleState{skepticRole(progress)}
+		ws, err := cp.GetWorkspace(asCaller("alice@example.com", CallerUser))
+		require.NoError(t, err)
+		for _, role := range ws.Team.Roles {
+			if role.Role == string(CallerSkeptic) {
+				return role
+			}
+		}
+		t.Fatal("workspace read has no Skeptic role")
+		return nil
+	}
+	wantRow := []milestoneView{{Kind: "review_submitted", Title: "Review submitted", Status: "done"}}
+
+	role := readSkeptic(cp, unfinished)
+	assert.Nil(t, role.Progress, "a submitted review retires the unfinished checklist")
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+
+	role = readSkeptic(cp, nil)
+	assert.Nil(t, role.Progress)
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones),
+		"a Skeptic that never reported progress still binds the row from the saved review")
+
+	require.NoError(t, cp.Close())
+	cp = open()
+	role = readSkeptic(cp, unfinished)
+	assert.Nil(t, role.Progress, "the retire derives from saved state after a restart")
+	assert.Equal(t, wantRow, milestoneViews(role.Milestones))
+}
+
 // TestReportProgressResultCarriesMilestones proves the report_progress
 // result carries the caller's derived rows while the stored report handed
 // to the team observer stays the agent's own steps only.

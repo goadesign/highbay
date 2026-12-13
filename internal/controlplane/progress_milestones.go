@@ -61,7 +61,7 @@ func (c *ControlPlane) derivedProgressMilestones(
 	case string(CallerBuilder):
 		return c.builderProgressMilestones(handle, facts)
 	case string(CallerSkeptic):
-		if record, ok := facts.records[changeID]; ok && skepticReviewRecorded(record) {
+		if record, ok := facts.records[changeID]; ok && skepticReviewComplete(record) {
 			return []*genhighbay.ProgressMilestone{{
 				Kind: milestoneKindReviewSubmitted, Title: "Review submitted", Status: "done",
 			}}
@@ -188,12 +188,14 @@ func (c *ControlPlane) verificationProgressMilestone(
 	return row
 }
 
-// skepticReviewRecorded reports whether the bound change's latest revision
-// already has the Skeptic's saved review: a completed review of the latest
+// skepticReviewComplete is the one predicate for "the Skeptic's review of
+// this change's latest revision is saved": a completed review of the latest
 // revision, or a reported early-agreement review while that revision is in
 // force. A newer pending proposal makes the earlier review a different
-// assignment's fact.
-func skepticReviewRecorded(record storedChangeCard) bool {
+// assignment's fact. The milestone derivation and the settled-work retire
+// both call it, and the Skeptic work read's no-work outcome must call it too,
+// so the row, the retire, and the Skeptic's own read cannot disagree.
+func skepticReviewComplete(record storedChangeCard) bool {
 	switch record.latest().skepticStatus {
 	case skepticStatusReviewed, skepticStatusSameModelFamily:
 		return true
@@ -274,6 +276,9 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 			continue
 		}
 		changeID := boundProgressChangeID(role)
+		if role.Role == string(CallerSkeptic) {
+			changeID = skepticBoundChangeID(role)
+		}
 		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
 		if len(rows) == 0 {
 			continue
@@ -283,6 +288,21 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 			role.Progress.Milestones = rows
 		}
 	}
+}
+
+// skepticBoundChangeID returns the change the Skeptic's review binding comes
+// from: the server-observed active change first, then the saved checklist's
+// change. The review row binds to the record the review was saved on, never
+// solely to a change the model named in its checklist, so retiring that
+// checklist (or a Skeptic that never reported one) cannot take the row away.
+func skepticBoundChangeID(role *genhighbay.TeamRoleState) string {
+	if role.ActiveChangeID != nil {
+		return *role.ActiveChangeID
+	}
+	if role.Progress != nil && role.Progress.ChangeID != nil {
+		return *role.Progress.ChangeID
+	}
+	return ""
 }
 
 // boundProgressChangeID returns the change a role's checklist or activity is
@@ -322,6 +342,9 @@ func (c *ControlPlane) composeProgressMilestonesForSnapshot(
 	for _, role := range snapshot.Roles {
 		if role != nil {
 			bound = append(bound, boundProgressChangeID(role))
+			if role.Role == string(CallerSkeptic) {
+				bound = append(bound, skepticBoundChangeID(role))
+			}
 		}
 	}
 	facts := c.progressMilestoneFacts(ctx, build, found, bound...)
