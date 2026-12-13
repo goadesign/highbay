@@ -68,7 +68,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	start, err := client.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, start.Adoption)
-	assert.Equal(t, "run_baseline", start.Adoption.Next)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), start.Adoption.NextAction)
 	assert.Equal(t, []string{"."}, start.Adoption.Repository.MainPackages)
 	base := *start.Adoption.Repository.Commit
 	_, err = cp.RunBaselineCheck(guide, &genhighbay.RunBaselineCheckPayload{Commit: base})
@@ -113,7 +113,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.ErrorContains(t, err, "finish repository setup")
 	running, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	require.Equal(t, "wait_for_baseline", running.Adoption.Next)
+	require.Equal(t, genhighbay.WorkspaceNextAction("wait_for_baseline"), running.Adoption.NextAction)
 	beforeWait := inspections.Load()
 	idle, err := client.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: running.Version})
 	require.NoError(t, err)
@@ -136,12 +136,12 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.Equal(t, "passed", after.Adoption.Baseline.State)
 	assert.Equal(t, base, after.Adoption.Baseline.Commit)
 	assert.NotEqual(t, base, *after.Adoption.Repository.Commit)
-	assert.Equal(t, "run_baseline", after.Adoption.Next, "the previous commit's pass does not count")
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), after.Adoption.NextAction, "the previous commit's pass does not count")
 	require.ErrorContains(t, cp.SendBriefToArchitect(user, input), "finish repository setup")
 	current := *after.Adoption.Repository.Commit
 	architect, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
-	assert.Equal(t, "run_baseline", architect.Adoption.Next)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), architect.Adoption.NextAction)
 	assert.Equal(t, "example.txt", architect.Attachments[0].Name)
 	saved, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
@@ -177,7 +177,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	blocked, err := reopened.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Equal(t, "passed", blocked.Adoption.Baseline.State)
-	assert.Equal(t, "resolve_findings", blocked.Adoption.Next)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), blocked.Adoption.NextAction)
 	assert.Condition(t, func() bool {
 		return slices.ContainsFunc(blocked.Adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
 			return f.Severity == "blocker" && strings.Contains(f.Detail, "go.sum")
@@ -223,7 +223,7 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
 	require.Len(t, view.Unreadable, 1)
-	assert.Equal(t, "run_baseline", view.Adoption.Next)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("run_baseline"), view.Adoption.NextAction)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
 		RequestRevision: new(intent.RequestRevision),
@@ -255,7 +255,7 @@ func TestInitOnCommittedDocumentation(t *testing.T) {
 			view, err := cp.GetWorkspace(user)
 			require.NoError(t, err)
 			require.NotNil(t, view.Adoption)
-			assert.Equal(t, "resolve_findings", view.Adoption.Next)
+			assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
 			assert.Condition(t, func() bool {
 				return slices.ContainsFunc(view.Adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
 					return f.Severity == "blocker" && strings.Contains(f.Detail, "before initializing")
@@ -329,7 +329,7 @@ func TestInitOnUnbornRepository(t *testing.T) {
 			view, err := cp.GetWorkspace(user)
 			require.NoError(t, err)
 			require.NotNil(t, view.Adoption)
-			assert.Equal(t, "write_request", view.Adoption.Next)
+			assert.Equal(t, genhighbay.WorkspaceNextAction("write_request"), view.Adoption.NextAction)
 			assert.Empty(t, view.Adoption.Repository.Findings)
 			if tc.point == "" {
 				project, err := initInPlaceForTest(cp)
@@ -434,7 +434,7 @@ func TestUnbornRepositoryStagingBlocksInitialization(t *testing.T) {
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.Adoption)
-	assert.Equal(t, "resolve_findings", view.Adoption.Next)
+	assert.Equal(t, genhighbay.WorkspaceNextAction("resolve_findings"), view.Adoption.NextAction)
 	require.Len(t, view.Adoption.Repository.Findings, 1)
 	finding := view.Adoption.Repository.Findings[0]
 	assert.Equal(t, "blocker", finding.Severity)
@@ -548,6 +548,108 @@ func runInitWithRealGit(ctx context.Context, dir, logPath string, args ...string
 		return err
 	}
 	return os.WriteFile(logPath, out, 0o600)
+}
+
+// TestBriefSetupActionDerivesOneStepPerResult proves each brief setup action
+// from the derivation result alone: who acts, which variant, and its exact
+// commit facts. The unborn-root case is B54's git-init folder with no
+// commits: it classifies as new, so the workspace step and the brief step
+// agree on initialize_project.
+func TestBriefSetupActionDerivesOneStepPerResult(t *testing.T) {
+	current := genhighbay.RepositoryCommit("1111111111111111111111111111111111111111")
+	previous := genhighbay.RepositoryCommit("2222222222222222222222222222222222222222")
+	existing := genhighbay.NewAdoptionServiceExisting(
+		&genhighbay.ExistingService{PackageDir: "cmd/app"})
+	noEntrypoint := []*genhighbay.RepositoryFinding{{Code: "no_serving_entrypoint"}}
+
+	adoption := func(next genhighbay.WorkspaceNextAction, commit *genhighbay.RepositoryCommit,
+		findings []*genhighbay.RepositoryFinding,
+	) *genhighbay.WorkspaceAdoption {
+		return &genhighbay.WorkspaceAdoption{
+			NextAction: next,
+			Repository: &genhighbay.RepositoryInspection{
+				Class: "go", Source: "committed_tree", Commit: commit,
+				MainPackages: []string{"cmd/app"}, Findings: findings,
+			},
+		}
+	}
+	scope := func(commit genhighbay.RepositoryCommit,
+		service genhighbay.AdoptionService,
+	) *genhighbay.RepositoryScope {
+		return &genhighbay.RepositoryScope{Commit: commit, Service: service}
+	}
+
+	tests := []struct {
+		name     string
+		adoption *genhighbay.WorkspaceAdoption
+		scope    *genhighbay.RepositoryScope
+		actor    string
+		kind     genhighbay.BriefNextActionKind
+	}{
+		{name: "restart names both commits",
+			adoption: adoption("send_request", &current, nil),
+			scope:    scope(previous, existing), actor: "person",
+			kind: genhighbay.BriefNextActionKindRestartForCurrentCommit},
+		{name: "restart precedes an unfinished workspace step",
+			adoption: adoption("resolve_findings", &current, nil),
+			scope:    scope(previous, existing), actor: "person",
+			kind: genhighbay.BriefNextActionKindRestartForCurrentCommit},
+		{name: "missing service chooses a service",
+			adoption: adoption("send_request", &current, noEntrypoint),
+			scope:    scope(current, genhighbay.AdoptionService{}), actor: "person",
+			kind: genhighbay.BriefNextActionKindChooseService},
+		{name: "saved service suppresses choose-service and continues",
+			adoption: adoption("send_request", &current, noEntrypoint),
+			scope:    scope(current, existing), actor: "architect",
+			kind: genhighbay.BriefNextActionKindContinueDesign},
+		{name: "missing service waits for the workspace step",
+			adoption: adoption("run_baseline", &current, noEntrypoint),
+			scope:    scope(current, genhighbay.AdoptionService{}), actor: "person",
+			kind: genhighbay.BriefNextActionKindWorkspace},
+		{name: "unfinished workspace step passes through",
+			adoption: adoption("run_baseline", &current, nil),
+			scope:    scope(current, existing), actor: "person",
+			kind: genhighbay.BriefNextActionKindWorkspace},
+		{name: "unborn root initializes the project",
+			adoption: &genhighbay.WorkspaceAdoption{
+				NextAction: "write_request",
+				Repository: &genhighbay.RepositoryInspection{
+					Class: "new", Source: "working_tree",
+					MainPackages: []string{}, Findings: []*genhighbay.RepositoryFinding{},
+				},
+			},
+			scope: nil, actor: "architect",
+			kind: genhighbay.BriefNextActionKindInitializeProject},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			outcome := briefSetupAction(tc.adoption, tc.scope)
+			require.NotNil(t, outcome)
+			assert.Equal(t, tc.actor, outcome.Actor)
+			assert.Equal(t, tc.kind, outcome.Action.Kind())
+			switch tc.kind {
+			case genhighbay.BriefNextActionKindRestartForCurrentCommit:
+				restart, ok := outcome.Action.AsRestartForCurrentCommit()
+				require.True(t, ok)
+				assert.Equal(t, previous, restart.SavedCommit)
+				assert.Equal(t, current, restart.Commit)
+			case genhighbay.BriefNextActionKindChooseService:
+				choose, ok := outcome.Action.AsChooseService()
+				require.True(t, ok)
+				assert.Equal(t, current, choose.Commit)
+			case genhighbay.BriefNextActionKindContinueDesign:
+				cont, ok := outcome.Action.AsContinueDesign()
+				require.True(t, ok)
+				assert.Equal(t, current, cont.Commit)
+			case genhighbay.BriefNextActionKindWorkspace:
+				workspace, ok := outcome.Action.AsWorkspace()
+				require.True(t, ok)
+				assert.Equal(t, tc.adoption.NextAction, workspace.Action)
+			}
+		})
+	}
+	assert.Nil(t, briefSetupAction(nil, scope(current, existing)),
+		"no adoption facts means no setup step")
 }
 
 // adoptionTestGit runs fixture Git with the test's fixed identity and signing.

@@ -314,7 +314,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"Never edit the project folder or copy design files between it and the draft",
 			"When one is in the project folder, tell the person what to correct and wait",
-			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list.",
+			"In a system design put Decisions in design/stories/ and send an empty analysis.ambiguities list on the first proposal.",
 			"Open the saved design with get_studio_snapshot using the change_id and the exact proposed_revision.request_revision or request_revision.",
 		}},
 		{"skeptic", []string{

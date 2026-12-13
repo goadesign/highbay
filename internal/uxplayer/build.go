@@ -500,7 +500,7 @@ func (ws *workspace) passBaseline(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if view.Adoption == nil || view.Adoption.Next == "send_request" {
+	if view.Adoption == nil || view.Adoption.NextAction == "send_request" {
 		return nil
 	}
 	if view.Adoption.Repository == nil || view.Adoption.Repository.Commit == nil {

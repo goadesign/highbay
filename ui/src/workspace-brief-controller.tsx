@@ -83,7 +83,7 @@ export function createBriefController(host: BriefControllerHost) {
       brief.delivery?.strategy === "migrate_first"
         ? "Request saved — Highbay will migrate existing behavior to the Golden Path first."
         : brief.delivery?.state === "queued"
-          ? adoption?.next === "fix_tests"
+          ? adoption?.next_action === "fix_tests"
             ? "Request saved — fix the failing baseline tests and commit before starting design."
             : "Request saved — running baseline checks before notifying the Architect."
           : "Request saved.",
@@ -230,12 +230,12 @@ export function createBriefController(host: BriefControllerHost) {
       ? "Resolve the repository blocker above, then select Check again to start."
       : canStartRepositoryBrief(adoption) && repoCommitShort !== undefined
         ? selectedStrategy === "migrate_first"
-          ? adoption?.next === "fix_tests"
+          ? adoption?.next_action === "fix_tests"
             ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
             : `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
-          : adoption?.next === "run_baseline"
+          : adoption?.next_action === "run_baseline"
             ? "Highbay runs your existing tests first."
-            : adoption?.next === "fix_tests"
+            : adoption?.next_action === "fix_tests"
               ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
               : undefined
         : undefined;

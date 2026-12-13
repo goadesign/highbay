@@ -122,7 +122,9 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 			if proposed {
 				continue
 			}
-			return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
+			return &genhighbay.BegunChange{
+				ChangeID: changeID, Adoption: adoption, NextAction: briefSetupAction(adoption, nil),
+			}, nil
 		}
 		brief := briefRecord{
 			ChangeID: changeID, Owner: principal.ID, SubmissionKey: changeID,
@@ -131,7 +133,9 @@ func (c *ControlPlane) BeginChange(ctx context.Context, p *genhighbay.BeginChang
 		if err := c.cards.saveBrief(brief, nil); err != nil {
 			return nil, err
 		}
-		return &genhighbay.BegunChange{ChangeID: changeID, Adoption: adoption}, nil
+		return &genhighbay.BegunChange{
+			ChangeID: changeID, Adoption: adoption, NextAction: briefSetupAction(adoption, nil),
+		}, nil
 	}
 }
 
@@ -195,7 +199,7 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	}
 	return &genhighbay.ArchitectBrief{
 		ChangeID: brief.ChangeID, Brief: brief.Brief, Attachments: files, Outcomes: outcomes,
-		Adoption: adoption, RepositoryScope: scope,
+		Adoption: adoption, NextAction: briefSetupAction(adoption, scope), RepositoryScope: scope,
 	}, nil
 }
 

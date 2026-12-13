@@ -180,6 +180,11 @@ func ValidateBeginChangeResultTransport(body *BeginChangeResultTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.NextAction != nil {
+		if err2 := ValidateBriefNextActionOutcomeTransport(body.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -201,6 +206,11 @@ func ValidateBeginMigrationChangeResultTransport(body *BeginMigrationChangeResul
 	}
 	if body.Adoption != nil {
 		if err2 := ValidateWorkspaceAdoptionTransport(body.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.NextAction != nil {
+		if err2 := ValidateBriefNextActionOutcomeTransport(body.NextAction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -724,6 +734,11 @@ func ValidateGetBriefResultTransport(body *GetBriefResultTransport) (err error) 
 	}
 	if body.Adoption != nil {
 		if err2 := ValidateWorkspaceAdoptionTransport(body.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.NextAction != nil {
+		if err2 := ValidateBriefNextActionOutcomeTransport(body.NextAction); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -3363,6 +3378,60 @@ func ValidateBriefDesignDirectionTransport(body *BriefDesignDirectionTransport) 
 	return
 }
 
+// ValidateBriefNextActionOutcomeTransport runs the validations defined on BriefNextActionOutcomeTransport.
+func ValidateBriefNextActionOutcomeTransport(body *BriefNextActionOutcomeTransport) (err error) {
+	if body.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Actor != nil {
+		if !(*body.Actor == "person" || *body.Actor == "architect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *body.Actor, []any{"person", "architect"}))
+		}
+	}
+	if body.Action != nil {
+
+		if err2 := body.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Action.Kind()) {
+			case "restart_for_current_commit":
+				actual, _ := body.Action.AsRestartForCurrentCommit()
+				if actual != nil {
+					if err2 := ValidateRestartForCurrentCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "choose_service":
+				actual, _ := body.Action.AsChooseService()
+				if actual != nil {
+					if err2 := ValidateChooseServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "continue_design":
+				actual, _ := body.Action.AsContinueDesign()
+				if actual != nil {
+					if err2 := ValidateContinueDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "workspace":
+				actual, _ := body.Action.AsWorkspace()
+				if actual != nil {
+					if err2 := ValidateBriefWorkspaceActionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
 // ValidateBriefOutcomesTransport runs the validations defined on BriefOutcomesTransport.
 func ValidateBriefOutcomesTransport(body *BriefOutcomesTransport) (err error) {
 	if body.Revision == nil {
@@ -3414,6 +3483,19 @@ func ValidateBriefSourceReadTransport(body *BriefSourceReadTransport) (err error
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed", *body.Observed, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*body.Observed) > 1000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed", *body.Observed, utf8.RuneCountInString(*body.Observed), 1000, false))
+		}
+	}
+	return
+}
+
+// ValidateBriefWorkspaceActionTransport runs the validations defined on BriefWorkspaceActionTransport.
+func ValidateBriefWorkspaceActionTransport(body *BriefWorkspaceActionTransport) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Action != nil {
+		if !(string(*body.Action) == "write_request" || string(*body.Action) == "resolve_findings" || string(*body.Action) == "run_baseline" || string(*body.Action) == "wait_for_baseline" || string(*body.Action) == "fix_tests" || string(*body.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*body.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
 	}
 	return
@@ -4275,6 +4357,17 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 	return
 }
 
+// ValidateChooseServiceTransport runs the validations defined on ChooseServiceTransport.
+func ValidateChooseServiceTransport(body *ChooseServiceTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateConfirmedAnswerTransport runs the validations defined on ConfirmedAnswerTransport.
 func ValidateConfirmedAnswerTransport(body *ConfirmedAnswerTransport) (err error) {
 	if body.ID == nil {
@@ -4285,6 +4378,17 @@ func ValidateConfirmedAnswerTransport(body *ConfirmedAnswerTransport) (err error
 	}
 	if body.Answer == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	return
+}
+
+// ValidateContinueDesignTransport runs the validations defined on ContinueDesignTransport.
+func ValidateContinueDesignTransport(body *ContinueDesignTransport) (err error) {
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -5883,6 +5987,23 @@ func ValidateRequiredTestTransport(body *RequiredTestTransport) (err error) {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateRestartForCurrentCommitTransport runs the validations defined on RestartForCurrentCommitTransport.
+func ValidateRestartForCurrentCommitTransport(body *RestartForCurrentCommitTransport) (err error) {
+	if body.SavedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("saved_commit", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.SavedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.saved_commit", string(*body.SavedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -8750,8 +8871,8 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 	if body.Repository == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
 	}
-	if body.Next == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	if body.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
 	}
 	if body.Repository != nil {
 		if err2 := ValidateRepositoryInspectionTransport(body.Repository); err2 != nil {
@@ -8763,10 +8884,18 @@ func ValidateWorkspaceAdoptionTransport(body *WorkspaceAdoptionTransport) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.Next != nil {
-		if !(*body.Next == "write_request" || *body.Next == "resolve_findings" || *body.Next == "run_baseline" || *body.Next == "wait_for_baseline" || *body.Next == "fix_tests" || *body.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *body.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if body.NextAction != nil {
+		if !(string(*body.NextAction) == "write_request" || string(*body.NextAction) == "resolve_findings" || string(*body.NextAction) == "run_baseline" || string(*body.NextAction) == "wait_for_baseline" || string(*body.NextAction) == "fix_tests" || string(*body.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*body.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
+	}
+	return
+}
+
+// ValidateWorkspaceNextActionTransport runs the validations defined on WorkspaceNextActionTransport.
+func ValidateWorkspaceNextActionTransport(body WorkspaceNextActionTransport) (err error) {
+	if !(string(body) == "write_request" || string(body) == "resolve_findings" || string(body) == "run_baseline" || string(body) == "wait_for_baseline" || string(body) == "fix_tests" || string(body) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 	}
 	return
 }

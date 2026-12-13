@@ -20118,7 +20118,7 @@ func unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(v *Ver
 // *WorkspaceAdoptionResponseBody.
 func unmarshalWorkspaceAdoptionResponseBodyToHighbayWorkspaceAdoption(v *WorkspaceAdoptionResponseBody) *highbay.WorkspaceAdoption {
 	res := &highbay.WorkspaceAdoption{
-		Next: *v.Next,
+		NextAction: highbay.WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = unmarshalRepositoryInspectionResponseBodyToHighbayRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
@@ -20622,6 +20622,117 @@ func unmarshalSubmittedBriefResponseBodyToHighbaySubmittedBrief(v *SubmittedBrie
 // *UnsubmittedBriefResponseBody.
 func unmarshalUnsubmittedBriefResponseBodyToHighbayUnsubmittedBrief(v *UnsubmittedBriefResponseBody) *highbay.UnsubmittedBrief {
 	res := &highbay.UnsubmittedBrief{}
+
+	return res
+}
+
+// unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome
+// builds a value of type *highbay.BriefNextActionOutcome from a value of type
+// *BriefNextActionOutcomeResponseBody.
+func unmarshalBriefNextActionOutcomeResponseBodyToHighbayBriefNextActionOutcome(v *BriefNextActionOutcomeResponseBody) *highbay.BriefNextActionOutcome {
+	res := &highbay.BriefNextActionOutcome{
+		Actor: *v.Actor,
+	}
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *highbay.RestartForCurrentCommit
+		if actual != nil {
+			obj = unmarshalRestartForCurrentCommitResponseBodyToHighbayRestartForCurrentCommit(actual)
+		}
+		u := res.Action
+		u.SetRestartForCurrentCommit((*highbay.RestartForCurrentCommit)(obj))
+		res.Action = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *highbay.ChooseService
+		if actual != nil {
+			obj = unmarshalChooseServiceResponseBodyToHighbayChooseService(actual)
+		}
+		u := res.Action
+		u.SetChooseService((*highbay.ChooseService)(obj))
+		res.Action = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *highbay.ContinueDesign
+		if actual != nil {
+			obj = unmarshalContinueDesignResponseBodyToHighbayContinueDesign(actual)
+		}
+		u := res.Action
+		u.SetContinueDesign((*highbay.ContinueDesign)(obj))
+		res.Action = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *highbay.InitializeProject
+		if actual != nil {
+			obj = unmarshalInitializeProjectResponseBodyToHighbayInitializeProject(actual)
+		}
+		u := res.Action
+		u.SetInitializeProject((*highbay.InitializeProject)(obj))
+		res.Action = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *highbay.BriefWorkspaceAction
+		if actual != nil {
+			obj = unmarshalBriefWorkspaceActionResponseBodyToHighbayBriefWorkspaceAction(actual)
+		}
+		u := res.Action
+		u.SetWorkspace((*highbay.BriefWorkspaceAction)(obj))
+		res.Action = u
+	}
+
+	return res
+}
+
+// unmarshalRestartForCurrentCommitResponseBodyToHighbayRestartForCurrentCommit
+// builds a value of type *highbay.RestartForCurrentCommit from a value of type
+// *RestartForCurrentCommitResponseBody.
+func unmarshalRestartForCurrentCommitResponseBodyToHighbayRestartForCurrentCommit(v *RestartForCurrentCommitResponseBody) *highbay.RestartForCurrentCommit {
+	res := &highbay.RestartForCurrentCommit{
+		SavedCommit: highbay.RepositoryCommit(*v.SavedCommit),
+		Commit:      highbay.RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+// unmarshalChooseServiceResponseBodyToHighbayChooseService builds a value of
+// type *highbay.ChooseService from a value of type *ChooseServiceResponseBody.
+func unmarshalChooseServiceResponseBodyToHighbayChooseService(v *ChooseServiceResponseBody) *highbay.ChooseService {
+	res := &highbay.ChooseService{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+// unmarshalContinueDesignResponseBodyToHighbayContinueDesign builds a value of
+// type *highbay.ContinueDesign from a value of type
+// *ContinueDesignResponseBody.
+func unmarshalContinueDesignResponseBodyToHighbayContinueDesign(v *ContinueDesignResponseBody) *highbay.ContinueDesign {
+	res := &highbay.ContinueDesign{
+		Commit: highbay.RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+
+// unmarshalInitializeProjectResponseBodyToHighbayInitializeProject builds a
+// value of type *highbay.InitializeProject from a value of type
+// *InitializeProjectResponseBody.
+func unmarshalInitializeProjectResponseBodyToHighbayInitializeProject(v *InitializeProjectResponseBody) *highbay.InitializeProject {
+	res := &highbay.InitializeProject{}
+
+	return res
+}
+
+// unmarshalBriefWorkspaceActionResponseBodyToHighbayBriefWorkspaceAction
+// builds a value of type *highbay.BriefWorkspaceAction from a value of type
+// *BriefWorkspaceActionResponseBody.
+func unmarshalBriefWorkspaceActionResponseBodyToHighbayBriefWorkspaceAction(v *BriefWorkspaceActionResponseBody) *highbay.BriefWorkspaceAction {
+	res := &highbay.BriefWorkspaceAction{
+		Action: highbay.WorkspaceNextAction(*v.Action),
+	}
 
 	return res
 }

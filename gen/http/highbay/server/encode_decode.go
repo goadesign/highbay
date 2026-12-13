@@ -15347,7 +15347,7 @@ func marshalHighbayVerificationFailureToVerificationFailureResponseBody(v *highb
 // *highbay.WorkspaceAdoption.
 func marshalHighbayWorkspaceAdoptionToWorkspaceAdoptionResponseBody(v *highbay.WorkspaceAdoption) *WorkspaceAdoptionResponseBody {
 	res := &WorkspaceAdoptionResponseBody{
-		Next: v.Next,
+		NextAction: string(v.NextAction),
 	}
 	if v.Repository != nil {
 		res.Repository = marshalHighbayRepositoryInspectionToRepositoryInspectionResponseBody(v.Repository)
@@ -15882,6 +15882,119 @@ func marshalHighbaySubmittedBriefToSubmittedBriefResponseBody(v *highbay.Submitt
 // *highbay.UnsubmittedBrief.
 func marshalHighbayUnsubmittedBriefToUnsubmittedBriefResponseBody(v *highbay.UnsubmittedBrief) *UnsubmittedBriefResponseBody {
 	res := &UnsubmittedBriefResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody
+// builds a value of type *BriefNextActionOutcomeResponseBody from a value of
+// type *highbay.BriefNextActionOutcome.
+func marshalHighbayBriefNextActionOutcomeToBriefNextActionOutcomeResponseBody(v *highbay.BriefNextActionOutcome) *BriefNextActionOutcomeResponseBody {
+	res := &BriefNextActionOutcomeResponseBody{
+		Actor: v.Actor,
+	}
+	if v.Action.Kind() != "" {
+		switch string(v.Action.Kind()) {
+		case "restart_for_current_commit":
+			actual, _ := v.Action.AsRestartForCurrentCommit()
+			var obj *RestartForCurrentCommitResponseBody
+			if actual != nil {
+				obj = marshalHighbayRestartForCurrentCommitToRestartForCurrentCommitResponseBody(actual)
+			}
+			u := res.Action
+			u.SetRestartForCurrentCommit((*RestartForCurrentCommitResponseBody)(obj))
+			res.Action = u
+		case "choose_service":
+			actual, _ := v.Action.AsChooseService()
+			var obj *ChooseServiceResponseBody
+			if actual != nil {
+				obj = marshalHighbayChooseServiceToChooseServiceResponseBody(actual)
+			}
+			u := res.Action
+			u.SetChooseService((*ChooseServiceResponseBody)(obj))
+			res.Action = u
+		case "continue_design":
+			actual, _ := v.Action.AsContinueDesign()
+			var obj *ContinueDesignResponseBody
+			if actual != nil {
+				obj = marshalHighbayContinueDesignToContinueDesignResponseBody(actual)
+			}
+			u := res.Action
+			u.SetContinueDesign((*ContinueDesignResponseBody)(obj))
+			res.Action = u
+		case "initialize_project":
+			actual, _ := v.Action.AsInitializeProject()
+			var obj *InitializeProjectResponseBody
+			if actual != nil {
+				obj = marshalHighbayInitializeProjectToInitializeProjectResponseBody(actual)
+			}
+			u := res.Action
+			u.SetInitializeProject((*InitializeProjectResponseBody)(obj))
+			res.Action = u
+		case "workspace":
+			actual, _ := v.Action.AsWorkspace()
+			var obj *BriefWorkspaceActionResponseBody
+			if actual != nil {
+				obj = marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody(actual)
+			}
+			u := res.Action
+			u.SetWorkspace((*BriefWorkspaceActionResponseBody)(obj))
+			res.Action = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRestartForCurrentCommitToRestartForCurrentCommitResponseBody
+// builds a value of type *RestartForCurrentCommitResponseBody from a value of
+// type *highbay.RestartForCurrentCommit.
+func marshalHighbayRestartForCurrentCommitToRestartForCurrentCommitResponseBody(v *highbay.RestartForCurrentCommit) *RestartForCurrentCommitResponseBody {
+	res := &RestartForCurrentCommitResponseBody{
+		SavedCommit: string(v.SavedCommit),
+		Commit:      string(v.Commit),
+	}
+
+	return res
+}
+
+// marshalHighbayChooseServiceToChooseServiceResponseBody builds a value of
+// type *ChooseServiceResponseBody from a value of type *highbay.ChooseService.
+func marshalHighbayChooseServiceToChooseServiceResponseBody(v *highbay.ChooseService) *ChooseServiceResponseBody {
+	res := &ChooseServiceResponseBody{
+		Commit: string(v.Commit),
+	}
+
+	return res
+}
+
+// marshalHighbayContinueDesignToContinueDesignResponseBody builds a value of
+// type *ContinueDesignResponseBody from a value of type
+// *highbay.ContinueDesign.
+func marshalHighbayContinueDesignToContinueDesignResponseBody(v *highbay.ContinueDesign) *ContinueDesignResponseBody {
+	res := &ContinueDesignResponseBody{
+		Commit: string(v.Commit),
+	}
+
+	return res
+}
+
+// marshalHighbayInitializeProjectToInitializeProjectResponseBody builds a
+// value of type *InitializeProjectResponseBody from a value of type
+// *highbay.InitializeProject.
+func marshalHighbayInitializeProjectToInitializeProjectResponseBody(v *highbay.InitializeProject) *InitializeProjectResponseBody {
+	res := &InitializeProjectResponseBody{}
+
+	return res
+}
+
+// marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody builds
+// a value of type *BriefWorkspaceActionResponseBody from a value of type
+// *highbay.BriefWorkspaceAction.
+func marshalHighbayBriefWorkspaceActionToBriefWorkspaceActionResponseBody(v *highbay.BriefWorkspaceAction) *BriefWorkspaceActionResponseBody {
+	res := &BriefWorkspaceActionResponseBody{
+		Action: string(v.Action),
+	}
 
 	return res
 }

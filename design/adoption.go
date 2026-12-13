@@ -94,15 +94,70 @@ var BaselineCheck = Type("BaselineCheck", func() {
 	Required("op_id", "commit", "module_path", "state")
 })
 
+// WorkspaceNextAction names the one next step Discover offers for the bound workspace.
+var WorkspaceNextAction = Type("WorkspaceNextAction", String, func() {
+	Description("The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.")
+	Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request")
+})
+
 // WorkspaceAdoption supplies Discover with repository facts and the next available action.
 var WorkspaceAdoption = Type("WorkspaceAdoption", func() {
 	Description("The repository inspection and baseline evidence before the project's first design.")
 	Attribute("repository", RepositoryInspection, "Facts about the currently bound workspace.")
 	Attribute("baseline", BaselineCheck, "Latest baseline attempt, which can describe an earlier commit.")
-	Attribute("next", String, "What the owner can do from the current workspace and saved evidence.", func() {
-		Enum("write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request")
+	Attribute("next_action", WorkspaceNextAction, "The one next step for this workspace, derived by the server from the inspection and baseline.")
+	Required("repository", "next_action")
+})
+
+// RestartForCurrentCommit names a brief saved for an earlier commit than the one inspected now.
+var RestartForCurrentCommit = Type("RestartForCurrentCommit", func() {
+	Description("The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.")
+	Attribute("saved_commit", RepositoryCommit, "Commit stored with the saved request.")
+	Attribute("commit", RepositoryCommit, "Commit currently inspected in the bound workspace.")
+	Required("saved_commit", "commit")
+})
+
+// ChooseService names a request whose repository has no serving entry point and no saved service choice.
+var ChooseService = Type("ChooseService", func() {
+	Description("The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.")
+	Attribute("commit", RepositoryCommit, "Commit currently inspected in the bound workspace.")
+	Required("commit")
+})
+
+// ContinueDesign names a brief whose saved commit and service still match the inspected repository.
+var ContinueDesign = Type("ContinueDesign", func() {
+	Description("Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.")
+	Attribute("commit", RepositoryCommit, "Commit the saved request and the inspected workspace agree on.")
+	Required("commit")
+})
+
+// InitializeProject names a clean new workspace with no commits and no findings.
+var InitializeProject = Type("InitializeProject", func() {
+	Description("The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.")
+})
+
+// BriefWorkspaceAction carries a workspace step into a brief result unchanged.
+var BriefWorkspaceAction = Type("BriefWorkspaceAction", func() {
+	Description("The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.")
+	Attribute("action", WorkspaceNextAction, "The workspace next step from the brief's adoption.")
+	Required("action")
+})
+
+// BriefNextActionOutcome states who acts next for one brief and the exact step they take.
+var BriefNextActionOutcome = Type("BriefNextActionOutcome", func() {
+	Description("Who must act next for a brief's repository setup and the one step they take. The server derives actor from the action variant in the same derivation; callers never supply either field. Returned by begin_change and get_brief so the Architect acts from the result it just read.")
+	Attribute("actor", String, "Who must act next: the person, or the Architect.", func() {
+		Enum("person", "architect")
 	})
-	Required("repository", "next")
+	OneOf("action", "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.", func() {
+		TypeName("BriefNextAction")
+		Attribute("restart_for_current_commit", RestartForCurrentCommit)
+		Attribute("choose_service", ChooseService)
+		Attribute("continue_design", ContinueDesign)
+		Attribute("initialize_project", InitializeProject)
+		Attribute("workspace", BriefWorkspaceAction)
+	})
+	Required("actor", "action")
 })
 
 // adoptionMethods declares the project owner's Discover operations.

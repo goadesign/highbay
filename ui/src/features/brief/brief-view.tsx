@@ -116,7 +116,7 @@ export function BriefView({
   );
 
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
-    ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
+    ? migrationHeadingForBrief(migration, brief.action, adoption?.next_action === "fix_tests")
     : canStartSaved
       ? read && !staleDelivery ? "Your request"
         : staleDelivery
@@ -130,13 +130,13 @@ export function BriefView({
           ? "What the proposal will cover"
           : waitingOnAdoption && isActiveTestRepair(testRepair)
             ? repairHeadingForBrief(testRepair)
-            : waitingOnAdoption && adoption?.next === "wait_for_baseline"
+            : waitingOnAdoption && adoption?.next_action === "wait_for_baseline"
               ? "Checking baseline tests before starting"
-              : waitingOnAdoption && adoption?.next === "fix_tests"
+              : waitingOnAdoption && adoption?.next_action === "fix_tests"
                 ? "Fix failing baseline tests before starting"
-                : waitingOnAdoption && adoption?.next === "run_baseline"
+                : waitingOnAdoption && adoption?.next_action === "run_baseline"
                   ? "Run baseline tests before starting"
-                  : waitingOnAdoption && adoption?.next === "resolve_findings"
+                  : waitingOnAdoption && adoption?.next_action === "resolve_findings"
                     ? "Resolve repository blockers before starting"
                     : architectStopped || showManualRetry
                       ? "Your request is saved"

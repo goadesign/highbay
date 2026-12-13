@@ -4560,9 +4560,145 @@ var beginChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "What the owner can do from the current workspace and saved evidence.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
+		JSONType:    "object",
+		Description: "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
+		JSONType:    "string",
+		Description: "Who must act next: the person, or the Architect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
+		JSONType:    "object",
+		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"restart_for_current_commit",
+			"choose_service",
+			"continue_design",
+			"initialize_project",
+			"workspace",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("saved_commit")},
+		JSONType:    "string",
+		Description: "Commit stored with the saved request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit the saved request and the inspected workspace agree on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("action")},
+		JSONType:    "string",
+		Description: "The workspace next step from the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
 	},
 }
 var beginMigrationChangePayloadFields = []tools.FieldMetadata{
@@ -4691,9 +4827,145 @@ var beginMigrationChangeResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "What the owner can do from the current workspace and saved evidence.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
+		JSONType:    "object",
+		Description: "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
+		JSONType:    "string",
+		Description: "Who must act next: the person, or the Architect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
+		JSONType:    "object",
+		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"restart_for_current_commit",
+			"choose_service",
+			"continue_design",
+			"initialize_project",
+			"workspace",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("saved_commit")},
+		JSONType:    "string",
+		Description: "Commit stored with the saved request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit the saved request and the inspected workspace agree on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("action")},
+		JSONType:    "string",
+		Description: "The workspace next step from the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
 	},
 }
 var checkLegacyCleanupPayloadFields = []tools.FieldMetadata{
@@ -9946,9 +10218,145 @@ var getBriefResultFields = []tools.FieldMetadata{
 		Description: "Result or recovery instructions after the operation ends.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("adoption"), tools.FixedField("next_action")},
 		JSONType:    "string",
-		Description: "What the owner can do from the current workspace and saved evidence.",
+		Description: "The one next step for this workspace, derived by the server from the inspection and baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action")},
+		JSONType:    "object",
+		Description: "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("actor")},
+		JSONType:    "string",
+		Description: "Who must act next: the person, or the Architect.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action")},
+		JSONType:    "object",
+		Description: "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"restart_for_current_commit",
+			"choose_service",
+			"continue_design",
+			"initialize_project",
+			"workspace",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("saved_commit")},
+		JSONType:    "string",
+		Description: "Commit stored with the saved request.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "restart_for_current_commit",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit currently inspected in the bound workspace.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "choose_service",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit the saved request and the inspected workspace agree on.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "continue_design",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "initialize_project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("value"), tools.FixedField("action")},
+		JSONType:    "string",
+		Description: "The workspace next step from the brief's adoption.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("next_action"), tools.FixedField("action"), tools.FixedField("type")},
+				Value:         "workspace",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("repository_scope")},
@@ -40415,6 +40823,9 @@ func MarshalBeginChangeResult(v *BeginChangeResult) ([]byte, error) {
 	if in.Adoption != nil {
 		out.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(in.Adoption)
 	}
+	if in.NextAction != nil {
+		out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
+	}
 	return json.Marshal(out)
 }
 
@@ -40443,6 +40854,9 @@ func UnmarshalBeginChangeResult(data []byte) (*BeginChangeResult, error) {
 	}
 	if in.Adoption != nil {
 		out.Adoption = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(in.Adoption)
+	}
+	if in.NextAction != nil {
+		out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	}
 	return out, nil
 }
@@ -40501,6 +40915,9 @@ func MarshalBeginMigrationChangeResult(v *BeginMigrationChangeResult) ([]byte, e
 	if in.Adoption != nil {
 		out.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(in.Adoption)
 	}
+	if in.NextAction != nil {
+		out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
+	}
 	return json.Marshal(out)
 }
 
@@ -40529,6 +40946,9 @@ func UnmarshalBeginMigrationChangeResult(data []byte) (*BeginMigrationChangeResu
 	}
 	if in.Adoption != nil {
 		out.Adoption = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(in.Adoption)
+	}
+	if in.NextAction != nil {
+		out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	}
 	return out, nil
 }
@@ -41870,6 +42290,9 @@ func MarshalGetBriefResult(v *GetBriefResult) ([]byte, error) {
 	if in.Adoption != nil {
 		out.Adoption = encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(in.Adoption)
 	}
+	if in.NextAction != nil {
+		out.NextAction = encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(in.NextAction)
+	}
 	if in.RepositoryScope != nil {
 		out.RepositoryScope = encodeRepositoryScopeToRepositoryScopeTransport(in.RepositoryScope)
 	}
@@ -41913,6 +42336,9 @@ func UnmarshalGetBriefResult(data []byte) (*GetBriefResult, error) {
 	}
 	if in.Adoption != nil {
 		out.Adoption = decodeWorkspaceAdoptionTransportToWorkspaceAdoption(in.Adoption)
+	}
+	if in.NextAction != nil {
+		out.NextAction = decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(in.NextAction)
 	}
 	if in.RepositoryScope != nil {
 		out.RepositoryScope = decodeRepositoryScopeTransportToRepositoryScope(in.RepositoryScope)
@@ -56890,10 +57316,18 @@ func validateBeginChangeResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "next_action":
+			if err := validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who acts next for this new change's repository setup and the exact step, derived from the adoption before any scope is saved.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"adoption",
 				"change_id",
+				"next_action",
 			})
 		}
 	}
@@ -56927,10 +57361,10 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 			); err != nil {
 				return err
 			}
-		case "next":
+		case "next_action":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "What the owner can do from the current workspace and saved evidence.",
+				typed[key], "The one next step for this workspace, derived by the server from the inspection and baseline.",
 			); err != nil {
 				return err
 			}
@@ -56944,7 +57378,7 @@ func validateBeginChangeResultWorkspaceAdoptionTransportJSONValue(path string, v
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"baseline",
-				"next",
+				"next_action",
 				"repository",
 			})
 		}
@@ -57188,6 +57622,245 @@ func validateBeginChangeResultRepositoryFindingTransportJSONValue(path string, v
 	return nil
 }
 
+// validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "action":
+			if err := validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.",
+			); err != nil {
+				return err
+			}
+		case "actor":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who must act next: the person, or the Architect.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"action",
+				"actor",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefNextActionOutcomeTransportActionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"restart_for_current_commit", "choose_service", "continue_design", "initialize_project", "workspace"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "restart_for_current_commit":
+		return validateBeginChangeResultRestartForCurrentCommitTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "choose_service":
+		return validateBeginChangeResultChooseServiceTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "continue_design":
+		return validateBeginChangeResultContinueDesignTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "initialize_project":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "workspace":
+		return validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"restart_for_current_commit", "choose_service", "continue_design", "initialize_project", "workspace"})
+	}
+}
+
+// validateBeginChangeResultRestartForCurrentCommitTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultRestartForCurrentCommitTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit currently inspected in the bound workspace.",
+			); err != nil {
+				return err
+			}
+		case "saved_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit stored with the saved request.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+				"saved_commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultChooseServiceTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultChooseServiceTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit currently inspected in the bound workspace.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultContinueDesignTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultContinueDesignTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit the saved request and the inspected workspace agree on.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commit",
+			})
+		}
+	}
+	return nil
+}
+
+// validateBeginChangeResultBriefWorkspaceActionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateBeginChangeResultBriefWorkspaceActionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "action":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The workspace next step from the brief's adoption.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"action",
+			})
+		}
+	}
+	return nil
+}
+
 // validateGetBriefPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateGetBriefPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -57272,6 +57945,13 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 			); err != nil {
 				return err
 			}
+		case "next_action":
+			if err := validateBeginChangeResultBriefNextActionOutcomeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Who acts next for this brief's repository setup and the exact step, derived from the adoption and the saved repository scope. Present exactly when adoption is present (the Architect's read); the Skeptic's read carries neither.",
+			); err != nil {
+				return err
+			}
 		case "outcomes":
 			if err := validateGetBriefResultBriefOutcomesTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -57292,6 +57972,7 @@ func validateGetBriefResultJSONValue(path string, value any, description string)
 				"attachments",
 				"brief",
 				"change_id",
+				"next_action",
 				"outcomes",
 				"repository_scope",
 			})
@@ -68246,7 +68927,7 @@ func encodeDesignUpdateCancelledToDesignUpdateCancelledTransport(v *DesignUpdate
 }
 func decodeWorkspaceAdoptionTransportToWorkspaceAdoption(v *toolhttp.WorkspaceAdoptionTransport) *WorkspaceAdoption {
 	res := &WorkspaceAdoption{
-		Next: *v.Next,
+		NextAction: WorkspaceNextAction(*v.NextAction),
 	}
 	res.Repository = decodeRepositoryInspectionTransportToRepositoryInspection(v.Repository)
 	if v.Baseline != nil {
@@ -68302,10 +68983,98 @@ func decodeBaselineCheckTransportToBaselineCheck(v *toolhttp.BaselineCheckTransp
 
 	return res
 }
-func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
-	res := &toolhttp.WorkspaceAdoptionTransport{
-		Next: &v.Next,
+func decodeBriefNextActionOutcomeTransportToBriefNextActionOutcome(v *toolhttp.BriefNextActionOutcomeTransport) *BriefNextActionOutcome {
+	res := &BriefNextActionOutcome{
+		Actor: *v.Actor,
 	}
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *RestartForCurrentCommit
+		if actual != nil {
+			obj = decodeRestartForCurrentCommitTransportToRestartForCurrentCommit(actual)
+		}
+		u := res.Action
+		u.SetRestartForCurrentCommit((*RestartForCurrentCommit)(obj))
+		res.Action = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *ChooseService
+		if actual != nil {
+			obj = decodeChooseServiceTransportToChooseService(actual)
+		}
+		u := res.Action
+		u.SetChooseService((*ChooseService)(obj))
+		res.Action = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *ContinueDesign
+		if actual != nil {
+			obj = decodeContinueDesignTransportToContinueDesign(actual)
+		}
+		u := res.Action
+		u.SetContinueDesign((*ContinueDesign)(obj))
+		res.Action = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *InitializeProject
+		if actual != nil {
+			obj = decodeInitializeProjectTransportToInitializeProject(actual)
+		}
+		u := res.Action
+		u.SetInitializeProject((*InitializeProject)(obj))
+		res.Action = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *BriefWorkspaceAction
+		if actual != nil {
+			obj = decodeBriefWorkspaceActionTransportToBriefWorkspaceAction(actual)
+		}
+		u := res.Action
+		u.SetWorkspace((*BriefWorkspaceAction)(obj))
+		res.Action = u
+	}
+
+	return res
+}
+func decodeRestartForCurrentCommitTransportToRestartForCurrentCommit(v *toolhttp.RestartForCurrentCommitTransport) *RestartForCurrentCommit {
+	res := &RestartForCurrentCommit{
+		SavedCommit: RepositoryCommit(*v.SavedCommit),
+		Commit:      RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+func decodeChooseServiceTransportToChooseService(v *toolhttp.ChooseServiceTransport) *ChooseService {
+	res := &ChooseService{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+func decodeContinueDesignTransportToContinueDesign(v *toolhttp.ContinueDesignTransport) *ContinueDesign {
+	res := &ContinueDesign{
+		Commit: RepositoryCommit(*v.Commit),
+	}
+
+	return res
+}
+func decodeInitializeProjectTransportToInitializeProject(v *toolhttp.InitializeProjectTransport) *InitializeProject {
+	res := &InitializeProject{}
+
+	return res
+}
+func decodeBriefWorkspaceActionTransportToBriefWorkspaceAction(v *toolhttp.BriefWorkspaceActionTransport) *BriefWorkspaceAction {
+	res := &BriefWorkspaceAction{
+		Action: WorkspaceNextAction(*v.Action),
+	}
+
+	return res
+}
+func encodeWorkspaceAdoptionToWorkspaceAdoptionTransport(v *WorkspaceAdoption) *toolhttp.WorkspaceAdoptionTransport {
+	res := &toolhttp.WorkspaceAdoptionTransport{}
+	nextAction := toolhttp.WorkspaceNextActionTransport(v.NextAction)
+	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBaselineCheckTransport(v.Baseline)
@@ -68358,6 +69127,97 @@ func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *toolhttp.Bas
 	}
 	commit := toolhttp.RepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+func encodeBriefNextActionOutcomeToBriefNextActionOutcomeTransport(v *BriefNextActionOutcome) *toolhttp.BriefNextActionOutcomeTransport {
+	res := &toolhttp.BriefNextActionOutcomeTransport{
+		Actor: &v.Actor,
+	}
+	var actionValue toolhttp.BriefNextAction
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *toolhttp.RestartForCurrentCommitTransport
+		if actual != nil {
+			obj = encodeRestartForCurrentCommitToRestartForCurrentCommitTransport(actual)
+		}
+		u := actionValue
+		u.SetRestartForCurrentCommit((*toolhttp.RestartForCurrentCommitTransport)(obj))
+		actionValue = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *toolhttp.ChooseServiceTransport
+		if actual != nil {
+			obj = encodeChooseServiceToChooseServiceTransport(actual)
+		}
+		u := actionValue
+		u.SetChooseService((*toolhttp.ChooseServiceTransport)(obj))
+		actionValue = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *toolhttp.ContinueDesignTransport
+		if actual != nil {
+			obj = encodeContinueDesignToContinueDesignTransport(actual)
+		}
+		u := actionValue
+		u.SetContinueDesign((*toolhttp.ContinueDesignTransport)(obj))
+		actionValue = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *toolhttp.InitializeProjectTransport
+		if actual != nil {
+			obj = encodeInitializeProjectToInitializeProjectTransport(actual)
+		}
+		u := actionValue
+		u.SetInitializeProject((*toolhttp.InitializeProjectTransport)(obj))
+		actionValue = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *toolhttp.BriefWorkspaceActionTransport
+		if actual != nil {
+			obj = encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(actual)
+		}
+		u := actionValue
+		u.SetWorkspace((*toolhttp.BriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+func encodeRestartForCurrentCommitToRestartForCurrentCommitTransport(v *RestartForCurrentCommit) *toolhttp.RestartForCurrentCommitTransport {
+	res := &toolhttp.RestartForCurrentCommitTransport{}
+	savedCommit := toolhttp.RepositoryCommitTransport(v.SavedCommit)
+	res.SavedCommit = &savedCommit
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+func encodeChooseServiceToChooseServiceTransport(v *ChooseService) *toolhttp.ChooseServiceTransport {
+	res := &toolhttp.ChooseServiceTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+func encodeContinueDesignToContinueDesignTransport(v *ContinueDesign) *toolhttp.ContinueDesignTransport {
+	res := &toolhttp.ContinueDesignTransport{}
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+func encodeInitializeProjectToInitializeProjectTransport(v *InitializeProject) *toolhttp.InitializeProjectTransport {
+	res := &toolhttp.InitializeProjectTransport{}
+
+	return res
+}
+func encodeBriefWorkspaceActionToBriefWorkspaceActionTransport(v *BriefWorkspaceAction) *toolhttp.BriefWorkspaceActionTransport {
+	res := &toolhttp.BriefWorkspaceActionTransport{}
+	action := toolhttp.WorkspaceNextActionTransport(v.Action)
+	res.Action = &action
 
 	return res
 }

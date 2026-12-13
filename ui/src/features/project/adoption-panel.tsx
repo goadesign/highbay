@@ -47,7 +47,7 @@ export function AdoptionPanel({
   onOpenOutput,
   onRefresh,
 }: AdoptionPanelProps) {
-  const { repository, baseline, next } = adoption;
+  const { repository, baseline, next_action: next } = adoption;
   const headBadge = adoptionReadinessBadge(adoption);
   const currentCommit = repository.commit;
   const commitShort = shortCommit(currentCommit);
