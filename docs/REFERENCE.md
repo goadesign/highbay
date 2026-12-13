@@ -2596,14 +2596,15 @@ entries or `go.mod` needs an update, call
    under `services/<service_key>/` are its own, never
    `services/<service_key>/design/`, `services/<service_key>/cmd/<service_key>/main.go`,
    `*_gen.go` files, generated internal client packages or Go module files.
-   The message names the paths and how to restore them. A failed check
-   sets the slice to `needs_changes` with its `findings`; a later passing
-   check of uncommitted files clears them and returns the slice to
-   `active` without sealing it.
+   The message names paths outside the Builder's scope. A failed check
+   sets the slice to `needs_changes` and adds its latest
+   failure beside any finding from carrying the slice onto a new base.
+   A passing working-tree check clears the local failure. The carry
+   finding stays until a clean check seals the slice.
 6. A passing check of a clean slice branch that descends from the current
    base marks the slice `checked` at that commit (`slice_commit`). A passing
-   check with uncommitted files records nothing: the message asks the
-   Builder to commit and check again.
+   check with uncommitted files records its verdict and asks the Builder
+   to commit and check again.
 7. When every slice is checked, Highbay merges the slice commits onto the
    base commit, in service-key order, into one assembled commit on
    `highbay/build-<n>` (`assembled_commit` in the
@@ -3568,7 +3569,7 @@ Each entry of `slices` (`BuilderSliceProgress`) has:
 | Field | Meaning |
 | --- | --- |
 | `service_key` | The service under `services/<service_key>/`. |
-| `state` | `active` (a Builder owns it), `queued` (it waits for a Builder), `needs_changes` (its last check failed; `findings` says why) or `checked` (its committed branch passed `check_project`). |
+| `state` | `active` (a Builder owns it), `queued` (it waits for a Builder), `needs_changes` (a failed check or carry finding is open) or `checked` (its committed branch passed `check_project`). |
 | `worker_handle`, `branch` | The Builder that owns or finished it, and its branch `highbay/build-<n>-<service_key>`. |
 | `base_generation` | The base commit generation the slice is on. |
 | `slice_commit` | The checked commit, when `checked`. |
@@ -3634,7 +3635,7 @@ assignment is its current slice:
 | `slice_branch` | `highbay/build-<n>-<service_key>`, the branch checked out in `working_folder`. |
 | `base_generation` | The base commit generation `k` the slice is on (`highbay/base-<n>-g<k>`). |
 | `assembled_commit` | Once every slice is checked: the assembled commit on `highbay/build-<n>`. The first Builder passes it to [`verify_change`](#verify_change). |
-| `findings` | The slice's open findings, such as the latest failed check. |
+| `findings` | Carry findings, the latest failed slice check, and up to three reasons from the verification attempt that sent this slice back for repair. Private acceptance tests contribute a generic reason. |
 
 `get_builder_assignment` switches the working copy to the slice's branch,
 creating it at the current base commit when it does not exist yet, and moves

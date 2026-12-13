@@ -315,7 +315,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 		WrittenTestRuns: &WrittenTestRuns{ReportDir: reportDir, Timeout: time.Minute},
 	})
 	card := buildableChange(t, cp, "chg-wakeup")
-	g0 := strings.Repeat("1", 40)
+	g0 := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", "HEAD")
 	assembled := strings.Repeat("2", 40)
 	testsCommit := strings.Repeat("3", 40)
 	startedAt := time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)
@@ -586,7 +586,9 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 
 	// Non-verifier Slot 2 must see an unread assignment in ListBuilderAssignments
 	// so WaitForBuilderAssignment wakes up and restarted Builders obtain change_id.
-	require.NoError(t, os.MkdirAll(filepath.Join(cp.activeWorkspaceDir, ".highbay-build-2"), 0o700))
+	_, err = testwriter.MakeCopy(t.Context(), cp.activeWorkspaceDir,
+		testwriter.BuilderSlotRole(2), testwriter.SliceBranch(saved.Number, "triage"), g0)
+	require.NoError(t, err)
 	slot2Ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "builder-2-abc", Kind: CallerBuilder})
 	slot2List, err := cp.ListBuilderAssignments(slot2Ctx)
 	require.NoError(t, err)
@@ -637,6 +639,10 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.Len(t, afterEarlyReopen.Unread, 1)
 	assert.Equal(t, "builder-2-abc", afterEarlyReopen.Unread[0].Handle)
 	assert.Equal(t, NoticeVerificationHoldout, afterEarlyReopen.Unread[0].NoticeKind)
+	payload := &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID}
+	holdoutAssignment, err := cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"A private acceptance test did not pass."}, holdoutAssignment.Findings)
 
 	// 5. Targeted public failure referencing services/triage/ wakes & reopens ONLY
 	// triage (slot 2), preserving intake (slot 1) as "checked".
@@ -670,6 +676,70 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	assert.Equal(t, 2, reopenedPublic.Slices[1].WorkerSlot)
 	assert.Equal(t, NoticeVerificationRepair, reopenedPublic.Slices[1].RepairNoticeKind)
 	assert.Empty(t, reopenedPublic.Slices[1].SliceCommit)
+
+	// A local check can fail during the repair without resolving the public
+	// verification finding that reopened the slice.
+	const publicFinding = "services/triage/service.go returned 500"
+	intake, err := cp.GetBuilderAssignment(WithPrincipal(t.Context(), ownerPrincipal), payload)
+	require.NoError(t, err)
+	assert.Empty(t, intake.Findings, "intake was not assigned the triage repair")
+	triage, err := cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	const localFinding = "The triage package did not compile."
+	require.NoError(t, cp.saveFailedSliceCheck(reopenedPublic.AttemptID, 2, "triage", 1, localFinding))
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.ElementsMatch(t, []string{publicFinding, localFinding}, triage.Findings)
+	require.NoError(t, cp.recordUnsealedPassingSliceCheck(reopenedPublic.AttemptID, 2, "triage"))
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{publicFinding}, triage.Findings)
+
+	// Updating dependencies advances the target of this same repair. The
+	// failed run still explains the assignment while the base is prepared
+	// and after its commit is published.
+	withDependencies := mustOpenBuildFile(t, cp)
+	dependency := withDependencies.Targets[0].buildTarget
+	dependency.ID, err = newStudioAttemptID()
+	require.NoError(t, err)
+	dependency.Cause = buildTargetDependencies
+	generation := withDependencies.BaseGeneration + 1
+	withDependencies.PendingBaseGen = &pendingBaseGeneration{
+		Generation: generation, Target: &dependency, GoMod: "module example.com/shop\n",
+	}
+	withDependencies.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &withDependencies})
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	assert.ErrorContains(t, err, "Target setup has not finished")
+	assert.Nil(t, triage)
+	listed, err := cp.ListBuilderAssignments(slot2Ctx)
+	require.NoError(t, err)
+	require.Len(t, listed.Assignments, 1)
+	assert.Equal(t, []string{publicFinding}, listed.Assignments[0].Findings)
+
+	const intakeCarry = "The intake slice did not pass on the new dependency base."
+	applyCommittedBaseGeneration(&withDependencies, generation-1, generation, g0, 2,
+		map[string]transplantedSliceOutcome{"intake": {
+			branchUpdated: true, finding: intakeCarry,
+		}})
+	withDependencies.Targets = append(withDependencies.Targets, publishedBuildTarget{buildTarget: dependency, BaseCommit: g0})
+	withDependencies.TargetSetup = buildTargetSetup{State: "ready"}
+	withDependencies.TestWriter, withDependencies.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &withDependencies})
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{publicFinding}, triage.Findings)
+	require.NotNil(t, triage.BaseGeneration)
+	assert.Equal(t, generation, *triage.BaseGeneration)
+	// Intake now has active work on the new base. Only triage can see the
+	// verification finding that reopened the repair.
+	_, err = testwriter.MakeCopy(t.Context(), cp.activeWorkspaceDir,
+		testwriter.BuilderSlotRole(1), testwriter.SliceBranch(withDependencies.Number, "intake"), g0)
+	require.NoError(t, err)
+	intake, err = cp.GetBuilderAssignment(WithPrincipal(t.Context(), ownerPrincipal), payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{intakeCarry}, intake.Findings)
 
 	// 6. An earlier PASSED current run must NEVER be erased by a newer failed run.
 	passedRun := verifyrun.Run{
@@ -712,6 +782,18 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, assembled, preservedPassed.AssembledCommit, "passed build must keep its AssembledCommit intact")
+
+	// An assignment cannot consume a repair read for a run from an older target.
+	staleRun := publicTriageRun
+	staleRun.Request.RunID = strings.Repeat("e", 32)
+	staleRun.Request.StoryContext.TargetID = strings.Repeat("f", 32)
+	writeStudioRunOnDisk(t, runsDir, reportDir, staleRun)
+	reopenedPublic.LastRepairedRunID = staleRun.Request.RunID
+	saveProjectTargetFixture(t, cp, projectBuilds{Current: &reopenedPublic})
+	triage, err = cp.GetBuilderAssignment(slot2Ctx, payload)
+	assert.ErrorContains(t, err, "the saved verification run does not belong to this Builder repair")
+	assert.Nil(t, triage)
+	assert.False(t, mustOpenBuildFile(t, cp).Slices[1].Read)
 }
 
 // TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks verifies:

@@ -563,7 +563,9 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 			saved.ChangeID,
 		))
 	}
-	return heldBuild{file: saved, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}, nil
+	return heldBuild{
+		file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator(),
+	}, nil
 }
 
 // builderCopyReady checks that an open, undropped build exists, that the

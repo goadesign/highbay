@@ -8,18 +8,80 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	suitecmd "github.com/goadesign/highbay/verify/suite"
 )
+
+// builderRepairMaterial binds the Builder's findings to the exact run that
+// reopened its assignment. A checked or unrelated slice has no findings.
+type builderRepairMaterial struct {
+	// runID also lets the marking read detect a new repair while Git is running.
+	runID string
+	// findings contains the bounded, Builder-safe reasons for this slice.
+	findings []*genhighbay.VerificationFailure
+}
+
+// readBuilderRepairMaterial reads only the recorded repair run. The saved
+// target and existing repair routing decide which Builder can use its findings.
+func (c *ControlPlane) readBuilderRepairMaterial(held heldBuild, slot int) (builderRepairMaterial, error) {
+	material := builderRepairMaterial{runID: held.file.LastRepairedRunID}
+	work := held.file.builderWork(slot)
+	if material.runID == "" || work == nil {
+		return material, nil
+	}
+	req, state, err := verifyrun.Read(c.runsDir, material.runID)
+	if err != nil {
+		return builderRepairMaterial{}, errors.New("the saved Builder repair run could not be read")
+	}
+	story := req.StoryContext
+	if req.RunID != material.runID || req.Owner != held.record.owner || req.ChangeID != work.ChangeID ||
+		!held.file.isPublishedRepairTarget(story.TargetID) || story.BuildNumber != held.file.Number ||
+		!story.BuildStartedAt.Equal(work.StartedAt) || req.Plan.RequestRevision != held.file.RequestRevision ||
+		req.AcceptedAt.Before(work.StartedAt) {
+		return builderRepairMaterial{}, errors.New("the saved verification run does not belong to this Builder repair")
+	}
+	if state.Kind != verifyrun.StateNotCompleted && (state.Kind != verifyrun.StateCompleted || state.Report.Passed) {
+		return builderRepairMaterial{}, errors.New("the Builder repair requires a finished verification that did not pass")
+	}
+	run := verifyrun.Run{Request: req, State: state}
+	_, services, _ := studioFailedRepairTargets(held.file, held.record, run)
+	if slices.Contains(services, work.ServiceKey) {
+		material.findings, err = verificationFailureReasons(held.file, run)
+		if err != nil {
+			return builderRepairMaterial{}, errors.New("the saved Builder repair findings could not be read")
+		}
+	}
+	return material, nil
+}
+
+// isPublishedRepairTarget checks whether a failed run's target is still in
+// this repair's published history. Advancing dependencies keeps the repair
+// open. Replacing the build inputs clears the repair run at publication.
+func (build buildFile) isPublishedRepairTarget(targetID string) bool {
+	if len(build.Targets) == 0 {
+		return targetID == ""
+	}
+	for _, published := range slices.Backward(build.Targets) {
+		if published.ID == targetID {
+			return true
+		}
+		if published.Cause != buildTargetDependencies {
+			return false
+		}
+	}
+	return false
+}
 
 // studioFailedRepairTargets classifies a failed current verification run of an
 // assembled Studio build using ONLY run.State.Kind, verify.Report.ForBuilders(),

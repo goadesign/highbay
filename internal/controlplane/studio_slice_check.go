@@ -57,6 +57,9 @@ type (
 	}
 )
 
+// maxSliceFailureMessageBytes bounds the saved summary returned on assignment reads.
+const maxSliceFailureMessageBytes = 512
+
 // sliceTestTargets returns the Go package patterns check_project and additive
 // Studio update_dependencies operate on inside modRoot when SliceServiceKey is
 // set, excluding sibling services under services/<other>/, authored DSL
@@ -422,7 +425,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			svc, sliceBranch, checkedCommit[:12], testwriter.BaseBranch(ready.build.file.Number, baseGen), baseCommit[:12],
 			testwriter.BaseBranch(ready.build.file.Number, baseGen), check.Message,
 		)
-		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, clipText(strings.TrimSpace(check.Message), 512))
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, check.Message)
 	}
 
 	_, disallowedCommitted, treeDigest, err := testwriter.CheckSliceOwnedPaths(
@@ -451,16 +454,16 @@ func (c *ControlPlane) recordStudioSliceCheck(
 			testwriter.BaseBranch(ready.build.file.Number, baseGen),
 			strings.Join(allDisallowed, ", "),
 		)
-		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed), clipText(strings.TrimSpace(check.Message), 512))
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed), check.Message)
 	}
 
 	if !check.Passed {
-		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, clipText(strings.TrimSpace(check.Message), 512))
+		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, 1, check.Message)
 	}
 
 	// Working-tree checks that began with uncommitted files never seal a proof,
-	// even if files were committed while the check ran; clear any prior findings
-	// and record the passing check verdict so the slice returns to "active".
+	// even if files were committed while the check ran. Record the passing
+	// verdict and keep open carry findings until a clean check seals the slice.
 	if !snap.clean {
 		if saveErr := c.recordUnsealedPassingSliceCheck(ready.build.file.AttemptID, ready.slot, svc); saveErr != nil {
 			return saveErr
@@ -496,6 +499,7 @@ func (c *ControlPlane) recordStudioSliceCheck(
 		sl.ProofDigest = proof
 		sl.FindingCount = 0
 		sl.Findings = nil
+		sl.LatestCheckFailure = nil
 		sl.RepairNoticeKind = ""
 		sl.LastCheckPassed = &passedTrue
 		sl.LastCheckAt = &now
@@ -723,9 +727,8 @@ func (c *ControlPlane) advanceSlicePendingBaseGenLocked(
 	return nil
 }
 
-// recordUnsealedPassingSliceCheck clears stale findings on an active or
-// needs_changes slice and records LastCheckPassed=true when a working-tree
-// check passes without sealing a commit.
+// recordUnsealedPassingSliceCheck clears the latest local failure and records
+// the passing working-tree verdict. Carry findings still require a clean check.
 func (c *ControlPlane) recordUnsealedPassingSliceCheck(attemptID string, slot int, svc string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -743,11 +746,13 @@ func (c *ControlPlane) recordUnsealedPassingSliceCheck(attemptID string, slot in
 	}
 	now := time.Now().UTC()
 	passedTrue := true
-	saved.Slices[idx].State = "active"
-	saved.Slices[idx].FindingCount = 0
-	saved.Slices[idx].Findings = nil
-	saved.Slices[idx].LastCheckPassed = &passedTrue
-	saved.Slices[idx].LastCheckAt = &now
+	sl := &saved.Slices[idx]
+	sl.LatestCheckFailure = nil
+	if sl.FindingCount == 0 {
+		sl.State = "active"
+	}
+	sl.LastCheckPassed = &passedTrue
+	sl.LastCheckAt = &now
 	return c.cards.saveOpenBuild(saved)
 }
 
@@ -784,11 +789,18 @@ func (c *ControlPlane) saveFailedSliceCheck(attemptID string, slot int, svc stri
 	saved.Builder.LastCheckPassed = &passedFalse
 	saved.Builder.LastCheckAt = &now
 	if idx := activeSliceIndexForSlot(saved, slot); idx >= 0 && saved.Slices[idx].ServiceKey == svc {
-		saved.Slices[idx].State = "needs_changes"
-		saved.Slices[idx].FindingCount = max(1, findingCount)
-		saved.Slices[idx].Findings = []string{cmp.Or(finding, "check_project failed; read_check_output has the details.")}
-		saved.Slices[idx].LastCheckPassed = &passedFalse
-		saved.Slices[idx].LastCheckAt = &now
+		sl := &saved.Slices[idx]
+		// Git paths can contain invalid text bytes. Replace them before clipping
+		// so the decoded JSON message still fits the saved byte budget.
+		message := strings.ToValidUTF8(finding, "\uFFFD")
+		message = clipText(strings.TrimSpace(message), maxSliceFailureMessageBytes)
+		sl.State = "needs_changes"
+		sl.LatestCheckFailure = &sliceCheckFailure{
+			Count:   max(1, findingCount),
+			Message: cmp.Or(message, "check_project failed. Call read_check_output for details."),
+		}
+		sl.LastCheckPassed = &passedFalse
+		sl.LastCheckAt = &now
 	}
 	return c.cards.saveOpenBuild(saved)
 }

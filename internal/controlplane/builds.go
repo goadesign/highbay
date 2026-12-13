@@ -212,7 +212,11 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 			if fErr != nil {
 				return nil, fErr
 			}
-			assign := studioBuilderAssignmentForSlot(held, slot, folder)
+			repair, repairErr := c.readBuilderRepairMaterial(held, slot)
+			if repairErr != nil {
+				return nil, repairErr
+			}
+			assign := studioBuilderAssignmentForSlot(held, slot, folder, repair)
 			if repairPending {
 				assign.Read = false
 			}

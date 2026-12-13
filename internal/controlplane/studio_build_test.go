@@ -414,7 +414,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, loadErr)
 	require.True(t, hasPreDrop2)
 	require.Equal(t, "needs_changes", preDrop2.Slices[1].State)
-	require.Equal(t, []string{"pre-drop failure"}, preDrop2.Slices[1].Findings)
+	require.Equal(t, &sliceCheckFailure{Count: 1, Message: "pre-drop failure"}, preDrop2.Slices[1].LatestCheckFailure)
 
 	// Prepare a merged candidate commit object before dropping build 2 to exercise
 	// the exact race window where DropBuild lands while createStudioCandidateCommit runs.
@@ -422,6 +422,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	stagedForRace.Slices = slices.Clone(preDrop2.Slices)
 	stagedForRace.Slices[1].State = "checked"
 	stagedForRace.Slices[1].SliceCommit = snap2Beta.commit
+	stagedForRace.Slices[1].LatestCheckFailure = nil
 	unpubCandidateOID, err := createStudioCandidateCommit(t.Context(), repo, stagedForRace)
 	require.NoError(t, err)
 
@@ -445,6 +446,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 			sl.ProofDigest = preDrop2.Slices[0].ProofDigest
 			sl.Findings = nil
 			sl.FindingCount = 0
+			sl.LatestCheckFailure = nil
 		},
 		func(string, string, int) error { return nil },
 		lateRes,
@@ -456,8 +458,8 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	require.NoError(t, loadErr)
 	require.True(t, hasAfterDrop2)
 	assert.Equal(t, "needs_changes", afterDrop2.Slices[1].State)
-	assert.Equal(t, 1, afterDrop2.Slices[1].FindingCount)
-	assert.Equal(t, []string{"pre-drop failure"}, afterDrop2.Slices[1].Findings)
+	assert.Equal(t, 1, afterDrop2.Slices[1].openFindingCount())
+	assert.Equal(t, preDrop2.Slices[1].LatestCheckFailure, afterDrop2.Slices[1].LatestCheckFailure)
 	assert.Empty(t, afterDrop2.AssembledCommit)
 	assert.False(t, copyBranchExists(t.Context(), repo, testwriter.BuilderRole.Branch(2)),
 		"dropped build 2 must never publish refs/heads/%s", testwriter.BuilderRole.Branch(2))
