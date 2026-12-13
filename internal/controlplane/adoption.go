@@ -421,7 +421,7 @@ func (s *cardStore) loadAdoption() (savedAdoption, error) {
 		return savedAdoption{}, fmt.Errorf("read workspace adoption: %w", err)
 	}
 	var saved savedAdoption
-	if err := decodeStrictObject(raw, &saved); err != nil {
+	if err := decodeObject(raw, &saved); err != nil {
 		return savedAdoption{}, fmt.Errorf("decode workspace adoption: %w", err)
 	}
 	return saved, nil

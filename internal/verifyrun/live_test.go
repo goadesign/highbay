@@ -23,6 +23,24 @@ import (
 	"github.com/goadesign/highbay/verify/suite"
 )
 
+// TestLiveRequestIgnoresRemovedFields proves a saved live.json carrying a
+// field a later build removed still decodes: the live request is written
+// only by verifyrun into the run directory. Restoring
+// DisallowUnknownFields in decodeLiveRequest makes this fail.
+func TestLiveRequestIgnoresRemovedFields(t *testing.T) {
+	dir := t.TempDir()
+	raw, err := json.Marshal(LiveRequest{Plan: evaluatorPlan})
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, liveRequestFile), raw, 0o600))
+	var req LiveRequest
+	require.NoError(t, decodeLiveRequest(dir, &req))
+}
+
 const (
 	// liveFakeEnv selects what the fake live preparation and suite do:
 	//   - "ready": prepare succeeds and the suite starts a child, prints the

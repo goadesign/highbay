@@ -1254,8 +1254,8 @@ page.$("#highbay-agents-toggle").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
 page.$("#highbay-needs-you-toggle").click();
 const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
-expect(!trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A:"),
-  "loading Project channel must preserve the addressed preview");
+expect(trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A: always require on-call approval."),
+  "Needs you tray must show the typed question with its options, unchanged by loading Project channel");
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
 expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
 replyBtn.click();

@@ -230,9 +230,9 @@ func TestRestartRepairsOnlyInterruptedTail(t *testing.T) {
 	}
 }
 
-// TestUnknownAndTrailingStoredFieldsReject prevents a malformed saved record
+// TestTrailingStoredFieldsReject prevents a malformed saved record
 // from silently changing the owner or span returned to an authenticated caller.
-func TestUnknownAndTrailingStoredFieldsReject(t *testing.T) {
+func TestTrailingStoredFieldsReject(t *testing.T) {
 	t.Parallel()
 	s, err := Open(t.TempDir())
 	require.NoError(t, err)
@@ -242,11 +242,15 @@ func TestUnknownAndTrailingStoredFieldsReject(t *testing.T) {
 	for _, line := range []string{
 		string(valid) + `{}`,
 		`{"principal_hash":"bad","span":{}}`,
-		strings.TrimSuffix(string(valid), "}") + `,"unknown":true}`,
 	} {
 		_, err := decodeSpan([]byte(line))
 		assert.Error(t, err)
 	}
+	// A field a later build removed is ignored: trace files are written
+	// only by the server into its private state folder.
+	record, err := decodeSpan([]byte(strings.TrimSuffix(string(valid), "}") + `,"unknown":true}`))
+	require.NoError(t, err)
+	assert.Equal(t, principalHash("alice"), record.PrincipalHash)
 	assert.Error(t, s.Record("", "", "", testSpan(1, codes.Error)))
 	require.NoError(t, s.Close())
 	assert.NoError(t, s.Record("alice", "", "", testSpan(1, codes.Error)))

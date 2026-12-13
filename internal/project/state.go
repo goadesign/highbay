@@ -92,6 +92,7 @@ type (
 		ServiceKey string     `json:"service_key,omitempty"`
 		ChangeID   string     `json:"change_id,omitempty"`
 		Question   string     `json:"question"`
+		Context    string     `json:"context"`
 		State      string     `json:"state"`
 		Seq        int        `json:"seq,omitempty"`
 		SentAtMs   int64      `json:"sent_at_ms,omitempty"`
@@ -790,14 +791,17 @@ func randomCredential() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// readJSON rejects unknown fields, trailing data, and unsafe private files.
+// readJSON rejects trailing data and unsafe private files. Unknown fields
+// are ignored: every record it reads (project.json, running.json, managed
+// sessions) is written only by the project server into its private state
+// folder, so a field a later build removed must not make the record
+// unreadable.
 func readJSON(path string, value any) error {
 	raw, err := readPrivate(path)
 	if err != nil {
 		return err
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(value); err != nil {
 		return fmt.Errorf("decode project state: %w", err)
 	}

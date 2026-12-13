@@ -149,8 +149,17 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	AskPersonPayloadTransport struct {
-		// The exact question to ask the person, in Markdown.
+		// The question the person must answer, in Markdown, with no background before
+		// it: Needs you shows exactly this text. One short decision, at most 300
+		// characters; for example: "Should expired drafts be archived or deleted?"
+		// Background belongs in context.
 		Question *string `json:"question"`
+		// Background the person needs before the question, in Markdown, posted before
+		// the question in Project channel and never shown in Needs you. Empty string
+		// when the question needs none. At its 3698-character maximum, context plus a
+		// maximum question and their blank-line separator exactly fill one
+		// 4000-character Project channel post.
+		Context *string `json:"context"`
 		// What the question is about. Required from the Architect; refused from every
 		// other role, whose subject Highbay derives.
 		Subject *PersonQuestionSubjectTransport `json:"subject,omitempty"`
@@ -1216,6 +1225,12 @@ type (
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
+		// Saved Change Cards and pending briefs that could not be read and are omitted
+		// from changes and designing. Each entry carries the change_id established
+		// from its matching brief or, when the card itself read but its original brief
+		// did not, from the card; an entry without one still means this list is short.
+		// Empty when every saved record read.
+		UnreadableChanges []*UnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
 		// agents' latest observed state change. Compare it only for equality.
@@ -5744,6 +5759,16 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	UnavailableBuildWorkerTransport struct {
+	}
+	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnreadableWorkspaceChangeTransport struct {
+		// Identifier of the owner's matching brief, when it can be established.
+		ChangeID *string `json:"change_id,omitempty"`
+		// The matching owner's brief's first line, when it can be established.
+		Summary *string `json:"summary,omitempty"`
 	}
 	// UnverifiedApprovalTransport is the internal JSON transport type for UnverifiedApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON

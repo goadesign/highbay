@@ -129,7 +129,7 @@ func configureProjectWorkspaceWithTimeout(
 	// Read snapshots only at startup: later management writes apply after restart.
 	if raw, err := state.ReadSettings("promotion"); err == nil {
 		var file promotionFile
-		if err := decodeSettings(raw, &file); err != nil {
+		if err := decodeStoredSettings(raw, &file); err != nil {
 			return workspaceServeConfig{}, fmt.Errorf("%w: %s", err, storedPromotionSettingsStep)
 		}
 		if err := validatePromotionFile(file); err != nil {
@@ -146,7 +146,7 @@ func configureProjectWorkspaceWithTimeout(
 	}
 	if raw, err := state.ReadSettings("verification"); err == nil {
 		var file verificationFile
-		if err := decodeSettings(raw, &file); err != nil {
+		if err := decodeStoredSettings(raw, &file); err != nil {
 			return workspaceServeConfig{}, fmt.Errorf("%w: %s", err, storedVerificationSettingsStep)
 		}
 		config, err := verificationConfig(file, ws.runsDir, reports)

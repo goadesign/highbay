@@ -333,8 +333,17 @@ type ReportProgressRequestBody struct {
 // AskPersonRequestBody is the type of the "highbay" service "ask_person"
 // endpoint HTTP request body.
 type AskPersonRequestBody struct {
-	// The exact question to ask the person, in Markdown.
+	// The question the person must answer, in Markdown, with no background before
+	// it: Needs you shows exactly this text. One short decision, at most 300
+	// characters; for example: "Should expired drafts be archived or deleted?"
+	// Background belongs in context.
 	Question string `form:"question" json:"question" xml:"question"`
+	// Background the person needs before the question, in Markdown, posted before
+	// the question in Project channel and never shown in Needs you. Empty string
+	// when the question needs none. At its 3698-character maximum, context plus a
+	// maximum question and their blank-line separator exactly fill one
+	// 4000-character Project channel post.
+	Context string `form:"context" json:"context" xml:"context"`
 	// What the question is about. Required from the Architect; refused from every
 	// other role, whose subject Highbay derives.
 	Subject *PersonQuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
@@ -2051,6 +2060,12 @@ type ListChangesResponseBody struct {
 	Changes []*ChangeSummaryResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*UnreadableWorkspaceChangeResponseBody `form:"unreadable_changes,omitempty" json:"unreadable_changes,omitempty" xml:"unreadable_changes,omitempty"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -13484,9 +13499,10 @@ type PersonQuestionRequestResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 	// Saved change or whole project the question is about.
 	Subject *PersonQuestionSubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
-	// The exact question the agent asked.
+	// The exact question the agent asked, with none of its context: Needs you
+	// shows this text.
 	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
-	// Exact Project channel service post carrying the question.
+	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// When the agent asked the question.
 	AskedAt *string `form:"asked_at,omitempty" json:"asked_at,omitempty" xml:"asked_at,omitempty"`
@@ -29908,6 +29924,7 @@ func NewReportProgressRequestBody(p *highbay.ReportProgressPayload) *ReportProgr
 func NewAskPersonRequestBody(p *highbay.AskPersonPayload) *AskPersonRequestBody {
 	body := &AskPersonRequestBody{
 		Question: p.Question,
+		Context:  p.Context,
 	}
 	if p.Subject != nil {
 		body.Subject = marshalHighbayPersonQuestionSubjectToPersonQuestionSubjectRequestBody(p.Subject)
@@ -35548,6 +35565,14 @@ func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeLi
 			continue
 		}
 		v.Designing[i] = unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(val)
+	}
+	v.UnreadableChanges = make([]*highbay.UnreadableWorkspaceChange, len(body.UnreadableChanges))
+	for i, val := range body.UnreadableChanges {
+		if val == nil {
+			v.UnreadableChanges[i] = nil
+			continue
+		}
+		v.UnreadableChanges[i] = unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(val)
 	}
 	if body.OpenBuild != nil {
 		v.OpenBuild = unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(body.OpenBuild)
@@ -44828,6 +44853,9 @@ func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) 
 	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
+	}
+	if body.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "body"))
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))

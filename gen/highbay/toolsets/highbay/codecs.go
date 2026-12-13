@@ -5477,12 +5477,17 @@ var approveMergeResultFields = []tools.FieldMetadata{
 var askPersonPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.",
+		Description: "One question an agent asks the project owner, with any background it needs. Highbay saves both parts, posts the context (when any) and then the question to Project channel, and shows only the question in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The exact question to ask the person, in Markdown.",
+		Description: "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("context")},
+		JSONType:    "string",
+		Description: "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("subject")},
@@ -33099,6 +33104,26 @@ var listChangesResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes")},
+		JSONType:    "array",
+		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the owner's matching brief, when it can be established.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "The matching owner's brief's first line, when it can be established.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
 		Description: "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
@@ -54263,6 +54288,7 @@ func MarshalAskPersonPayload(v *AskPersonPayload) ([]byte, error) {
 	var out *toolhttp.AskPersonPayloadTransport
 	out = &toolhttp.AskPersonPayloadTransport{
 		Question: &in.Question,
+		Context:  &in.Context,
 	}
 	if in.Subject != nil {
 		out.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
@@ -54292,6 +54318,7 @@ func UnmarshalAskPersonPayload(data []byte) (*AskPersonPayload, error) {
 	var out *AskPersonPayload
 	out = &AskPersonPayload{
 		Question: *in.Question,
+		Context:  *in.Context,
 	}
 	if in.Subject != nil {
 		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(in.Subject)
@@ -58452,6 +58479,14 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		}
 		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
 	}
+	out.UnreadableChanges = make([]*toolhttp.UnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
+	for i, val := range in.UnreadableChanges {
+		if val == nil {
+			out.UnreadableChanges[i] = nil
+			continue
+		}
+		out.UnreadableChanges[i] = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(val)
+	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
 	}
@@ -58500,6 +58535,14 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
+	}
+	out.UnreadableChanges = make([]*UnreadableWorkspaceChange, len(in.UnreadableChanges))
+	for i, val := range in.UnreadableChanges {
+		if val == nil {
+			out.UnreadableChanges[i] = nil
+			continue
+		}
+		out.UnreadableChanges[i] = decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(in.OpenBuild)
@@ -72019,10 +72062,17 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "context":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.",
+			); err != nil {
+				return err
+			}
 		case "question":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact question to ask the person, in Markdown.",
+				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
 			); err != nil {
 				return err
 			}
@@ -72035,6 +72085,7 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"context",
 				"question",
 				"subject",
 			})
@@ -72537,6 +72588,13 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "unreadable_changes":
+			if err := validateListChangesResultRootUnreadableChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+			); err != nil {
+				return err
+			}
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -72553,6 +72611,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 				"initializing_phase",
 				"open_build",
 				"target_branch",
+				"unreadable_changes",
 				"version",
 			})
 		}
@@ -73015,6 +73074,74 @@ func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, va
 				"change_id",
 				"request_revision",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultRootUnreadableChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultRootUnreadableChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the owner's matching brief, when it can be established.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The matching owner's brief's first line, when it can be established.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"summary",
 			})
 		}
 	}
@@ -91898,6 +92025,14 @@ func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransp
 
 	return res
 }
+func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *toolhttp.UnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
+	res := &UnreadableWorkspaceChange{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+
+	return res
+}
 func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSummaryTransport) *OpenBuildSummary {
 	res := &OpenBuildSummary{
 		ChangeID:        *v.ChangeID,
@@ -92005,6 +92140,14 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 			serviceValue = u
 		}
 		res.Service = &serviceValue
+	}
+
+	return res
+}
+func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *UnreadableWorkspaceChange) *toolhttp.UnreadableWorkspaceChangeTransport {
+	res := &toolhttp.UnreadableWorkspaceChangeTransport{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
 	}
 
 	return res

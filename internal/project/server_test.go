@@ -564,7 +564,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_team_conversation", http.MethodGet, "/team/conversation", ""},
 		{"send_team_message", http.MethodPost, "/team/messages", `{"to":"team","text":"hello"}`},
 		{"dismiss_person_question", http.MethodPost, "/team/questions/q1/dismiss", ""},
-		{"ask_person", http.MethodPost, "/team/questions", `{"question":"Which amount is allowed?"}`},
+		{"ask_person", http.MethodPost, "/team/questions", `{"question":"Which amount is allowed?","context":""}`},
 		{"withdraw_question", http.MethodPost, "/team/questions/q1/withdraw", `{"reason":"Answered in channel."}`},
 		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", "{}"},
 		{"start_team_role", http.MethodPost, "/team/roles/guide/start", "{}"},
