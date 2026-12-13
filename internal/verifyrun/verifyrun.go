@@ -757,11 +757,10 @@ func interrupted(summary string) Result {
 	return Result{Kind: ResultNoReport, Failure: FailureInterrupted, Stage: StageSupervise, Summary: summary}
 }
 
-// decodeResult strictly decodes one Result and checks that its fields match
+// decodeResult decodes one Result and checks that its fields match
 // its kind.
 func decodeResult(raw []byte) (Result, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var r Result
 	if err := dec.Decode(&r); err != nil {
 		return Result{}, fmt.Errorf("decode run result: %w", err)
@@ -796,13 +795,12 @@ func readRequest(dir string) (Request, error) {
 	return decodeRequest(filepath.Base(dir), raw)
 }
 
-// decodeRequest strictly decodes raw request.json bytes for wantRunID and
+// decodeRequest decodes raw request.json bytes for wantRunID and
 // validates its directory identity, owner, acceptance time and test source.
 // Once Decode succeeds, req is returned alongside any validation error so
 // callers can still check req.Owner before reporting read failures.
 func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var req Request
 	if err := dec.Decode(&req); err != nil {
 		return Request{}, fmt.Errorf("decode run request: %w", err)

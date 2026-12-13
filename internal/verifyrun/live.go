@@ -608,7 +608,7 @@ func logTail(path string, n, context int64) (string, int) {
 	return string(b), int(tail - from)
 }
 
-// decodeLiveRequest reads live.json, rejecting unknown fields, trailing data
+// decodeLiveRequest reads live.json, rejecting trailing data
 // and a plan without a declared test source.
 func decodeLiveRequest(dir string, req *LiveRequest) error {
 	f, err := os.Open(filepath.Join(dir, liveRequestFile))
@@ -617,7 +617,6 @@ func decodeLiveRequest(dir string, req *LiveRequest) error {
 	}
 	defer f.Close()
 	dec := json.NewDecoder(f)
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(req); err != nil {
 		return fmt.Errorf("decode live request: %w", err)
 	}

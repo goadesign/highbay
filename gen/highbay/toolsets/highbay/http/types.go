@@ -1225,6 +1225,12 @@ type (
 		Changes []*ChangeSummaryTransport `json:"changes"`
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChangeTransport `json:"designing"`
+		// Saved Change Cards and pending briefs that could not be read and are omitted
+		// from changes and designing. Each entry carries the change_id established
+		// from its matching brief or, when the card itself read but its original brief
+		// did not, from the card; an entry without one still means this list is short.
+		// Empty when every saved record read.
+		UnreadableChanges []*UnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
 		// agents' latest observed state change. Compare it only for equality.
@@ -5753,6 +5759,16 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	UnavailableBuildWorkerTransport struct {
+	}
+	// UnreadableWorkspaceChangeTransport is the internal JSON transport type for UnreadableWorkspaceChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnreadableWorkspaceChangeTransport struct {
+		// Identifier of the owner's matching brief, when it can be established.
+		ChangeID *string `json:"change_id,omitempty"`
+		// The matching owner's brief's first line, when it can be established.
+		Summary *string `json:"summary,omitempty"`
 	}
 	// UnverifiedApprovalTransport is the internal JSON transport type for UnverifiedApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON

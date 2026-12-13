@@ -429,11 +429,12 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, noTests.Work.Kind(), "another owner's builds are not bob's test work")
 }
 
-// TestBuildFileIsDecodedStrictly damages a saved build in each way the
-// decoder must refuse, and checks that states a later check writes, with
-// their findings or commit, are read back as saved. One real start supplies
-// immutable baseline bytes; each case gets its own store and decoded copy.
-func TestBuildFileIsDecodedStrictly(t *testing.T) {
+// TestBuildFileDecode damages a saved build in each way the decoder must
+// refuse, proves a field a later build removed is ignored, and checks that
+// states a later check writes, with their findings or commit, are read back
+// as saved. One real start supplies immutable baseline bytes; each case gets
+// its own store and decoded copy.
+func TestBuildFileDecode(t *testing.T) {
 	t.Parallel()
 	repo, _, producer := newStudioBuildHarness(t)
 	user := asCaller(studioOwner, CallerUser)
@@ -461,17 +462,17 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 		tests      genhighbay.WrittenTestProgressKind
 		notStarted bool
 	}{
-		{name: "unknown field", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }, refusal: "unknown field"},
-		{name: "unknown assignment field", edit: func(f map[string]any) map[string]any {
+		{name: "removed top-level field ignored", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }, tests: genhighbay.WrittenTestProgressKindAssigned},
+		{name: "removed assignment field ignored", edit: func(f map[string]any) map[string]any {
 			f["builder"].(map[string]any)["extra"] = true
 			return f
-		}, refusal: "unknown field"},
+		}, tests: genhighbay.WrittenTestProgressKindAssigned},
 		{name: "trailing data", edit: func(f map[string]any) map[string]any { return f }, trailer: "{}", refusal: "trailing data"},
 		{name: "another change's build", edit: func(f map[string]any) map[string]any { f["change_id"] = "other"; return f }, notStarted: true},
-		{name: "builder state", edit: func(f map[string]any) map[string]any {
+		{name: "removed builder state field ignored", edit: func(f map[string]any) map[string]any {
 			f["builder"].(map[string]any)["state"] = "assigned"
 			return f
-		}, refusal: "unknown field"},
+		}, tests: genhighbay.WrittenTestProgressKindAssigned},
 		{name: "unknown test writer state", edit: func(f map[string]any) map[string]any {
 			f["test_writer"].(map[string]any)["state"] = "approved"
 			return f
@@ -546,7 +547,12 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{WorkspaceDir: workspace})
-			cp.buildCopyFactory = producer.buildCopyFactory
+			// Decoding must not depend on generating assignment material:
+			// the fixture copy prepares nothing, so an assigned test
+			// writer reads as assigned instead of a generation failure.
+			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+				return &buildCopyFixture{folder: filepath.Join(workspace, testwriter.TestsRole.Folder)}, nil
+			}
 			require.NoError(t, os.WriteFile(cp.cards.path(card.ChangeID), cardJSON, 0o600))
 			raw := editCurrentBuildJSON(t, baseline, tc.edit)
 			require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), append(raw, tc.trailer...), 0o600))

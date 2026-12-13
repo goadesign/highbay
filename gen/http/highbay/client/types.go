@@ -2060,6 +2060,12 @@ type ListChangesResponseBody struct {
 	Changes []*ChangeSummaryResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*UnreadableWorkspaceChangeResponseBody `form:"unreadable_changes,omitempty" json:"unreadable_changes,omitempty" xml:"unreadable_changes,omitempty"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -35560,6 +35566,14 @@ func NewListChangesChangeListOK(body *ListChangesResponseBody) *highbay.ChangeLi
 		}
 		v.Designing[i] = unmarshalDesigningChangeResponseBodyToHighbayDesigningChange(val)
 	}
+	v.UnreadableChanges = make([]*highbay.UnreadableWorkspaceChange, len(body.UnreadableChanges))
+	for i, val := range body.UnreadableChanges {
+		if val == nil {
+			v.UnreadableChanges[i] = nil
+			continue
+		}
+		v.UnreadableChanges[i] = unmarshalUnreadableWorkspaceChangeResponseBodyToHighbayUnreadableWorkspaceChange(val)
+	}
 	if body.OpenBuild != nil {
 		v.OpenBuild = unmarshalOpenBuildSummaryResponseBodyToHighbayOpenBuildSummary(body.OpenBuild)
 	}
@@ -44839,6 +44853,9 @@ func ValidateListChangesResponseBody(body *ListChangesResponseBody) (err error) 
 	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
+	}
+	if body.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "body"))
 	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))

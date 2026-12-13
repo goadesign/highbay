@@ -33104,6 +33104,26 @@ var listChangesResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes")},
+		JSONType:    "array",
+		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the owner's matching brief, when it can be established.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("unreadable_changes"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "The matching owner's brief's first line, when it can be established.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("version")},
 		JSONType:    "string",
 		Description: "Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the agents' latest observed state change. Compare it only for equality.",
@@ -58459,6 +58479,14 @@ func MarshalListChangesResult(v *ListChangesResult) ([]byte, error) {
 		}
 		out.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
 	}
+	out.UnreadableChanges = make([]*toolhttp.UnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
+	for i, val := range in.UnreadableChanges {
+		if val == nil {
+			out.UnreadableChanges[i] = nil
+			continue
+		}
+		out.UnreadableChanges[i] = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(val)
+	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
 	}
@@ -58507,6 +58535,14 @@ func UnmarshalListChangesResult(data []byte) (*ListChangesResult, error) {
 			continue
 		}
 		out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
+	}
+	out.UnreadableChanges = make([]*UnreadableWorkspaceChange, len(in.UnreadableChanges))
+	for i, val := range in.UnreadableChanges {
+		if val == nil {
+			out.UnreadableChanges[i] = nil
+			continue
+		}
+		out.UnreadableChanges[i] = decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(val)
 	}
 	if in.OpenBuild != nil {
 		out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(in.OpenBuild)
@@ -72552,6 +72588,13 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "unreadable_changes":
+			if err := validateListChangesResultRootUnreadableChangesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+			); err != nil {
+				return err
+			}
 		case "version":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -72568,6 +72611,7 @@ func validateListChangesResultJSONValue(path string, value any, description stri
 				"initializing_phase",
 				"open_build",
 				"target_branch",
+				"unreadable_changes",
 				"version",
 			})
 		}
@@ -73030,6 +73074,74 @@ func validateListChangesResultOpenBuildSummaryTransportJSONValue(path string, va
 				"change_id",
 				"request_revision",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultRootUnreadableChangesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultRootUnreadableChangesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateListChangesResultUnreadableWorkspaceChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the owner's matching brief, when it can be established.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The matching owner's brief's first line, when it can be established.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"summary",
 			})
 		}
 	}
@@ -91913,6 +92025,14 @@ func decodeBriefDeliveryTransportToBriefDelivery(v *toolhttp.BriefDeliveryTransp
 
 	return res
 }
+func decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(v *toolhttp.UnreadableWorkspaceChangeTransport) *UnreadableWorkspaceChange {
+	res := &UnreadableWorkspaceChange{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
+	}
+
+	return res
+}
 func decodeOpenBuildSummaryTransportToOpenBuildSummary(v *toolhttp.OpenBuildSummaryTransport) *OpenBuildSummary {
 	res := &OpenBuildSummary{
 		ChangeID:        *v.ChangeID,
@@ -92020,6 +92140,14 @@ func encodeBriefDeliveryToBriefDeliveryTransport(v *BriefDelivery) *toolhttp.Bri
 			serviceValue = u
 		}
 		res.Service = &serviceValue
+	}
+
+	return res
+}
+func encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(v *UnreadableWorkspaceChange) *toolhttp.UnreadableWorkspaceChangeTransport {
+	res := &toolhttp.UnreadableWorkspaceChangeTransport{
+		ChangeID: v.ChangeID,
+		Summary:  v.Summary,
 	}
 
 	return res

@@ -86,14 +86,14 @@ func decodeCheckOwner(raw []byte, id string) (checkOwner, error) {
 		Host       string          `json:"host"`
 		Containers json.RawMessage `json:"containers"`
 	}
-	if err := decodeStrictObject(raw, &rec); err != nil {
+	if err := decodeObject(raw, &rec); err != nil {
 		return checkOwner{}, err
 	}
 	owner := checkOwner{Version: ownerVersion, Docker: rec.Docker, Host: rec.Host}
 	if rec.Version != ownerVersion {
 		return checkOwner{}, fmt.Errorf("owner record version %d is not supported", rec.Version)
 	}
-	if err := decodeStrictArray(rec.Containers, &owner.Containers); err != nil {
+	if err := decodeArray(rec.Containers, &owner.Containers); err != nil {
 		return checkOwner{}, err
 	}
 	switch {
@@ -119,14 +119,14 @@ func decodeCheckOwner(raw []byte, id string) (checkOwner, error) {
 	return owner, nil
 }
 
-// decodeStrictArray decodes raw, which must be one JSON array (not null or
-// absent) with no unknown fields in its elements, into v.
-func decodeStrictArray(raw json.RawMessage, v any) error {
+// decodeArray decodes raw, which must be one JSON array (not null or
+// absent), into v. Unknown fields in its elements are ignored, as in
+// decodeObject: the owner record is written only by the control plane.
+func decodeArray(raw json.RawMessage, v any) error {
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) == 0 || trimmed[0] != '[' {
 		return errors.New("containers is required")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	return dec.Decode(v)
 }
 

@@ -158,7 +158,7 @@ func decodeOutputMeta(raw []byte) (outputMeta, error) {
 		Captured *int64 `json:"captured"`
 		Dropped  *int64 `json:"dropped"`
 	}
-	if err := decodeStrictObject(raw, &rec); err != nil {
+	if err := decodeObject(raw, &rec); err != nil {
 		return outputMeta{}, err
 	}
 	switch {
@@ -170,14 +170,16 @@ func decodeOutputMeta(raw []byte) (outputMeta, error) {
 	return outputMeta{Captured: *rec.Captured, Dropped: *rec.Dropped}, nil
 }
 
-// decodeStrictObject decodes raw, which must be exactly one JSON object
-// (not null) with no unknown fields and no trailing data, into v.
-func decodeStrictObject(raw []byte, v any) error {
+// decodeObject decodes raw, which must be exactly one JSON object
+// (not null) with no trailing data, into v. Unknown fields are ignored:
+// every record it reads is written only by the control plane into its
+// private state folder, so a field a later build removed must not make
+// the record unreadable.
+func decodeObject(raw []byte, v any) error {
 	if trimmed := bytes.TrimSpace(raw); len(trimmed) == 0 || trimmed[0] != '{' {
 		return errors.New("the record is not a JSON object")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		return err
 	}

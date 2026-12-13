@@ -194,6 +194,24 @@ func TestNewProjectAvoidsPortsOtherProjectsSaved(t *testing.T) {
 // through parent folders, so the path also says which project's state is broken. A
 // folder this account cannot search hides the record inside it, so the folder, not the
 // record, is named with its repair.
+// TestProjectRecordIgnoresUnknownFields proves a project.json carrying a
+// field a later build removed (the desktop launcher's window placement)
+// still opens its project: the record is written only by the project
+// server into its private state folder. Restoring DisallowUnknownFields
+// in readJSON makes this fail.
+func TestProjectRecordIgnoresUnknownFields(t *testing.T) {
+	state := testState(t)
+	path := filepath.Join(state.Dir, "project.json")
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	withSpace := strings.Replace(string(raw), "{", `{"space":"space-1",`, 1)
+	require.NotEqual(t, string(raw), withSpace)
+	require.NoError(t, os.WriteFile(path, []byte(withSpace), 0o600))
+	record, err := Discover(filepath.Dir(state.Dir), state.Record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, state.Record.ID, record.Record.ID)
+}
+
 func TestBrokenStateNamesPathAndStep(t *testing.T) {
 	record := func(state *State) string { return filepath.Join(state.Dir, "project.json") }
 	for _, tc := range []struct {
@@ -231,26 +249,6 @@ func TestBrokenStateNamesPathAndStep(t *testing.T) {
 			},
 			want: func(state *State) []string {
 				return []string{"Highbay project in " + state.Record.Directory, record(state), "restore it from a backup"}
-			},
-		},
-		{
-			// The desktop launcher's version saved its window placement here.
-			// No field of an earlier format is read: the record is refused
-			// like any other with a field this version does not know.
-			name: "record with a field this version does not know",
-			damage: func(t *testing.T, state *State) {
-				raw, err := os.ReadFile(record(state))
-				require.NoError(t, err)
-				withSpace := strings.Replace(string(raw), "{", `{"space":"space-1",`, 1)
-				require.NotEqual(t, string(raw), withSpace)
-				require.NoError(t, os.WriteFile(record(state), []byte(withSpace), 0o600))
-			},
-			want: func(state *State) []string {
-				return []string{
-					"Highbay project in " + state.Record.Directory, record(state),
-					"restore it from a backup and try again",
-					"move the folder " + state.Dir,
-				}
 			},
 		},
 		{

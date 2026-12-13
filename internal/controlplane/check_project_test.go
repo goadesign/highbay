@@ -619,7 +619,6 @@ func TestReadCheckOutputRefusesDamagedOutput(t *testing.T) {
 	}{
 		{name: "output shorter than its accounting", output: "short", meta: `{"captured":100,"dropped":0}`, wantErr: "ends before byte 100"},
 		{name: "null accounting", output: "x", meta: `null`, wantErr: "not a JSON object"},
-		{name: "unknown field", output: "x", meta: `{"captured":1,"dropped":0,"extra":1}`, wantErr: "unknown field"},
 		{name: "trailing data", output: "x", meta: `{"captured":1,"dropped":0} {}`, wantErr: "trailing data"},
 		{name: "missing count", output: "x", meta: `{"captured":1}`, wantErr: "captured and dropped are required"},
 		{name: "negative count", output: "x", meta: `{"captured":1,"dropped":-1}`, wantErr: "out of range"},
@@ -638,6 +637,26 @@ func TestReadCheckOutputRefusesDamagedOutput(t *testing.T) {
 	}
 }
 
+// TestReadCheckOutputIgnoresRemovedMetaField proves output metadata carrying
+// a field a later build removed still reads: the metadata file is written
+// only by the control plane. Restoring DisallowUnknownFields in decodeObject
+// makes this fail.
+func TestReadCheckOutputIgnoresRemovedMetaField(t *testing.T) {
+	t.Parallel()
+	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	workDir := realTempDir(t)
+	id := strings.Repeat("ab", 16)
+	writeTree(t, filepath.Join(workDir, id), map[string]string{
+		outputFile:     "x",
+		outputMetaFile: `{"captured":1,"dropped":0,"extra":1}`,
+	})
+	c := &ControlPlane{checkWorkDir: workDir}
+	page, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(id)})
+	require.NoError(t, err)
+	assert.Equal(t, "x", page.Text)
+	assert.EqualValues(t, 1, page.CapturedBytes)
+}
+
 func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
 	t.Parallel()
 	id := strings.Repeat("ef", 16)
@@ -648,7 +667,7 @@ func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
 		wantError string
 	}{
 		{name: "null", owner: `null`, wantKept: true, wantError: "not a JSON object"},
-		{name: "unknown field", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[],"extra":1}`, wantKept: true, wantError: "unknown field"},
+		{name: "removed field ignored", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[],"extra":1}`},
 		{name: "trailing data", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]} {}`, wantKept: true, wantError: "trailing data"},
 		{name: "missing containers", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock"}`, wantKept: true, wantError: "containers is required"},
 		{name: "relative docker", owner: `{"version":2,"docker":"docker","host":"unix:///var/run/docker.sock","containers":[]}`, wantKept: true, wantError: "not an absolute path"},
@@ -657,7 +676,6 @@ func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
 		{name: "completed operation", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]}`},
 		{name: "names only", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":["highbay-check-efefefefefefefefefefefefefefefef-0"]}`, wantKept: true, wantError: "cannot unmarshal"},
 		{name: "an unknown state", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"running"}]}`, wantKept: true, wantError: `state "running"`},
-		{name: "an unknown entry field", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered","pid":7}]}`, wantKept: true, wantError: "unknown field"},
 		{name: "a name listed twice", owner: `{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered"},{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered"}]}`, wantKept: true, wantError: "listed twice"},
 		{name: "unknown version", owner: `{"version":3,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","containers":[]}`, wantKept: true, wantError: "version 3 is not supported"},
 	}
@@ -688,6 +706,20 @@ func TestRecoverCheckOperationsKeepsScratchItCannotAttribute(t *testing.T) {
 			assert.FileExists(t, filepath.Join(workDir, id, outputFile))
 		})
 	}
+}
+
+// TestDecodeCheckOwnerIgnoresRemovedFields proves an owner record carrying
+// fields a later build removed — at the top level and inside a container
+// entry — still decodes: owner.json is written only by the control plane.
+// Restoring DisallowUnknownFields in decodeObject or decodeArray makes
+// this fail.
+func TestDecodeCheckOwnerIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	id := strings.Repeat("ef", 16)
+	owner, err := decodeCheckOwner([]byte(`{"version":2,"docker":"/usr/local/bin/docker","host":"unix:///var/run/docker.sock","extra":1,"containers":[{"name":"highbay-check-efefefefefefefefefefefefefefefef-0","state":"creation_answered","pid":7}]}`), id)
+	require.NoError(t, err)
+	require.Len(t, owner.Containers, 1)
+	assert.Equal(t, stateCreationAnswered, owner.Containers[0].State)
 }
 
 // TestPublishManifestRefusesALinkedGoModInTheCopy verifies that

@@ -83,9 +83,6 @@ func TestRevisionMetadataStrictDecode(t *testing.T) {
 		{name: "invalid provenance", want: "saved provenance", change: func(v map[string]any) {
 			v["made_from"].(map[string]any)["start"].(map[string]any)["write"] = 0
 		}},
-		{name: "unknown architecture field", want: "unknown field", change: func(v map[string]any) {
-			v["architecture"].(map[string]any)["banner"] = "derived text must not be stored"
-		}},
 		{name: "null container", want: "null container", change: func(v map[string]any) {
 			v["architecture"].(map[string]any)["containers"] = []any{nil}
 		}},

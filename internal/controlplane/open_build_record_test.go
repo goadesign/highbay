@@ -24,9 +24,10 @@ func codecOpenBuild() buildFile {
 	}
 }
 
-// TestOpenBuildRecordStrictDecode preserves every state/report/time invariant
-// while excluding paths and filename rules of the superseded per-change record.
-func TestOpenBuildRecordStrictDecode(t *testing.T) {
+// TestOpenBuildRecordDecode preserves every state/report/time invariant
+// while excluding paths and filename rules of the superseded per-change
+// record; a removed field is ignored and trailing data refuses the read.
+func TestOpenBuildRecordDecode(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -103,12 +104,13 @@ func TestOpenBuildRecordStrictDecode(t *testing.T) {
 	require.NoError(t, err)
 	for _, raw := range [][]byte{
 		[]byte(strings.TrimSuffix(string(valid), "}") + `,"unknown":true}`),
-		[]byte(strings.Replace(string(valid), `"test_writer":{`, `"test_writer":{"working_folder":"/unused",`, 1)),
-		append(append([]byte{}, valid...), []byte(" {}")...),
+		[]byte(strings.Replace(string(valid), `"test_writer":{`, `"test_writer":{"removed_field":true,`, 1)),
 	} {
 		_, err := decodeOpenBuild(raw)
-		assert.Error(t, err)
+		assert.NoError(t, err, "a removed field in a saved record does not refuse the read")
 	}
+	_, err = decodeOpenBuild(append(append([]byte{}, valid...), []byte(" {}")...))
+	assert.Error(t, err, "trailing data still refuses the read")
 }
 
 // TestOpenBuildRecordSurvivesReload preserves the previous publication on a

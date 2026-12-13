@@ -108,7 +108,6 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 		TestCoverage json.RawMessage `json:"test_coverage"`
 	}{plain: new(plain)}
 	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&value); err != nil {
 		return err
 	}

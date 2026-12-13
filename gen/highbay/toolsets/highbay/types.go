@@ -1063,6 +1063,12 @@ type (
 		Changes []*ChangeSummary
 		// Saved briefs without a Change Card, most recently submitted first.
 		Designing []*DesigningChange
+		// Saved Change Cards and pending briefs that could not be read and are omitted
+		// from changes and designing. Each entry carries the change_id established
+		// from its matching brief or, when the card itself read but its original brief
+		// did not, from the card; an entry without one still means this list is short.
+		// Empty when every saved record read.
+		UnreadableChanges []*UnreadableWorkspaceChange
 		// Opaque value for change detection. It changes when briefs, Change Cards,
 		// build targets, verification, agreement placement, the project branch, or the
 		// agents' latest observed state change. Compare it only for equality.
@@ -4688,6 +4694,13 @@ type (
 	}
 	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
 	UnavailableBuildWorker = struct {
+	}
+	// UnreadableWorkspaceChange is a nested type used by the generated JSON contract.
+	UnreadableWorkspaceChange = struct {
+		// Identifier of the owner's matching brief, when it can be established.
+		ChangeID *string
+		// The matching owner's brief's first line, when it can be established.
+		Summary *string
 	}
 	// UnverifiedApproval is a nested type used by the generated JSON contract.
 	UnverifiedApproval = struct {
