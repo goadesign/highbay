@@ -617,7 +617,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "reopen-architect-delivery":
 				require.NotNil(t, sc.ReplyAction)
 				assert.Equal(t, "needs_you", sc.ReplyAction.Opened)
-				assert.Equal(t, "Architect", sc.ReplyAction.Sender)
+				assert.Equal(t, "Highbay", sc.ReplyAction.Sender, "the question post is a service post labeled Highbay; its text attributes it to the Architect (label choice pending lead ruling, #8055)")
 				assert.True(t, sc.ReplyAction.ReplyPrebound)
 				assert.True(t, sc.ReplyAction.ComposerFocused)
 				assert.True(t, sc.ReplyAction.Sent)

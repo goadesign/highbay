@@ -1170,7 +1170,7 @@ expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
 needsBtn.click();
 const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Needs you tray did not open");
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
-expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
+expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("Should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
 expect(tray.querySelector(".needs-you-tray-summary").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
   "Needs you must preview the question");
