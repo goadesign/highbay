@@ -3064,6 +3064,11 @@ type ListTargetVerificationsResponseBody struct {
 	// therefore missing from runs, in run ID order. Empty when every started run
 	// of this build was read: a non-empty list means this history is partial.
 	UnreadableRunIds []string `form:"unreadable_run_ids" json:"unreadable_run_ids" xml:"unreadable_run_ids"`
+	// True when a damaged run of this build is newer than its change's newest
+	// readable run, so approve_merge refuses until verification runs again. False
+	// when no damaged run of this build holds approval: every damaged run is older
+	// than a readable run or names no change.
+	ApprovalHeld bool `form:"approval_held" json:"approval_held" xml:"approval_held"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -33827,7 +33832,9 @@ func NewVerifyBuildTargetResponseBody(res *highbay.VerificationRun) *VerifyBuild
 // the result of the "list_target_verifications" endpoint of the "highbay"
 // service.
 func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) *ListTargetVerificationsResponseBody {
-	body := &ListTargetVerificationsResponseBody{}
+	body := &ListTargetVerificationsResponseBody{
+		ApprovalHeld: res.ApprovalHeld,
+	}
 	if res.CurrentTargetID != nil {
 		currentTargetID := string(*res.CurrentTargetID)
 		body.CurrentTargetID = &currentTargetID

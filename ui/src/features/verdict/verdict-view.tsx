@@ -11,7 +11,7 @@ import {
   WorkspaceLink, WorkspaceStage, renderMessageMarkdown,
 } from "../../ui";
 import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
-import { VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
+import { CheckAgainButton, VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
   verificationAdditionalScenarios, verificationChecklist, verificationEarlierFailures, verificationFlows,
@@ -329,9 +329,18 @@ export function VerdictView({
                 )}
                 {history.unreadable_run_ids.length === 0 ? null : (
                   <p className="verdict-repaired-note" role="status">
-                    {history.unreadable_run_ids.length === 1
-                      ? "1 saved verification run of this build could not be read, so this history is incomplete. Run verification again from Evidence & runs (Check again) to replace it."
-                      : `${history.unreadable_run_ids.length} saved verification runs of this build could not be read, so this history is incomplete. Run verification again from Evidence & runs (Check again) to replace them.`}
+                    <span>
+                      {history.unreadable_run_ids.length === 1
+                        ? "1 saved verification run of this build couldn't be read. "
+                        : `${history.unreadable_run_ids.length} saved verification runs of this build couldn't be read. `}
+                      {history.unreadable_run_ids.length === 1
+                        ? (history.approval_held ? "Check again to replace it before you approve." : "Check again to replace it.")
+                        : (history.approval_held ? "Check again to replace them before you approve." : "Check again to replace them.")}
+                    </span>
+                    {onCheckAgain === undefined ? null : (
+                      <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+                        currentRunID={currentResult?.runID} resultRunID={result.run_id} />
+                    )}
                   </p>
                 )}
 

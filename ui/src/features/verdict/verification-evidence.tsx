@@ -21,6 +21,23 @@ export interface VerificationEvidencePanelProps {
   error?: string;
 }
 
+// CheckAgainButton starts verification again for the current build through
+// the caller's handler. Evidence & runs and the unreadable-history notice
+// on the Overview share this one control — its label and pending state are
+// not copied — so the action the notice promises is the button itself.
+export function CheckAgainButton({ onCheckAgain, pending, currentRunID, resultRunID }: {
+  onCheckAgain: () => void;
+  pending: boolean;
+  currentRunID?: string;
+  resultRunID?: string;
+}) {
+  return (
+    <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
+      {pending ? "Starting check…" : currentRunID !== undefined && resultRunID !== undefined && currentRunID !== resultRunID ? "Check current build" : "Check again"}
+    </Button>
+  );
+}
+
 // VerificationEvidencePanel reads the selected verification run, run history
 // picker, binary digests, and any saved approval record inside Validate.
 export function VerificationEvidencePanel({
@@ -50,9 +67,8 @@ export function VerificationEvidencePanel({
           </label>
         )}
         {onCheckAgain === undefined ? null : (
-          <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
-            {pending ? "Starting check…" : currentResult !== undefined && currentResult.runID !== result.run_id ? "Check current build" : "Check again"}
-          </Button>
+          <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
+            currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}

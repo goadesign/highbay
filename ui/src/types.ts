@@ -197,6 +197,7 @@ export interface BuildTargetSetup {
 }
 
 export interface BuildVerificationList {
+  approval_held: boolean;
   current_target_id?: string;
   mergeable_previous_target?: VerifiedBuildTarget;
   merged_branch?: MergedBranch;
@@ -3969,9 +3970,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "runs",
-      "unreadable_run_ids"
+      "unreadable_run_ids",
+      "approval_held"
     ],
     "properties": {
+      "approval_held": {
+        "type": "boolean"
+      },
       "current_target_id": {
         "type": "string"
       },

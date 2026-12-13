@@ -429,6 +429,46 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	require.NotNil(t, approved.Approval)
 }
 
+// TestListTargetVerificationsReportsApprovalHeld checks that the build
+// history's approval_held is derived server-side from the same newer-than
+// predicate approval applies: false over a readable history, true while a
+// damaged run naming this build is newer than its newest readable run.
+func TestListTargetVerificationsReportsApprovalHeld(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	user := asCaller("alice@example.com", CallerUser)
+	payload := &genhighbay.ListTargetVerificationsPayload{
+		TargetID: genhighbay.BuildTargetID(f.req.StoryContext.TargetID),
+	}
+
+	history, err := f.cp.ListTargetVerifications(user, payload)
+	require.NoError(t, err)
+	assert.False(t, history.ApprovalHeld, "a fully readable history holds no approval")
+	assert.Empty(t, history.UnreadableRunIds)
+
+	damagedID := verifyrun.NewRunID()
+	dir := filepath.Join(f.cfg.RunsDir, damagedID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(map[string]any{
+		"run_id":      verifyrun.NewRunID(),
+		"owner":       f.req.Owner,
+		"change_id":   f.card.ChangeID,
+		"accepted_at": f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{
+			"target_id":        f.req.StoryContext.TargetID,
+			"build_number":     f.req.StoryContext.BuildNumber,
+			"build_started_at": f.req.StoryContext.BuildStartedAt,
+		},
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+
+	history, err = f.cp.ListTargetVerifications(user, payload)
+	require.NoError(t, err)
+	assert.Equal(t, []string{damagedID}, history.UnreadableRunIds)
+	assert.True(t, history.ApprovalHeld, "the newer damaged run holds approval until verification runs again")
+}
+
 // changeReviewAgreement changes a real confirmed example while retaining identity.
 func changeReviewAgreement(t *testing.T, f reviewFixture) {
 	t.Helper()

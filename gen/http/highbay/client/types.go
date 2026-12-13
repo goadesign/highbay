@@ -3064,6 +3064,11 @@ type ListTargetVerificationsResponseBody struct {
 	// therefore missing from runs, in run ID order. Empty when every started run
 	// of this build was read: a non-empty list means this history is partial.
 	UnreadableRunIds []string `form:"unreadable_run_ids,omitempty" json:"unreadable_run_ids,omitempty" xml:"unreadable_run_ids,omitempty"`
+	// True when a damaged run of this build is newer than its change's newest
+	// readable run, so approve_merge refuses until verification runs again. False
+	// when no damaged run of this build holds approval: every damaged run is older
+	// than a readable run or names no change.
+	ApprovalHeld *bool `form:"approval_held,omitempty" json:"approval_held,omitempty" xml:"approval_held,omitempty"`
 }
 
 // RunChecksAgainResponseBody is the type of the "highbay" service
@@ -39746,7 +39751,9 @@ func NewVerifyBuildTargetForbidden(body *VerifyBuildTargetForbiddenResponseBody)
 // NewListTargetVerificationsBuildVerificationListOK builds a "highbay" service
 // "list_target_verifications" endpoint result from a HTTP "OK" response.
 func NewListTargetVerificationsBuildVerificationListOK(body *ListTargetVerificationsResponseBody) *highbay.BuildVerificationList {
-	v := &highbay.BuildVerificationList{}
+	v := &highbay.BuildVerificationList{
+		ApprovalHeld: *body.ApprovalHeld,
+	}
 	if body.CurrentTargetID != nil {
 		currentTargetID := highbay.BuildTargetID(*body.CurrentTargetID)
 		v.CurrentTargetID = &currentTargetID
@@ -47282,6 +47289,9 @@ func ValidateListTargetVerificationsResponseBody(body *ListTargetVerificationsRe
 	}
 	if body.UnreadableRunIds == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
+	if body.ApprovalHeld == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_held", "body"))
 	}
 	if body.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", *body.CurrentTargetID, "^[0-9a-f]{32}$"))

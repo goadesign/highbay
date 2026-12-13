@@ -3743,6 +3743,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/BuildVerificationList'
                             example:
+                                approval_held: false
                                 current_target_id: 592dfbd056af2253afdd30b581624d0a
                                 mergeable_previous_target:
                                     candidate_commit: 488c82c1e891f05691ab201853d81ae545beadadaff71835961f96a140d2ec70
@@ -50549,6 +50550,10 @@ components:
         BuildVerificationList:
             type: object
             properties:
+                approval_held:
+                    type: boolean
+                    description: 'True when a damaged run of this build is newer than its change''s newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.'
+                    example: false
                 current_target_id:
                     type: string
                     description: The newest accepted target of this build while it remains open.
@@ -50659,6 +50664,7 @@ components:
                         - Accusamus sapiente perferendis minus.
             description: Saved runs for the build containing the requested target, newest first, including runs for earlier targets in the same build.
             example:
+                approval_held: false
                 current_target_id: 592dfbd056af2253afdd30b581624d0a
                 mergeable_previous_target:
                     candidate_commit: 488c82c1e891f05691ab201853d81ae545beadadaff71835961f96a140d2ec70
@@ -50779,6 +50785,7 @@ components:
             required:
                 - runs
                 - unreadable_run_ids
+                - approval_held
         BuildVerificationProgress:
             type: object
             properties:

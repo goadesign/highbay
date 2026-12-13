@@ -84,6 +84,25 @@ func (c *ControlPlane) ListTargetVerifications(
 		return nil, targetVerificationRefusal(span, err)
 	}
 	list.UnreadableRunIds = damagedRunIDs(damaged)
+	// Approval is held while any attributed damaged run of this build is
+	// newer than its change's newest readable run (runs arrive newest
+	// first), the same predicate approval applies per target.
+	newestByChange := make(map[string]verifyrun.Run, len(runs))
+	for _, run := range runs {
+		if _, seen := newestByChange[run.Request.ChangeID]; !seen {
+			newestByChange[run.Request.ChangeID] = run
+		}
+	}
+	for _, d := range damaged {
+		if d.ChangeID == "" {
+			continue
+		}
+		newest, ok := newestByChange[d.ChangeID]
+		if !ok || d.HoldsOver(newest.Request.AcceptedAt, newest.Request.RunID) {
+			list.ApprovalHeld = true
+			break
+		}
+	}
 	if len(damaged) > 0 {
 		// The readable runs are listed; the damaged record stays off the
 		// list, named in unreadable_run_ids, and on this span.

@@ -1544,6 +1544,11 @@ type BuildVerificationList struct {
 	// therefore missing from runs, in run ID order. Empty when every started run
 	// of this build was read: a non-empty list means this history is partial.
 	UnreadableRunIds []string
+	// True when a damaged run of this build is newer than its change's newest
+	// readable run, so approve_merge refuses until verification runs again. False
+	// when no damaged run of this build holds approval: every damaged run is older
+	// than a readable run or names no change.
+	ApprovalHeld bool
 }
 
 // The newest attempt for this target and, during repair or a rerun, any
@@ -9963,6 +9968,11 @@ type jsonBuildVerificationListTransport struct {
 	// therefore missing from runs, in run ID order. Empty when every started run
 	// of this build was read: a non-empty list means this history is partial.
 	UnreadableRunIds []string `json:"unreadable_run_ids"`
+	// True when a damaged run of this build is newer than its change's newest
+	// readable run, so approve_merge refuses until verification runs again. False
+	// when no damaged run of this build holds approval: every damaged run is older
+	// than a readable run or names no change.
+	ApprovalHeld *bool `json:"approval_held"`
 }
 
 // validatejsonBuildVerificationListTransport checks decoded JSON before it becomes a service value.
@@ -9975,6 +9985,9 @@ func validatejsonBuildVerificationListTransport(value *jsonBuildVerificationList
 	}
 	if value.UnreadableRunIds == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_run_ids", "body"))
+	}
+	if value.ApprovalHeld == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("approval_held", "body"))
 	}
 	if value.CurrentTargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.current_target_id", string(*value.CurrentTargetID), "^[0-9a-f]{32}$"))
@@ -51254,7 +51267,9 @@ func EncodeBuildVerificationList(in *BuildVerificationList) ([]byte, error) {
 	}
 	var body *jsonBuildVerificationListTransport
 	{
-		body = &jsonBuildVerificationListTransport{}
+		body = &jsonBuildVerificationListTransport{
+			ApprovalHeld: &in.ApprovalHeld,
+		}
 		if in.CurrentTargetID != nil {
 			currentTargetID := jsonBuildTargetIDTransport(*in.CurrentTargetID)
 			body.CurrentTargetID = &currentTargetID
@@ -51305,7 +51320,9 @@ func ValidateBuildVerificationListValue(in *BuildVerificationList) error {
 
 	var body *jsonBuildVerificationListTransport
 	{
-		body = &jsonBuildVerificationListTransport{}
+		body = &jsonBuildVerificationListTransport{
+			ApprovalHeld: &in.ApprovalHeld,
+		}
 		if in.CurrentTargetID != nil {
 			currentTargetID := jsonBuildTargetIDTransport(*in.CurrentTargetID)
 			body.CurrentTargetID = &currentTargetID
@@ -51360,7 +51377,9 @@ func DecodeBuildVerificationList(data []byte) (out *BuildVerificationList, err e
 		return out, fmt.Errorf("validate BuildVerificationList JSON: %w", err)
 	}
 	{
-		out = &BuildVerificationList{}
+		out = &BuildVerificationList{
+			ApprovalHeld: *body.ApprovalHeld,
+		}
 		if body.CurrentTargetID != nil {
 			currentTargetID := BuildTargetID(*body.CurrentTargetID)
 			out.CurrentTargetID = &currentTargetID
@@ -113038,6 +113057,13 @@ func validateBuildVerificationListJSONValue(path string, value any, description 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "approval_held":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when a damaged run of this build is newer than its change's newest readable run, so approve_merge refuses until verification runs again. False when no damaged run of this build holds approval: every damaged run is older than a readable run or names no change.",
+			); err != nil {
+				return err
+			}
 		case "current_target_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -113075,6 +113101,7 @@ func validateBuildVerificationListJSONValue(path string, value any, description 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"approval_held",
 				"current_target_id",
 				"mergeable_previous_target",
 				"merged_branch",
