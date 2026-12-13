@@ -375,15 +375,18 @@ evidence.
 
 ## 5. Verification
 
-Locally, run the narrowest checks that prove the changed contract first, then
-the owning package's partition from [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
-Hosted CI runs every partition on the reviewed head within the 5-minute PR
-budget. The table names each area's check. Close stdin (`</dev/null`) on all
-commands:
+Locally, run the narrowest checks that prove the changed contract: the
+focused tests for the changed behavior and the mutations that show they can
+fail. Pull request CI then runs every root partition, the Story, Incidents,
+generated-contract and browser checks, and compiles every tagged profile,
+within the 5-minute PR budget. It doesn't run the tagged suites (verification
+flow, generation, Incidents acceptance, starter generation, `hc`); those run on
+`main` after merge, so run the one for an area you changed locally. The table
+names each area's check. Close stdin (`</dev/null`) on all commands:
 
 | Changed area | Check |
 | --- | --- |
-| Root Go module | Locally, the owning package's partition, `bash .github/scripts/test-root.sh <partition> </dev/null`, plus `go run ./.github/scripts/racecheck </dev/null` and `go run ./.github/scripts/archcheck </dev/null`. Hosted CI runs every partition. |
+| Root Go module | Locally, the focused tests, for example `go test -race -count=1 -run '^TestName$' ./internal/project </dev/null`. Pull request CI runs every partition (`bash .github/scripts/test-root.sh <partition>`), `racecheck` and `archcheck`. |
 | Portable Story language | `(cd story && bash ../.github/scripts/go-test.sh -vet=all -- ./...) </dev/null` |
 | Verification flow | `go test -count=1 -tags e2e ./internal/verify </dev/null` |
 | `highbay gen` / `highbay init` generation | `go test -race -count=1 -tags e2e ./cmd/highbay </dev/null` |
@@ -394,12 +397,15 @@ commands:
 | Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project ./internal/controlplane </dev/null` |
 | Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
-- **Hosted CI is the full gate:** A non-author reviewer approves the code at
-  its exact head. The author then pushes and opens the pull request, and the
-  change merges only when every hosted check passes on that same head. A
-  failing hosted check means a new head and a review of what changed. When
-  several agents share one machine, run full partitions one at a time through
-  one shared lock, for example
+- **Hosted CI runs before review:** Once the focused checks pass and the diff
+  and commit messages are free of private details, the author pushes the
+  branch and opens a draft pull request, so hosted CI runs every partition on
+  that head. The author fixes any failing check, asks a non-author reviewer
+  to approve the exact head with every check green, and then marks the pull
+  request ready. The change merges only at that approved, green head; a later
+  head needs its checks and a review of what changed. Run a full partition locally only to reproduce a
+  hosted failure, through the shared lock when several agents share one
+  machine, for example
   `lockf -k /tmp/highbay-full-gate.lock bash .github/scripts/test-root.sh controlplane-build </dev/null`
   on macOS. A timeout on an overloaded machine is not a test result.
 - **One owning test per contract:** Test each invariant once at the cheapest
