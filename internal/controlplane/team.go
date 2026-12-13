@@ -576,6 +576,44 @@ func appendSkepticAssignment(
 	return append(unread, AssignmentGeneration{Role: "skeptic", Generation: generation}), nil
 }
 
+// owedSkepticReview is one review the Skeptic owes on a saved change,
+// ordered by the global draft sequence assignmentGenerations uses for its
+// generations.
+type owedSkepticReview struct {
+	ChangeID string
+	DraftSeq uint64
+}
+
+// owedSkepticReviews returns the reviews the Skeptic owes on one saved
+// card: an unreported early-agreement review saved on the record, and a
+// complete Studio draft on the latest proposed revision whose review is
+// pending or running. A card can owe both, the early agreement first. This
+// function is the single owner of what the Skeptic owes; the Skeptic work
+// read replaces its body, never a second scan beside it.
+func owedSkepticReviews(rec storedChangeCard) []owedSkepticReview {
+	var owed []owedSkepticReview
+	if waived := rec.earlyAgreementReview; waived.ProposalRevision != "" && waived.ReportDigest == "" {
+		owed = append(owed, owedSkepticReview{
+			ChangeID: rec.card.ChangeID,
+			DraftSeq: cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq),
+		})
+	}
+	if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
+		return owed
+	}
+	latest := rec.latest()
+	if !isCompleteStudioDraft(latest.systemEval) {
+		return owed
+	}
+	if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
+		owed = append(owed, owedSkepticReview{
+			ChangeID: rec.card.ChangeID,
+			DraftSeq: cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
+		})
+	}
+	return owed
+}
+
 // buildFolders seals the Studio slice-builders case to this package.
 func (SliceBuilders) buildFolders() {}
 
@@ -678,18 +716,18 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: head.Item.UpdateID,
 				}] = struct{}{}
 			}
-			waived := rec.earlyAgreementReview
-			if waived.ProposalRevision != "" && waived.ReportDigest == "" {
-				studioUnread, loadErr = appendSkepticAssignment(
-					studioUnread, rec.card.ChangeID, cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq),
-				)
+			for _, owed := range owedSkepticReviews(rec) {
+				studioUnread, loadErr = appendSkepticAssignment(studioUnread, owed.ChangeID, owed.DraftSeq)
 				if loadErr != nil {
 					break
 				}
 				result.SkepticHasWork = true
 			}
+			if loadErr != nil {
+				break
+			}
 			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, waived.Findings)
+				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
 				if loadErr != nil {
 					break
 				}
@@ -700,11 +738,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				continue
 			}
 			switch latest.skepticStatus {
-			case skepticStatusPending, skepticStatusRunning:
-				studioUnread, loadErr = appendSkepticAssignment(
-					studioUnread, rec.card.ChangeID, cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
-				)
-				result.SkepticHasWork = true
 			case skepticStatusReviewed, skepticStatusSameModelFamily, skepticStatusWaivedWhileRunning:
 				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, latest.skepticFindings)
 			}

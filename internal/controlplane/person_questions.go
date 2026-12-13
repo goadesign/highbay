@@ -5,7 +5,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -157,10 +156,8 @@ func (c *ControlPlane) personQuestionSubject(
 }
 
 // oldestOwedSkepticChange returns the change of the Skeptic's oldest owed
-// review: an unreported early-agreement review, or a complete Studio draft
-// whose review is pending or running, ordered by the global draft sequence
-// the same way assignmentGenerations orders its notices. The caller holds
-// c.mu.
+// review, ordered by the global draft sequence over the one owed-reviews
+// derivation assignmentGenerations also uses. The caller holds c.mu.
 func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
 	cards, err := c.cards.all()
 	if err != nil {
@@ -172,23 +169,10 @@ func (c *ControlPlane) oldestOwedSkepticChange() (string, bool, error) {
 		if rec.owner != c.team.Owner {
 			continue
 		}
-		consider := func(changeID string, seq uint64) {
-			if best == "" || seq < bestSeq {
-				best, bestSeq = changeID, seq
+		for _, owed := range owedSkepticReviews(rec) {
+			if best == "" || owed.DraftSeq < bestSeq {
+				best, bestSeq = owed.ChangeID, owed.DraftSeq
 			}
-		}
-		if waived := rec.earlyAgreementReview; waived.ProposalRevision != "" && waived.ReportDigest == "" {
-			consider(rec.card.ChangeID, cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq))
-		}
-		if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-			continue
-		}
-		latest := rec.latest()
-		if !isCompleteStudioDraft(latest.systemEval) {
-			continue
-		}
-		if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
-			consider(rec.card.ChangeID, cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq))
 		}
 	}
 	return best, best != "", nil

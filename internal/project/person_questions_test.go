@@ -300,6 +300,42 @@ func TestDismissPersonQuestionSilentAndPersistent(t *testing.T) {
 	assert.Equal(t, "conflict", serviceErrorName(t, server.DismissPersonQuestion(t.Context(), second.QuestionID)))
 }
 
+// TestReplyToDismissedQuestionDeliversAnswer verifies dismissing a
+// question only hides it from Needs you: a later reply through Highbay to
+// its channel post still records the answer, wakes the asker, and the
+// asker's next ask_person delivers the answer and deletes the record.
+func TestReplyToDismissedQuestionDeliversAnswer(t *testing.T) {
+	server, fakes := teamServer(t)
+	guide := "guide-1"
+	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
+	require.NoError(t, err)
+
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	require.NoError(t, err)
+	require.NoError(t, server.DismissPersonQuestion(t.Context(), asked.QuestionID))
+	workspace, err := server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, workspace.PersonQuestions, "a dismissed question leaves Needs you")
+
+	seq := asked.Message.Seq
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Use $50 maximum.", ReplyTo: &seq,
+	}, nil)
+	require.NoError(t, err)
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 2)
+	assert.Equal(t, &seq, posts[1].ReplyTo)
+	assert.NotEmpty(t, fakes.core.runs, "the asker still wakes for a reply to its dismissed question")
+
+	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", projectSubject())
+	require.NoError(t, err)
+	require.Len(t, second.Answers, 1)
+	assert.Equal(t, asked.QuestionID, second.Answers[0].QuestionID)
+	assert.Equal(t, "Use $50 maximum.", second.Answers[0].Answer)
+	require.Len(t, server.state.Record.PersonQuestions, 1, "the answered dismissed record is deleted at delivery")
+	assert.Equal(t, second.QuestionID, server.state.Record.PersonQuestions[0].ID)
+}
+
 // TestOpenQuestionSurvivesRetentionGap verifies an open question is
 // listed from its saved record even when its Project channel post has
 // fallen out of the retained Chorus view.
@@ -363,6 +399,10 @@ func TestValidPersonQuestion(t *testing.T) {
 	badID := valid
 	badID.ID = ""
 	assert.False(t, validPersonQuestion(badID))
+
+	noPost := valid
+	noPost.Seq = 0
+	assert.False(t, validPersonQuestion(noPost), "a saved record always carries its post identity; seq 0 never persists")
 
 	badRole := valid
 	badRole.Role = "narrator"

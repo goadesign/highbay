@@ -651,18 +651,18 @@ test("TeamMessageRef helpers identify exact message refs", () => {
     teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   } = module.exports;
 
-  const askYou = {
-    id: "#proj:2", seq: 2, target: "#proj", sender: "guide-1", sender_role: "guide",
-    text: "@You should canary rollback require approval?", mentions: [], addresses_owner: true,
-    sent_at_ms: 2000, dismissed: false,
+  const questionPost = {
+    id: "#proj:2", seq: 2, target: "#proj", sender: "highbay", sender_role: "service",
+    text: "Architect asks: should canary rollback require approval?", mentions: [],
+    sent_at_ms: 2000,
   };
-  const ref = teamMessageToRef(askYou);
+  const ref = teamMessageToRef(questionPost);
 
   assert.deepEqual({ ...ref }, { channel: "#proj", seq: 2, sent_at_ms: 2000 });
   assert.equal(teamMessageRefID(ref), "#proj:2");
   assert.equal(teamMessageRefKey(ref), "#proj:2:2000");
-  assert.equal(teamMessageRefMatches(askYou, ref), true);
-  assert.equal(teamMessageRefMatches({ ...askYou, sent_at_ms: 9999 }, ref), false,
+  assert.equal(teamMessageRefMatches(questionPost, ref), true);
+  assert.equal(teamMessageRefMatches({ ...questionPost, sent_at_ms: 9999 }, ref), false,
     "recreated channel message at same seq with different sent_at_ms must not match old ref");
 });
 
@@ -9365,8 +9365,8 @@ test("Project channel and live workspace rows preserve reading and focus", async
       id: `#proj:${i + 1}`, seq: i + 1, target: "#proj",
       sender: i === 0 ? "guide-1" : "you",
       sender_role: i === 0 ? "guide" : "you",
-      text: i === 0 ? "@You Should reservations expire at closing time?" : `Update ${i + 1}`,
-      mentions: i === 0 ? [{ handle: "you", role: "you" }] : [],
+      text: i === 0 ? "Should reservations expire at closing time?" : `Update ${i + 1}`,
+      mentions: [],
       reply_to: i === 23 ? 1 : undefined,
       sent_at_ms: now + i * 1000,
     }));

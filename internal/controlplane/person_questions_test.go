@@ -8,6 +8,7 @@ package controlplane
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -112,6 +113,41 @@ func TestAskPersonDerivedSubjects(t *testing.T) {
 	_, err = cp.AskPerson(builder, &genhighbay.AskPersonPayload{Question: "Which key signs it?"})
 	require.NoError(t, err)
 	assert.Equal(t, card.ChangeID, askedChangeID(team.asked[1]), "the open build's change is the subject")
+}
+
+// TestAskPersonSkepticSubjectIsOwedReview proves a Skeptic's derived
+// subject names the change whose review it owes — here the unreported
+// early-agreement review — from the same derivation assignmentGenerations
+// uses to give the Skeptic work.
+func TestAskPersonSkepticSubjectIsOwedReview(t *testing.T) {
+	t.Parallel()
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: team}})
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
+	proposal, err := proposeWithBriefFixture(t, cp, guide, "Require an unexpired rollback approval.", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-early-agreement", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: map[string]string{}, Examples: proposal.Examples, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+
+	owed, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, owed.SkepticHasWork, "the same saved state gives the Skeptic work")
+
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	_, err = cp.AskPerson(skeptic, &genhighbay.AskPersonPayload{Question: "Which rollback window?"})
+	require.NoError(t, err)
+	require.Len(t, team.asked, 1)
+	assert.Equal(t, agreed.ChangeID, askedChangeID(team.asked[0]),
+		"the Skeptic's subject is the change whose review it owes")
 }
 
 // TestWithdrawQuestionForwardsAndPropagates verifies withdrawal reaches

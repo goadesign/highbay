@@ -158,14 +158,14 @@ func (s *Server) SendMessage(
 	}()
 	// A reply to a person question's post records the answer before
 	// posting, so the question settles only when the reply lands.
-	answeredID, answeredOK, err := s.recordPersonAnswer(ctx, p.ReplyTo, strings.TrimSpace(p.Text))
+	answeredID, answeredPriorState, answeredOK, err := s.recordPersonAnswer(ctx, p.ReplyTo, strings.TrimSpace(p.Text))
 	if err != nil {
 		return nil, err
 	}
 	answerCommitted := false
 	defer func() {
 		if !answerCommitted && answeredOK {
-			s.clearPersonAnswer(answeredID)
+			s.clearPersonAnswer(answeredID, answeredPriorState)
 		}
 	}()
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
@@ -872,7 +872,7 @@ func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int
 		return ""
 	}
 	for _, question := range record.PersonQuestions {
-		if question.Seq == *replyTo && question.Seq > 0 {
+		if question.Seq == *replyTo {
 			return question.Handle
 		}
 	}
