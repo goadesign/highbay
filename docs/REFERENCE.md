@@ -3683,6 +3683,7 @@ when it joins.
 | `could_not_run` | The check could not run. Read `reason`, `step`, and `checked_at`. `next_actions` is empty. |
 | `dropped` | The user dropped the build before a verdict. `next_actions` is empty. |
 | `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
+| `waiting` | The build has an assignment or findings, and Highbay waits up to 30 seconds for the material to become available. The reason is `owner` when the person must resume a paused build or `target_setup` when target setup must finish. `next_actions` is empty. |
 | `no_work` | No work for this session yet (`reason` is `none_yet`). `next_actions` is empty. |
 
 Only `assigned` and `findings` carry material, in `work.assignment`

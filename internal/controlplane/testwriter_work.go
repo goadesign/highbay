@@ -65,6 +65,7 @@ type testWriterWorkSnapshot struct {
 	cycle               testerCycleSnapshot
 	replacementChangeID string
 	replacementRevision string
+	waitingReason       string
 }
 
 // fingerprint names the outcome's facts so serving can tell whether the
@@ -72,13 +73,13 @@ type testWriterWorkSnapshot struct {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s", s.kind, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s", s.kind, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
-// at all, or an outcome this session has already read whose next news has
+// or material available, or an outcome already read whose next news has
 // not landed (a checked report, a verdict it cannot act on, or a drop).
 // An outcome not yet served is news and serves at once; the repeats after
 // it wait server-side instead of spinning. Reported keys on the cycle's
@@ -87,7 +88,7 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // material earlier does not mean this outcome was ever served.
 func (s testWriterWorkSnapshot) waiting() bool {
 	switch s.kind {
-	case genhighbay.TestWriterWorkKindNoWork:
+	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindWaiting:
 		return true
 	case genhighbay.TestWriterWorkKindReported:
 		return s.cycle.read
@@ -102,7 +103,8 @@ func (s testWriterWorkSnapshot) waiting() bool {
 // each change gets a different generation until the Tester reads it.
 func (s testWriterWorkSnapshot) notice() (AssignmentGeneration, error) {
 	switch s.kind {
-	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindReported:
+	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindReported,
+		genhighbay.TestWriterWorkKindWaiting:
 		return AssignmentGeneration{}, nil
 	case genhighbay.TestWriterWorkKindDropped, genhighbay.TestWriterWorkKindCouldNotRun:
 		if s.cycle.outcomeRead {
@@ -223,18 +225,24 @@ func (c *ControlPlane) testWriterWork(
 				// test writer's, and only the verdict tells it anything.
 			}
 			switch cycle.state {
-			case testsAssigned:
-				if hasFinished && finished.inFlightUnread() {
+			case testsAssigned, testsNeedChanges:
+				if cycle.state == testsAssigned && hasFinished && finished.inFlightUnread() {
 					return testWriterWorkSnapshot{
 						kind: genhighbay.TestWriterWorkKindReplaced, cycle: finished,
 						replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 					}
 				}
+				if reason := current.workerWaitReason(); reason != "" {
+					return testWriterWorkSnapshot{
+						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: reason,
+					}
+				}
+				if cycle.state == testsNeedChanges {
+					return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindFindings, cycle: cycle}
+				}
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAssigned, cycle: cycle}
 			case testsReported:
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycle}
-			case testsNeedChanges:
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindFindings, cycle: cycle}
 			case testsAccepted:
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: cycle}
 			case testsCouldNotRun:
@@ -450,6 +458,8 @@ func (snap testWriterWorkSnapshot) outcome(
 			ReplacementChangeID: snap.replacementChangeID, ReplacementRequestRevision: snap.replacementRevision,
 		})
 		next = []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}
+	case genhighbay.TestWriterWorkKindWaiting:
+		work = genhighbay.NewTestWriterWorkWaiting(&genhighbay.TestWriterWaiting{Reason: snap.waitingReason})
 	default:
 		work = genhighbay.NewTestWriterWorkNoWork(&genhighbay.TestWriterNoWork{
 			Reason: "none_yet",

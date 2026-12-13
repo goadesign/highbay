@@ -22137,6 +22137,17 @@ func unmarshalTestWriterReplacedResponseBodyToHighbayTestWriterReplaced(v *TestW
 	return res
 }
 
+// unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting builds a
+// value of type *highbay.TestWriterWaiting from a value of type
+// *TestWriterWaitingResponseBody.
+func unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting(v *TestWriterWaitingResponseBody) *highbay.TestWriterWaiting {
+	res := &highbay.TestWriterWaiting{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
 // unmarshalTestWriterNoWorkResponseBodyToHighbayTestWriterNoWork builds a
 // value of type *highbay.TestWriterNoWork from a value of type
 // *TestWriterNoWorkResponseBody.

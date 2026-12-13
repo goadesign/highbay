@@ -1605,6 +1605,13 @@ func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmen
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "waiting":
+				actual, _ := body.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateTestWriterWaitingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "no_work":
 				actual, _ := body.Work.AsNoWork()
 				if actual != nil {
@@ -2637,6 +2644,13 @@ func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultT
 				actual, _ := body.Work.AsReplaced()
 				if actual != nil {
 					if err2 := ValidateTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateTestWriterWaitingTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -8935,6 +8949,19 @@ func ValidateTestWriterReportedTransport(body *TestWriterReportedTransport) (err
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateTestWriterWaitingTransport runs the validations defined on TestWriterWaitingTransport.
+func ValidateTestWriterWaitingTransport(body *TestWriterWaitingTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "owner" || *body.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"owner", "target_setup"}))
 		}
 	}
 	return

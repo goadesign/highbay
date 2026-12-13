@@ -548,10 +548,10 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return heldBuild{}, genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no usable build; start a new build on the views page", changeID))
 	}
-	if saved.Paused {
+	switch saved.workerWaitReason() {
+	case workerWaitOwner:
 		return heldBuild{}, pausedBuildWork()
-	}
-	if !saved.targetSetupAcceptsWork() {
+	case workerWaitTargetSetup:
 		return heldBuild{}, preparingBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
