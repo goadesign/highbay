@@ -24,8 +24,8 @@ func skepticTestCard(changeID, revision, status string) *genhighbay.ChangeCard {
 
 // TestDeriveSkepticOwed proves the pure derivation over saved records:
 // fresh review, carried-defect recheck with based_on at the latest
-// submitted review, waived early agreement, completed review, ordering,
-// and bound-change selection.
+// submitted review, waived early agreement, completed review, and
+// oldest-first ordering.
 func TestDeriveSkepticOwed(t *testing.T) {
 	t.Parallel()
 	r1 := strings.Repeat("a", 64)
@@ -110,12 +110,6 @@ func TestDeriveSkepticOwed(t *testing.T) {
 	require.NotNil(t, snap.owed)
 	assert.Equal(t, 1, snap.remainingOwed)
 
-	// Bound selection: owed first (the oldest owed item the work read
-	// returns), else the completed-review change, else none.
-	assert.Equal(t, "chg-review", skepticBoundChangeIDFromRecords([]storedChangeCard{reviewRecord, recheckRecord}))
-	assert.Equal(t, "chg-review", skepticBoundChangeIDFromRecords([]storedChangeCard{reviewRecord, doneRecord}))
-	assert.Equal(t, "chg-done", skepticBoundChangeIDFromRecords([]storedChangeCard{doneRecord}))
-	assert.Equal(t, "", skepticBoundChangeIDFromRecords(nil))
 }
 
 // TestGetSkepticAssignmentOutcomes proves the served read and the submit

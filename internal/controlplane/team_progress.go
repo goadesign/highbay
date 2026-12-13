@@ -285,9 +285,7 @@ func retireSettledDesignWork(
 			continue
 		}
 		if role.Role == "skeptic" {
-			// The Skeptic binds from the same derivation as its work read,
-			// never from the checklist or activity on the role entry.
-			boundID := skepticBoundChangeIDFromRecords(records)
+			boundID := skepticBoundChangeID(role)
 			if record, ok := byID[boundID]; ok && skepticReviewComplete(record) {
 				role.Progress = nil
 				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
@@ -321,10 +319,8 @@ func retireSettledDesignWork(
 }
 
 // retireSettledDesignWorkForRoles applies retireSettledDesignWork for GetTeam
-// and ProjectStatus by loading the distinct change IDs currently bound to
-// Architect roles, plus every owner card when a Skeptic role is present: the
-// Skeptic's bound change is derived across all saved cards (its owed and
-// submitted reviews), so the retire selects it from the full set.
+// and ProjectStatus by loading only the distinct change IDs currently bound to
+// Architect or Skeptic roles instead of scanning the entire card store.
 // Unreadable card errors are recorded on OpenTelemetry spans without failing
 // the whole team read, matching GetWorkspace's unreadable-card isolation so
 // live team controls stay available when one Change Card file is damaged.
@@ -335,13 +331,14 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 		return
 	}
 	var ids []string
-	hasSkeptic := false
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
 		}
 		if role.Role == "skeptic" {
-			hasSkeptic = true
+			if id := skepticBoundChangeID(role); id != "" && !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
 		}
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&
@@ -359,7 +356,7 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 			}
 		}
 	}
-	if len(ids) == 0 && !hasSkeptic {
+	if len(ids) == 0 {
 		return
 	}
 	type cardReadFailure struct {
@@ -379,27 +376,7 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 			records = append(records, record)
 		}
 	}
-	var scanErr error
-	if hasSkeptic {
-		var scanned []storedChangeCard
-		scanned, _, scanErr = c.cards.scan()
-		if scanErr == nil {
-			for _, record := range scanned {
-				if record.owner == c.team.Owner {
-					records = append(records, record)
-				}
-			}
-		}
-	}
 	c.mu.RUnlock()
-	if scanErr != nil {
-		_, span := c.tracer("highbay/controlplane").Start(
-			ctx, "highbay.controlplane.scan_settled_design_cards",
-		)
-		span.RecordError(scanErr)
-		span.SetStatus(codes.Error, "scan change cards for team design status")
-		span.End()
-	}
 	for _, failure := range readFailures {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,

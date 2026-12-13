@@ -263,31 +263,14 @@ func (c *ControlPlane) progressMilestoneFacts(
 			facts.records[id] = record
 		}
 	}
-	// The Skeptic's bound change is selected from every saved card (its owed
-	// and submitted reviews), not from the role entry, so load the owner's
-	// full set beside the bound IDs above. A scan failure keeps the per-ID
-	// facts already loaded and records the error on a span.
-	if scanned, _, scanErr := c.cards.scan(); scanErr == nil {
-		for _, record := range scanned {
-			if record.owner == c.team.Owner && record.card != nil {
-				facts.records[record.card.ChangeID] = record
-			}
-		}
-	} else {
-		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_milestones")
-		span.RecordError(scanErr)
-		span.SetStatus(codes.Error, "scan Change Cards for progress milestones")
-		span.End()
-	}
 	return facts
 }
 
 // composeProgressMilestoneEntries derives milestones for every snapshot role
 // and attaches them to the role entry, and to the role's progress checklist
 // when it has one. Binding identity comes fresh from saved facts: the open
-// build by handle for Builder and Tester roles, the progress change (else
-// the active change) for guide roles, and the change selected by the
-// Skeptic work derivation for the skeptic role.
+// build by handle for Builder and Tester roles, and the bound change (the
+// progress change, else the active change) for guide and skeptic roles.
 func (c *ControlPlane) composeProgressMilestoneEntries(
 	snapshot *genhighbay.TeamSnapshot, facts milestoneContext,
 ) {
@@ -300,7 +283,7 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 		}
 		changeID := boundProgressChangeID(role)
 		if role.Role == string(CallerSkeptic) {
-			changeID = skepticBoundChangeIDFromRecords(recordSlice(facts.records))
+			changeID = skepticBoundChangeID(role)
 		}
 		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
 		if len(rows) == 0 {
@@ -313,14 +296,22 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 	}
 }
 
-// recordSlice flattens a Change Card map for the pure derivations that
-// select across every saved card.
-func recordSlice(records map[string]storedChangeCard) []storedChangeCard {
-	out := make([]storedChangeCard, 0, len(records))
-	for _, record := range records {
-		out = append(out, record)
+// skepticBoundChangeID returns the change the Skeptic entry itself is
+// bound to: the server-observed active change first, then the saved
+// checklist's change. This selects which card the entry's milestones and
+// checklist retirement are about. What the Skeptic owes next is a
+// different selection (deriveSkepticOwed, oldest owed first): the two
+// differ when a review completed on an older card while a newer review
+// is owed, and binding the entry to the owed card would retire the
+// completed card's checklist at the wrong time.
+func skepticBoundChangeID(role *genhighbay.TeamRoleState) string {
+	if role.ActiveChangeID != nil {
+		return *role.ActiveChangeID
 	}
-	return out
+	if role.Progress != nil && role.Progress.ChangeID != nil {
+		return *role.Progress.ChangeID
+	}
+	return ""
 }
 
 // boundProgressChangeID returns the change a role's checklist or activity is
@@ -360,6 +351,9 @@ func (c *ControlPlane) composeProgressMilestonesForSnapshot(
 	for _, role := range snapshot.Roles {
 		if role != nil {
 			bound = append(bound, boundProgressChangeID(role))
+			if role.Role == string(CallerSkeptic) {
+				bound = append(bound, skepticBoundChangeID(role))
+			}
 		}
 	}
 	facts := c.progressMilestoneFacts(ctx, build, found, bound...)

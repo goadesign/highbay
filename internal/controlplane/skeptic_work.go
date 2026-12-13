@@ -246,31 +246,6 @@ func skepticBasedOnRevision(record storedChangeCard) string {
 	return best
 }
 
-// skepticBoundChangeIDFromRecords returns the change the Skeptic's own
-// binding comes from, derived from saved state alone: the change of the
-// first owed item when anything is owed, else the change whose latest
-// submitted review is complete (the newest such draft), else empty. The
-// milestone derivation and the settled-work retire bind from this one
-// selection, so their rows cannot disagree with the Skeptic's work read.
-func skepticBoundChangeIDFromRecords(records []storedChangeCard) string {
-	if owed := deriveSkepticOwed(records); len(owed) > 0 {
-		return owed[0].changeID
-	}
-	bound := ""
-	var boundSeq uint64
-	for _, rec := range records {
-		if rec.card == nil || !skepticReviewComplete(rec) {
-			continue
-		}
-		latest := rec.latest()
-		seq := cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq)
-		if bound == "" || seq > boundSeq || (seq == boundSeq && rec.card.ChangeID < bound) {
-			bound, boundSeq = rec.card.ChangeID, seq
-		}
-	}
-	return bound
-}
-
 // state names the snapshot's outcome for span attributes.
 func (s skepticWorkSnapshot) state() string {
 	if s.owed == nil {
