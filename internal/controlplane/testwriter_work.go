@@ -69,6 +69,7 @@ type testWriterWorkSnapshot struct {
 	cycle               testerCycleSnapshot
 	replacementChangeID string
 	replacementRevision string
+	waitingReason       string
 }
 
 // fingerprint names the outcome's facts so serving can tell whether the
@@ -76,13 +77,13 @@ type testWriterWorkSnapshot struct {
 // and never leaves the server.
 func (s testWriterWorkSnapshot) fingerprint() string {
 	c := s.cycle
-	return fmt.Sprintf("%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s", s.kind, c.changeID, c.revision,
+	return fmt.Sprintf("%s|%s|%s|%d|%d|%t|%t|%d|%d|%s|%s|%s", s.kind, c.changeID, c.revision,
 		c.startedAt.UnixNano(), c.report, c.read, c.outcomeRead, c.checkedAt.UnixNano(), c.finishedIndex,
-		s.replacementChangeID, s.replacementRevision)
+		s.replacementChangeID, s.replacementRevision, s.waitingReason)
 }
 
 // waiting reports whether serving this outcome may wait for news: no work
-// at all, or an outcome this session has already read whose next news has
+// or material available, or an outcome already read whose next news has
 // not landed (a checked report, a verdict it cannot act on, or a drop).
 // An outcome not yet served is news and serves at once; the repeats after
 // it wait server-side instead of spinning. Reported keys on the cycle's
@@ -91,7 +92,7 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // material earlier does not mean this outcome was ever served.
 func (s testWriterWorkSnapshot) waiting() bool {
 	switch s.kind {
-	case genhighbay.TestWriterWorkKindNoWork:
+	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindWaiting:
 		return true
 	case genhighbay.TestWriterWorkKindReported:
 		return s.cycle.read
@@ -191,18 +192,24 @@ func (c *ControlPlane) deriveTestWriterWork(principal Principal) (testWriterWork
 				// test writer's, and only the verdict tells it anything.
 			}
 			switch cycle.state {
-			case testsAssigned:
-				if hasFinished && finished.inFlightUnread() {
+			case testsAssigned, testsNeedChanges:
+				if cycle.state == testsAssigned && hasFinished && finished.inFlightUnread() {
 					return testWriterWorkSnapshot{
 						kind: genhighbay.TestWriterWorkKindReplaced, cycle: finished,
 						replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 					}, nil
 				}
+				if reason := current.workerWaitReason(); reason != "" {
+					return testWriterWorkSnapshot{
+						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: reason,
+					}, nil
+				}
+				if cycle.state == testsNeedChanges {
+					return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindFindings, cycle: cycle}, nil
+				}
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAssigned, cycle: cycle}, nil
 			case testsReported:
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycle}, nil
-			case testsNeedChanges:
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindFindings, cycle: cycle}, nil
 			case testsAccepted:
 				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: cycle}, nil
 			case testsCouldNotRun:
@@ -447,6 +454,9 @@ func (c *ControlPlane) testWriterOutcome(
 			ReplacementChangeID: snap.replacementChangeID, ReplacementRequestRevision: snap.replacementRevision,
 		})
 		next = []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}
+	case genhighbay.TestWriterWorkKindWaiting:
+		work = genhighbay.NewTestWriterWorkWaiting(&genhighbay.TestWriterWaiting{Reason: snap.waitingReason})
+		next = []genhighbay.TestWriterNextAction{}
 	default:
 		work = genhighbay.NewTestWriterWorkNoWork(&genhighbay.TestWriterNoWork{
 			Reason: "none_yet", WhileWaiting: instruction,

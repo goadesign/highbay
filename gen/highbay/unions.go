@@ -8890,6 +8890,7 @@ type TestWriterWork struct {
 	couldNotRun *TestWriterCouldNotRun
 	dropped     *TestWriterDropped
 	replaced    *TestWriterReplaced
+	waiting     *TestWriterWaiting
 	noWork      *TestWriterNoWork
 }
 
@@ -8911,6 +8912,8 @@ const (
 	TestWriterWorkKindDropped TestWriterWorkKind = "dropped"
 	// TestWriterWorkKindReplaced identifies the replaced branch.
 	TestWriterWorkKindReplaced TestWriterWorkKind = "replaced"
+	// TestWriterWorkKindWaiting identifies the waiting branch.
+	TestWriterWorkKindWaiting TestWriterWorkKind = "waiting"
 	// TestWriterWorkKindNoWork identifies the no_work branch.
 	TestWriterWorkKindNoWork TestWriterWorkKind = "no_work"
 )
@@ -9088,6 +9091,30 @@ func (u *TestWriterWork) SetReplaced(v *TestWriterReplaced) {
 	}
 }
 
+// NewTestWriterWorkWaiting constructs TestWriterWork with the waiting branch set.
+func NewTestWriterWorkWaiting(v *TestWriterWaiting) TestWriterWork {
+	return TestWriterWork{
+		kind:    TestWriterWorkKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u TestWriterWork) AsWaiting() (_ *TestWriterWaiting, ok bool) {
+	if u.kind != TestWriterWorkKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *TestWriterWork) SetWaiting(v *TestWriterWaiting) {
+	*u = TestWriterWork{
+		kind:    TestWriterWorkKindWaiting,
+		waiting: v,
+	}
+}
+
 // NewTestWriterWorkNoWork constructs TestWriterWork with the no_work branch set.
 func NewTestWriterWorkNoWork(v *TestWriterNoWork) TestWriterWork {
 	return TestWriterWork{
@@ -9131,6 +9158,7 @@ func (u TestWriterWork) Value() (any, error) {
 			string(TestWriterWorkKindCouldNotRun),
 			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
 		})
 	case TestWriterWorkKindAssigned:
@@ -9168,6 +9196,11 @@ func (u TestWriterWork) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestWriterWork")
 		}
 		return u.replaced, nil
+	case TestWriterWorkKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.waiting, nil
 	case TestWriterWorkKindNoWork:
 		if u.noWork == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWork")
@@ -9182,6 +9215,7 @@ func (u TestWriterWork) Value() (any, error) {
 			string(TestWriterWorkKindCouldNotRun),
 			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
 		})
 	}
@@ -9284,6 +9318,12 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetReplaced(v)
+	case string(TestWriterWorkKindWaiting):
+		var v *TestWriterWaiting
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
 	case string(TestWriterWorkKindNoWork):
 		var v *TestWriterNoWork
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -9302,6 +9342,7 @@ func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkKindCouldNotRun),
 			string(TestWriterWorkKindDropped),
 			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindWaiting),
 			string(TestWriterWorkKindNoWork),
 		})
 	}
