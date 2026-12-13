@@ -353,9 +353,18 @@ evidence.
   maintain semantic keyboard accessibility (including explicit focus escape from
   terminal widgets), align docked panels
   across wide (`1920×1080`+), desktop (`1440×900`, `1280×820`), and phone
-  (`390×844`) viewports, and visually inspect opened tabs, dropdowns, popovers,
-  and inline editors side by side with design-board captures in both light and
-  dark themes within WCAG AA and Core Web Vitals budgets.
+  (`390×844`) viewports, and stay within WCAG AA and Core Web Vitals budgets
+  in both light and dark themes.
+- **Compare a changed screen before asking for review:** Capture each changed
+  state, including opened tabs, dropdowns, popovers, and inline editors, at the
+  viewports above in both themes. Seed each captured state as it occurs in a
+  real run: an agent that has submitted its report is idle, not working. Put
+  each capture beside the same state on `origin/main` and beside its
+  design-board capture when one exists. List every visible difference in the
+  review request and mark each one intended or not. For example: "Skeptic row:
+  the 'Reviewing the refund design' subtitle is gone (intended); 'Review
+  submitted' moved under a Project heading (not intended, fixed)." A reviewer
+  treats a visible difference missing from the list as a finding.
 - **OpenTelemetry observability:** Emit spans per meaningful operation with
   parent/child links, bounded attributes, and state/result events. Record actual
   operation failures with both `span.RecordError(err)` and `codes.Error` status;
