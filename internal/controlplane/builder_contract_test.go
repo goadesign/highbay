@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -233,7 +232,6 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	replacement := fixtureOpenBuild(t, cp, second, buildRolesBuilderAndTestWriter)
 	replacement.Number = initial.Number + 1
 	replacement.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
-	cp.assignmentWait = 100 * time.Millisecond
 	cp.mu.Lock()
 	state, readErr := cp.cards.loadProjectBuilds()
 	var saveErr error
@@ -303,15 +301,23 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 			require.NoError(t, err)
 			assert.Empty(t, consumed.Unread, "reading both notices leaves no material to announce")
 
-			waiting, err := cp.GetBuilderAssignment(builder)
+			// Compare the next derived outcomes on the frozen build. Bounded
+			// polling itself is exercised by the assignment-wait tests.
+			waitingState, err := builderStateForTest(cp, builder)
 			require.NoError(t, err)
+			waiting := builderOutcome(waitingState, nil)
 			blocked, ok := waiting.Work.AsWaiting()
 			require.True(t, ok, "Builder outcome: %s", waiting.Work.Kind())
 			assert.Equal(t, second.ChangeID, blocked.ChangeID)
 			assert.Equal(t, second.RequestRevision, blocked.RequestRevision)
 			assert.Equal(t, tc.reason, blocked.Reason)
 			assert.Empty(t, waiting.NextActions)
-			assert.Equal(t, genhighbay.TestWriterWorkKindWaiting, testWriterOutcome(t, cp, tester).Work.Kind())
+			testerPrincipal, ok := PrincipalFromContext(tester)
+			require.True(t, ok)
+			testWaiting, err := cp.deriveTestWriterWork(testerPrincipal)
+			require.NoError(t, err)
+			assert.Equal(t, genhighbay.TestWriterWorkKindWaiting, testWaiting.kind)
+			assert.Equal(t, tc.reason, testWaiting.waitingReason)
 			assert.Equal(t, old.Branch, productionBuildGit(t, old.WorkingFolder, "symbolic-ref", "--short", "HEAD"),
 				"reading the outcomes leaves the previous working copy in place")
 		})
