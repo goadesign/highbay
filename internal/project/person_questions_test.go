@@ -188,6 +188,52 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	_, _ = record, fakes
 }
 
+// TestPendingAndTakePersonAnswersDeliverOnce verifies the work-read
+// owner's peek and drain: peeking returns the answer without deleting its
+// record, taking returns it and deletes the record in the same save, a
+// second take returns nothing, and a later ask_person carries no answers.
+func TestPendingAndTakePersonAnswersDeliverOnce(t *testing.T) {
+	server, _ := teamServer(t)
+	guide := "guide-1"
+	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
+	require.NoError(t, err)
+
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide,
+		"Which amount is allowed?", projectSubject())
+	require.NoError(t, err)
+	seq := asked.Message.Seq
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Use $50 maximum.", ReplyTo: &seq,
+	}, nil)
+	require.NoError(t, err)
+
+	pending, err := server.PendingPersonAnswers(t.Context(), guide)
+	require.NoError(t, err)
+	require.Len(t, pending, 1)
+	assert.Equal(t, asked.QuestionID, pending[0].QuestionID)
+	assert.Equal(t, "Use $50 maximum.", pending[0].Answer)
+	require.Len(t, server.state.Record.PersonQuestions, 1, "peeking deletes nothing")
+
+	pending, err = server.PendingPersonAnswers(t.Context(), guide)
+	require.NoError(t, err)
+	require.Len(t, pending, 1, "peeking twice delivers nothing")
+
+	taken, err := server.TakePersonAnswers(t.Context(), guide)
+	require.NoError(t, err)
+	require.Len(t, taken, 1)
+	assert.Equal(t, asked.QuestionID, taken[0].QuestionID)
+	assert.Empty(t, server.state.Record.PersonQuestions, "the drain deletes the answered record in the same save")
+
+	taken, err = server.TakePersonAnswers(t.Context(), guide)
+	require.NoError(t, err)
+	assert.Empty(t, taken, "each answer is delivered exactly once")
+
+	next, err := server.AskPersonQuestion(t.Context(), "guide", guide,
+		"And per week?", projectSubject())
+	require.NoError(t, err)
+	assert.Empty(t, next.Answers, "a later ask_person does not redeliver a drained answer")
+}
+
 // TestRawChorusReplyLeavesQuestionOpen verifies a reply posted outside
 // Highbay (the Chorus dashboard) never settles the question: it stays
 // open in Needs you and delivers no answer.

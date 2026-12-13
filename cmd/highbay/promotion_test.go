@@ -353,6 +353,20 @@ func (f *workflowTeamFixture) DismissPersonQuestion(context.Context, string) err
 	return nil
 }
 
+// PendingPersonAnswers completes the test-only answers peek with none pending.
+func (f *workflowTeamFixture) PendingPersonAnswers(
+	context.Context, string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	return []*genhighbay.PersonQuestionAnswer{}, nil
+}
+
+// TakePersonAnswers completes the test-only answers drain with none pending.
+func (f *workflowTeamFixture) TakePersonAnswers(
+	context.Context, string,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	return []*genhighbay.PersonQuestionAnswer{}, nil
+}
+
 // StopWorkers completes immediately because this fixture never starts processes.
 func (f *workflowTeamFixture) StopWorkers(context.Context, controlplane.BuildIdentity) error {
 	return nil
