@@ -2060,6 +2060,12 @@ type ListChangesResponseBody struct {
 	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*UnreadableWorkspaceChangeResponseBody `form:"unreadable_changes" json:"unreadable_changes" xml:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -31846,6 +31852,18 @@ func NewListChangesResponseBody(res *highbay.ChangeList) *ListChangesResponseBod
 		}
 	} else {
 		body.Designing = []*DesigningChangeResponseBody{}
+	}
+	if res.UnreadableChanges != nil {
+		body.UnreadableChanges = make([]*UnreadableWorkspaceChangeResponseBody, len(res.UnreadableChanges))
+		for i, val := range res.UnreadableChanges {
+			if val == nil {
+				body.UnreadableChanges[i] = nil
+				continue
+			}
+			body.UnreadableChanges[i] = marshalHighbayUnreadableWorkspaceChangeToUnreadableWorkspaceChangeResponseBody(val)
+		}
+	} else {
+		body.UnreadableChanges = []*UnreadableWorkspaceChangeResponseBody{}
 	}
 	if res.OpenBuild != nil {
 		body.OpenBuild = marshalHighbayOpenBuildSummaryToOpenBuildSummaryResponseBody(res.OpenBuild)

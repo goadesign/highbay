@@ -583,7 +583,7 @@ func (c *ControlPlane) restoreWorkspace() (err error) {
 	}
 }
 
-// readWorkspaceRecord reads and strictly decodes `<cards_dir>/workspace.json`.
+// readWorkspaceRecord reads and decodes `<cards_dir>/workspace.json`.
 func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	if c.cards == nil || c.cards.lock == nil {
 		return workspaceFile{}, false, errCardsClosed
@@ -598,7 +598,6 @@ func (c *ControlPlane) readWorkspaceRecord() (workspaceFile, bool, error) {
 	}
 	var wf workspaceFile
 	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(&wf); err != nil {
 		return workspaceFile{}, false, fmt.Errorf("decode workspace.json: %w", err)
 	}

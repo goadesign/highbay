@@ -214,10 +214,28 @@ func resolveRepositorySetting(base, repository string) (string, error) {
 	return abspath.EvalFrom(base, repository)
 }
 
-// decodeSettings applies the same strict current-format boundary to persisted settings and operator files.
+// decodeSettings applies a strict current-format boundary to settings
+// files the operator writes with `highbay ... set`: a mistyped field is a
+// mistake to refuse at once, not a field to silently drop.
 func decodeSettings(raw []byte, value any) error {
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
+	if err := dec.Decode(value); err != nil {
+		return err
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return errors.New("data after the configuration")
+	}
+	return nil
+}
+
+// decodeStoredSettings decodes a settings snapshot the server itself stored
+// under the project's private state folder. Unknown fields are ignored so
+// a snapshot written by an earlier build (for example one carrying the
+// removed promotion suite_id) still starts the server; the settings
+// contract itself is still enforced by the caller's validation.
+func decodeStoredSettings(raw []byte, value any) error {
+	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	if err := dec.Decode(value); err != nil {
 		return err
 	}

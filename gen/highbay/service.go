@@ -506,8 +506,9 @@ type Service interface {
 	// landing Highbay recorded, and when the card was last saved. An open build's
 	// result is available from get_build. The list also includes submitted briefs
 	// without a first proposal, whether the Architect has opened them, and whether
-	// this server can record approvals. An unreadable card or its original brief
-	// fails the list. Agents use it to find a change_id.
+	// this server can record approvals. A card or pending brief that cannot be
+	// read is omitted from changes and designing and named in unreadable_changes
+	// instead of failing the list. Agents use it to find a change_id.
 	ListChanges(context.Context) (res *ChangeList, err error)
 	// Return the current workspace version when it differs from since, or after a
 	// bounded wait when it is unchanged. The version covers saved briefs and
@@ -2153,6 +2154,12 @@ type ChangeList struct {
 	Changes []*ChangeSummary
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChange
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*UnreadableWorkspaceChange
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -11632,6 +11639,12 @@ type jsonChangeListTransport struct {
 	Changes []*jsonChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*jsonDesigningChangeTransport `json:"designing"`
+	// Saved Change Cards and pending briefs that could not be read and are omitted
+	// from changes and designing. Each entry carries the change_id established
+	// from its matching brief or, when the card itself read but its original brief
+	// did not, from the card; an entry without one still means this list is short.
+	// Empty when every saved record read.
+	UnreadableChanges []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable_changes"`
 	// Opaque value for change detection. It changes when briefs, Change Cards,
 	// build targets, verification, agreement placement, the project branch, or the
 	// agents' latest observed state change. Compare it only for equality.
@@ -11678,6 +11691,9 @@ func validatejsonChangeListTransport(value *jsonChangeListTransport) (err error)
 	}
 	if value.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
+	}
+	if value.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "body"))
 	}
 	if value.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
@@ -30790,6 +30806,9 @@ func validateChangeListOriginal(value *ChangeList) (err error) {
 	}
 	if value.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "value"))
+	}
+	if value.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "value"))
 	}
 	for _, e := range value.Changes {
 		if e != nil {
@@ -55183,6 +55202,14 @@ func EncodeChangeList(in *ChangeList) ([]byte, error) {
 			}
 			body.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
 		}
+		body.UnreadableChanges = make([]*jsonUnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
+		for i, val := range in.UnreadableChanges {
+			if val == nil {
+				body.UnreadableChanges[i] = nil
+				continue
+			}
+			body.UnreadableChanges[i] = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(val)
+		}
 		if in.OpenBuild != nil {
 			body.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
 		}
@@ -55236,6 +55263,14 @@ func ValidateChangeListValue(in *ChangeList) error {
 				continue
 			}
 			body.Designing[i] = encodeDesigningChangeToDesigningChangeTransport(val)
+		}
+		body.UnreadableChanges = make([]*jsonUnreadableWorkspaceChangeTransport, len(in.UnreadableChanges))
+		for i, val := range in.UnreadableChanges {
+			if val == nil {
+				body.UnreadableChanges[i] = nil
+				continue
+			}
+			body.UnreadableChanges[i] = encodeUnreadableWorkspaceChangeToUnreadableWorkspaceChangeTransport(val)
 		}
 		if in.OpenBuild != nil {
 			body.OpenBuild = encodeOpenBuildSummaryToOpenBuildSummaryTransport(in.OpenBuild)
@@ -55294,6 +55329,14 @@ func DecodeChangeList(data []byte) (out *ChangeList, err error) {
 				continue
 			}
 			out.Designing[i] = decodeDesigningChangeTransportToDesigningChange(val)
+		}
+		out.UnreadableChanges = make([]*UnreadableWorkspaceChange, len(body.UnreadableChanges))
+		for i, val := range body.UnreadableChanges {
+			if val == nil {
+				out.UnreadableChanges[i] = nil
+				continue
+			}
+			out.UnreadableChanges[i] = decodeUnreadableWorkspaceChangeTransportToUnreadableWorkspaceChange(val)
 		}
 		if body.OpenBuild != nil {
 			out.OpenBuild = decodeOpenBuildSummaryTransportToOpenBuildSummary(body.OpenBuild)
@@ -87737,7 +87780,7 @@ func DecodeUnreadableWorkspaceChange(data []byte) (out *UnreadableWorkspaceChang
 	if err != nil {
 		return out, fmt.Errorf("decode UnreadableWorkspaceChange JSON: %w", err)
 	}
-	if err := validateUnreadableWorkspaceChangeJSONValue("", root, ""); err != nil {
+	if err := validateChangeListJSONValue9("", root, ""); err != nil {
 		return out, fmt.Errorf("decode UnreadableWorkspaceChange JSON: %w", err)
 	}
 	var body *jsonUnreadableWorkspaceChangeTransport
@@ -120938,6 +120981,13 @@ func validateChangeListJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "unreadable_changes":
+			if err := validateChangeListJSONValue8(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved Change Cards and pending briefs that could not be read and are omitted from changes and designing. Each entry carries the change_id established from its matching brief or, when the card itself read but its original brief did not, from the card; an entry without one still means this list is short. Empty when every saved record read.",
+			); err != nil {
+				return err
+			}
 		case "version":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -120954,6 +121004,7 @@ func validateChangeListJSONValue(path string, value any, description string) err
 				"initializing_phase",
 				"open_build",
 				"target_branch",
+				"unreadable_changes",
 				"version",
 			})
 		}
@@ -121289,6 +121340,77 @@ func validateChangeListJSONValue7(path string, value any, description string) er
 				"change_id",
 				"request_revision",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateChangeListJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateChangeListJSONValue9(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeListJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeListJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifier of the owner's matching brief, when it can be established.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The matching owner's brief's first line, when it can be established.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"summary",
 			})
 		}
 	}
@@ -138162,50 +138284,6 @@ func validateTraceListJSONValue4(path string, value any, description string) err
 	return nil
 }
 
-// validateUnreadableWorkspaceChangeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateUnreadableWorkspaceChangeJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Identifier of the owner's matching brief, when it can be established.",
-			); err != nil {
-				return err
-			}
-		case "summary":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The matching owner's brief's first line, when it can be established.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"summary",
-			})
-		}
-	}
-	return nil
-}
-
 // validateUpdateDependenciesResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateUpdateDependenciesResultJSONValue(path string, value any, description string) error {
 	field := path
@@ -140280,7 +140358,7 @@ func validateWorkspaceOverviewJSONValue3(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateUnreadableWorkspaceChangeJSONValue(
+		if err := validateChangeListJSONValue9(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -147066,6 +147144,13 @@ func checkChangeListChangeListValue(in *ChangeList, field string, active map[any
 				return err
 			}
 		}
+		for index1, item1 := range in.UnreadableChanges {
+			_ = index1
+			_ = item1
+			if err := checkChangeListUnreadableWorkspaceChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "unreadable_changes", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
 		if !utf8.ValidString(string(in.Version)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
 		}
@@ -147195,6 +147280,31 @@ func checkChangeListDesigningChangeValue(in *DesigningChange, field string, acti
 		}
 		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// checkChangeListUnreadableWorkspaceChangeValue checks one generated value on the active path.
+func checkChangeListUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.ChangeID != nil {
+			if !utf8.ValidString(string(*in.ChangeID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+			}
+		}
+		if in.Summary != nil {
+			if !utf8.ValidString(string(*in.Summary)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+			}
 		}
 	}
 	return nil
@@ -157327,33 +157437,8 @@ func checkUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkUnreadableWorkspaceChangeUnreadableWorkspaceChangeValue(in, "$", active); err != nil {
+	if err := checkChangeListUnreadableWorkspaceChangeValue(in, "$", active); err != nil {
 		return err
-	}
-	return nil
-}
-
-// checkUnreadableWorkspaceChangeUnreadableWorkspaceChangeValue checks one generated value on the active path.
-func checkUnreadableWorkspaceChangeUnreadableWorkspaceChangeValue(in *UnreadableWorkspaceChange, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if in.ChangeID != nil {
-			if !utf8.ValidString(string(*in.ChangeID)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
-			}
-		}
-		if in.Summary != nil {
-			if !utf8.ValidString(string(*in.Summary)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
-			}
-		}
 	}
 	return nil
 }
@@ -158682,7 +158767,7 @@ func checkWorkspaceOverviewWorkspaceOverviewValue(in *WorkspaceOverview, field s
 		for index1, item1 := range in.Unreadable {
 			_ = index1
 			_ = item1
-			if err := checkUnreadableWorkspaceChangeUnreadableWorkspaceChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "unreadable", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkChangeListUnreadableWorkspaceChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "unreadable", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}

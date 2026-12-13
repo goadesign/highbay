@@ -703,7 +703,17 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	// Dropped builds no longer appear in work lists, but their exact identity
 	// must remain visible to lifecycle cleanup until a later build replaces it.
 	c.mu.RLock()
-	allCards, loadErr := c.cards.all()
+	// Scan rather than all(): one unreadable card must not refuse the
+	// assignment inventory for every readable card. The unreadable card's
+	// own work is simply absent until its record is repaired; the failure
+	// stays on a span, as in team_progress.go.
+	allCards, unreadable, loadErr := c.cards.scan()
+	if loadErr == nil && len(unreadable) > 0 {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_assignments")
+		span.RecordError(unreadable[0].err)
+		span.SetStatus(codes.Error, "scan Change Cards for assignments")
+		span.End()
+	}
 	if loadErr == nil {
 		var ownerCards []storedChangeCard
 		for _, rec := range allCards {
