@@ -915,18 +915,21 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	second, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, first, second)
-	builds, err := cp.ownedBuilds("alice@example.com")
-	require.NoError(t, err)
-	assert.False(t, builds[0].file.Builder.Read)
-	assert.False(t, builds[0].file.TestWriter.Read)
+	saved := mustOpenBuildFile(t, cp)
+	assert.False(t, saved.Builder.Read)
+	assert.False(t, saved.TestWriter.Read)
 	// A later request revision does not automatically erase an earlier assignment.
 	cp.mu.Lock()
 	record, found, loadErr := cp.cards.load("alice@example.com")
 	var revErr, saveErr error
 	if loadErr == nil && found {
+		previous := record.revisionInForce()
+		latest := *record.card
+		record.card = &latest
 		record.card.Prompt = "Changed request"
 		record.card.RequestRevision, revErr = computeCanonicalRevision(record.card, record.owner, record.designCommit)
 		if revErr == nil {
+			record.rememberDesign(previous)
 			saveErr = cp.cards.save(record)
 		}
 	}
@@ -939,8 +942,11 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, first, stale)
 	makeBuildFixtureBuilderCopy(t, cp)
-	_, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "alice@example.com"})
+	assignment, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
+	require.Len(t, assignment.Agreements, 1)
+	assert.Equal(t, card.RequestRevision, assignment.Agreements[0].RequestRevision)
+	assert.Equal(t, card.ChangeID, assignment.Agreements[0].ChangeID)
 	owed, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, owed.BuilderHasWork, "reading an assignment leaves the builder with work until a run passes")
@@ -994,13 +1000,11 @@ func TestTeamAssignmentGenerationsMatchBuildWork(t *testing.T) {
 				roles = append(roles, item.Role)
 			}
 			assert.Equal(t, wantRoles, roles)
-			saved, err := cp.ownedBuilds("alice@example.com")
-			require.NoError(t, err)
-			require.Len(t, saved, 1)
-			assert.False(t, saved[0].file.Builder.Read)
-			assert.False(t, saved[0].file.TestWriter.Read, "unused is derived, never a fabricated read")
+			saved := mustOpenBuildFile(t, cp)
+			assert.False(t, saved.Builder.Read)
+			assert.False(t, saved.TestWriter.Read, "unused is derived, never a fabricated read")
 			makeBuildFixtureBuilderCopy(t, cp)
-			_, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+			_, err = getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			remaining, err := cp.assignmentGenerations(t.Context())
 			require.NoError(t, err)
@@ -1193,9 +1197,8 @@ func TestTeamBindAssignmentsBeforeSupervise(t *testing.T) {
 // start, another change or revision, failed, not completed, passed, and
 // unreadable), approval with and without promotion settings, building again,
 // and a written-tests build read while stored verification settings are
-// configured. List operations and Unread hold only roles with work, while
-// single assignment reads by change_id stay readable after acceptance or a
-// passed run.
+// configured. Assignment reads and team status agree about who has work.
+// Waiting reads leave the saved assignment and its unread state alone.
 func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	t.Parallel()
 	runsDir := t.TempDir()
@@ -1227,9 +1230,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, none.HasWork("test_writer"))
 	assert.False(t, none.HasWork("guide"))
 	assert.Empty(t, none.Unread)
-	bList, err := cp.ListBuilderAssignments(builder)
+	bList, err := builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, bList.Assignments)
+	assert.True(t, bList.waiting())
 	wList, err := getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
@@ -1261,14 +1264,12 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// dropped outcome once, even though the build gives it no work.
 	require.Len(t, afterDrop.Unread, 1)
 	assert.Equal(t, "test_writer", afterDrop.Unread[0].Role)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, bList.Assignments)
+	assert.True(t, bList.waiting())
 	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, wList.Work.Kind(), "the work read reports the drop the test writer has not read")
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: dropCard.ChangeID})
-	assertRefused(t, err, "no_build")
 	consumed, err := getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, consumed.Work.Kind(), "the drop stays this cycle's outcome until a newer build supersedes it")
@@ -1366,7 +1367,7 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	// check that reading leaves the builder with work until a verification run
 	// of the open build passes.
 	acceptTests(t, cp, "chg", suiteCommit)
-	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	_, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	builderTree := productionBuildGit(t, cp.activeWorkspaceDir, "write-tree")
 	commit = productionBuildGit(
@@ -1378,9 +1379,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.True(t, afterBuilderRead.BuilderHasWork)
 	assert.False(t, afterBuilderRead.TestWriterHasWork)
 	assert.Empty(t, afterBuilderRead.Unread)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	require.Len(t, bList.Assignments, 1)
+	assert.False(t, bList.waiting())
 
 	spec := reportSpec{
 		SuiteID: "shop_acceptance", SuiteCommit: suiteCommit, Environment: "sim",
@@ -1438,14 +1439,13 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.NotEmpty(t, stillWorking.LatestCompletedRunID)
 	assert.Equal(t, failedExecutionID, stillWorking.LatestCompletedRunID, "a failed build/start/timeout must wake the one-shot builder")
 	assert.False(t, stillWorking.LatestRunPassed)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	require.Len(t, bList.Assignments, 1)
+	assert.False(t, bList.waiting())
 
 	// Mark the builder's assignment unread on disk, then record a passing run
-	// accepted at/after StartedAt: the builder now has no work, its list is
-	// empty, Unread omits it even though Read is false, and GetBuilderAssignment
-	// by change_id stays readable.
+	// accepted at/after StartedAt. The Builder waits for review, and the
+	// unopened assignment generates no notice.
 	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
 		f["builder"].(map[string]any)["read"] = false
 		return f
@@ -1459,14 +1459,13 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.True(t, afterPass.LatestRunPassed)
 	assert.NotEqual(t, stillWorking.LatestCompletedRunID, afterPass.LatestCompletedRunID)
 	assert.Empty(t, afterPass.Unread, "a role without work is never in Unread")
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, bList.Assignments)
-	bFull, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
-	require.NoError(t, err, "GetBuilderAssignment by change_id stays readable after a passed run")
-	assert.Equal(t, "chg", bFull.ChangeID)
-	assert.Equal(t, card.RequestRevision, bFull.RequestRevision)
-	assert.True(t, bFull.Read)
+	assert.True(t, bList.waiting())
+	assert.Equal(t, "review", bList.reason)
+	assert.Equal(t, "chg", bList.held.file.ChangeID)
+	assert.Equal(t, card.RequestRevision, bList.held.file.RequestRevision)
+	assert.False(t, bList.held.file.Builder.Read, "waiting does not consume the assignment")
 
 	// Approval changes nothing with or without promotion settings.
 	_, err = cp.ApproveMerge(user, approveTargetFixture(t, cp, passBefore))
@@ -1500,11 +1499,11 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterLaterTests.TestWriterHasWork)
 	require.Len(t, afterLaterTests.Unread, 1)
 	assert.Equal(t, "builder", afterLaterTests.Unread[0].Role)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	require.Len(t, bList.Assignments, 1)
-	assert.False(t, bList.Assignments[0].Read)
-	acceptedView, ok := bList.Assignments[0].WrittenTests.AsAccepted()
+	assert.False(t, bList.waiting())
+	assert.False(t, bList.held.file.Builder.Read)
+	acceptedView, ok := writtenTests(bList.held).AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, laterSuiteCommit, acceptedView.Commit)
 
@@ -1519,9 +1518,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterSecondPass.BuilderHasWork, "a pass on the newly accepted tests finishes the builder's work")
 	assert.False(t, afterSecondPass.TestWriterHasWork)
 	assert.Empty(t, afterSecondPass.Unread)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, bList.Assignments)
+	assert.True(t, bList.waiting())
 
 	// Building again starts a new build after the passed run's AcceptedAt,
 	// giving both roles work and unread assignments again (even while the card
@@ -1533,9 +1532,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.True(t, afterRebuild.BuilderHasWork)
 	assert.True(t, afterRebuild.TestWriterHasWork)
 	require.Len(t, afterRebuild.Unread, 2)
-	bList, err = cp.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	require.Len(t, bList.Assignments, 1)
+	assert.False(t, bList.waiting())
 	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, wList.Work.Kind())
@@ -1564,20 +1563,20 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, configuredTeam.HasWork("test_writer"))
 	require.Len(t, configuredTeam.Unread, 1)
 	assert.Equal(t, "builder", configuredTeam.Unread[0].Role)
-	bList, err = configured.ListBuilderAssignments(builder)
+	bList, err = builderStateForTest(configured, builder)
 	require.NoError(t, err)
-	require.Len(t, bList.Assignments, 1)
-	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, bList.Assignments[0].WrittenTests.Kind())
+	assert.False(t, bList.waiting())
+	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, writtenTests(bList.held).Kind())
 	wList, err = getTestWriterOutcome(configured, writer)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
-	// An unreadable run record makes both ListBuilderAssignments and
+	// An unreadable run record makes both get_builder_assignment and
 	// assignmentGenerations fail rather than reporting no work.
 	corruptDir := filepath.Join(runsDir, verifyrun.NewRunID())
 	require.NoError(t, os.MkdirAll(corruptDir, 0o700))
 	require.NoError(t, os.WriteFile(filepath.Join(corruptDir, "request.json"), []byte("{"), 0o600))
-	_, err = configured.ListBuilderAssignments(builder)
+	_, err = builderStateForTest(configured, builder)
 	assert.Error(t, err)
 	_, err = configured.assignmentGenerations(t.Context())
 	assert.Error(t, err)

@@ -3709,6 +3709,17 @@ func ValidateCheckLegacyCleanupResultTransport(value *CheckLegacyCleanupResultTr
 	return err
 }
 
+// CheckProjectResultBuilderNextActionTransport stores JSON fields until they have been validated.
+type CheckProjectResultBuilderNextActionTransport string
+
+// ValidateCheckProjectResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckProjectResultBuilderNextActionTransport(value CheckProjectResultBuilderNextActionTransport) (err error) {
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	}
+	return err
+}
+
 // CheckProjectResultProjectCheckCompletedTransport stores JSON fields until they have been validated.
 type CheckProjectResultProjectCheckCompletedTransport struct {
 	// True when go test ./... exited 0 in every checked module.
@@ -3716,6 +3727,9 @@ type CheckProjectResultProjectCheckCompletedTransport struct {
 	// At most 16 KiB: the modules tested, the first failure and the end of its
 	// output, and how to read the rest.
 	Message *string `json:"message"`
+	// Operations that can advance this check's result. Empty when Highbay owns
+	// what happens next.
+	NextActions []*CheckProjectResultBuilderNextActionTransport `json:"next_actions"`
 }
 
 // ValidateCheckProjectResultProjectCheckCompletedTransport checks decoded JSON before it becomes a service value.
@@ -3729,6 +3743,19 @@ func ValidateCheckProjectResultProjectCheckCompletedTransport(value *CheckProjec
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
 	return err
 }
 
@@ -3737,6 +3764,8 @@ type CheckProjectResultProjectCheckRunningTransport struct {
 	// Guidance explaining that the check is still running on the server and that
 	// calling check_project again waits on the same operation.
 	Message *string `json:"message"`
+	// The operation that waits for this same check to finish.
+	NextActions []*CheckProjectResultBuilderNextActionTransport `json:"next_actions"`
 }
 
 // ValidateCheckProjectResultProjectCheckRunningTransport checks decoded JSON before it becomes a service value.
@@ -3746,6 +3775,19 @@ func ValidateCheckProjectResultProjectCheckRunningTransport(value *CheckProjectR
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
 	}
 	return err
 }
@@ -11802,24 +11844,493 @@ func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorki
 	return err
 }
 
-// GetBuilderAssignmentPayloadTransport stores JSON fields until they have been validated.
-type GetBuilderAssignmentPayloadTransport struct {
-	// Change Card identifier from list_builder_assignments.
-	ChangeID *string `json:"change_id"`
+// GetBuilderAssignmentResultAcceptanceExampleTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultAcceptanceExampleTransport struct {
+	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
+	// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
+	// caller-chosen IDs.
+	ID *string `json:"id"`
+	// Plain-English scenario description.
+	Scenario *string `json:"scenario"`
+	// Representative user request and domain fixture state.
+	InputSummary *string `json:"input_summary"`
+	// Expected side effect and response behavior.
+	ExpectedOutcome *string `json:"expected_outcome"`
+	// Evaluator check classification (deterministic or model_judged).
+	VerificationKind *string `json:"verification_kind"`
 }
 
-// ValidateGetBuilderAssignmentPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuilderAssignmentPayloadTransport(value *GetBuilderAssignmentPayloadTransport) (err error) {
+// ValidateGetBuilderAssignmentResultAcceptanceExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultAcceptanceExampleTransport(value *GetBuilderAssignmentResultAcceptanceExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Scenario == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario", "body"))
+	}
+	if value.InputSummary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input_summary", "body"))
+	}
+	if value.ExpectedOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_outcome", "body"))
+	}
+	if value.VerificationKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_kind", "body"))
+	}
+	if value.VerificationKind != nil {
+		if !(*value.VerificationKind == "deterministic" || *value.VerificationKind == "model_judged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *value.VerificationKind, []any{"deterministic", "model_judged"}))
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderAgreementTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderAgreementTransport struct {
+	// Change Card whose agreement the build includes.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	RequestRevision *string `json:"request_revision"`
+	// Authorized commitments in Flows that involve this service.
+	Commitments []*GetBuilderAssignmentResultBuilderCommitmentTransport `json:"commitments"`
+	// Count of other authorized commitments in the saved design.
+	OtherCommitments *int `json:"other_commitments"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderAgreementTransport(value *GetBuilderAssignmentResultBuilderAgreementTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if value.ChangeID != nil {
-		if utf8.RuneCountInString(*value.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Commitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitments", "body"))
+	}
+	if value.OtherCommitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("other_commitments", "body"))
+	}
+	for _, e := range value.Commitments {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.commitments", "[*]"))
 		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultBuilderCommitmentTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.OtherCommitments != nil {
+		if *value.OtherCommitments < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.other_commitments", *value.OtherCommitments, 0, true))
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderAssignedTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderAssignedTransport struct {
+	// Material for the current Builder assignment.
+	Assignment *GetBuilderAssignmentResultBuilderAssignmentTransport `json:"assignment"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderAssignedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderAssignedTransport(value *GetBuilderAssignmentResultBuilderAssignedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderAssignmentTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderAssignmentTransport struct {
+	// Change Card to build; get_change takes it.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision to build; verify_change takes it.
+	RequestRevision *string `json:"request_revision"`
+	// True when request_revision is the change's agreed revision, the one in
+	// force, as get_build reports it. It stays true while a proposed revision
+	// waits and when a refreshed draft is adopted without changing
+	// request_revision. If adoption or confirmation changes the agreed
+	// request_revision, it becomes false; verify_change refuses this earlier
+	// revision, and the assignment stays as it is until the user builds again.
+	InForce *bool `json:"in_force"`
+	// True once you read this assignment in full with get_builder_assignment.
+	Read *bool `json:"read"`
+	// Where the test writer's tests for this build stand: not_used when no test
+	// writer is used because the project has stored verification settings;
+	// otherwise accepted, with the commit and time, when the build records
+	// accepted tests, and not_yet_accepted when it records none.
+	WrittenTests *GetBuilderAssignmentResultAcceptedTestSnapshotTransport `json:"written_tests"`
+	// Absolute path of the folder to build in: the project's folder inside your
+	// working copy, on the build's branch. Run git and go there, never in the
+	// project folder.
+	WorkingFolder *string `json:"working_folder"`
+	// The Git branch checked out for the assignment.
+	Branch *string `json:"branch"`
+	// Commit on which Highbay based the assigned branch.
+	BaseCommit *string `json:"base_commit"`
+	// Exact agreements in the active build target, including commitments involving
+	// the assigned Studio service.
+	Agreements []*GetBuilderAssignmentResultBuilderAgreementTransport `json:"agreements"`
+	// Confirmed answers saved with this build.
+	Answers []*GetBuilderAssignmentResultConfirmedAnswerTransport `json:"answers"`
+	// Acceptance examples saved with this build.
+	Examples []*GetBuilderAssignmentResultAcceptanceExampleTransport `json:"examples"`
+	// Behaviors the agreed build must preserve.
+	PreservedBehaviors []*string `json:"preserved_behaviors"`
+	// Service key under services/<service_key>/ owned by this slice assignment in
+	// a System Studio build; modify only non-generated files under
+	// services/<service_key>/ outside design/.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
+	// this assignment is bound to.
+	BaseGeneration *int `json:"base_generation,omitempty"`
+	// Open check, ownership, rebase, or verification repair findings on this slice
+	// assignment.
+	Findings []string `json:"findings,omitempty"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value *GetBuilderAssignmentResultBuilderAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InForce == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
+	}
+	if value.Read == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
+	}
+	if value.WorkingFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
+	}
+	if value.WrittenTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if value.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.WrittenTests != nil {
+
+		if err2 := value.WrittenTests.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.WrittenTests.Kind()) {
+			case "accepted":
+				actual, _ := value.WrittenTests.AsAccepted()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultTestsAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if value.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *value.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Agreements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.agreements", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultBuilderAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultConfirmedAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.examples", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetBuilderAssignmentResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.PreservedBehaviors {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.preserved_behaviors", "[*]"))
+		}
+	}
+	if value.ServiceKey != nil {
+		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+		}
+	}
+	if value.BaseGeneration != nil {
+		if *value.BaseGeneration < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderCommitmentTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderCommitmentTransport struct {
+	// Stable key of the Decision in the saved agreement.
+	DecisionKey *string `json:"decision_key"`
+	// Stable key of the Flow that owns the Decision.
+	FlowKey *string `json:"flow_key"`
+	// Label of the authorized option in this design.
+	Option *string `json:"option"`
+	// Exact promise that implementing the option must preserve.
+	Commitment *string `json:"commitment"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderCommitmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderCommitmentTransport(value *GetBuilderAssignmentResultBuilderCommitmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if value.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderDroppedTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderDroppedTransport struct {
+	// Change Card of the dropped build.
+	ChangeID *string `json:"change_id"`
+	// Agreed revision of the dropped build.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderDroppedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderDroppedTransport(value *GetBuilderAssignmentResultBuilderDroppedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderNextActionTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderNextActionTransport string
+
+// ValidateGetBuilderAssignmentResultBuilderNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderNextActionTransport(value GetBuilderAssignmentResultBuilderNextActionTransport) (err error) {
+	if !(string(value) == "get_builder_assignment" || string(value) == "generate_code" || string(value) == "check_project" || string(value) == "read_check_output" || string(value) == "verify_change" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderNoWorkTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderNoWorkTransport struct {
+}
+
+// ValidateGetBuilderAssignmentResultBuilderNoWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderNoWorkTransport(value *GetBuilderAssignmentResultBuilderNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderRepairTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderRepairTransport struct {
+	// Material for the repair, including the Builder-safe verification findings.
+	Assignment *GetBuilderAssignmentResultBuilderAssignmentTransport `json:"assignment"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderRepairTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderRepairTransport(value *GetBuilderAssignmentResultBuilderRepairTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderReplacedTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderReplacedTransport struct {
+	// Change Card of the replaced build.
+	ChangeID *string `json:"change_id"`
+	// Agreed revision of the replaced build.
+	RequestRevision *string `json:"request_revision"`
+	// Change Card of the build that replaced the earlier assignment.
+	ReplacementChangeID *string `json:"replacement_change_id"`
+	// Agreed revision of the replacement build.
+	ReplacementRequestRevision *string `json:"replacement_request_revision"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderReplacedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderReplacedTransport(value *GetBuilderAssignmentResultBuilderReplacedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if value.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderVerifyNowTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderVerifyNowTransport struct {
+	// Checked working folder and exact legacy build inputs.
+	Assignment *GetBuilderAssignmentResultBuilderAssignmentTransport `json:"assignment"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateGetBuilderAssignmentResultBuilderAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultBuilderWaitingTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultBuilderWaitingTransport struct {
+	// Change Card of the open build.
+	ChangeID *string `json:"change_id"`
+	// Agreed revision the build is using.
+	RequestRevision *string `json:"request_revision"`
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready. For the Builder, owner also covers a failure to start automatic
+	// verification that the person must resolve. sibling_slices means other
+	// service slices still need to pass their checks. accepted_tests means Highbay
+	// still needs to accept the written tests. verification means Highbay owns
+	// starting or running verification. review means the person can review the
+	// passing result.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuilderAssignmentResultBuilderWaitingTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultBuilderWaitingTransport(value *GetBuilderAssignmentResultBuilderWaitingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "target_setup" || *value.Reason == "owner" || *value.Reason == "sibling_slices" || *value.Reason == "accepted_tests" || *value.Reason == "verification" || *value.Reason == "review") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review"}))
+		}
+	}
+	return err
+}
+
+// GetBuilderAssignmentResultConfirmedAnswerTransport stores JSON fields until they have been validated.
+type GetBuilderAssignmentResultConfirmedAnswerTransport struct {
+	// Question identifier on the Change Card.
+	ID *string `json:"id"`
+	// The question as the user answered it.
+	Question *string `json:"question"`
+	// The option the user confirmed, exactly as confirmed.
+	Answer *string `json:"answer"`
+}
+
+// ValidateGetBuilderAssignmentResultConfirmedAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuilderAssignmentResultConfirmedAnswerTransport(value *GetBuilderAssignmentResultConfirmedAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
 	}
 	return err
 }
@@ -11891,44 +12402,12 @@ func ValidateGetBuilderAssignmentResultTestsNotYetAcceptedTransport(value *GetBu
 
 // GetBuilderAssignmentResultTransport stores JSON fields until they have been validated.
 type GetBuilderAssignmentResultTransport struct {
-	// Change Card to build; get_change takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision to build; verify_change takes it.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
-	InForce *bool `json:"in_force"`
-	// True once you read this assignment in full with get_builder_assignment.
-	Read *bool `json:"read"`
-	// Where the test writer's tests for this build stand: not_used when no test
-	// writer is used because the project has stored verification settings;
-	// otherwise accepted, with the commit and time, when the build records
-	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests *GetBuilderAssignmentResultAcceptedTestSnapshotTransport `json:"written_tests"`
-	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy, on the build's branch. Run git and go there, never in the
-	// project folder.
-	WorkingFolder *string `json:"working_folder"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
-	ServiceKey *string `json:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `json:"slice_branch,omitempty"`
-	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-	// this assignment is bound to.
-	BaseGeneration *int `json:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `json:"assembled_commit,omitempty"`
-	// Open check, ownership, rebase, or verification repair findings on this slice
-	// assignment.
-	Findings []string `json:"findings,omitempty"`
+	// The Builder's current assignment, repair, verification readiness, or waiting
+	// outcome.
+	Work *GetBuilderAssignmentResultBuilderWorkTransport `json:"work"`
+	// Valid next operations for an actionable outcome. Empty while the Builder
+	// waits.
+	NextActions []*GetBuilderAssignmentResultBuilderNextActionTransport `json:"next_actions"`
 }
 
 // ValidateGetBuilderAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -11936,34 +12415,57 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if value.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.WrittenTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
-	}
-	if value.WrittenTests != nil {
+	if value.Work != nil {
 
-		if err2 := value.WrittenTests.Validate(); err2 != nil {
+		if err2 := value.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		} else {
-			switch string(value.WrittenTests.Kind()) {
-			case "accepted":
-				actual, _ := value.WrittenTests.AsAccepted()
+			switch string(value.Work.Kind()) {
+			case "assigned":
+				actual, _ := value.Work.AsAssigned()
 				if actual != nil {
-					if err2 := ValidateGetBuilderAssignmentResultTestsAcceptedTransport(actual); err2 != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "repair":
+				actual, _ := value.Work.AsRepair()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderRepairTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "verify_now":
+				actual, _ := value.Work.AsVerifyNow()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderVerifyNowTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := value.Work.AsWaiting()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderWaitingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := value.Work.AsDropped()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := value.Work.AsReplaced()
+				if actual != nil {
+					if err2 := ValidateGetBuilderAssignmentResultBuilderReplacedTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -11971,23 +12473,15 @@ func ValidateGetBuilderAssignmentResultTransport(value *GetBuilderAssignmentResu
 		}
 
 	}
-	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
-	}
-	if value.SliceBranch != nil {
-		if utf8.RuneCountInString(*value.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *value.SliceBranch, utf8.RuneCountInString(*value.SliceBranch), 1, true))
+		if e != nil {
+			if !(string(*e) == "get_builder_assignment" || string(*e) == "generate_code" || string(*e) == "check_project" || string(*e) == "read_check_output" || string(*e) == "verify_change" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
 		}
-	}
-	if value.BaseGeneration != nil {
-		if *value.BaseGeneration < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
-		}
-	}
-	if value.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -20944,198 +21438,6 @@ func ValidateInitProjectResultTransport(value *InitProjectResultTransport) (err 
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return err
-}
-
-// ListBuilderAssignmentsResultBuilderAssignmentTransport stores JSON fields until they have been validated.
-type ListBuilderAssignmentsResultBuilderAssignmentTransport struct {
-	// Change Card to build; get_change takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision to build; verify_change takes it.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
-	InForce *bool `json:"in_force"`
-	// True once you read this assignment in full with get_builder_assignment.
-	Read *bool `json:"read"`
-	// Where the test writer's tests for this build stand: not_used when no test
-	// writer is used because the project has stored verification settings;
-	// otherwise accepted, with the commit and time, when the build records
-	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests *ListBuilderAssignmentsResultAcceptedTestSnapshotTransport `json:"written_tests"`
-	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy, on the build's branch. Run git and go there, never in the
-	// project folder.
-	WorkingFolder *string `json:"working_folder"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
-	ServiceKey *string `json:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `json:"slice_branch,omitempty"`
-	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-	// this assignment is bound to.
-	BaseGeneration *int `json:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `json:"assembled_commit,omitempty"`
-	// Open check, ownership, rebase, or verification repair findings on this slice
-	// assignment.
-	Findings []string `json:"findings,omitempty"`
-}
-
-// ValidateListBuilderAssignmentsResultBuilderAssignmentTransport checks decoded JSON before it becomes a service value.
-func ValidateListBuilderAssignmentsResultBuilderAssignmentTransport(value *ListBuilderAssignmentsResultBuilderAssignmentTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if value.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.WrittenTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
-	}
-	if value.WrittenTests != nil {
-
-		if err2 := value.WrittenTests.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.WrittenTests.Kind()) {
-			case "accepted":
-				actual, _ := value.WrittenTests.AsAccepted()
-				if actual != nil {
-					if err2 := ValidateListBuilderAssignmentsResultTestsAcceptedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
-	}
-	if value.SliceBranch != nil {
-		if utf8.RuneCountInString(*value.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *value.SliceBranch, utf8.RuneCountInString(*value.SliceBranch), 1, true))
-		}
-	}
-	if value.BaseGeneration != nil {
-		if *value.BaseGeneration < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
-		}
-	}
-	if value.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return err
-}
-
-// ListBuilderAssignmentsResultTestsAcceptedTransport stores JSON fields until they have been validated.
-type ListBuilderAssignmentsResultTestsAcceptedTransport struct {
-	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
-	// hex characters).
-	Commit *string `json:"commit"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-	// What Highbay's check did not judge, always the same sentence.
-	NotJudged *string `json:"not_judged"`
-}
-
-// ValidateListBuilderAssignmentsResultTestsAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateListBuilderAssignmentsResultTestsAcceptedTransport(value *ListBuilderAssignmentsResultTestsAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.NotJudged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("not_judged", "body"))
-	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	if value.NotJudged != nil {
-		if !(*value.NotJudged == "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.not_judged", *value.NotJudged, []any{"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."}))
-		}
-	}
-	return err
-}
-
-// ListBuilderAssignmentsResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type ListBuilderAssignmentsResultTestsNotUsedTransport struct {
-}
-
-// ValidateListBuilderAssignmentsResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
-func ValidateListBuilderAssignmentsResultTestsNotUsedTransport(value *ListBuilderAssignmentsResultTestsNotUsedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// ListBuilderAssignmentsResultTestsNotYetAcceptedTransport stores JSON fields until they have been validated.
-type ListBuilderAssignmentsResultTestsNotYetAcceptedTransport struct {
-}
-
-// ValidateListBuilderAssignmentsResultTestsNotYetAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateListBuilderAssignmentsResultTestsNotYetAcceptedTransport(value *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// ListBuilderAssignmentsResultTransport stores JSON fields until they have been validated.
-type ListBuilderAssignmentsResultTransport struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*ListBuilderAssignmentsResultBuilderAssignmentTransport `json:"assignments"`
-}
-
-// ValidateListBuilderAssignmentsResultTransport checks decoded JSON before it becomes a service value.
-func ValidateListBuilderAssignmentsResultTransport(value *ListBuilderAssignmentsResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := ValidateListBuilderAssignmentsResultBuilderAssignmentTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
 	}
 	return err
 }
@@ -32712,7 +33014,7 @@ func ValidateReviseChangeResultUnverifiedApprovalTransport(value *ReviseChangeRe
 
 // StartLiveTargetPayloadTransport stores JSON fields until they have been validated.
 type StartLiveTargetPayloadTransport struct {
-	// Owned, confirmed change from list_builder_assignments.
+	// Owned, confirmed change from get_builder_assignment.
 	ChangeID *string `json:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit *string `json:"candidate_commit"`
@@ -34089,225 +34391,6 @@ type VerifyChangeResultVerificationStageTransport string
 func ValidateVerifyChangeResultVerificationStageTransport(value VerifyChangeResultVerificationStageTransport) (err error) {
 	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
-	}
-	return err
-}
-
-// WaitForBuilderAssignmentPayloadTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentPayloadTransport struct {
-	// version returned by your last wait_for_builder_assignment call. Omit it on
-	// the first call.
-	SinceVersion *string `json:"since_version,omitempty"`
-}
-
-// ValidateWaitForBuilderAssignmentPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentPayloadTransport(value *WaitForBuilderAssignmentPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.SinceVersion != nil {
-		if utf8.RuneCountInString(*value.SinceVersion) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.since_version", *value.SinceVersion, utf8.RuneCountInString(*value.SinceVersion), 128, false))
-		}
-	}
-	return err
-}
-
-// WaitForBuilderAssignmentResultBuilderAssignmentTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentResultBuilderAssignmentTransport struct {
-	// Change Card to build; get_change takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision to build; verify_change takes it.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
-	InForce *bool `json:"in_force"`
-	// True once you read this assignment in full with get_builder_assignment.
-	Read *bool `json:"read"`
-	// Where the test writer's tests for this build stand: not_used when no test
-	// writer is used because the project has stored verification settings;
-	// otherwise accepted, with the commit and time, when the build records
-	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests *WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport `json:"written_tests"`
-	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy, on the build's branch. Run git and go there, never in the
-	// project folder.
-	WorkingFolder *string `json:"working_folder"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
-	ServiceKey *string `json:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `json:"slice_branch,omitempty"`
-	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-	// this assignment is bound to.
-	BaseGeneration *int `json:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `json:"assembled_commit,omitempty"`
-	// Open check, ownership, rebase, or verification repair findings on this slice
-	// assignment.
-	Findings []string `json:"findings,omitempty"`
-}
-
-// ValidateWaitForBuilderAssignmentResultBuilderAssignmentTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentResultBuilderAssignmentTransport(value *WaitForBuilderAssignmentResultBuilderAssignmentTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if value.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.WrittenTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
-	}
-	if value.WrittenTests != nil {
-
-		if err2 := value.WrittenTests.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.WrittenTests.Kind()) {
-			case "accepted":
-				actual, _ := value.WrittenTests.AsAccepted()
-				if actual != nil {
-					if err2 := ValidateWaitForBuilderAssignmentResultTestsAcceptedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
-	}
-	if value.SliceBranch != nil {
-		if utf8.RuneCountInString(*value.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *value.SliceBranch, utf8.RuneCountInString(*value.SliceBranch), 1, true))
-		}
-	}
-	if value.BaseGeneration != nil {
-		if *value.BaseGeneration < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *value.BaseGeneration, 0, true))
-		}
-	}
-	if value.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return err
-}
-
-// WaitForBuilderAssignmentResultTestsAcceptedTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentResultTestsAcceptedTransport struct {
-	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
-	// hex characters).
-	Commit *string `json:"commit"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-	// What Highbay's check did not judge, always the same sentence.
-	NotJudged *string `json:"not_judged"`
-}
-
-// ValidateWaitForBuilderAssignmentResultTestsAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentResultTestsAcceptedTransport(value *WaitForBuilderAssignmentResultTestsAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.NotJudged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("not_judged", "body"))
-	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	if value.NotJudged != nil {
-		if !(*value.NotJudged == "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.not_judged", *value.NotJudged, []any{"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."}))
-		}
-	}
-	return err
-}
-
-// WaitForBuilderAssignmentResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentResultTestsNotUsedTransport struct {
-}
-
-// ValidateWaitForBuilderAssignmentResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentResultTestsNotUsedTransport(value *WaitForBuilderAssignmentResultTestsNotUsedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport struct {
-}
-
-// ValidateWaitForBuilderAssignmentResultTestsNotYetAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentResultTestsNotYetAcceptedTransport(value *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// WaitForBuilderAssignmentResultTransport stores JSON fields until they have been validated.
-type WaitForBuilderAssignmentResultTransport struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_builder_assignments returns it; empty otherwise.
-	Assignments []*WaitForBuilderAssignmentResultBuilderAssignmentTransport `json:"assignments"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version *string `json:"version"`
-}
-
-// ValidateWaitForBuilderAssignmentResultTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForBuilderAssignmentResultTransport(value *WaitForBuilderAssignmentResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	if value.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := ValidateWaitForBuilderAssignmentResultBuilderAssignmentTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
 	}
 	return err
 }
@@ -39607,6 +39690,260 @@ func (u GetBuilderAssignmentResultAcceptedTestSnapshotTransport) MarshalJSON() (
 	return json.Marshal(fields)
 }
 
+// GetBuilderAssignmentResultBuilderWorkTransport stores exactly one selected Goa OneOf branch.
+type GetBuilderAssignmentResultBuilderWorkTransport struct {
+	kind      GetBuilderAssignmentResultBuilderWorkTransportKind
+	Assigned  *GetBuilderAssignmentResultBuilderAssignedTransport
+	Repair    *GetBuilderAssignmentResultBuilderRepairTransport
+	VerifyNow *GetBuilderAssignmentResultBuilderVerifyNowTransport
+	Waiting   *GetBuilderAssignmentResultBuilderWaitingTransport
+	Dropped   *GetBuilderAssignmentResultBuilderDroppedTransport
+	Replaced  *GetBuilderAssignmentResultBuilderReplacedTransport
+	NoWork    *GetBuilderAssignmentResultBuilderNoWorkTransport
+}
+
+// GetBuilderAssignmentResultBuilderWorkTransportKind identifies the selected branch of GetBuilderAssignmentResultBuilderWorkTransport.
+type GetBuilderAssignmentResultBuilderWorkTransportKind string
+
+const (
+	GetBuilderAssignmentResultBuilderWorkTransportKindAssigned  GetBuilderAssignmentResultBuilderWorkTransportKind = "assigned"
+	GetBuilderAssignmentResultBuilderWorkTransportKindRepair    GetBuilderAssignmentResultBuilderWorkTransportKind = "repair"
+	GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow GetBuilderAssignmentResultBuilderWorkTransportKind = "verify_now"
+	GetBuilderAssignmentResultBuilderWorkTransportKindWaiting   GetBuilderAssignmentResultBuilderWorkTransportKind = "waiting"
+	GetBuilderAssignmentResultBuilderWorkTransportKindDropped   GetBuilderAssignmentResultBuilderWorkTransportKind = "dropped"
+	GetBuilderAssignmentResultBuilderWorkTransportKindReplaced  GetBuilderAssignmentResultBuilderWorkTransportKind = "replaced"
+	GetBuilderAssignmentResultBuilderWorkTransportKindNoWork    GetBuilderAssignmentResultBuilderWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) Kind() GetBuilderAssignmentResultBuilderWorkTransportKind {
+	return u.kind
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportAssigned creates GetBuilderAssignmentResultBuilderWorkTransport with its assigned branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportAssigned(value *GetBuilderAssignmentResultBuilderAssignedTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindAssigned, Assigned: value}
+}
+
+// AsAssigned returns the assigned branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsAssigned() (_ *GetBuilderAssignmentResultBuilderAssignedTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindAssigned {
+		return
+	}
+	return u.Assigned, true
+}
+
+// SetAssigned selects the assigned branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetAssigned(value *GetBuilderAssignmentResultBuilderAssignedTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindAssigned
+	u.Assigned = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportRepair creates GetBuilderAssignmentResultBuilderWorkTransport with its repair branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportRepair(value *GetBuilderAssignmentResultBuilderRepairTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindRepair, Repair: value}
+}
+
+// AsRepair returns the repair branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsRepair() (_ *GetBuilderAssignmentResultBuilderRepairTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindRepair {
+		return
+	}
+	return u.Repair, true
+}
+
+// SetRepair selects the repair branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetRepair(value *GetBuilderAssignmentResultBuilderRepairTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindRepair
+	u.Repair = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportVerifyNow creates GetBuilderAssignmentResultBuilderWorkTransport with its verify_now branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportVerifyNow(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow, VerifyNow: value}
+}
+
+// AsVerifyNow returns the verify_now branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsVerifyNow() (_ *GetBuilderAssignmentResultBuilderVerifyNowTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow {
+		return
+	}
+	return u.VerifyNow, true
+}
+
+// SetVerifyNow selects the verify_now branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetVerifyNow(value *GetBuilderAssignmentResultBuilderVerifyNowTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow
+	u.VerifyNow = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportWaiting creates GetBuilderAssignmentResultBuilderWorkTransport with its waiting branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportWaiting(value *GetBuilderAssignmentResultBuilderWaitingTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindWaiting, Waiting: value}
+}
+
+// AsWaiting returns the waiting branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsWaiting() (_ *GetBuilderAssignmentResultBuilderWaitingTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindWaiting {
+		return
+	}
+	return u.Waiting, true
+}
+
+// SetWaiting selects the waiting branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetWaiting(value *GetBuilderAssignmentResultBuilderWaitingTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindWaiting
+	u.Waiting = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportDropped creates GetBuilderAssignmentResultBuilderWorkTransport with its dropped branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportDropped(value *GetBuilderAssignmentResultBuilderDroppedTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindDropped, Dropped: value}
+}
+
+// AsDropped returns the dropped branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsDropped() (_ *GetBuilderAssignmentResultBuilderDroppedTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindDropped {
+		return
+	}
+	return u.Dropped, true
+}
+
+// SetDropped selects the dropped branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetDropped(value *GetBuilderAssignmentResultBuilderDroppedTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindDropped
+	u.Dropped = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportReplaced creates GetBuilderAssignmentResultBuilderWorkTransport with its replaced branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportReplaced(value *GetBuilderAssignmentResultBuilderReplacedTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindReplaced, Replaced: value}
+}
+
+// AsReplaced returns the replaced branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsReplaced() (_ *GetBuilderAssignmentResultBuilderReplacedTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindReplaced {
+		return
+	}
+	return u.Replaced, true
+}
+
+// SetReplaced selects the replaced branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetReplaced(value *GetBuilderAssignmentResultBuilderReplacedTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindReplaced
+	u.Replaced = value
+}
+
+// NewGetBuilderAssignmentResultBuilderWorkTransportNoWork creates GetBuilderAssignmentResultBuilderWorkTransport with its no_work branch selected.
+func NewGetBuilderAssignmentResultBuilderWorkTransportNoWork(value *GetBuilderAssignmentResultBuilderNoWorkTransport) GetBuilderAssignmentResultBuilderWorkTransport {
+	return GetBuilderAssignmentResultBuilderWorkTransport{kind: GetBuilderAssignmentResultBuilderWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) AsNoWork() (_ *GetBuilderAssignmentResultBuilderNoWorkTransport, ok bool) {
+	if u.kind != GetBuilderAssignmentResultBuilderWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *GetBuilderAssignmentResultBuilderWorkTransport) SetNoWork(value *GetBuilderAssignmentResultBuilderNoWorkTransport) {
+	u.kind = GetBuilderAssignmentResultBuilderWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) Validate() error {
+	switch u.kind {
+	case GetBuilderAssignmentResultBuilderWorkTransportKindAssigned:
+		if u.Assigned == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindRepair:
+		if u.Repair == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow:
+		if u.VerifyNow == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindWaiting:
+		if u.Waiting == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindDropped:
+		if u.Dropped == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindReplaced:
+		if u.Replaced == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case GetBuilderAssignmentResultBuilderWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "GetBuilderAssignmentResultBuilderWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetBuilderAssignmentResultBuilderWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuilderAssignmentResultBuilderWorkTransportKindAssigned), string(GetBuilderAssignmentResultBuilderWorkTransportKindRepair), string(GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow), string(GetBuilderAssignmentResultBuilderWorkTransportKindWaiting), string(GetBuilderAssignmentResultBuilderWorkTransportKindDropped), string(GetBuilderAssignmentResultBuilderWorkTransportKindReplaced), string(GetBuilderAssignmentResultBuilderWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuilderAssignmentResultBuilderWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuilderAssignmentResultBuilderWorkTransportKindAssigned:
+		value = u.Assigned
+	case GetBuilderAssignmentResultBuilderWorkTransportKindRepair:
+		value = u.Repair
+	case GetBuilderAssignmentResultBuilderWorkTransportKindVerifyNow:
+		value = u.VerifyNow
+	case GetBuilderAssignmentResultBuilderWorkTransportKindWaiting:
+		value = u.Waiting
+	case GetBuilderAssignmentResultBuilderWorkTransportKindDropped:
+		value = u.Dropped
+	case GetBuilderAssignmentResultBuilderWorkTransportKindReplaced:
+		value = u.Replaced
+	case GetBuilderAssignmentResultBuilderWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected GetBuilderAssignmentResultBuilderWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetBuilderAssignmentResultBuilderWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // GetChangeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type GetChangeResultDesignTextSourceTransport struct {
 	kind     GetChangeResultDesignTextSourceTransportKind
@@ -42234,148 +42571,6 @@ func (u GetVerificationResultVerificationTestSourceTransport) MarshalJSON() ([]b
 		return nil, err
 	}
 	fields["source"] = tag
-	return json.Marshal(fields)
-}
-
-// ListBuilderAssignmentsResultAcceptedTestSnapshotTransport stores exactly one selected Goa OneOf branch.
-type ListBuilderAssignmentsResultAcceptedTestSnapshotTransport struct {
-	kind           ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind
-	NotUsed        *ListBuilderAssignmentsResultTestsNotUsedTransport
-	NotYetAccepted *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport
-	Accepted       *ListBuilderAssignmentsResultTestsAcceptedTransport
-}
-
-// ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind identifies the selected branch of ListBuilderAssignmentsResultAcceptedTestSnapshotTransport.
-type ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind string
-
-const (
-	ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed        ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind = "not_used"
-	ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind = "not_yet_accepted"
-	ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted       ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind = "accepted"
-)
-
-// Kind returns the selected branch.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) Kind() ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKind {
-	return u.kind
-}
-
-// NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportNotUsed creates ListBuilderAssignmentsResultAcceptedTestSnapshotTransport with its not_used branch selected.
-func NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportNotUsed(value *ListBuilderAssignmentsResultTestsNotUsedTransport) ListBuilderAssignmentsResultAcceptedTestSnapshotTransport {
-	return ListBuilderAssignmentsResultAcceptedTestSnapshotTransport{kind: ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed, NotUsed: value}
-}
-
-// AsNotUsed returns the not_used branch when it is selected.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) AsNotUsed() (_ *ListBuilderAssignmentsResultTestsNotUsedTransport, ok bool) {
-	if u.kind != ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed {
-		return
-	}
-	return u.NotUsed, true
-}
-
-// SetNotUsed selects the not_used branch.
-func (u *ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) SetNotUsed(value *ListBuilderAssignmentsResultTestsNotUsedTransport) {
-	u.kind = ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed
-	u.NotUsed = value
-}
-
-// NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportNotYetAccepted creates ListBuilderAssignmentsResultAcceptedTestSnapshotTransport with its not_yet_accepted branch selected.
-func NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportNotYetAccepted(value *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport) ListBuilderAssignmentsResultAcceptedTestSnapshotTransport {
-	return ListBuilderAssignmentsResultAcceptedTestSnapshotTransport{kind: ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted, NotYetAccepted: value}
-}
-
-// AsNotYetAccepted returns the not_yet_accepted branch when it is selected.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) AsNotYetAccepted() (_ *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport, ok bool) {
-	if u.kind != ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted {
-		return
-	}
-	return u.NotYetAccepted, true
-}
-
-// SetNotYetAccepted selects the not_yet_accepted branch.
-func (u *ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) SetNotYetAccepted(value *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport) {
-	u.kind = ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted
-	u.NotYetAccepted = value
-}
-
-// NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportAccepted creates ListBuilderAssignmentsResultAcceptedTestSnapshotTransport with its accepted branch selected.
-func NewListBuilderAssignmentsResultAcceptedTestSnapshotTransportAccepted(value *ListBuilderAssignmentsResultTestsAcceptedTransport) ListBuilderAssignmentsResultAcceptedTestSnapshotTransport {
-	return ListBuilderAssignmentsResultAcceptedTestSnapshotTransport{kind: ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted, Accepted: value}
-}
-
-// AsAccepted returns the accepted branch when it is selected.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) AsAccepted() (_ *ListBuilderAssignmentsResultTestsAcceptedTransport, ok bool) {
-	if u.kind != ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted {
-		return
-	}
-	return u.Accepted, true
-}
-
-// SetAccepted selects the accepted branch.
-func (u *ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) SetAccepted(value *ListBuilderAssignmentsResultTestsAcceptedTransport) {
-	u.kind = ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted
-	u.Accepted = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) Validate() error {
-	switch u.kind {
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed:
-		if u.NotUsed == nil {
-			return goa.MissingFieldError("value", "ListBuilderAssignmentsResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted:
-		if u.NotYetAccepted == nil {
-			return goa.MissingFieldError("value", "ListBuilderAssignmentsResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted:
-		if u.Accepted == nil {
-			return goa.MissingFieldError("value", "ListBuilderAssignmentsResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("state", "ListBuilderAssignmentsResultAcceptedTestSnapshotTransport")
-	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed), string(ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted), string(ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted)})
-	}
-}
-
-// MarshalJSON writes the selected branch name and value.
-func (u ListBuilderAssignmentsResultAcceptedTestSnapshotTransport) MarshalJSON() ([]byte, error) {
-	if err := u.Validate(); err != nil {
-		return nil, err
-	}
-	var value any
-	switch u.kind {
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotUsed:
-		value = u.NotUsed
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindNotYetAccepted:
-		value = u.NotYetAccepted
-	case ListBuilderAssignmentsResultAcceptedTestSnapshotTransportKindAccepted:
-		value = u.Accepted
-	default:
-		return nil, fmt.Errorf("unexpected ListBuilderAssignmentsResultAcceptedTestSnapshotTransport branch %q", u.kind)
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("ListBuilderAssignmentsResultAcceptedTestSnapshotTransport branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
 	return json.Marshal(fields)
 }
 
@@ -47261,148 +47456,6 @@ func (u VerifyChangeResultVerificationTestSourceTransport) MarshalJSON() ([]byte
 	return json.Marshal(fields)
 }
 
-// WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport stores exactly one selected Goa OneOf branch.
-type WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport struct {
-	kind           WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind
-	NotUsed        *WaitForBuilderAssignmentResultTestsNotUsedTransport
-	NotYetAccepted *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport
-	Accepted       *WaitForBuilderAssignmentResultTestsAcceptedTransport
-}
-
-// WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind identifies the selected branch of WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport.
-type WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind string
-
-const (
-	WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed        WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind = "not_used"
-	WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind = "not_yet_accepted"
-	WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted       WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind = "accepted"
-)
-
-// Kind returns the selected branch.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) Kind() WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKind {
-	return u.kind
-}
-
-// NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportNotUsed creates WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport with its not_used branch selected.
-func NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportNotUsed(value *WaitForBuilderAssignmentResultTestsNotUsedTransport) WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport {
-	return WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport{kind: WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed, NotUsed: value}
-}
-
-// AsNotUsed returns the not_used branch when it is selected.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) AsNotUsed() (_ *WaitForBuilderAssignmentResultTestsNotUsedTransport, ok bool) {
-	if u.kind != WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed {
-		return
-	}
-	return u.NotUsed, true
-}
-
-// SetNotUsed selects the not_used branch.
-func (u *WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) SetNotUsed(value *WaitForBuilderAssignmentResultTestsNotUsedTransport) {
-	u.kind = WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed
-	u.NotUsed = value
-}
-
-// NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportNotYetAccepted creates WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport with its not_yet_accepted branch selected.
-func NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportNotYetAccepted(value *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport) WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport {
-	return WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport{kind: WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted, NotYetAccepted: value}
-}
-
-// AsNotYetAccepted returns the not_yet_accepted branch when it is selected.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) AsNotYetAccepted() (_ *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport, ok bool) {
-	if u.kind != WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted {
-		return
-	}
-	return u.NotYetAccepted, true
-}
-
-// SetNotYetAccepted selects the not_yet_accepted branch.
-func (u *WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) SetNotYetAccepted(value *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport) {
-	u.kind = WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted
-	u.NotYetAccepted = value
-}
-
-// NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportAccepted creates WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport with its accepted branch selected.
-func NewWaitForBuilderAssignmentResultAcceptedTestSnapshotTransportAccepted(value *WaitForBuilderAssignmentResultTestsAcceptedTransport) WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport {
-	return WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport{kind: WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted, Accepted: value}
-}
-
-// AsAccepted returns the accepted branch when it is selected.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) AsAccepted() (_ *WaitForBuilderAssignmentResultTestsAcceptedTransport, ok bool) {
-	if u.kind != WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted {
-		return
-	}
-	return u.Accepted, true
-}
-
-// SetAccepted selects the accepted branch.
-func (u *WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) SetAccepted(value *WaitForBuilderAssignmentResultTestsAcceptedTransport) {
-	u.kind = WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted
-	u.Accepted = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) Validate() error {
-	switch u.kind {
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed:
-		if u.NotUsed == nil {
-			return goa.MissingFieldError("value", "WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted:
-		if u.NotYetAccepted == nil {
-			return goa.MissingFieldError("value", "WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted:
-		if u.Accepted == nil {
-			return goa.MissingFieldError("value", "WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("state", "WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport")
-	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed), string(WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted), string(WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted)})
-	}
-}
-
-// MarshalJSON writes the selected branch name and value.
-func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) MarshalJSON() ([]byte, error) {
-	if err := u.Validate(); err != nil {
-		return nil, err
-	}
-	var value any
-	switch u.kind {
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotUsed:
-		value = u.NotUsed
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindNotYetAccepted:
-		value = u.NotYetAccepted
-	case WaitForBuilderAssignmentResultAcceptedTestSnapshotTransportKindAccepted:
-		value = u.Accepted
-	default:
-		return nil, fmt.Errorf("unexpected WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport branch %q", u.kind)
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
 // DecodeApproveMergePayload checks JSON field names from the Goa design and returns a service value.
 func DecodeApproveMergePayload(data []byte) (out *highbay.ApproveMergePayload, err error) {
 	var body *ApproveMergePayloadTransport
@@ -48502,82 +48555,83 @@ func EncodeGetBuildResult(in *highbay.ChangeBuild) ([]byte, error) {
 	return data, nil
 }
 
-// DecodeGetBuilderAssignmentPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeGetBuilderAssignmentPayload(data []byte) (out *highbay.GetBuilderAssignmentPayload, err error) {
-	var body *GetBuilderAssignmentPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode GetBuilderAssignmentPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode GetBuilderAssignmentPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode GetBuilderAssignmentPayload JSON after first value: %w", err)
-	}
-	if err := ValidateGetBuilderAssignmentPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate GetBuilderAssignmentPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.GetBuilderAssignmentPayload{
-			ChangeID: *body.ChangeID,
-		}
-	}
-	return out, nil
-}
-
 // EncodeGetBuilderAssignmentResult turns a service value into JSON using the field names in the Goa design.
-func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignment) ([]byte, error) {
+func EncodeGetBuilderAssignmentResult(in *highbay.BuilderAssignmentOutcome) ([]byte, error) {
 	var body *GetBuilderAssignmentResultTransport
 	{
-		body = &GetBuilderAssignmentResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			InForce:         &in.InForce,
-			Read:            &in.Read,
-			WorkingFolder:   &in.WorkingFolder,
-			ServiceKey:      in.ServiceKey,
-			SliceBranch:     in.SliceBranch,
-			BaseGeneration:  in.BaseGeneration,
-			AssembledCommit: in.AssembledCommit,
+		body = &GetBuilderAssignmentResultTransport{}
+		var workValue GetBuilderAssignmentResultBuilderWorkTransport
+		switch string(in.Work.Kind()) {
+		case "assigned":
+			actual, _ := in.Work.AsAssigned()
+			var obj *GetBuilderAssignmentResultBuilderAssignedTransport
+			if actual != nil {
+				obj = encodeBuilderAssignedToGetBuilderAssignmentResultBuilderAssignedTransport(actual)
+			}
+			u := workValue
+			u.SetAssigned((*GetBuilderAssignmentResultBuilderAssignedTransport)(obj))
+			workValue = u
+		case "repair":
+			actual, _ := in.Work.AsRepair()
+			var obj *GetBuilderAssignmentResultBuilderRepairTransport
+			if actual != nil {
+				obj = encodeBuilderRepairToGetBuilderAssignmentResultBuilderRepairTransport(actual)
+			}
+			u := workValue
+			u.SetRepair((*GetBuilderAssignmentResultBuilderRepairTransport)(obj))
+			workValue = u
+		case "verify_now":
+			actual, _ := in.Work.AsVerifyNow()
+			var obj *GetBuilderAssignmentResultBuilderVerifyNowTransport
+			if actual != nil {
+				obj = encodeBuilderVerifyNowToGetBuilderAssignmentResultBuilderVerifyNowTransport(actual)
+			}
+			u := workValue
+			u.SetVerifyNow((*GetBuilderAssignmentResultBuilderVerifyNowTransport)(obj))
+			workValue = u
+		case "waiting":
+			actual, _ := in.Work.AsWaiting()
+			var obj *GetBuilderAssignmentResultBuilderWaitingTransport
+			if actual != nil {
+				obj = encodeBuilderWaitingToGetBuilderAssignmentResultBuilderWaitingTransport(actual)
+			}
+			u := workValue
+			u.SetWaiting((*GetBuilderAssignmentResultBuilderWaitingTransport)(obj))
+			workValue = u
+		case "dropped":
+			actual, _ := in.Work.AsDropped()
+			var obj *GetBuilderAssignmentResultBuilderDroppedTransport
+			if actual != nil {
+				obj = encodeBuilderDroppedToGetBuilderAssignmentResultBuilderDroppedTransport(actual)
+			}
+			u := workValue
+			u.SetDropped((*GetBuilderAssignmentResultBuilderDroppedTransport)(obj))
+			workValue = u
+		case "replaced":
+			actual, _ := in.Work.AsReplaced()
+			var obj *GetBuilderAssignmentResultBuilderReplacedTransport
+			if actual != nil {
+				obj = encodeBuilderReplacedToGetBuilderAssignmentResultBuilderReplacedTransport(actual)
+			}
+			u := workValue
+			u.SetReplaced((*GetBuilderAssignmentResultBuilderReplacedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *GetBuilderAssignmentResultBuilderNoWorkTransport
+			if actual != nil {
+				obj = encodeBuilderNoWorkToGetBuilderAssignmentResultBuilderNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*GetBuilderAssignmentResultBuilderNoWorkTransport)(obj))
+			workValue = u
 		}
-		var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
-		switch string(in.WrittenTests.Kind()) {
-		case "not_used":
-			actual, _ := in.WrittenTests.AsNotUsed()
-			var obj *GetBuilderAssignmentResultTestsNotUsedTransport
-			if actual != nil {
-				obj = encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport(actual)
-			}
-			u := writtenTestsValue
-			u.SetNotUsed((*GetBuilderAssignmentResultTestsNotUsedTransport)(obj))
-			writtenTestsValue = u
-		case "not_yet_accepted":
-			actual, _ := in.WrittenTests.AsNotYetAccepted()
-			var obj *GetBuilderAssignmentResultTestsNotYetAcceptedTransport
-			if actual != nil {
-				obj = encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport(actual)
-			}
-			u := writtenTestsValue
-			u.SetNotYetAccepted((*GetBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
-			writtenTestsValue = u
-		case "accepted":
-			actual, _ := in.WrittenTests.AsAccepted()
-			var obj *GetBuilderAssignmentResultTestsAcceptedTransport
-			if actual != nil {
-				obj = encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport(actual)
-			}
-			u := writtenTestsValue
-			u.SetAccepted((*GetBuilderAssignmentResultTestsAcceptedTransport)(obj))
-			writtenTestsValue = u
-		}
-		body.WrittenTests = &writtenTestsValue
-		if in.Findings != nil {
-			body.Findings = make([]string, len(in.Findings))
-			for i, val := range in.Findings {
-				body.Findings[i] = val
-			}
+		body.Work = &workValue
+		body.NextActions = make([]*GetBuilderAssignmentResultBuilderNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed GetBuilderAssignmentResultBuilderNextActionTransport
+			transformed = GetBuilderAssignmentResultBuilderNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := ValidateGetBuilderAssignmentResultTransport(body); err != nil {
@@ -49387,30 +49441,6 @@ func EncodeInitProjectResult(in *highbay.InitProjectResult) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode InitProjectResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// EncodeListBuilderAssignmentsResult turns a service value into JSON using the field names in the Goa design.
-func EncodeListBuilderAssignmentsResult(in *highbay.BuilderAssignmentList) ([]byte, error) {
-	var body *ListBuilderAssignmentsResultTransport
-	{
-		body = &ListBuilderAssignmentsResultTransport{}
-		body.Assignments = make([]*ListBuilderAssignmentsResultBuilderAssignmentTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeBuilderAssignmentToListBuilderAssignmentsResultBuilderAssignmentTransport(val)
-		}
-	}
-	if err := ValidateListBuilderAssignmentsResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ListBuilderAssignmentsResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ListBuilderAssignmentsResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -51021,57 +51051,6 @@ func EncodeVerifyChangeResult(in *highbay.VerificationRun) ([]byte, error) {
 	return data, nil
 }
 
-// DecodeWaitForBuilderAssignmentPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeWaitForBuilderAssignmentPayload(data []byte) (out *highbay.WaitForBuilderAssignmentPayload, err error) {
-	var body *WaitForBuilderAssignmentPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WaitForBuilderAssignmentPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WaitForBuilderAssignmentPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WaitForBuilderAssignmentPayload JSON after first value: %w", err)
-	}
-	if err := ValidateWaitForBuilderAssignmentPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate WaitForBuilderAssignmentPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.WaitForBuilderAssignmentPayload{
-			SinceVersion: body.SinceVersion,
-		}
-	}
-	return out, nil
-}
-
-// EncodeWaitForBuilderAssignmentResult turns a service value into JSON using the field names in the Goa design.
-func EncodeWaitForBuilderAssignmentResult(in *highbay.BuilderAssignmentWait) ([]byte, error) {
-	var body *WaitForBuilderAssignmentResultTransport
-	{
-		body = &WaitForBuilderAssignmentResultTransport{
-			Version: &in.Version,
-		}
-		body.Assignments = make([]*WaitForBuilderAssignmentResultBuilderAssignmentTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeBuilderAssignmentToWaitForBuilderAssignmentResultBuilderAssignmentTransport(val)
-		}
-	}
-	if err := ValidateWaitForBuilderAssignmentResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WaitForBuilderAssignmentResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WaitForBuilderAssignmentResult JSON: %w", err)
-	}
-	return data, nil
-}
-
 // DecodeWithdrawQuestionPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeWithdrawQuestionPayload(data []byte) (out *highbay.WithdrawQuestionPayload, err error) {
 	var body *WithdrawQuestionPayloadTransport
@@ -51549,6 +51528,42 @@ func encodeAcceptanceExampleToDeclineRevisionResultAcceptanceExampleTransport2(v
 
 func encodeAcceptanceExampleToGetBuildResultAcceptanceExampleTransport(v *highbay.AcceptanceExample) *GetBuildResultAcceptanceExampleTransport {
 	res := &GetBuildResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport(v *highbay.AcceptanceExample) *GetBuilderAssignmentResultAcceptanceExampleTransport {
+	res := &GetBuilderAssignmentResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *GetBuilderAssignmentResultAcceptanceExampleTransport {
+	res := &GetBuilderAssignmentResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport3(v *highbay.AcceptanceExample) *GetBuilderAssignmentResultAcceptanceExampleTransport {
+	res := &GetBuilderAssignmentResultAcceptanceExampleTransport{
 		ID:               &v.ID,
 		Scenario:         &v.Scenario,
 		InputSummary:     &v.InputSummary,
@@ -53182,49 +53197,140 @@ func encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(v *highbay.BuildWork
 	return res
 }
 
-func encodeBuilderAssignmentToListBuilderAssignmentsResultBuilderAssignmentTransport(v *highbay.BuilderAssignment) *ListBuilderAssignmentsResultBuilderAssignmentTransport {
-	res := &ListBuilderAssignmentsResultBuilderAssignmentTransport{
+func encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport(v *highbay.BuilderAgreement) *GetBuilderAssignmentResultBuilderAgreementTransport {
+	res := &GetBuilderAssignmentResultBuilderAgreementTransport{
+		ChangeID:         &v.ChangeID,
+		RequestRevision:  &v.RequestRevision,
+		OtherCommitments: &v.OtherCommitments,
+	}
+	res.Commitments = make([]*GetBuilderAssignmentResultBuilderCommitmentTransport, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport(val)
+	}
+
+	return res
+}
+
+func encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport2(v *highbay.BuilderAgreement) *GetBuilderAssignmentResultBuilderAgreementTransport {
+	res := &GetBuilderAssignmentResultBuilderAgreementTransport{
+		ChangeID:         &v.ChangeID,
+		RequestRevision:  &v.RequestRevision,
+		OtherCommitments: &v.OtherCommitments,
+	}
+	res.Commitments = make([]*GetBuilderAssignmentResultBuilderCommitmentTransport, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport2(val)
+	}
+
+	return res
+}
+
+func encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport3(v *highbay.BuilderAgreement) *GetBuilderAssignmentResultBuilderAgreementTransport {
+	res := &GetBuilderAssignmentResultBuilderAgreementTransport{
+		ChangeID:         &v.ChangeID,
+		RequestRevision:  &v.RequestRevision,
+		OtherCommitments: &v.OtherCommitments,
+	}
+	res.Commitments = make([]*GetBuilderAssignmentResultBuilderCommitmentTransport, len(v.Commitments))
+	for i, val := range v.Commitments {
+		if val == nil {
+			res.Commitments[i] = nil
+			continue
+		}
+		res.Commitments[i] = encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport3(val)
+	}
+
+	return res
+}
+
+func encodeBuilderAssignedToGetBuilderAssignmentResultBuilderAssignedTransport(v *highbay.BuilderAssigned) *GetBuilderAssignmentResultBuilderAssignedTransport {
+	res := &GetBuilderAssignmentResultBuilderAssignedTransport{}
+	res.Assignment = encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport(v.Assignment)
+
+	return res
+}
+
+func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
+	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
+		Branch:          &v.Branch,
+		BaseCommit:      &v.BaseCommit,
 		ServiceKey:      v.ServiceKey,
-		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,
-		AssembledCommit: v.AssembledCommit,
 	}
-	var writtenTestsValue ListBuilderAssignmentsResultAcceptedTestSnapshotTransport
+	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
 		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *ListBuilderAssignmentsResultTestsNotUsedTransport
+		var obj *GetBuilderAssignmentResultTestsNotUsedTransport
 		if actual != nil {
-			obj = encodeTestsNotUsedToListBuilderAssignmentsResultTestsNotUsedTransport(actual)
+			obj = encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport(actual)
 		}
 		u := writtenTestsValue
-		u.SetNotUsed((*ListBuilderAssignmentsResultTestsNotUsedTransport)(obj))
+		u.SetNotUsed((*GetBuilderAssignmentResultTestsNotUsedTransport)(obj))
 		writtenTestsValue = u
 	case "not_yet_accepted":
 		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport
+		var obj *GetBuilderAssignmentResultTestsNotYetAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToListBuilderAssignmentsResultTestsNotYetAcceptedTransport(actual)
+			obj = encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport(actual)
 		}
 		u := writtenTestsValue
-		u.SetNotYetAccepted((*ListBuilderAssignmentsResultTestsNotYetAcceptedTransport)(obj))
+		u.SetNotYetAccepted((*GetBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
 		writtenTestsValue = u
 	case "accepted":
 		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *ListBuilderAssignmentsResultTestsAcceptedTransport
+		var obj *GetBuilderAssignmentResultTestsAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsAcceptedToListBuilderAssignmentsResultTestsAcceptedTransport(actual)
+			obj = encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport(actual)
 		}
 		u := writtenTestsValue
-		u.SetAccepted((*ListBuilderAssignmentsResultTestsAcceptedTransport)(obj))
+		u.SetAccepted((*GetBuilderAssignmentResultTestsAcceptedTransport)(obj))
 		writtenTestsValue = u
 	}
 	res.WrittenTests = &writtenTestsValue
+	res.Agreements = make([]*GetBuilderAssignmentResultBuilderAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport(val)
+	}
+	res.Answers = make([]*GetBuilderAssignmentResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*GetBuilderAssignmentResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		var transformed string
+		transformed = val
+		res.PreservedBehaviors[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
@@ -53235,55 +53341,216 @@ func encodeBuilderAssignmentToListBuilderAssignmentsResultBuilderAssignmentTrans
 	return res
 }
 
-func encodeBuilderAssignmentToWaitForBuilderAssignmentResultBuilderAssignmentTransport(v *highbay.BuilderAssignment) *WaitForBuilderAssignmentResultBuilderAssignmentTransport {
-	res := &WaitForBuilderAssignmentResultBuilderAssignmentTransport{
+func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport2(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
+	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		InForce:         &v.InForce,
 		Read:            &v.Read,
 		WorkingFolder:   &v.WorkingFolder,
+		Branch:          &v.Branch,
+		BaseCommit:      &v.BaseCommit,
 		ServiceKey:      v.ServiceKey,
-		SliceBranch:     v.SliceBranch,
 		BaseGeneration:  v.BaseGeneration,
-		AssembledCommit: v.AssembledCommit,
 	}
-	var writtenTestsValue WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport
+	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
 	switch string(v.WrittenTests.Kind()) {
 	case "not_used":
 		actual, _ := v.WrittenTests.AsNotUsed()
-		var obj *WaitForBuilderAssignmentResultTestsNotUsedTransport
+		var obj *GetBuilderAssignmentResultTestsNotUsedTransport
 		if actual != nil {
-			obj = encodeTestsNotUsedToWaitForBuilderAssignmentResultTestsNotUsedTransport(actual)
+			obj = encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport2(actual)
 		}
 		u := writtenTestsValue
-		u.SetNotUsed((*WaitForBuilderAssignmentResultTestsNotUsedTransport)(obj))
+		u.SetNotUsed((*GetBuilderAssignmentResultTestsNotUsedTransport)(obj))
 		writtenTestsValue = u
 	case "not_yet_accepted":
 		actual, _ := v.WrittenTests.AsNotYetAccepted()
-		var obj *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport
+		var obj *GetBuilderAssignmentResultTestsNotYetAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsNotYetAcceptedToWaitForBuilderAssignmentResultTestsNotYetAcceptedTransport(actual)
+			obj = encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport2(actual)
 		}
 		u := writtenTestsValue
-		u.SetNotYetAccepted((*WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
+		u.SetNotYetAccepted((*GetBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
 		writtenTestsValue = u
 	case "accepted":
 		actual, _ := v.WrittenTests.AsAccepted()
-		var obj *WaitForBuilderAssignmentResultTestsAcceptedTransport
+		var obj *GetBuilderAssignmentResultTestsAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsAcceptedToWaitForBuilderAssignmentResultTestsAcceptedTransport(actual)
+			obj = encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport2(actual)
 		}
 		u := writtenTestsValue
-		u.SetAccepted((*WaitForBuilderAssignmentResultTestsAcceptedTransport)(obj))
+		u.SetAccepted((*GetBuilderAssignmentResultTestsAcceptedTransport)(obj))
 		writtenTestsValue = u
 	}
 	res.WrittenTests = &writtenTestsValue
+	res.Agreements = make([]*GetBuilderAssignmentResultBuilderAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport2(val)
+	}
+	res.Answers = make([]*GetBuilderAssignmentResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport2(val)
+	}
+	res.Examples = make([]*GetBuilderAssignmentResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		var transformed string
+		transformed = val
+		res.PreservedBehaviors[i] = &transformed
+	}
 	if v.Findings != nil {
 		res.Findings = make([]string, len(v.Findings))
 		for i, val := range v.Findings {
 			res.Findings[i] = val
 		}
 	}
+
+	return res
+}
+
+func encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v *highbay.BuilderAssignment) *GetBuilderAssignmentResultBuilderAssignmentTransport {
+	res := &GetBuilderAssignmentResultBuilderAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		Read:            &v.Read,
+		WorkingFolder:   &v.WorkingFolder,
+		Branch:          &v.Branch,
+		BaseCommit:      &v.BaseCommit,
+		ServiceKey:      v.ServiceKey,
+		BaseGeneration:  v.BaseGeneration,
+	}
+	var writtenTestsValue GetBuilderAssignmentResultAcceptedTestSnapshotTransport
+	switch string(v.WrittenTests.Kind()) {
+	case "not_used":
+		actual, _ := v.WrittenTests.AsNotUsed()
+		var obj *GetBuilderAssignmentResultTestsNotUsedTransport
+		if actual != nil {
+			obj = encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport3(actual)
+		}
+		u := writtenTestsValue
+		u.SetNotUsed((*GetBuilderAssignmentResultTestsNotUsedTransport)(obj))
+		writtenTestsValue = u
+	case "not_yet_accepted":
+		actual, _ := v.WrittenTests.AsNotYetAccepted()
+		var obj *GetBuilderAssignmentResultTestsNotYetAcceptedTransport
+		if actual != nil {
+			obj = encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport3(actual)
+		}
+		u := writtenTestsValue
+		u.SetNotYetAccepted((*GetBuilderAssignmentResultTestsNotYetAcceptedTransport)(obj))
+		writtenTestsValue = u
+	case "accepted":
+		actual, _ := v.WrittenTests.AsAccepted()
+		var obj *GetBuilderAssignmentResultTestsAcceptedTransport
+		if actual != nil {
+			obj = encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport3(actual)
+		}
+		u := writtenTestsValue
+		u.SetAccepted((*GetBuilderAssignmentResultTestsAcceptedTransport)(obj))
+		writtenTestsValue = u
+	}
+	res.WrittenTests = &writtenTestsValue
+	res.Agreements = make([]*GetBuilderAssignmentResultBuilderAgreementTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeBuilderAgreementToGetBuilderAssignmentResultBuilderAgreementTransport3(val)
+	}
+	res.Answers = make([]*GetBuilderAssignmentResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport3(val)
+	}
+	res.Examples = make([]*GetBuilderAssignmentResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetBuilderAssignmentResultAcceptanceExampleTransport3(val)
+	}
+	res.PreservedBehaviors = make([]*string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		var transformed string
+		transformed = val
+		res.PreservedBehaviors[i] = &transformed
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	}
+
+	return res
+}
+
+func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
+	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
+		DecisionKey: &v.DecisionKey,
+		FlowKey:     &v.FlowKey,
+		Option:      &v.Option,
+		Commitment:  &v.Commitment,
+	}
+
+	return res
+}
+
+func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport2(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
+	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
+		DecisionKey: &v.DecisionKey,
+		FlowKey:     &v.FlowKey,
+		Option:      &v.Option,
+		Commitment:  &v.Commitment,
+	}
+
+	return res
+}
+
+func encodeBuilderCommitmentToGetBuilderAssignmentResultBuilderCommitmentTransport3(v *highbay.BuilderCommitment) *GetBuilderAssignmentResultBuilderCommitmentTransport {
+	res := &GetBuilderAssignmentResultBuilderCommitmentTransport{
+		DecisionKey: &v.DecisionKey,
+		FlowKey:     &v.FlowKey,
+		Option:      &v.Option,
+		Commitment:  &v.Commitment,
+	}
+
+	return res
+}
+
+func encodeBuilderDroppedToGetBuilderAssignmentResultBuilderDroppedTransport(v *highbay.BuilderDropped) *GetBuilderAssignmentResultBuilderDroppedTransport {
+	res := &GetBuilderAssignmentResultBuilderDroppedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuilderNoWorkToGetBuilderAssignmentResultBuilderNoWorkTransport(v *highbay.BuilderNoWork) *GetBuilderAssignmentResultBuilderNoWorkTransport {
+	res := &GetBuilderAssignmentResultBuilderNoWorkTransport{}
 
 	return res
 }
@@ -53295,6 +53562,24 @@ func encodeBuilderProgressToGetBuildResultBuilderProgressTransport(v *highbay.Bu
 		HeadCommit:      v.HeadCommit,
 		LastCheckPassed: v.LastCheckPassed,
 		LastCheckAt:     v.LastCheckAt,
+	}
+
+	return res
+}
+
+func encodeBuilderRepairToGetBuilderAssignmentResultBuilderRepairTransport(v *highbay.BuilderRepair) *GetBuilderAssignmentResultBuilderRepairTransport {
+	res := &GetBuilderAssignmentResultBuilderRepairTransport{}
+	res.Assignment = encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport2(v.Assignment)
+
+	return res
+}
+
+func encodeBuilderReplacedToGetBuilderAssignmentResultBuilderReplacedTransport(v *highbay.BuilderReplaced) *GetBuilderAssignmentResultBuilderReplacedTransport {
+	res := &GetBuilderAssignmentResultBuilderReplacedTransport{
+		ChangeID:                   &v.ChangeID,
+		RequestRevision:            &v.RequestRevision,
+		ReplacementChangeID:        &v.ReplacementChangeID,
+		ReplacementRequestRevision: &v.ReplacementRequestRevision,
 	}
 
 	return res
@@ -53396,6 +53681,23 @@ func encodeBuilderVerificationReportToVerifyChangeResultBuilderVerificationRepor
 			continue
 		}
 		res.Scenarios[i] = encodeVerificationScenarioToVerifyChangeResultVerificationScenarioTransport(val)
+	}
+
+	return res
+}
+
+func encodeBuilderVerifyNowToGetBuilderAssignmentResultBuilderVerifyNowTransport(v *highbay.BuilderVerifyNow) *GetBuilderAssignmentResultBuilderVerifyNowTransport {
+	res := &GetBuilderAssignmentResultBuilderVerifyNowTransport{}
+	res.Assignment = encodeBuilderAssignmentToGetBuilderAssignmentResultBuilderAssignmentTransport3(v.Assignment)
+
+	return res
+}
+
+func encodeBuilderWaitingToGetBuilderAssignmentResultBuilderWaitingTransport(v *highbay.BuilderWaiting) *GetBuilderAssignmentResultBuilderWaitingTransport {
+	res := &GetBuilderAssignmentResultBuilderWaitingTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
 	}
 
 	return res
@@ -54151,6 +54453,36 @@ func encodeChooseServiceToGetBriefResultChooseServiceTransport(v *highbay.Choose
 
 func encodeConfirmedAnswerToGetBuildResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *GetBuildResultConfirmedAnswerTransport {
 	res := &GetBuildResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *GetBuilderAssignmentResultConfirmedAnswerTransport {
+	res := &GetBuilderAssignmentResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport2(v *highbay.ConfirmedAnswer) *GetBuilderAssignmentResultConfirmedAnswerTransport {
+	res := &GetBuilderAssignmentResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToGetBuilderAssignmentResultConfirmedAnswerTransport3(v *highbay.ConfirmedAnswer) *GetBuilderAssignmentResultConfirmedAnswerTransport {
+	res := &GetBuilderAssignmentResultConfirmedAnswerTransport{
 		ID:       &v.ID,
 		Question: &v.Question,
 		Answer:   &v.Answer,
@@ -58098,6 +58430,12 @@ func encodeProjectCheckCompletedToCheckProjectResultProjectCheckCompletedTranspo
 		Passed:  &v.Passed,
 		Message: &v.Message,
 	}
+	res.NextActions = make([]*CheckProjectResultBuilderNextActionTransport, len(v.NextActions))
+	for i, val := range v.NextActions {
+		var transformed CheckProjectResultBuilderNextActionTransport
+		transformed = CheckProjectResultBuilderNextActionTransport(val)
+		res.NextActions[i] = &transformed
+	}
 
 	return res
 }
@@ -58105,6 +58443,12 @@ func encodeProjectCheckCompletedToCheckProjectResultProjectCheckCompletedTranspo
 func encodeProjectCheckRunningToCheckProjectResultProjectCheckRunningTransport(v *highbay.ProjectCheckRunning) *CheckProjectResultProjectCheckRunningTransport {
 	res := &CheckProjectResultProjectCheckRunningTransport{
 		Message: &v.Message,
+	}
+	res.NextActions = make([]*CheckProjectResultBuilderNextActionTransport, len(v.NextActions))
+	for i, val := range v.NextActions {
+		var transformed CheckProjectResultBuilderNextActionTransport
+		transformed = CheckProjectResultBuilderNextActionTransport(val)
+		res.NextActions[i] = &transformed
 	}
 
 	return res
@@ -67846,6 +68190,26 @@ func encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport(v *hi
 	return res
 }
 
+func encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport2(v *highbay.TestsAccepted) *GetBuilderAssignmentResultTestsAcceptedTransport {
+	res := &GetBuilderAssignmentResultTestsAcceptedTransport{
+		Commit:    &v.Commit,
+		CheckedAt: &v.CheckedAt,
+		NotJudged: &v.NotJudged,
+	}
+
+	return res
+}
+
+func encodeTestsAcceptedToGetBuilderAssignmentResultTestsAcceptedTransport3(v *highbay.TestsAccepted) *GetBuilderAssignmentResultTestsAcceptedTransport {
+	res := &GetBuilderAssignmentResultTestsAcceptedTransport{
+		Commit:    &v.Commit,
+		CheckedAt: &v.CheckedAt,
+		NotJudged: &v.NotJudged,
+	}
+
+	return res
+}
+
 func encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *GetTestWriterAssignmentResultTestsAcceptedTransport {
 	res := &GetTestWriterAssignmentResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
@@ -67866,16 +68230,6 @@ func encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport2(v
 	return res
 }
 
-func encodeTestsAcceptedToListBuilderAssignmentsResultTestsAcceptedTransport(v *highbay.TestsAccepted) *ListBuilderAssignmentsResultTestsAcceptedTransport {
-	res := &ListBuilderAssignmentsResultTestsAcceptedTransport{
-		Commit:    &v.Commit,
-		CheckedAt: &v.CheckedAt,
-		NotJudged: &v.NotJudged,
-	}
-
-	return res
-}
-
 func encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport(v *highbay.TestsAccepted) *ReportTestsFinishedResultTestsAcceptedTransport {
 	res := &ReportTestsFinishedResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
@@ -67888,16 +68242,6 @@ func encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport(v *hig
 
 func encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport2(v *highbay.TestsAccepted) *ReportTestsFinishedResultTestsAcceptedTransport {
 	res := &ReportTestsFinishedResultTestsAcceptedTransport{
-		Commit:    &v.Commit,
-		CheckedAt: &v.CheckedAt,
-		NotJudged: &v.NotJudged,
-	}
-
-	return res
-}
-
-func encodeTestsAcceptedToWaitForBuilderAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *WaitForBuilderAssignmentResultTestsAcceptedTransport {
-	res := &WaitForBuilderAssignmentResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
 		CheckedAt: &v.CheckedAt,
 		NotJudged: &v.NotJudged,
@@ -68043,6 +68387,18 @@ func encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport(v *high
 	return res
 }
 
+func encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport2(v *highbay.TestsNotUsed) *GetBuilderAssignmentResultTestsNotUsedTransport {
+	res := &GetBuilderAssignmentResultTestsNotUsedTransport{}
+
+	return res
+}
+
+func encodeTestsNotUsedToGetBuilderAssignmentResultTestsNotUsedTransport3(v *highbay.TestsNotUsed) *GetBuilderAssignmentResultTestsNotUsedTransport {
+	res := &GetBuilderAssignmentResultTestsNotUsedTransport{}
+
+	return res
+}
+
 func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *GetTestWriterAssignmentResultTestsNotUsedTransport {
 	res := &GetTestWriterAssignmentResultTestsNotUsedTransport{}
 
@@ -68051,12 +68407,6 @@ func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport(v *h
 
 func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport2(v *highbay.TestsNotUsed) *GetTestWriterAssignmentResultTestsNotUsedTransport {
 	res := &GetTestWriterAssignmentResultTestsNotUsedTransport{}
-
-	return res
-}
-
-func encodeTestsNotUsedToListBuilderAssignmentsResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *ListBuilderAssignmentsResultTestsNotUsedTransport {
-	res := &ListBuilderAssignmentsResultTestsNotUsedTransport{}
 
 	return res
 }
@@ -68073,26 +68423,20 @@ func encodeTestsNotUsedToReportTestsFinishedResultTestsNotUsedTransport2(v *high
 	return res
 }
 
-func encodeTestsNotUsedToWaitForBuilderAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *WaitForBuilderAssignmentResultTestsNotUsedTransport {
-	res := &WaitForBuilderAssignmentResultTestsNotUsedTransport{}
-
-	return res
-}
-
 func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport(v *highbay.TestsNotYetAccepted) *GetBuilderAssignmentResultTestsNotYetAcceptedTransport {
 	res := &GetBuilderAssignmentResultTestsNotYetAcceptedTransport{}
 
 	return res
 }
 
-func encodeTestsNotYetAcceptedToListBuilderAssignmentsResultTestsNotYetAcceptedTransport(v *highbay.TestsNotYetAccepted) *ListBuilderAssignmentsResultTestsNotYetAcceptedTransport {
-	res := &ListBuilderAssignmentsResultTestsNotYetAcceptedTransport{}
+func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport2(v *highbay.TestsNotYetAccepted) *GetBuilderAssignmentResultTestsNotYetAcceptedTransport {
+	res := &GetBuilderAssignmentResultTestsNotYetAcceptedTransport{}
 
 	return res
 }
 
-func encodeTestsNotYetAcceptedToWaitForBuilderAssignmentResultTestsNotYetAcceptedTransport(v *highbay.TestsNotYetAccepted) *WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport {
-	res := &WaitForBuilderAssignmentResultTestsNotYetAcceptedTransport{}
+func encodeTestsNotYetAcceptedToGetBuilderAssignmentResultTestsNotYetAcceptedTransport3(v *highbay.TestsNotYetAccepted) *GetBuilderAssignmentResultTestsNotYetAcceptedTransport {
+	res := &GetBuilderAssignmentResultTestsNotYetAcceptedTransport{}
 
 	return res
 }

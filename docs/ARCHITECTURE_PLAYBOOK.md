@@ -696,8 +696,10 @@ base commit outside its lock, then, under the lock and only while the build is
 still open with the same base and slice commits, moves `highbay/build-<n>` to
 the result, the **assembled commit**, with a check that the branch did not move
 meanwhile. It saves that slice as checked only after the move, so a failed
-merge or move saves nothing and the slice's next `check_project` retries. The
-Builder of the first slot then calls `verify_change` with that commit.
+merge or move saves nothing and the slice's next `check_project` retries.
+The control plane starts verification when the assembled commit and its tests
+are ready. A failed run that needs repair sends the affected Builders a
+Project channel notice.
 
 **Base advances.** When a Builder adds a runtime library with
 `update_dependencies`, the check helper returns the proposed root manifests

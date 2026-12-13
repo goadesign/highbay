@@ -211,8 +211,7 @@ func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 		if err := ws.setTerminalStatus(worker.handle, "working"); err != nil {
 			return err
 		}
-		assignment, err := invoke[genhighbay.BuilderAssignment](ctx, worker.api.GetBuilderAssignment(),
-			&genhighbay.GetBuilderAssignmentPayload{ChangeID: ws.run.changeID})
+		assignment, err := worker.readBuilderMaterial(ctx)
 		if err != nil {
 			return err
 		}
@@ -440,8 +439,7 @@ func (ws *workspace) checkFixtureServices(ctx context.Context, availability stri
 			if worker.role != "builder" {
 				continue
 			}
-			assign, err := invoke[genhighbay.BuilderAssignment](ctx, worker.api.GetBuilderAssignment(),
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: ws.run.changeID})
+			assign, err := worker.readBuilderMaterial(ctx)
 			if err != nil {
 				return err
 			}

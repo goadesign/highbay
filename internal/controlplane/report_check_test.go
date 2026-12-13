@@ -802,7 +802,7 @@ func TestOnlyTheTestWriterAndTheUserReadFindings(t *testing.T) {
 		assert.False(t, listToolNames(t, srv.URL, token)["get_test_findings"], "no tool reads the findings")
 	}
 	makeBuildFixtureBuilderCopy(t, cp)
-	status, body := httpCall(t, srv.URL, "builder", http.MethodGet, "/assignments/builder/chg", "")
+	status, body := httpCall(t, srv.URL, "builder", http.MethodGet, "/assignments/builder", "")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.NotContains(t, body, finding)
 	status, body = httpCall(t, srv.URL, "tests", http.MethodGet, "/assignments/test-writer", "")
@@ -1121,7 +1121,7 @@ func reportTests(t *testing.T, cp *ControlPlane, revision string) *genhighbay.Te
 func readBothAssignments(t *testing.T, cp *ControlPlane) {
 	t.Helper()
 	makeBuildFixtureBuilderCopy(t, cp)
-	_, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	_, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)

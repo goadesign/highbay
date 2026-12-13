@@ -98,11 +98,11 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 	if held.file.StudioBuild {
 		if !held.file.TestWriterOnly && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
 			err = genhighbay.MakeConflict(errors.New(
-				"Not all Studio service slices are verified and assembled yet; finish check_project on every slice before calling verify_change.",
+				"Highbay starts Studio verification once every service slice has passed check_project and the tests are ready.",
 			))
 		} else if p.CandidateCommit != held.file.AssembledCommit {
 			err = genhighbay.MakeConflict(fmt.Errorf(
-				"candidate_commit %s does not match this Studio build's assembled candidate commit %s: read get_builder_assignment and pass assembled_commit",
+				"candidate_commit %s does not match this Studio build's assembled candidate commit %s: see the assembled commit in the build view",
 				p.CandidateCommit, held.file.AssembledCommit,
 			))
 		}
@@ -365,7 +365,7 @@ func (c *ControlPlane) confirmedCard(principal Principal, changeID string) (stor
 	if err != nil {
 		var serviceErr *goa.ServiceError
 		if errors.As(err, &serviceErr) && serviceErr.Name == "not_found" {
-			return storedChangeCard{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q: take the change_id from list_builder_assignments", changeID))
+			return storedChangeCard{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q: take the change_id from get_builder_assignment", changeID))
 		}
 		return storedChangeCard{}, err
 	}

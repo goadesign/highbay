@@ -690,52 +690,18 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetBuilderAssignmentPayloadTransport struct {
-		// Change Card identifier from list_builder_assignments.
-		ChangeID *string `json:"change_id"`
 	}
 	// GetBuilderAssignmentResultTransport is the internal JSON transport type for GetBuilderAssignmentResult.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetBuilderAssignmentResultTransport struct {
-		// Change Card to build; get_change takes it.
-		ChangeID *string `json:"change_id"`
-		// Change Card revision to build; verify_change takes it.
-		RequestRevision *string `json:"request_revision"`
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; verify_change refuses this earlier
-		// revision, and the assignment stays as it is until the user builds again.
-		InForce *bool `json:"in_force"`
-		// True once you read this assignment in full with get_builder_assignment.
-		Read *bool `json:"read"`
-		// Where the test writer's tests for this build stand: not_used when no test
-		// writer is used because the project has stored verification settings;
-		// otherwise accepted, with the commit and time, when the build records
-		// accepted tests, and not_yet_accepted when it records none.
-		WrittenTests *AcceptedTestSnapshot `json:"written_tests"`
-		// Absolute path of the folder to build in: the project's folder inside your
-		// working copy, on the build's branch. Run git and go there, never in the
-		// project folder.
-		WorkingFolder *string `json:"working_folder"`
-		// Service key under services/<service_key>/ owned by this slice assignment in
-		// a System Studio build; modify only non-generated files under
-		// services/<service_key>/ outside design/.
-		ServiceKey *string `json:"service_key,omitempty"`
-		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-		// working_folder when building a service slice.
-		SliceBranch *string `json:"slice_branch,omitempty"`
-		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-		// this assignment is bound to.
-		BaseGeneration *int `json:"base_generation,omitempty"`
-		// Assembled candidate commit on highbay/build-<n> once every service slice in
-		// the build is checked; pass this commit to verify_change.
-		AssembledCommit *string `json:"assembled_commit,omitempty"`
-		// Open check, ownership, rebase, or verification repair findings on this slice
-		// assignment.
-		Findings []string `json:"findings,omitempty"`
+		// The Builder's current assignment, repair, verification readiness, or waiting
+		// outcome.
+		Work *BuilderWork `json:"work"`
+		// Valid next operations for an actionable outcome. Empty while the Builder
+		// waits.
+		NextActions []*BuilderNextActionTransport `json:"next_actions"`
 	}
 	// GetChangePayloadTransport is the internal JSON transport type for GetChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1176,20 +1142,6 @@ type (
 		// repository (40 or 64 lowercase hex characters); start_live_target and
 		// verify_change take this commit ID.
 		Commit *string `json:"commit"`
-	}
-	// ListBuilderAssignmentsPayloadTransport is the internal JSON transport type for ListBuilderAssignmentsPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ListBuilderAssignmentsPayloadTransport struct {
-	}
-	// ListBuilderAssignmentsResultTransport is the internal JSON transport type for ListBuilderAssignmentsResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ListBuilderAssignmentsResultTransport struct {
-		// The open build's assignment while it needs this role; empty otherwise.
-		Assignments []*BuilderAssignmentTransport `json:"assignments"`
 	}
 	// ListChangesPayloadTransport is the internal JSON transport type for ListChangesPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1905,7 +1857,7 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	StartLiveTargetPayloadTransport struct {
-		// Owned, confirmed change from list_builder_assignments.
+		// Owned, confirmed change from get_builder_assignment.
 		ChangeID *string `json:"change_id"`
 		// Full commit ID to build, in the candidate repository's object format.
 		CandidateCommit *string `json:"candidate_commit"`
@@ -2082,27 +2034,6 @@ type (
 		// Where the verification tests came from: evaluator when using the operator's
 		// stored evaluator, or written_tests with their commit and a notice.
 		TestSource *VerificationTestSource `json:"test_source"`
-	}
-	// WaitForBuilderAssignmentPayloadTransport is the internal JSON transport type for WaitForBuilderAssignmentPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitForBuilderAssignmentPayloadTransport struct {
-		// version returned by your last wait_for_builder_assignment call. Omit it on
-		// the first call.
-		SinceVersion *string `json:"since_version,omitempty"`
-	}
-	// WaitForBuilderAssignmentResultTransport is the internal JSON transport type for WaitForBuilderAssignmentResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitForBuilderAssignmentResultTransport struct {
-		// The open build's assignment while it needs this role, exactly as
-		// list_builder_assignments returns it; empty otherwise.
-		Assignments []*BuilderAssignmentTransport `json:"assignments"`
-		// Opaque value naming this list. Pass it as since_version to wait until the
-		// list differs; compare it only for equality.
-		Version *string `json:"version"`
 	}
 	// WithdrawQuestionPayloadTransport is the internal JSON transport type for WithdrawQuestionPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2536,6 +2467,28 @@ type (
 		// The service a Builder is assigned to.
 		ServiceKey *string `json:"service_key,omitempty"`
 	}
+	// BuilderAgreementTransport is the internal JSON transport type for BuilderAgreementTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderAgreementTransport struct {
+		// Change Card whose agreement the build includes.
+		ChangeID *string `json:"change_id"`
+		// Exact agreed revision passed with change_id to get_studio_snapshot.
+		RequestRevision *string `json:"request_revision"`
+		// Authorized commitments in Flows that involve this service.
+		Commitments []*BuilderCommitmentTransport `json:"commitments"`
+		// Count of other authorized commitments in the saved design.
+		OtherCommitments *int `json:"other_commitments"`
+	}
+	// BuilderAssignedTransport is the internal JSON transport type for BuilderAssignedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderAssignedTransport struct {
+		// Material for the current Builder assignment.
+		Assignment *BuilderAssignmentTransport `json:"assignment"`
+	}
 	// BuilderAssignmentTransport is the internal JSON transport type for BuilderAssignmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2563,22 +2516,64 @@ type (
 		// working copy, on the build's branch. Run git and go there, never in the
 		// project folder.
 		WorkingFolder *string `json:"working_folder"`
+		// The Git branch checked out for the assignment.
+		Branch *string `json:"branch"`
+		// Commit on which Highbay based the assigned branch.
+		BaseCommit *string `json:"base_commit"`
+		// Exact agreements in the active build target, including commitments involving
+		// the assigned Studio service.
+		Agreements []*BuilderAgreementTransport `json:"agreements"`
+		// Confirmed answers saved with this build.
+		Answers []*ConfirmedAnswerTransport `json:"answers"`
+		// Acceptance examples saved with this build.
+		Examples []*AcceptanceExampleTransport `json:"examples"`
+		// Behaviors the agreed build must preserve.
+		PreservedBehaviors []*string `json:"preserved_behaviors"`
 		// Service key under services/<service_key>/ owned by this slice assignment in
 		// a System Studio build; modify only non-generated files under
 		// services/<service_key>/ outside design/.
 		ServiceKey *string `json:"service_key,omitempty"`
-		// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-		// working_folder when building a service slice.
-		SliceBranch *string `json:"slice_branch,omitempty"`
 		// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 		// this assignment is bound to.
 		BaseGeneration *int `json:"base_generation,omitempty"`
-		// Assembled candidate commit on highbay/build-<n> once every service slice in
-		// the build is checked; pass this commit to verify_change.
-		AssembledCommit *string `json:"assembled_commit,omitempty"`
 		// Open check, ownership, rebase, or verification repair findings on this slice
 		// assignment.
 		Findings []string `json:"findings,omitempty"`
+	}
+	// BuilderCommitmentTransport is the internal JSON transport type for BuilderCommitmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderCommitmentTransport struct {
+		// Stable key of the Decision in the saved agreement.
+		DecisionKey *string `json:"decision_key"`
+		// Stable key of the Flow that owns the Decision.
+		FlowKey *string `json:"flow_key"`
+		// Label of the authorized option in this design.
+		Option *string `json:"option"`
+		// Exact promise that implementing the option must preserve.
+		Commitment *string `json:"commitment"`
+	}
+	// BuilderDroppedTransport is the internal JSON transport type for BuilderDroppedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderDroppedTransport struct {
+		// Change Card of the dropped build.
+		ChangeID *string `json:"change_id"`
+		// Agreed revision of the dropped build.
+		RequestRevision *string `json:"request_revision"`
+	}
+	// BuilderNextActionTransport is the internal JSON transport type for BuilderNextActionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderNextActionTransport string
+	// BuilderNoWorkTransport is the internal JSON transport type for BuilderNoWorkTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderNoWorkTransport struct {
 	}
 	// BuilderProgressTransport is the internal JSON transport type for BuilderProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2602,6 +2597,28 @@ type (
 		LastCheckPassed *bool `json:"last_check_passed,omitempty"`
 		// When that check_project completed; absent with last_check_passed.
 		LastCheckAt *string `json:"last_check_at,omitempty"`
+	}
+	// BuilderRepairTransport is the internal JSON transport type for BuilderRepairTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderRepairTransport struct {
+		// Material for the repair, including the Builder-safe verification findings.
+		Assignment *BuilderAssignmentTransport `json:"assignment"`
+	}
+	// BuilderReplacedTransport is the internal JSON transport type for BuilderReplacedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderReplacedTransport struct {
+		// Change Card of the replaced build.
+		ChangeID *string `json:"change_id"`
+		// Agreed revision of the replaced build.
+		RequestRevision *string `json:"request_revision"`
+		// Change Card of the build that replaced the earlier assignment.
+		ReplacementChangeID *string `json:"replacement_change_id"`
+		// Agreed revision of the replacement build.
+		ReplacementRequestRevision *string `json:"replacement_request_revision"`
 	}
 	// BuilderSliceProgressTransport is the internal JSON transport type for BuilderSliceProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2654,6 +2671,33 @@ type (
 		SuiteFailed *bool `json:"suite_failed"`
 		// Every declared scenario in declaration order.
 		Scenarios []*VerificationScenarioTransport `json:"scenarios"`
+	}
+	// BuilderVerifyNowTransport is the internal JSON transport type for BuilderVerifyNowTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderVerifyNowTransport struct {
+		// Checked working folder and exact legacy build inputs.
+		Assignment *BuilderAssignmentTransport `json:"assignment"`
+	}
+	// BuilderWaitingTransport is the internal JSON transport type for BuilderWaitingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuilderWaitingTransport struct {
+		// Change Card of the open build.
+		ChangeID *string `json:"change_id"`
+		// Agreed revision the build is using.
+		RequestRevision *string `json:"request_revision"`
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready. For the Builder, owner also covers a failure to start automatic
+		// verification that the person must resolve. sibling_slices means other
+		// service slices still need to pass their checks. accepted_tests means Highbay
+		// still needs to accept the written tests. verification means Highbay owns
+		// starting or running verification. review means the person can review the
+		// passing result.
+		Reason *string `json:"reason"`
 	}
 	// C4ContainerTransport is the internal JSON transport type for C4ContainerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3510,6 +3554,9 @@ type (
 		// At most 16 KiB: the modules tested, the first failure and the end of its
 		// output, and how to read the rest.
 		Message *string `json:"message"`
+		// Operations that can advance this check's result. Empty when Highbay owns
+		// what happens next.
+		NextActions []*BuilderNextActionTransport `json:"next_actions"`
 	}
 	// ProjectCheckRunningTransport is the internal JSON transport type for ProjectCheckRunningTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3519,6 +3566,8 @@ type (
 		// Guidance explaining that the check is still running on the server and that
 		// calling check_project again waits on the same operation.
 		Message *string `json:"message"`
+		// The operation that waits for this same check to finish.
+		NextActions []*BuilderNextActionTransport `json:"next_actions"`
 	}
 	// ProjectSubjectTransport is the internal JSON transport type for ProjectSubjectTransport.
 	// It lives in the toolset-local http package and is used only for JSON

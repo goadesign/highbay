@@ -481,14 +481,8 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	j.testWriter, j.testsFolder = j.scriptedAgent(t, "test_writer")
 	require.Equal(t, copyDir, j.testsFolder, "the test writer works in its own copy")
 
-	// The start has ended: the lists and the builder's read, whose copy is
-	// already on build 1's branch, are quick reads with their own wait.
+	// The build has started and the Builder can join its assignment.
 	ctx := stepContext(t, journeyQuickWait)
-	listed, err := genhighbay.DecodeBuilderAssignmentList(
-		trustedSuiteCall(t, ctx, j.builder, "list_builder_assignments", []byte(`{}`)))
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.Equal(t, j.changeID, listed.Assignments[0].ChangeID)
 	built := j.readBuilderAssignment(t, ctx, j.changeID)
 	j.builderFolder = built.WorkingFolder
 	require.Equal(t, buildCopyDir, j.builderFolder)
@@ -651,7 +645,7 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
 	assert.Equal(t, 3, acceptedWork.Report)
 
-	assert.Empty(t, j.builderWork(t, ctx), "the checked candidate needs no Builder assignment to start verification")
+	assert.Empty(t, j.builderOutcome(t, ctx).NextActions, "Highbay owns verification of the checked candidate")
 	j.testsCommit = accepted.Commit
 }
 
@@ -700,7 +694,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	assert.Equal(t, j.projectCommit, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", "HEAD")),
 		"a passed run does not move the user's project branch")
 	j.assertPassedTaking(t, ctx)
-	assert.Empty(t, j.builderWork(t, ctx), "a build with a current passed run needs the builder no more")
+	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, j.builderOutcome(t, ctx).Work.Kind())
 }
 
 // approvePassedRun has the user approve the passing run on the page, with the
@@ -768,7 +762,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
 	assert.Equal(t, 4, acceptedWork.Report)
 
-	assert.Empty(t, j.builderWork(t, ctx), "accepting new tests leaves verification with the server")
+	assert.Empty(t, j.builderOutcome(t, ctx).NextActions, "accepting new tests leaves verification with Highbay")
 
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: j.passed.RunID})
 	require.NoError(t, err)

@@ -332,14 +332,6 @@ type Client struct {
 	// get_test_findings endpoint.
 	GetTestFindingsDoer goahttp.Doer
 
-	// ListBuilderAssignments Doer is the HTTP client used to make requests to the
-	// list_builder_assignments endpoint.
-	ListBuilderAssignmentsDoer goahttp.Doer
-
-	// WaitForBuilderAssignment Doer is the HTTP client used to make requests to
-	// the wait_for_builder_assignment endpoint.
-	WaitForBuilderAssignmentDoer goahttp.Doer
-
 	// GetBuilderAssignment Doer is the HTTP client used to make requests to the
 	// get_builder_assignment endpoint.
 	GetBuilderAssignmentDoer goahttp.Doer
@@ -589,8 +581,6 @@ func NewClient(
 		DropBuildDoer:                   doer,
 		GetBuildDoer:                    doer,
 		GetTestFindingsDoer:             doer,
-		ListBuilderAssignmentsDoer:      doer,
-		WaitForBuilderAssignmentDoer:    doer,
 		GetBuilderAssignmentDoer:        doer,
 		GetTestWriterAssignmentDoer:     doer,
 		ReportTestsFinishedDoer:         doer,
@@ -2368,49 +2358,6 @@ func (c *Client) GetTestFindings() goa.Endpoint {
 		resp, err := c.GetTestFindingsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_test_findings", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// ListBuilderAssignments returns an endpoint that makes HTTP requests to the
-// highbay service list_builder_assignments server.
-func (c *Client) ListBuilderAssignments() goa.Endpoint {
-	var (
-		decodeResponse = DecodeListBuilderAssignmentsResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildListBuilderAssignmentsRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.ListBuilderAssignmentsDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "list_builder_assignments", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// WaitForBuilderAssignment returns an endpoint that makes HTTP requests to the
-// highbay service wait_for_builder_assignment server.
-func (c *Client) WaitForBuilderAssignment() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeWaitForBuilderAssignmentRequest(c.encoder)
-		decodeResponse = DecodeWaitForBuilderAssignmentResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildWaitForBuilderAssignmentRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.WaitForBuilderAssignmentDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "wait_for_builder_assignment", err)
 		}
 		return decodeResponse(resp)
 	}

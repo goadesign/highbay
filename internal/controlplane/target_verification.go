@@ -185,7 +185,7 @@ func (c *ControlPlane) acceptedAgreementEvidence(agreements []buildAgreement) ([
 	evidence := make([]verifyrun.AgreementEvidence, 0, len(agreements))
 	var previous *designeval.SystemEvaluation
 	for index, agreement := range agreements {
-		revision, err := c.agreementRevision(agreement)
+		_, revision, err := c.agreementRevision(agreement)
 		if err != nil {
 			return nil, err
 		}

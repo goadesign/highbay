@@ -140,8 +140,7 @@ func buildGenerationDesignFixture(t *testing.T, prefix, design string) (
 	require.NoError(t, err)
 	saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
-	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignment, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	return project, cp, card, assignment
 }

@@ -125,7 +125,7 @@ type DraftOverrideRequestBody struct {
 // StartLiveTargetRequestBody is the type of the "highbay" service
 // "start_live_target" endpoint HTTP request body.
 type StartLiveTargetRequestBody struct {
-	// Owned, confirmed change from list_builder_assignments.
+	// Owned, confirmed change from get_builder_assignment.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Full commit ID to build, in the candidate repository's object format.
 	CandidateCommit string `form:"candidate_commit" json:"candidate_commit" xml:"candidate_commit"`
@@ -2513,65 +2513,15 @@ type GetTestFindingsResponseBody struct {
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
 
-// ListBuilderAssignmentsResponseBody is the type of the "highbay" service
-// "list_builder_assignments" endpoint HTTP response body.
-type ListBuilderAssignmentsResponseBody struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*BuilderAssignmentResponseBody `form:"assignments,omitempty" json:"assignments,omitempty" xml:"assignments,omitempty"`
-}
-
-// WaitForBuilderAssignmentResponseBody is the type of the "highbay" service
-// "wait_for_builder_assignment" endpoint HTTP response body.
-type WaitForBuilderAssignmentResponseBody struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_builder_assignments returns it; empty otherwise.
-	Assignments []*BuilderAssignmentResponseBody `form:"assignments,omitempty" json:"assignments,omitempty" xml:"assignments,omitempty"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
-}
-
 // GetBuilderAssignmentResponseBody is the type of the "highbay" service
 // "get_builder_assignment" endpoint HTTP response body.
 type GetBuilderAssignmentResponseBody struct {
-	// Change Card to build; get_change takes it.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Change Card revision to build; verify_change takes it.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; verify_change refuses this earlier
-	// revision, and the assignment stays as it is until the user builds again.
-	InForce *bool `form:"in_force,omitempty" json:"in_force,omitempty" xml:"in_force,omitempty"`
-	// True once you read this assignment in full with get_builder_assignment.
-	Read *bool `form:"read,omitempty" json:"read,omitempty" xml:"read,omitempty"`
-	// Where the test writer's tests for this build stand: not_used when no test
-	// writer is used because the project has stored verification settings;
-	// otherwise accepted, with the commit and time, when the build records
-	// accepted tests, and not_yet_accepted when it records none.
-	WrittenTests *AcceptedTestSnapshotResponseBody `form:"written_tests,omitempty" json:"written_tests,omitempty" xml:"written_tests,omitempty"`
-	// Absolute path of the folder to build in: the project's folder inside your
-	// working copy, on the build's branch. Run git and go there, never in the
-	// project folder.
-	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
-	// Service key under services/<service_key>/ owned by this slice assignment in
-	// a System Studio build; modify only non-generated files under
-	// services/<service_key>/ outside design/.
-	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
-	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
-	// this assignment is bound to.
-	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
-	// Open check, ownership, rebase, or verification repair findings on this slice
-	// assignment.
-	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// The Builder's current assignment, repair, verification readiness, or waiting
+	// outcome.
+	Work *BuilderWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
+	// Valid next operations for an actionable outcome. Empty while the Builder
+	// waits.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
@@ -8914,63 +8864,6 @@ type GetTestFindingsForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
-// ListBuilderAssignmentsForbiddenResponseBody is the type of the "highbay"
-// service "list_builder_assignments" endpoint HTTP response body for the
-// "forbidden" error.
-type ListBuilderAssignmentsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// WaitForBuilderAssignmentForbiddenResponseBody is the type of the "highbay"
-// service "wait_for_builder_assignment" endpoint HTTP response body for the
-// "forbidden" error.
-type WaitForBuilderAssignmentForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
-// GetBuilderAssignmentNoBuildResponseBody is the type of the "highbay" service
-// "get_builder_assignment" endpoint HTTP response body for the "no_build"
-// error.
-type GetBuilderAssignmentNoBuildResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
-}
-
 // GetBuilderAssignmentWorkingCopyBusyResponseBody is the type of the "highbay"
 // service "get_builder_assignment" endpoint HTTP response body for the
 // "working_copy_busy" error.
@@ -9033,25 +8926,6 @@ type GetBuilderAssignmentCopyOffBranchResponseBody struct {
 	Uncommitted []string `form:"uncommitted,omitempty" json:"uncommitted,omitempty" xml:"uncommitted,omitempty"`
 	// How many paths of the copy are uncommitted in all.
 	UncommittedCount *int `form:"uncommitted_count,omitempty" json:"uncommitted_count,omitempty" xml:"uncommitted_count,omitempty"`
-}
-
-// GetBuilderAssignmentNotFoundResponseBody is the type of the "highbay"
-// service "get_builder_assignment" endpoint HTTP response body for the
-// "not_found" error.
-type GetBuilderAssignmentNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-	// Is the error temporary?
-	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
-	// Is the error a timeout?
-	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
-	// Is the error a server-side fault?
-	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
 // GetBuilderAssignmentForbiddenResponseBody is the type of the "highbay"
@@ -12689,6 +12563,9 @@ type ProjectCheckCompletedResponseBody struct {
 	// At most 16 KiB: the modules tested, the first failure and the end of its
 	// output, and how to read the rest.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Operations that can advance this check's result. Empty when Highbay owns
+	// what happens next.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // ProjectCheckRunningResponseBody is used to define fields on response body
@@ -12697,6 +12574,8 @@ type ProjectCheckRunningResponseBody struct {
 	// Guidance explaining that the check is still running on the server and that
 	// calling check_project again waits on the same operation.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// The operation that waits for this same check to finish.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // TraceSpanResponseBody is used to define fields on response body types.
@@ -14353,6 +14232,12 @@ type BuildDroppedResponseBody struct {
 	KeptBranches []string `form:"kept_branches,omitempty" json:"kept_branches,omitempty" xml:"kept_branches,omitempty"`
 }
 
+// BuilderAssignedResponseBody is used to define fields on response body types.
+type BuilderAssignedResponseBody struct {
+	// Material for the current Builder assignment.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
+}
+
 // BuilderAssignmentResponseBody is used to define fields on response body
 // types.
 type BuilderAssignmentResponseBody struct {
@@ -14378,19 +14263,26 @@ type BuilderAssignmentResponseBody struct {
 	// working copy, on the build's branch. Run git and go there, never in the
 	// project folder.
 	WorkingFolder *string `form:"working_folder,omitempty" json:"working_folder,omitempty" xml:"working_folder,omitempty"`
+	// The Git branch checked out for the assignment.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Commit on which Highbay based the assigned branch.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Exact agreements in the active build target, including commitments involving
+	// the assigned Studio service.
+	Agreements []*BuilderAgreementResponseBody `form:"agreements,omitempty" json:"agreements,omitempty" xml:"agreements,omitempty"`
+	// Confirmed answers saved with this build.
+	Answers []*ConfirmedAnswerResponseBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
+	// Acceptance examples saved with this build.
+	Examples []*AcceptanceExampleResponseBody `form:"examples,omitempty" json:"examples,omitempty" xml:"examples,omitempty"`
+	// Behaviors the agreed build must preserve.
+	PreservedBehaviors []*string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
 	// Service key under services/<service_key>/ owned by this slice assignment in
 	// a System Studio build; modify only non-generated files under
 	// services/<service_key>/ outside design/.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Slice Git branch (highbay/build-<n>-<service_key>) checked out in
-	// working_folder when building a service slice.
-	SliceBranch *string `form:"slice_branch,omitempty" json:"slice_branch,omitempty" xml:"slice_branch,omitempty"`
 	// Current immutable numbered base commit generation (highbay/base-<n>-g<k>)
 	// this assignment is bound to.
 	BaseGeneration *int `form:"base_generation,omitempty" json:"base_generation,omitempty" xml:"base_generation,omitempty"`
-	// Assembled candidate commit on highbay/build-<n> once every service slice in
-	// the build is checked; pass this commit to verify_change.
-	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
 	// Open check, ownership, rebase, or verification repair findings on this slice
 	// assignment.
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
@@ -14399,6 +14291,84 @@ type BuilderAssignmentResponseBody struct {
 // TestsNotYetAcceptedResponseBody is used to define fields on response body
 // types.
 type TestsNotYetAcceptedResponseBody struct {
+}
+
+// BuilderAgreementResponseBody is used to define fields on response body types.
+type BuilderAgreementResponseBody struct {
+	// Change Card whose agreement the build includes.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact agreed revision passed with change_id to get_studio_snapshot.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Authorized commitments in Flows that involve this service.
+	Commitments []*BuilderCommitmentResponseBody `form:"commitments,omitempty" json:"commitments,omitempty" xml:"commitments,omitempty"`
+	// Count of other authorized commitments in the saved design.
+	OtherCommitments *int `form:"other_commitments,omitempty" json:"other_commitments,omitempty" xml:"other_commitments,omitempty"`
+}
+
+// BuilderCommitmentResponseBody is used to define fields on response body
+// types.
+type BuilderCommitmentResponseBody struct {
+	// Stable key of the Decision in the saved agreement.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Stable key of the Flow that owns the Decision.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Label of the authorized option in this design.
+	Option *string `form:"option,omitempty" json:"option,omitempty" xml:"option,omitempty"`
+	// Exact promise that implementing the option must preserve.
+	Commitment *string `form:"commitment,omitempty" json:"commitment,omitempty" xml:"commitment,omitempty"`
+}
+
+// BuilderRepairResponseBody is used to define fields on response body types.
+type BuilderRepairResponseBody struct {
+	// Material for the repair, including the Builder-safe verification findings.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
+}
+
+// BuilderVerifyNowResponseBody is used to define fields on response body types.
+type BuilderVerifyNowResponseBody struct {
+	// Checked working folder and exact legacy build inputs.
+	Assignment *BuilderAssignmentResponseBody `form:"assignment,omitempty" json:"assignment,omitempty" xml:"assignment,omitempty"`
+}
+
+// BuilderWaitingResponseBody is used to define fields on response body types.
+type BuilderWaitingResponseBody struct {
+	// Change Card of the open build.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Agreed revision the build is using.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready. For the Builder, owner also covers a failure to start automatic
+	// verification that the person must resolve. sibling_slices means other
+	// service slices still need to pass their checks. accepted_tests means Highbay
+	// still needs to accept the written tests. verification means Highbay owns
+	// starting or running verification. review means the person can review the
+	// passing result.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// BuilderDroppedResponseBody is used to define fields on response body types.
+type BuilderDroppedResponseBody struct {
+	// Change Card of the dropped build.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Agreed revision of the dropped build.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+}
+
+// BuilderReplacedResponseBody is used to define fields on response body types.
+type BuilderReplacedResponseBody struct {
+	// Change Card of the replaced build.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Agreed revision of the replaced build.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Change Card of the build that replaced the earlier assignment.
+	ReplacementChangeID *string `form:"replacement_change_id,omitempty" json:"replacement_change_id,omitempty" xml:"replacement_change_id,omitempty"`
+	// Agreed revision of the replacement build.
+	ReplacementRequestRevision *string `form:"replacement_request_revision,omitempty" json:"replacement_request_revision,omitempty" xml:"replacement_request_revision,omitempty"`
+}
+
+// BuilderNoWorkResponseBody is used to define fields on response body types.
+type BuilderNoWorkResponseBody struct {
 }
 
 // TestWriterAssignedResponseBody is used to define fields on response body
@@ -18832,6 +18802,393 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
 			string(BuildWorkerBlockResponseBodyKindWorkingCopyReview),
+		})
+	}
+	return nil
+}
+
+// BuilderWorkResponseBody holds exactly one of its branch values.
+type BuilderWorkResponseBody struct {
+	kind      BuilderWorkResponseBodyKind
+	assigned  *BuilderAssignedResponseBody
+	repair    *BuilderRepairResponseBody
+	verifyNow *BuilderVerifyNowResponseBody
+	waiting   *BuilderWaitingResponseBody
+	dropped   *BuilderDroppedResponseBody
+	replaced  *BuilderReplacedResponseBody
+	noWork    *BuilderNoWorkResponseBody
+}
+
+// BuilderWorkResponseBodyKind records which BuilderWorkResponseBody branch is selected.
+type BuilderWorkResponseBodyKind string
+
+const (
+	// BuilderWorkResponseBodyKindAssigned identifies the assigned branch.
+	BuilderWorkResponseBodyKindAssigned BuilderWorkResponseBodyKind = "assigned"
+	// BuilderWorkResponseBodyKindRepair identifies the repair branch.
+	BuilderWorkResponseBodyKindRepair BuilderWorkResponseBodyKind = "repair"
+	// BuilderWorkResponseBodyKindVerifyNow identifies the verify_now branch.
+	BuilderWorkResponseBodyKindVerifyNow BuilderWorkResponseBodyKind = "verify_now"
+	// BuilderWorkResponseBodyKindWaiting identifies the waiting branch.
+	BuilderWorkResponseBodyKindWaiting BuilderWorkResponseBodyKind = "waiting"
+	// BuilderWorkResponseBodyKindDropped identifies the dropped branch.
+	BuilderWorkResponseBodyKindDropped BuilderWorkResponseBodyKind = "dropped"
+	// BuilderWorkResponseBodyKindReplaced identifies the replaced branch.
+	BuilderWorkResponseBodyKindReplaced BuilderWorkResponseBodyKind = "replaced"
+	// BuilderWorkResponseBodyKindNoWork identifies the no_work branch.
+	BuilderWorkResponseBodyKindNoWork BuilderWorkResponseBodyKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u BuilderWorkResponseBody) Kind() BuilderWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewBuilderWorkResponseBodyAssigned constructs BuilderWorkResponseBody with the assigned branch set.
+func NewBuilderWorkResponseBodyAssigned(v *BuilderAssignedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// AsAssigned returns the value when the assigned branch is selected.
+func (u BuilderWorkResponseBody) AsAssigned() (_ *BuilderAssignedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindAssigned {
+		return
+	}
+	return u.assigned, true
+}
+
+// SetAssigned selects the assigned branch and stores v.
+func (u *BuilderWorkResponseBody) SetAssigned(v *BuilderAssignedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyRepair constructs BuilderWorkResponseBody with the repair branch set.
+func NewBuilderWorkResponseBodyRepair(v *BuilderRepairResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindRepair,
+		repair: v,
+	}
+}
+
+// AsRepair returns the value when the repair branch is selected.
+func (u BuilderWorkResponseBody) AsRepair() (_ *BuilderRepairResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindRepair {
+		return
+	}
+	return u.repair, true
+}
+
+// SetRepair selects the repair branch and stores v.
+func (u *BuilderWorkResponseBody) SetRepair(v *BuilderRepairResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindRepair,
+		repair: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyVerifyNow constructs BuilderWorkResponseBody with the verify_now branch set.
+func NewBuilderWorkResponseBodyVerifyNow(v *BuilderVerifyNowResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:      BuilderWorkResponseBodyKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// AsVerifyNow returns the value when the verify_now branch is selected.
+func (u BuilderWorkResponseBody) AsVerifyNow() (_ *BuilderVerifyNowResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindVerifyNow {
+		return
+	}
+	return u.verifyNow, true
+}
+
+// SetVerifyNow selects the verify_now branch and stores v.
+func (u *BuilderWorkResponseBody) SetVerifyNow(v *BuilderVerifyNowResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:      BuilderWorkResponseBodyKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyWaiting constructs BuilderWorkResponseBody with the waiting branch set.
+func NewBuilderWorkResponseBodyWaiting(v *BuilderWaitingResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u BuilderWorkResponseBody) AsWaiting() (_ *BuilderWaitingResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *BuilderWorkResponseBody) SetWaiting(v *BuilderWaitingResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyDropped constructs BuilderWorkResponseBody with the dropped branch set.
+func NewBuilderWorkResponseBodyDropped(v *BuilderDroppedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// AsDropped returns the value when the dropped branch is selected.
+func (u BuilderWorkResponseBody) AsDropped() (_ *BuilderDroppedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindDropped {
+		return
+	}
+	return u.dropped, true
+}
+
+// SetDropped selects the dropped branch and stores v.
+func (u *BuilderWorkResponseBody) SetDropped(v *BuilderDroppedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:    BuilderWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyReplaced constructs BuilderWorkResponseBody with the replaced branch set.
+func NewBuilderWorkResponseBodyReplaced(v *BuilderReplacedResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u BuilderWorkResponseBody) AsReplaced() (_ *BuilderReplacedResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *BuilderWorkResponseBody) SetReplaced(v *BuilderReplacedResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:     BuilderWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// NewBuilderWorkResponseBodyNoWork constructs BuilderWorkResponseBody with the no_work branch set.
+func NewBuilderWorkResponseBodyNoWork(v *BuilderNoWorkResponseBody) BuilderWorkResponseBody {
+	return BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u BuilderWorkResponseBody) AsNoWork() (_ *BuilderNoWorkResponseBody, ok bool) {
+	if u.kind != BuilderWorkResponseBodyKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *BuilderWorkResponseBody) SetNoWork(v *BuilderNoWorkResponseBody) {
+	*u = BuilderWorkResponseBody{
+		kind:   BuilderWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuilderWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuilderWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
+		})
+	case BuilderWorkResponseBodyKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.assigned, nil
+	case BuilderWorkResponseBodyKindRepair:
+		if u.repair == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.repair, nil
+	case BuilderWorkResponseBodyKindVerifyNow:
+		if u.verifyNow == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.verifyNow, nil
+	case BuilderWorkResponseBodyKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.waiting, nil
+	case BuilderWorkResponseBodyKindDropped:
+		if u.dropped == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.dropped, nil
+	case BuilderWorkResponseBodyKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.replaced, nil
+	case BuilderWorkResponseBodyKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWorkResponseBody")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuilderWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("BuilderWorkResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuilderWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "BuilderWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuilderWorkResponseBodyKindAssigned):
+		var v *BuilderAssignedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAssigned(v)
+	case string(BuilderWorkResponseBodyKindRepair):
+		var v *BuilderRepairResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepair(v)
+	case string(BuilderWorkResponseBodyKindVerifyNow):
+		var v *BuilderVerifyNowResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerifyNow(v)
+	case string(BuilderWorkResponseBodyKindWaiting):
+		var v *BuilderWaitingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(BuilderWorkResponseBodyKindDropped):
+		var v *BuilderDroppedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDropped(v)
+	case string(BuilderWorkResponseBodyKindReplaced):
+		var v *BuilderReplacedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	case string(BuilderWorkResponseBodyKindNoWork):
+		var v *BuilderNoWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "BuilderWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(BuilderWorkResponseBodyKindAssigned),
+			string(BuilderWorkResponseBodyKindRepair),
+			string(BuilderWorkResponseBodyKindVerifyNow),
+			string(BuilderWorkResponseBodyKindWaiting),
+			string(BuilderWorkResponseBodyKindDropped),
+			string(BuilderWorkResponseBodyKindReplaced),
+			string(BuilderWorkResponseBodyKindNoWork),
 		})
 	}
 	return nil
@@ -35920,134 +36277,78 @@ func NewGetTestFindingsForbidden(body *GetTestFindingsForbiddenResponseBody) *go
 	return v
 }
 
-// NewListBuilderAssignmentsBuilderAssignmentListOK builds a "highbay" service
-// "list_builder_assignments" endpoint result from a HTTP "OK" response.
-func NewListBuilderAssignmentsBuilderAssignmentListOK(body *ListBuilderAssignmentsResponseBody) *highbay.BuilderAssignmentList {
-	v := &highbay.BuilderAssignmentList{}
-	v.Assignments = make([]*highbay.BuilderAssignment, len(body.Assignments))
-	for i, val := range body.Assignments {
-		if val == nil {
-			v.Assignments[i] = nil
-			continue
-		}
-		v.Assignments[i] = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(val)
-	}
-
-	return v
-}
-
-// NewListBuilderAssignmentsForbidden builds a highbay service
-// list_builder_assignments endpoint forbidden error.
-func NewListBuilderAssignmentsForbidden(body *ListBuilderAssignmentsForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewWaitForBuilderAssignmentBuilderAssignmentWaitOK builds a "highbay"
-// service "wait_for_builder_assignment" endpoint result from a HTTP "OK"
-// response.
-func NewWaitForBuilderAssignmentBuilderAssignmentWaitOK(body *WaitForBuilderAssignmentResponseBody) *highbay.BuilderAssignmentWait {
-	v := &highbay.BuilderAssignmentWait{
-		Version: *body.Version,
-	}
-	v.Assignments = make([]*highbay.BuilderAssignment, len(body.Assignments))
-	for i, val := range body.Assignments {
-		if val == nil {
-			v.Assignments[i] = nil
-			continue
-		}
-		v.Assignments[i] = unmarshalBuilderAssignmentResponseBodyToHighbayBuilderAssignment(val)
-	}
-
-	return v
-}
-
-// NewWaitForBuilderAssignmentForbidden builds a highbay service
-// wait_for_builder_assignment endpoint forbidden error.
-func NewWaitForBuilderAssignmentForbidden(body *WaitForBuilderAssignmentForbiddenResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
-	}
-
-	return v
-}
-
-// NewGetBuilderAssignmentBuilderAssignmentOK builds a "highbay" service
+// NewGetBuilderAssignmentBuilderAssignmentOutcomeOK builds a "highbay" service
 // "get_builder_assignment" endpoint result from a HTTP "OK" response.
-func NewGetBuilderAssignmentBuilderAssignmentOK(body *GetBuilderAssignmentResponseBody) *highbay.BuilderAssignment {
-	v := &highbay.BuilderAssignment{
-		ChangeID:        *body.ChangeID,
-		RequestRevision: *body.RequestRevision,
-		InForce:         *body.InForce,
-		Read:            *body.Read,
-		WorkingFolder:   *body.WorkingFolder,
-		ServiceKey:      body.ServiceKey,
-		SliceBranch:     body.SliceBranch,
-		BaseGeneration:  body.BaseGeneration,
-		AssembledCommit: body.AssembledCommit,
-	}
-	switch string(body.WrittenTests.Kind()) {
-	case "not_used":
-		actual, _ := body.WrittenTests.AsNotUsed()
-		var obj *highbay.TestsNotUsed
+func NewGetBuilderAssignmentBuilderAssignmentOutcomeOK(body *GetBuilderAssignmentResponseBody) *highbay.BuilderAssignmentOutcome {
+	v := &highbay.BuilderAssignmentOutcome{}
+	switch string(body.Work.Kind()) {
+	case "assigned":
+		actual, _ := body.Work.AsAssigned()
+		var obj *highbay.BuilderAssigned
 		if actual != nil {
-			obj = unmarshalTestsNotUsedResponseBodyToHighbayTestsNotUsed(actual)
+			obj = unmarshalBuilderAssignedResponseBodyToHighbayBuilderAssigned(actual)
 		}
-		u := v.WrittenTests
-		u.SetNotUsed((*highbay.TestsNotUsed)(obj))
-		v.WrittenTests = u
-	case "not_yet_accepted":
-		actual, _ := body.WrittenTests.AsNotYetAccepted()
-		var obj *highbay.TestsNotYetAccepted
+		u := v.Work
+		u.SetAssigned((*highbay.BuilderAssigned)(obj))
+		v.Work = u
+	case "repair":
+		actual, _ := body.Work.AsRepair()
+		var obj *highbay.BuilderRepair
 		if actual != nil {
-			obj = unmarshalTestsNotYetAcceptedResponseBodyToHighbayTestsNotYetAccepted(actual)
+			obj = unmarshalBuilderRepairResponseBodyToHighbayBuilderRepair(actual)
 		}
-		u := v.WrittenTests
-		u.SetNotYetAccepted((*highbay.TestsNotYetAccepted)(obj))
-		v.WrittenTests = u
-	case "accepted":
-		actual, _ := body.WrittenTests.AsAccepted()
-		var obj *highbay.TestsAccepted
+		u := v.Work
+		u.SetRepair((*highbay.BuilderRepair)(obj))
+		v.Work = u
+	case "verify_now":
+		actual, _ := body.Work.AsVerifyNow()
+		var obj *highbay.BuilderVerifyNow
 		if actual != nil {
-			obj = unmarshalTestsAcceptedResponseBodyToHighbayTestsAccepted(actual)
+			obj = unmarshalBuilderVerifyNowResponseBodyToHighbayBuilderVerifyNow(actual)
 		}
-		u := v.WrittenTests
-		u.SetAccepted((*highbay.TestsAccepted)(obj))
-		v.WrittenTests = u
-	}
-	if body.Findings != nil {
-		v.Findings = make([]string, len(body.Findings))
-		for i, val := range body.Findings {
-			v.Findings[i] = val
+		u := v.Work
+		u.SetVerifyNow((*highbay.BuilderVerifyNow)(obj))
+		v.Work = u
+	case "waiting":
+		actual, _ := body.Work.AsWaiting()
+		var obj *highbay.BuilderWaiting
+		if actual != nil {
+			obj = unmarshalBuilderWaitingResponseBodyToHighbayBuilderWaiting(actual)
 		}
+		u := v.Work
+		u.SetWaiting((*highbay.BuilderWaiting)(obj))
+		v.Work = u
+	case "dropped":
+		actual, _ := body.Work.AsDropped()
+		var obj *highbay.BuilderDropped
+		if actual != nil {
+			obj = unmarshalBuilderDroppedResponseBodyToHighbayBuilderDropped(actual)
+		}
+		u := v.Work
+		u.SetDropped((*highbay.BuilderDropped)(obj))
+		v.Work = u
+	case "replaced":
+		actual, _ := body.Work.AsReplaced()
+		var obj *highbay.BuilderReplaced
+		if actual != nil {
+			obj = unmarshalBuilderReplacedResponseBodyToHighbayBuilderReplaced(actual)
+		}
+		u := v.Work
+		u.SetReplaced((*highbay.BuilderReplaced)(obj))
+		v.Work = u
+	case "no_work":
+		actual, _ := body.Work.AsNoWork()
+		var obj *highbay.BuilderNoWork
+		if actual != nil {
+			obj = unmarshalBuilderNoWorkResponseBodyToHighbayBuilderNoWork(actual)
+		}
+		u := v.Work
+		u.SetNoWork((*highbay.BuilderNoWork)(obj))
+		v.Work = u
 	}
-
-	return v
-}
-
-// NewGetBuilderAssignmentNoBuild builds a highbay service
-// get_builder_assignment endpoint no_build error.
-func NewGetBuilderAssignmentNoBuild(body *GetBuilderAssignmentNoBuildResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
+	v.NextActions = make([]highbay.BuilderNextAction, len(body.NextActions))
+	for i, val := range body.NextActions {
+		v.NextActions[i] = highbay.BuilderNextAction(*val)
 	}
 
 	return v
@@ -36097,21 +36398,6 @@ func NewGetBuilderAssignmentCopyOffBranch(body *GetBuilderAssignmentCopyOffBranc
 	v.Uncommitted = make([]string, len(body.Uncommitted))
 	for i, val := range body.Uncommitted {
 		v.Uncommitted[i] = val
-	}
-
-	return v
-}
-
-// NewGetBuilderAssignmentNotFound builds a highbay service
-// get_builder_assignment endpoint not_found error.
-func NewGetBuilderAssignmentNotFound(body *GetBuilderAssignmentNotFoundResponseBody) *goa.ServiceError {
-	v := &goa.ServiceError{
-		Name:      *body.Name,
-		ID:        *body.ID,
-		Message:   *body.Message,
-		Temporary: *body.Temporary,
-		Timeout:   *body.Timeout,
-		Fault:     *body.Fault,
 	}
 
 	return v
@@ -43875,72 +44161,60 @@ func ValidateGetTestFindingsResponseBody(body *GetTestFindingsResponseBody) (err
 	return
 }
 
-// ValidateListBuilderAssignmentsResponseBody runs the validations defined on
-// ListBuilderAssignmentsResponseBody
-func ValidateListBuilderAssignmentsResponseBody(body *ListBuilderAssignmentsResponseBody) (err error) {
-	if body.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	for _, e := range body.Assignments {
-		if e != nil {
-			if err2 := validateBuilderAssignmentResponseBody(e, "body.assignments[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateWaitForBuilderAssignmentResponseBody runs the validations defined on
-// WaitForBuilderAssignmentResponseBody
-func ValidateWaitForBuilderAssignmentResponseBody(body *WaitForBuilderAssignmentResponseBody) (err error) {
-	if body.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	if body.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	for _, e := range body.Assignments {
-		if e != nil {
-			if err2 := validateBuilderAssignmentResponseBody(e, "body.assignments[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
 // ValidateGetBuilderAssignmentResponseBody runs the validations defined on
 // GetBuilderAssignmentResponseBody
 func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if body.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if body.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if body.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if body.WrittenTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
-	}
-	if body.WrittenTests != nil {
+	if body.Work != nil {
 
-		if err2 := body.WrittenTests.Validate(); err2 != nil {
+		if err2 := body.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		} else {
-			switch string(body.WrittenTests.Kind()) {
-			case "accepted":
-				actual, _ := body.WrittenTests.AsAccepted()
+			switch string(body.Work.Kind()) {
+			case "assigned":
+				actual, _ := body.Work.AsAssigned()
 				if actual != nil {
-					if err2 := validateTestsAcceptedResponseBody(actual, "body.written_tests.value"); err2 != nil {
+					if err2 := validateBuilderAssignedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "repair":
+				actual, _ := body.Work.AsRepair()
+				if actual != nil {
+					if err2 := validateBuilderRepairResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "verify_now":
+				actual, _ := body.Work.AsVerifyNow()
+				if actual != nil {
+					if err2 := validateBuilderVerifyNowResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.Work.AsWaiting()
+				if actual != nil {
+					if err2 := validateBuilderWaitingResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := body.Work.AsDropped()
+				if actual != nil {
+					if err2 := validateBuilderDroppedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := body.Work.AsReplaced()
+				if actual != nil {
+					if err2 := validateBuilderReplacedResponseBody(actual, "body.work.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -43948,23 +44222,15 @@ func ValidateGetBuilderAssignmentResponseBody(body *GetBuilderAssignmentResponse
 		}
 
 	}
-	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
-	}
-	if body.SliceBranch != nil {
-		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "verify_change" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
 		}
-	}
-	if body.BaseGeneration != nil {
-		if *body.BaseGeneration < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
-		}
-	}
-	if body.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -53805,78 +54071,6 @@ func ValidateGetTestFindingsForbiddenResponseBody(body *GetTestFindingsForbidden
 	return
 }
 
-// ValidateListBuilderAssignmentsForbiddenResponseBody runs the validations
-// defined on ListBuilderAssignmentsForbiddenResponseBody
-func ValidateListBuilderAssignmentsForbiddenResponseBody(body *ListBuilderAssignmentsForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateWaitForBuilderAssignmentForbiddenResponseBody runs the validations
-// defined on WaitForBuilderAssignmentForbiddenResponseBody
-func ValidateWaitForBuilderAssignmentForbiddenResponseBody(body *WaitForBuilderAssignmentForbiddenResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
-// ValidateGetBuilderAssignmentNoBuildResponseBody runs the validations defined
-// on GetBuilderAssignmentNoBuildResponseBody
-func ValidateGetBuilderAssignmentNoBuildResponseBody(body *GetBuilderAssignmentNoBuildResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
-	}
-	return
-}
-
 // ValidateGetBuilderAssignmentWorkingCopyBusyResponseBody runs the validations
 // defined on GetBuilderAssignmentWorkingCopyBusyResponseBody
 func ValidateGetBuilderAssignmentWorkingCopyBusyResponseBody(body *GetBuilderAssignmentWorkingCopyBusyResponseBody) (err error) {
@@ -53955,30 +54149,6 @@ func ValidateGetBuilderAssignmentCopyOffBranchResponseBody(body *GetBuilderAssig
 		if *body.UncommittedCount < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.uncommitted_count", *body.UncommittedCount, 0, true))
 		}
-	}
-	return
-}
-
-// ValidateGetBuilderAssignmentNotFoundResponseBody runs the validations
-// defined on GetBuilderAssignmentNotFoundResponseBody
-func ValidateGetBuilderAssignmentNotFoundResponseBody(body *GetBuilderAssignmentNotFoundResponseBody) (err error) {
-	if body.Name == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
-	}
-	if body.ID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Temporary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
-	}
-	if body.Timeout == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
-	}
-	if body.Fault == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
 	}
 	return
 }
@@ -61351,6 +61521,19 @@ func ValidateProjectCheckCompletedResponseBody(body *ProjectCheckCompletedRespon
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "verify_change" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
 	return
 }
 
@@ -61363,6 +61546,19 @@ func validateProjectCheckCompletedResponseBody(body *ProjectCheckCompletedRespon
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
 	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", path))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "verify_change" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
 	return
 }
 
@@ -61372,6 +61568,19 @@ func ValidateProjectCheckRunningResponseBody(body *ProjectCheckRunningResponseBo
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "verify_change" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
+	}
 	return
 }
 
@@ -61380,6 +61589,19 @@ func ValidateProjectCheckRunningResponseBody(body *ProjectCheckRunningResponseBo
 func validateProjectCheckRunningResponseBody(body *ProjectCheckRunningResponseBody, path string) (err error) {
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", path))
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_builder_assignment" || *e == "generate_code" || *e == "check_project" || *e == "read_check_output" || *e == "verify_change" || *e == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".next_actions[*]", *e, []any{"get_builder_assignment", "generate_code", "check_project", "read_check_output", "verify_change", "report_progress"}))
+			}
+		}
 	}
 	return
 }
@@ -68726,6 +68948,34 @@ func validateBuildDroppedResponseBody(body *BuildDroppedResponseBody, path strin
 	return
 }
 
+// ValidateBuilderAssignedResponseBody runs the validations defined on
+// BuilderAssigned
+func ValidateBuilderAssignedResponseBody(body *BuilderAssignedResponseBody) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, "body.assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateBuilderAssignedResponseBody checks BuilderAssigned and reports
+// errors using the path supplied by its caller
+func validateBuilderAssignedResponseBody(body *BuilderAssignedResponseBody, path string) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, path+".assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateBuilderAssignmentResponseBody runs the validations defined on
 // BuilderAssignment
 func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) (err error) {
@@ -68747,6 +68997,24 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 	if body.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", "body"))
 	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", "body"))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if body.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if body.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
 	if body.WrittenTests != nil {
 
 		if err2 := body.WrittenTests.Validate(); err2 != nil {
@@ -68764,23 +69032,53 @@ func ValidateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody) 
 		}
 
 	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Agreements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.agreements", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateBuilderAgreementResponseBody(e, "body.agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateConfirmedAnswerResponseBody(e, "body.answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Examples {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.examples", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateAcceptanceExampleResponseBody(e, "body.examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.PreservedBehaviors {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.preserved_behaviors", "[*]"))
+		}
+	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	if body.SliceBranch != nil {
-		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
 		}
 	}
 	if body.BaseGeneration != nil {
 		if *body.BaseGeneration < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.base_generation", *body.BaseGeneration, 0, true))
 		}
-	}
-	if body.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -68806,6 +69104,24 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 	if body.WrittenTests == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("written_tests", path))
 	}
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.BaseCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("base_commit", path))
+	}
+	if body.Agreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreements", path))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", path))
+	}
+	if body.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", path))
+	}
+	if body.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", path))
+	}
 	if body.WrittenTests != nil {
 
 		if err2 := body.WrittenTests.Validate(); err2 != nil {
@@ -68823,14 +69139,47 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 		}
 
 	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".base_commit", *body.BaseCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range body.Agreements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".agreements", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateBuilderAgreementResponseBody(e, path+".agreements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".answers", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateConfirmedAnswerResponseBody(e, path+".answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Examples {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".examples", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateAcceptanceExampleResponseBody(e, path+".examples[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.PreservedBehaviors {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".preserved_behaviors", "[*]"))
+		}
+	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
-	}
-	if body.SliceBranch != nil {
-		if utf8.RuneCountInString(*body.SliceBranch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".slice_branch", *body.SliceBranch, utf8.RuneCountInString(*body.SliceBranch), 1, true))
 		}
 	}
 	if body.BaseGeneration != nil {
@@ -68838,8 +69187,263 @@ func validateBuilderAssignmentResponseBody(body *BuilderAssignmentResponseBody, 
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".base_generation", *body.BaseGeneration, 0, true))
 		}
 	}
-	if body.AssembledCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return
+}
+
+// ValidateBuilderAgreementResponseBody runs the validations defined on
+// BuilderAgreement
+func ValidateBuilderAgreementResponseBody(body *BuilderAgreementResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Commitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitments", "body"))
+	}
+	if body.OtherCommitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("other_commitments", "body"))
+	}
+	for _, e := range body.Commitments {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.commitments", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateBuilderCommitmentResponseBody(e, "body.commitments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OtherCommitments != nil {
+		if *body.OtherCommitments < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.other_commitments", *body.OtherCommitments, 0, true))
+		}
+	}
+	return
+}
+
+// validateBuilderAgreementResponseBody checks BuilderAgreement and reports
+// errors using the path supplied by its caller
+func validateBuilderAgreementResponseBody(body *BuilderAgreementResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Commitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitments", path))
+	}
+	if body.OtherCommitments == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("other_commitments", path))
+	}
+	for _, e := range body.Commitments {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".commitments", "[*]"))
+		}
+		if e != nil {
+			if err2 := validateBuilderCommitmentResponseBody(e, path+".commitments[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.OtherCommitments != nil {
+		if *body.OtherCommitments < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".other_commitments", *body.OtherCommitments, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateBuilderCommitmentResponseBody runs the validations defined on
+// BuilderCommitment
+func ValidateBuilderCommitmentResponseBody(body *BuilderCommitmentResponseBody) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if body.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", "body"))
+	}
+	return
+}
+
+// validateBuilderCommitmentResponseBody checks BuilderCommitment and reports
+// errors using the path supplied by its caller
+func validateBuilderCommitmentResponseBody(body *BuilderCommitmentResponseBody, path string) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", path))
+	}
+	if body.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", path))
+	}
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", path))
+	}
+	if body.Commitment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commitment", path))
+	}
+	return
+}
+
+// ValidateBuilderRepairResponseBody runs the validations defined on
+// BuilderRepair
+func ValidateBuilderRepairResponseBody(body *BuilderRepairResponseBody) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, "body.assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateBuilderRepairResponseBody checks BuilderRepair and reports errors
+// using the path supplied by its caller
+func validateBuilderRepairResponseBody(body *BuilderRepairResponseBody, path string) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, path+".assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBuilderVerifyNowResponseBody runs the validations defined on
+// BuilderVerifyNow
+func ValidateBuilderVerifyNowResponseBody(body *BuilderVerifyNowResponseBody) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, "body.assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateBuilderVerifyNowResponseBody checks BuilderVerifyNow and reports
+// errors using the path supplied by its caller
+func validateBuilderVerifyNowResponseBody(body *BuilderVerifyNowResponseBody, path string) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.Assignment != nil {
+		if err2 := validateBuilderAssignmentResponseBody(body.Assignment, path+".assignment"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBuilderWaitingResponseBody runs the validations defined on
+// BuilderWaiting
+func ValidateBuilderWaitingResponseBody(body *BuilderWaitingResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "target_setup" || *body.Reason == "owner" || *body.Reason == "sibling_slices" || *body.Reason == "accepted_tests" || *body.Reason == "verification" || *body.Reason == "review") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review"}))
+		}
+	}
+	return
+}
+
+// validateBuilderWaitingResponseBody checks BuilderWaiting and reports errors
+// using the path supplied by its caller
+func validateBuilderWaitingResponseBody(body *BuilderWaitingResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "target_setup" || *body.Reason == "owner" || *body.Reason == "sibling_slices" || *body.Reason == "accepted_tests" || *body.Reason == "verification" || *body.Reason == "review") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"target_setup", "owner", "sibling_slices", "accepted_tests", "verification", "review"}))
+		}
+	}
+	return
+}
+
+// ValidateBuilderDroppedResponseBody runs the validations defined on
+// BuilderDropped
+func ValidateBuilderDroppedResponseBody(body *BuilderDroppedResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	return
+}
+
+// validateBuilderDroppedResponseBody checks BuilderDropped and reports errors
+// using the path supplied by its caller
+func validateBuilderDroppedResponseBody(body *BuilderDroppedResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	return
+}
+
+// ValidateBuilderReplacedResponseBody runs the validations defined on
+// BuilderReplaced
+func ValidateBuilderReplacedResponseBody(body *BuilderReplacedResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if body.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	return
+}
+
+// validateBuilderReplacedResponseBody checks BuilderReplaced and reports
+// errors using the path supplied by its caller
+func validateBuilderReplacedResponseBody(body *BuilderReplacedResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", path))
+	}
+	if body.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", path))
 	}
 	return
 }

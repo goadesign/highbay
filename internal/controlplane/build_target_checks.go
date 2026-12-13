@@ -149,7 +149,7 @@ func (c *ControlPlane) saveChecksOnlyBuild(
 	}
 	agreements := buildAgreements(original.Agreements)
 	last := agreements[len(agreements)-1]
-	revision, err := c.agreementRevision(last)
+	_, revision, err := c.agreementRevision(last)
 	if err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(err)
 	}

@@ -1428,6 +1428,393 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BuilderWork holds exactly one of its branch values.
+type BuilderWork struct {
+	kind      BuilderWorkKind
+	assigned  *BuilderAssigned
+	repair    *BuilderRepair
+	verifyNow *BuilderVerifyNow
+	waiting   *BuilderWaiting
+	dropped   *BuilderDropped
+	replaced  *BuilderReplaced
+	noWork    *BuilderNoWork
+}
+
+// BuilderWorkKind records which BuilderWork branch is selected.
+type BuilderWorkKind string
+
+const (
+	// BuilderWorkKindAssigned identifies the assigned branch.
+	BuilderWorkKindAssigned BuilderWorkKind = "assigned"
+	// BuilderWorkKindRepair identifies the repair branch.
+	BuilderWorkKindRepair BuilderWorkKind = "repair"
+	// BuilderWorkKindVerifyNow identifies the verify_now branch.
+	BuilderWorkKindVerifyNow BuilderWorkKind = "verify_now"
+	// BuilderWorkKindWaiting identifies the waiting branch.
+	BuilderWorkKindWaiting BuilderWorkKind = "waiting"
+	// BuilderWorkKindDropped identifies the dropped branch.
+	BuilderWorkKindDropped BuilderWorkKind = "dropped"
+	// BuilderWorkKindReplaced identifies the replaced branch.
+	BuilderWorkKindReplaced BuilderWorkKind = "replaced"
+	// BuilderWorkKindNoWork identifies the no_work branch.
+	BuilderWorkKindNoWork BuilderWorkKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u BuilderWork) Kind() BuilderWorkKind {
+	return u.kind
+}
+
+// NewBuilderWorkAssigned constructs BuilderWork with the assigned branch set.
+func NewBuilderWorkAssigned(v *BuilderAssigned) BuilderWork {
+	return BuilderWork{
+		kind:     BuilderWorkKindAssigned,
+		assigned: v,
+	}
+}
+
+// AsAssigned returns the value when the assigned branch is selected.
+func (u BuilderWork) AsAssigned() (_ *BuilderAssigned, ok bool) {
+	if u.kind != BuilderWorkKindAssigned {
+		return
+	}
+	return u.assigned, true
+}
+
+// SetAssigned selects the assigned branch and stores v.
+func (u *BuilderWork) SetAssigned(v *BuilderAssigned) {
+	*u = BuilderWork{
+		kind:     BuilderWorkKindAssigned,
+		assigned: v,
+	}
+}
+
+// NewBuilderWorkRepair constructs BuilderWork with the repair branch set.
+func NewBuilderWorkRepair(v *BuilderRepair) BuilderWork {
+	return BuilderWork{
+		kind:   BuilderWorkKindRepair,
+		repair: v,
+	}
+}
+
+// AsRepair returns the value when the repair branch is selected.
+func (u BuilderWork) AsRepair() (_ *BuilderRepair, ok bool) {
+	if u.kind != BuilderWorkKindRepair {
+		return
+	}
+	return u.repair, true
+}
+
+// SetRepair selects the repair branch and stores v.
+func (u *BuilderWork) SetRepair(v *BuilderRepair) {
+	*u = BuilderWork{
+		kind:   BuilderWorkKindRepair,
+		repair: v,
+	}
+}
+
+// NewBuilderWorkVerifyNow constructs BuilderWork with the verify_now branch set.
+func NewBuilderWorkVerifyNow(v *BuilderVerifyNow) BuilderWork {
+	return BuilderWork{
+		kind:      BuilderWorkKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// AsVerifyNow returns the value when the verify_now branch is selected.
+func (u BuilderWork) AsVerifyNow() (_ *BuilderVerifyNow, ok bool) {
+	if u.kind != BuilderWorkKindVerifyNow {
+		return
+	}
+	return u.verifyNow, true
+}
+
+// SetVerifyNow selects the verify_now branch and stores v.
+func (u *BuilderWork) SetVerifyNow(v *BuilderVerifyNow) {
+	*u = BuilderWork{
+		kind:      BuilderWorkKindVerifyNow,
+		verifyNow: v,
+	}
+}
+
+// NewBuilderWorkWaiting constructs BuilderWork with the waiting branch set.
+func NewBuilderWorkWaiting(v *BuilderWaiting) BuilderWork {
+	return BuilderWork{
+		kind:    BuilderWorkKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u BuilderWork) AsWaiting() (_ *BuilderWaiting, ok bool) {
+	if u.kind != BuilderWorkKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *BuilderWork) SetWaiting(v *BuilderWaiting) {
+	*u = BuilderWork{
+		kind:    BuilderWorkKindWaiting,
+		waiting: v,
+	}
+}
+
+// NewBuilderWorkDropped constructs BuilderWork with the dropped branch set.
+func NewBuilderWorkDropped(v *BuilderDropped) BuilderWork {
+	return BuilderWork{
+		kind:    BuilderWorkKindDropped,
+		dropped: v,
+	}
+}
+
+// AsDropped returns the value when the dropped branch is selected.
+func (u BuilderWork) AsDropped() (_ *BuilderDropped, ok bool) {
+	if u.kind != BuilderWorkKindDropped {
+		return
+	}
+	return u.dropped, true
+}
+
+// SetDropped selects the dropped branch and stores v.
+func (u *BuilderWork) SetDropped(v *BuilderDropped) {
+	*u = BuilderWork{
+		kind:    BuilderWorkKindDropped,
+		dropped: v,
+	}
+}
+
+// NewBuilderWorkReplaced constructs BuilderWork with the replaced branch set.
+func NewBuilderWorkReplaced(v *BuilderReplaced) BuilderWork {
+	return BuilderWork{
+		kind:     BuilderWorkKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u BuilderWork) AsReplaced() (_ *BuilderReplaced, ok bool) {
+	if u.kind != BuilderWorkKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *BuilderWork) SetReplaced(v *BuilderReplaced) {
+	*u = BuilderWork{
+		kind:     BuilderWorkKindReplaced,
+		replaced: v,
+	}
+}
+
+// NewBuilderWorkNoWork constructs BuilderWork with the no_work branch set.
+func NewBuilderWorkNoWork(v *BuilderNoWork) BuilderWork {
+	return BuilderWork{
+		kind:   BuilderWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u BuilderWork) AsNoWork() (_ *BuilderNoWork, ok bool) {
+	if u.kind != BuilderWorkKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *BuilderWork) SetNoWork(v *BuilderNoWork) {
+	*u = BuilderWork{
+		kind:   BuilderWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuilderWork) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuilderWork) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(BuilderWorkKindAssigned),
+			string(BuilderWorkKindRepair),
+			string(BuilderWorkKindVerifyNow),
+			string(BuilderWorkKindWaiting),
+			string(BuilderWorkKindDropped),
+			string(BuilderWorkKindReplaced),
+			string(BuilderWorkKindNoWork),
+		})
+	case BuilderWorkKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.assigned, nil
+	case BuilderWorkKindRepair:
+		if u.repair == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.repair, nil
+	case BuilderWorkKindVerifyNow:
+		if u.verifyNow == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.verifyNow, nil
+	case BuilderWorkKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.waiting, nil
+	case BuilderWorkKindDropped:
+		if u.dropped == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.dropped, nil
+	case BuilderWorkKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.replaced, nil
+	case BuilderWorkKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "BuilderWork")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(BuilderWorkKindAssigned),
+			string(BuilderWorkKindRepair),
+			string(BuilderWorkKindVerifyNow),
+			string(BuilderWorkKindWaiting),
+			string(BuilderWorkKindDropped),
+			string(BuilderWorkKindReplaced),
+			string(BuilderWorkKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuilderWork) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("BuilderWork branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuilderWork) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "BuilderWork")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuilderWorkKindAssigned):
+		var v *BuilderAssigned
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAssigned(v)
+	case string(BuilderWorkKindRepair):
+		var v *BuilderRepair
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRepair(v)
+	case string(BuilderWorkKindVerifyNow):
+		var v *BuilderVerifyNow
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerifyNow(v)
+	case string(BuilderWorkKindWaiting):
+		var v *BuilderWaiting
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
+	case string(BuilderWorkKindDropped):
+		var v *BuilderDropped
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDropped(v)
+	case string(BuilderWorkKindReplaced):
+		var v *BuilderReplaced
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	case string(BuilderWorkKindNoWork):
+		var v *BuilderNoWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "BuilderWork")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(BuilderWorkKindAssigned),
+			string(BuilderWorkKindRepair),
+			string(BuilderWorkKindVerifyNow),
+			string(BuilderWorkKindWaiting),
+			string(BuilderWorkKindDropped),
+			string(BuilderWorkKindReplaced),
+			string(BuilderWorkKindNoWork),
+		})
+	}
+	return nil
+}
+
 // ChangeBuildState holds exactly one of its branch values.
 type ChangeBuildState struct {
 	kind       ChangeBuildStateKind

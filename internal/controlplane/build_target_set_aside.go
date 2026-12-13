@@ -96,7 +96,7 @@ func (c *ControlPlane) setAsideAgreement(
 			ended = &BuildIdentity{ChangeID: state.Current.ChangeID, StartedAt: state.Current.StartedAt}
 			state.finishCurrentBuild(nil)
 		} else {
-			last, err := c.agreementRevision(keep[len(keep)-1])
+			_, last, err := c.agreementRevision(keep[len(keep)-1])
 			if err != nil {
 				return false, nil, err
 			}

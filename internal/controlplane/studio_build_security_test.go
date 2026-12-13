@@ -84,7 +84,7 @@ func TestStudioBuildCheckToSealTOCTOUAndDirtyCallerUpdate(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.Equal(t, "alpha", *assign.ServiceKey)
 
@@ -422,7 +422,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	// 3. Join slots 1..4, check s1..s5 cleanly on g0 so AssembledCommit is set at g0.
 	assigns := make([]*genhighbay.BuilderAssignment, 5)
 	for slot := 1; slot <= 4; slot++ {
-		a, aErr := cp.GetBuilderAssignment(bCtx(slot), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+		a, aErr := getBuilderMaterial(cp, bCtx(slot))
 		require.NoError(t, aErr)
 		assigns[slot] = a
 	}
@@ -468,7 +468,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	// s1 must be demoted from checked with FindingCount == 1; after slot 1 finishes s5
 	// and claims reopened s1, GetBuilderAssignment carries Findings AND s1's prior
 	// commit ("important-work") is still present on highbay/build-1-s1!
-	assignS5, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignS5, err := getBuilderMaterial(cp, bCtx(1))
 	require.NoError(t, err)
 	require.Equal(t, "s5", *assignS5.ServiceKey)
 	commitSliceWork(t, assignS5.WorkingFolder, "s5", "v1")
@@ -478,7 +478,7 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	require.True(t, chkS5Done.Passed)
 	assert.Contains(t, chkS5Done.Message, `Assigned next queued slice "s1"`)
 
-	reopenedS1, err := cp.GetBuilderAssignment(bCtx(1), &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	reopenedS1, err := getBuilderMaterial(cp, bCtx(1))
 	require.NoError(t, err)
 	assert.Equal(t, "s1", *reopenedS1.ServiceKey)
 	require.NotEmpty(t, reopenedS1.Findings, "reopened slice assignment must expose transplant failure findings")
@@ -543,10 +543,13 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 
 			if !tc.testWriterOnly {
 				// Assembled Studio build waiting on Tester owes Builder zero polling work.
-				builderCtx := asCaller("alice@example.com", CallerBuilder)
-				listed, listErr := cp.ListBuilderAssignments(builderCtx)
-				require.NoError(t, listErr)
-				assert.Empty(t, listed.Assignments, "Builder must owe no polling work while waiting on Tester")
+				builderCtx := WithPrincipal(t.Context(), Principal{
+					ID: "alice@example.com", CallerID: saved.WorkerSlots[0].Handle, Kind: CallerBuilder,
+				})
+				work, err := builderStateForTest(cp, builderCtx)
+				require.NoError(t, err)
+				assert.Equal(t, genhighbay.BuilderWorkKindWaiting, work.kind)
+				assert.Equal(t, "accepted_tests", work.reason)
 			}
 
 			_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
@@ -627,7 +630,7 @@ var _ = Design("Studio Build System", "Minimal 2-service Studio build design wit
 	})
 	require.NoError(t, err)
 
-	assign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, assign.ServiceKey)
 	require.Equal(t, "alpha", *assign.ServiceKey)
@@ -763,7 +766,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	cleanStaleDone := requireCheckCompleted(t, cleanStaleChk)
 	assert.False(t, cleanStaleDone.Passed, "clean-commit check_project must reject stale compiling mock")
 	assert.Contains(t, cleanStaleDone.Message, "external client mock is outdated")
-	stillAlpha, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	stillAlpha, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, stillAlpha.ServiceKey)
 	assert.Equal(t, "alpha", *stillAlpha.ServiceKey, "rejected stale mock must not seal alpha")
@@ -787,7 +790,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	cleanLeakDone := requireCheckCompleted(t, cleanLeakChk)
 	assert.False(t, cleanLeakDone.Passed, "clean-commit check_project must reject forbidden cross-service import")
 	assert.Contains(t, cleanLeakDone.Message, "from another service")
-	stillAlphaLeak, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	stillAlphaLeak, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, stillAlphaLeak.ServiceKey)
 	assert.Equal(t, "alpha", *stillAlphaLeak.ServiceKey, "rejected cross-service import must not seal alpha")
@@ -853,9 +856,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 
 	goWorkPath := filepath.Join(assign.WorkingFolder, "go.work")
 	require.NoError(t, os.WriteFile(goWorkPath, []byte("go 1.24\n\nuse .\n"), 0o600))
-	_, err = cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{
-		ChangeID: assign.ChangeID,
-	})
+	_, err = getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	goWorkChk, err := cp.CheckProject(builderCtx)
 	require.NoError(t, err)
@@ -936,7 +937,7 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	chkResDone := requireCheckCompleted(t, chkRes)
 	assert.True(t, chkResDone.Passed, "clean-commit check_project must pass and seal after external mock regeneration: %s", chkResDone.Message)
 
-	betaAssign, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	betaAssign, err := getBuilderMaterial(cp, builderCtx)
 	require.NoError(t, err)
 	require.NotNil(t, betaAssign.ServiceKey)
 	require.Equal(t, "beta", *betaAssign.ServiceKey)
@@ -1065,9 +1066,9 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 	// verification prepares and checks candidate contracts), an assembled Studio
 	// build with accepted tests must owe Builder zero polling work or wakeups.
 	preStartBuilder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-	preStartList, preListErr := seedCP.ListBuilderAssignments(preStartBuilder)
+	preStartList, preListErr := builderStateForTest(seedCP, preStartBuilder)
 	require.NoError(t, preListErr)
-	assert.Empty(t, preStartList.Assignments, "ready assembled Studio build must not wake Builder before run starts")
+	assert.Equal(t, "verification", preStartList.reason)
 	preStartAssign, preAssignErr := seedCP.assignmentGenerations(t.Context())
 	require.NoError(t, preAssignErr)
 	assert.False(t, preStartAssign.BuilderHasWork)
@@ -1105,11 +1106,11 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 			return listErr == nil && len(runs) == 1
 		}, 60*time.Second, 25*time.Millisecond, "restarted server must reconcile and start exactly one verification run")
 
-		// While the run is in flight, ListBuilderAssignments reports empty.
+		// While the run is in flight, the Builder has no action.
 		builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-		listed, listErr := cp.ListBuilderAssignments(builderCtx)
+		listed, listErr := builderStateForTest(cp, builderCtx)
 		require.NoError(t, listErr)
-		assert.Empty(t, listed.Assignments)
+		assert.True(t, listed.waiting())
 
 		// A second reconcile call must dedupe cleanly and keep exactly one run.
 		cp.reconcileAutoVerification(t.Context())
@@ -1171,9 +1172,9 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 
 		// Saved AutoVerifyFailure must not hand recovery to a Builder poll.
 		builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
-		listed, listErr := cp.ListBuilderAssignments(builderCtx)
+		listed, listErr := builderStateForTest(cp, builderCtx)
 		require.NoError(t, listErr)
-		assert.Empty(t, listed.Assignments)
+		assert.True(t, listed.waiting())
 
 		// Restarting with the persisted failure preserves it until the owner starts
 		// verification, and an explicit reconcile pass starts zero runs while
