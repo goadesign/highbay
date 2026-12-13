@@ -624,6 +624,11 @@ type (
 		// Valid next operations for an actionable outcome. Empty while the Builder
 		// waits.
 		NextActions []BuilderNextAction
+		// The person's answers to this Builder's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetChangePayload defines the JSON payload for the highbay.get_change tool.
 	GetChangePayload = struct {
@@ -786,6 +791,11 @@ type (
 		// The calls valid from this outcome, computed by the same saved state that
 		// derived it.
 		NextActions []SkepticNextAction
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetStoryRefreshPayload defines the JSON payload for the highbay.get_story_refresh tool.
 	GetStoryRefreshPayload = struct {
@@ -955,6 +965,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []TestWriterNextAction
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// GetVerificationPayload defines the JSON payload for the highbay.get_verification tool.
 	GetVerificationPayload = struct {
@@ -1470,6 +1485,11 @@ type (
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
 		NextActions []TestWriterNextAction
+		// The person's answers to this test writer's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// ReviewVerificationPayload defines the JSON payload for the highbay.review_verification tool.
 	ReviewVerificationPayload = struct {
@@ -1712,6 +1732,11 @@ type (
 		// The calls valid from this outcome, computed by the same saved state that
 		// derived it.
 		NextActions []SkepticNextAction
+		// The person's answers to this Skeptic's earlier ask_person questions that no
+		// earlier result delivered, oldest first; empty when none await delivery. Each
+		// answer is delivered exactly once, in whichever of this read, ask_person, or
+		// withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// TakeDesignUpdatePayload defines the JSON payload for the highbay.take_design_update tool.
 	TakeDesignUpdatePayload = struct {
@@ -1722,6 +1747,11 @@ type (
 	TakeDesignUpdateResult = struct {
 		// Whether the Architect can apply an update now.
 		Work DesignUpdateWork
+		// The person's answers to this Architect's earlier ask_person questions that
+		// no earlier result delivered, oldest first; empty when none await delivery.
+		// Each answer is delivered exactly once, in whichever of this read,
+		// ask_person, or withdraw_question returns first.
+		Answers []*PersonQuestionAnswer
 	}
 	// UpdateDependenciesPayload defines the JSON payload for the highbay.update_dependencies tool.
 	UpdateDependenciesPayload = struct {

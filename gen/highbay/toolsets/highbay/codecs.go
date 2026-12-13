@@ -16831,7 +16831,7 @@ var getBuilderAssignmentPayloadFields = []tools.FieldMetadata{
 var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action.",
+		Description: "The Builder's current work, derived from the authenticated session. Assigned work and repairs include their material. Waiting outcomes have no next action. Undelivered answers to this Builder's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -18605,6 +18605,36 @@ var getBuilderAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "Valid next operations for an actionable outcome. Empty while the Builder waits.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var getChangePayloadFields = []tools.FieldMetadata{
@@ -22587,7 +22617,7 @@ var getSkepticAssignmentPayloadFields = []tools.FieldMetadata{
 var getSkepticAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.",
+		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records no review state; the saved proposals and submitted reviews alone decide the outcome. Undelivered answers to this Skeptic's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -23077,6 +23107,36 @@ var getSkepticAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var getStoryRefreshPayloadFields = []tools.FieldMetadata{
@@ -29400,7 +29460,7 @@ var getTestWriterAssignmentPayloadFields = []tools.FieldMetadata{
 var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -32098,6 +32158,36 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "The calls valid from this outcome, computed by the same transition code that validates calls.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var getVerificationPayloadFields = []tools.FieldMetadata{
@@ -39061,7 +39151,7 @@ var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.",
+		Description: "The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. Undelivered answers to this test writer's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -41759,6 +41849,36 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
 		JSONType:    "string",
 		Description: "The calls valid from this outcome, computed by the same transition code that validates calls.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var reviewVerificationPayloadFields = []tools.FieldMetadata{
@@ -47926,7 +48046,7 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 var submitDesignReviewResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.",
+		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records no review state; the saved proposals and submitted reviews alone decide the outcome. Undelivered answers to this Skeptic's ask_person questions ride in answers.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
@@ -48417,6 +48537,36 @@ var submitDesignReviewResultFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
+	},
 }
 var takeDesignUpdatePayloadFields = []tools.FieldMetadata{
 	{
@@ -48545,6 +48695,36 @@ var takeDesignUpdateResultFields = []tools.FieldMetadata{
 				Value:         "applying",
 			},
 		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var updateDependenciesPayloadFields = []tools.FieldMetadata{
@@ -56143,6 +56323,14 @@ func MarshalGetBuilderAssignmentResult(v *GetBuilderAssignmentResult) ([]byte, e
 		transformed = toolhttp.BuilderNextActionTransport(val)
 		out.NextActions[i] = &transformed
 	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -56235,6 +56423,14 @@ func UnmarshalGetBuilderAssignmentResult(data []byte) (*GetBuilderAssignmentResu
 	out.NextActions = make([]BuilderNextAction, len(in.NextActions))
 	for i, val := range in.NextActions {
 		out.NextActions[i] = BuilderNextAction(*val)
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -56927,6 +57123,14 @@ func MarshalGetSkepticAssignmentResult(v *GetSkepticAssignmentResult) ([]byte, e
 		transformed = toolhttp.SkepticNextActionTransport(val)
 		out.NextActions[i] = &transformed
 	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -56992,6 +57196,14 @@ func UnmarshalGetSkepticAssignmentResult(data []byte) (*GetSkepticAssignmentResu
 	out.NextActions = make([]SkepticNextAction, len(in.NextActions))
 	for i, val := range in.NextActions {
 		out.NextActions[i] = SkepticNextAction(*val)
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -57737,6 +57949,14 @@ func MarshalGetTestWriterAssignmentResult(v *GetTestWriterAssignmentResult) ([]b
 		transformed = toolhttp.TestWriterNextActionTransport(val)
 		out.NextActions[i] = &transformed
 	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -57847,6 +58067,14 @@ func UnmarshalGetTestWriterAssignmentResult(data []byte) (*GetTestWriterAssignme
 	out.NextActions = make([]TestWriterNextAction, len(in.NextActions))
 	for i, val := range in.NextActions {
 		out.NextActions[i] = TestWriterNextAction(*val)
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -59951,6 +60179,14 @@ func MarshalReportTestsFinishedResult(v *ReportTestsFinishedResult) ([]byte, err
 		transformed = toolhttp.TestWriterNextActionTransport(val)
 		out.NextActions[i] = &transformed
 	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -60061,6 +60297,14 @@ func UnmarshalReportTestsFinishedResult(data []byte) (*ReportTestsFinishedResult
 	out.NextActions = make([]TestWriterNextAction, len(in.NextActions))
 	for i, val := range in.NextActions {
 		out.NextActions[i] = TestWriterNextAction(*val)
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -60939,6 +61183,14 @@ func MarshalSubmitDesignReviewResult(v *SubmitDesignReviewResult) ([]byte, error
 		transformed = toolhttp.SkepticNextActionTransport(val)
 		out.NextActions[i] = &transformed
 	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -61004,6 +61256,14 @@ func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, 
 	out.NextActions = make([]SkepticNextAction, len(in.NextActions))
 	for i, val := range in.NextActions {
 		out.NextActions[i] = SkepticNextAction(*val)
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -61088,6 +61348,14 @@ func MarshalTakeDesignUpdateResult(v *TakeDesignUpdateResult) ([]byte, error) {
 		workValue = u
 	}
 	out.Work = &workValue
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
 	return json.Marshal(out)
 }
 
@@ -61140,6 +61408,14 @@ func UnmarshalTakeDesignUpdateResult(data []byte) (*TakeDesignUpdateResult, erro
 		u := out.Work
 		u.SetApplying((*DesignUpdateWorkApplying)(obj))
 		out.Work = u
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -76530,6 +76806,13 @@ func validateGetBuilderAssignmentResultJSONValue(path string, value any, descrip
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Builder's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
 		case "next_actions":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -76546,6 +76829,7 @@ func validateGetBuilderAssignmentResultJSONValue(path string, value any, descrip
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -77234,6 +77518,13 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this test writer's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
 		case "next_actions":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -77250,6 +77541,7 @@ func validateGetTestWriterAssignmentResultJSONValue(path string, value any, desc
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -82871,6 +83163,13 @@ func validateGetSkepticAssignmentResultJSONValue(path string, value any, descrip
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
 		case "next_actions":
 			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -82887,6 +83186,7 @@ func validateGetSkepticAssignmentResultJSONValue(path string, value any, descrip
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"next_actions",
 				"work",
 			})
@@ -83610,6 +83910,13 @@ func validateTakeDesignUpdateResultJSONValue(path string, value any, description
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's answers to this Architect's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.",
+			); err != nil {
+				return err
+			}
 		case "work":
 			if err := validateTakeDesignUpdateResultRootWorkJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -83619,6 +83926,7 @@ func validateTakeDesignUpdateResultJSONValue(path string, value any, description
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"answers",
 				"work",
 			})
 		}

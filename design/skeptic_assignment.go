@@ -90,7 +90,7 @@ var SkepticNoWork = Type("SkepticNoWork", func() {
 
 // SkepticAssignmentOutcome is the Skeptic's current work: one outcome and the valid next calls.
 var SkepticAssignmentOutcome = Type("SkepticAssignmentOutcome", func() {
-	Description("The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.")
+	Description("The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records no review state; the saved proposals and submitted reviews alone decide the outcome. Undelivered answers to this Skeptic's ask_person questions ride in answers.")
 	OneOf("work", "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.", func() {
 		TypeName("SkepticWork")
 		Meta("oneof:json:flatten")
@@ -101,5 +101,6 @@ var SkepticAssignmentOutcome = Type("SkepticAssignmentOutcome", func() {
 		Attribute("no_work", SkepticNoWork)
 	})
 	Attribute("next_actions", ArrayOfRequired(SkepticNextAction), "The calls valid from this outcome, computed by the same saved state that derived it.")
-	Required("work", "next_actions")
+	Attribute("answers", ArrayOfRequired(PersonQuestionAnswer), "The person's answers to this Skeptic's earlier ask_person questions that no earlier result delivered, oldest first; empty when none await delivery. Each answer is delivered exactly once, in whichever of this read, ask_person, or withdraw_question returns first.")
+	Required("work", "next_actions", "answers")
 })
