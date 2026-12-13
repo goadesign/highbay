@@ -197,16 +197,23 @@ export function WorkspaceOverlays({
   const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
   const channelVisible = agentsState.open && agentsState.tab === "channel";
   const waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) =>
-    request.type === "agent" && request.value.kind === "message" && request.value.message !== undefined
+    request.type === "person_question" && request.value.message !== undefined
       ? [teamMessageRefKey(request.value.message)]
+      : []));
+  const personQuestionByRefKey = new Map(workspace.waiting.flatMap(({ request }) =>
+    request.type === "person_question" && request.value.message !== undefined
+      ? [[teamMessageRefKey(request.value.message), {
+          questionID: request.value.question_id,
+          askerName: formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey),
+        }] as const]
       : []));
   const arrivalMatch = !channelVisible && !agentsState.needsYouOpen && agentsState.arrivalToastKey !== null
     ? workspace.waiting.find(({ request }) =>
-        request.type === "agent" && request.value.kind === "message" &&
+        request.type === "person_question" &&
         request.value.message !== undefined && teamMessageRefKey(request.value.message) === agentsState.arrivalToastKey,
       )
     : undefined;
-  const arrivalRequest = arrivalMatch?.request.type === "agent" ? arrivalMatch.request.value : null;
+  const arrivalRequest = arrivalMatch?.request.type === "person_question" ? arrivalMatch.request.value : null;
   const arrivalMessage = arrivalRequest?.message === undefined
     ? undefined
     : agents.mergedMessages(team).find((item) => teamMessageRefMatches(item, arrivalRequest.message!));
@@ -414,15 +421,17 @@ export function WorkspaceOverlays({
                 focusMessageMode={agentsState.focusMessageMode}
                 focusMessageSeq={agentsState.focusMessageSeq}
                 waitingMessageKeys={waitingMessageKeys}
-                dismissingMessageKeys={agentsState.dismissingMessageKeys}
-                onDismissMessage={(ref) => void agents.dismissMessage(ref)}
+                personQuestionMessageKeys={agentsState.personQuestionMessageKeys}
+                personQuestionByRefKey={personQuestionByRefKey}
+                dismissingQuestionIDs={agentsState.dismissingQuestionIDs}
+                onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
                 deliveryTracker={deliveryTracker}
                 offline={disconnected}
                 readingPosition={agentsState.channelReading}
                 onRememberReading={agents.rememberChannelReading}
                 busy={agentsState.sendingMessage}
                 disabled={disabled || agentsState.channelReadError !== null}
-                message={agentsState.channelError ?? agentsState.dismissMessageError}
+                message={agentsState.channelError ?? agentsState.dismissQuestionError}
                 readError={agentsState.channelReadError}
                 onRefresh={agents.forceChannelRefresh}
                 replyTo={agentsState.channelDraft.replyTo}
@@ -484,13 +493,14 @@ export function WorkspaceOverlays({
           message={arrivalMessage}
           extraCount={arrivalExtraCount}
           disabled={disabled || disconnected}
-          dismissing={arrivalRequest?.message !== undefined &&
-            agentsState.dismissingMessageKeys.has(teamMessageRefKey(arrivalRequest.message))}
-          dismissError={agentsState.dismissMessageError}
+          dismissing={arrivalRequest !== null &&
+            agentsState.dismissingQuestionIDs.has(arrivalRequest.question_id)}
+          dismissError={agentsState.dismissQuestionError}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onReply={(req) => agents.replyToMessageRequest(req, team)}
-          onDismiss={(ref) => void agents.dismissMessage(ref)}
+          onReply={(req) => agents.replyToPersonQuestion(req)}
+          onDismiss={(questionID) => void agents.dismissQuestion(questionID,
+            arrivalRequest?.message === undefined ? undefined : teamMessageRefKey(arrivalRequest.message))}
           onHide={agents.hideArrivalToast}
           onOpenTray={() => agents.setNeedsYouOpen(true)}
         />
@@ -639,22 +649,21 @@ export function WorkspaceNeedsYouTray({
       unreadable={unreadable}
       roles={team.roles}
       messages={agents.mergedMessages(team)}
-      channelHistoryIncomplete={workspace.channel_history_incomplete}
       statusUnknown={unreadable.length > 0}
       disconnected={disconnected}
       disabled={disabled}
       showChannelLink={showChannelLink}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
-      dismissingMessageKeys={agents.state.dismissingMessageKeys}
-      dismissMessageError={agents.state.dismissMessageError}
+      dismissingQuestionIDs={agents.state.dismissingQuestionIDs}
+      dismissQuestionError={agents.state.dismissQuestionError}
       onNavigate={onNavigate}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
-      onReplyMessageRequest={(req) => agents.replyToMessageRequest(req, team)}
-      onDismissMessage={(ref) => void agents.dismissMessage(ref)}
+      onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(req)}
+      onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}
       onRetry={onRefresh}
     />
   );

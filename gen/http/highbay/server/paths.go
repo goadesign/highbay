@@ -169,9 +169,9 @@ func SendTeamMessageHighbayPath() string {
 	return "/team/messages"
 }
 
-// DismissTeamMessageHighbayPath returns the URL path to the highbay service dismiss_team_message HTTP endpoint.
-func DismissTeamMessageHighbayPath() string {
-	return "/team/messages/dismiss"
+// DismissPersonQuestionHighbayPath returns the URL path to the highbay service dismiss_person_question HTTP endpoint.
+func DismissPersonQuestionHighbayPath(questionID string) string {
+	return fmt.Sprintf("/team/questions/%v/dismiss", questionID)
 }
 
 // StartTeamAgentsHighbayPath returns the URL path to the highbay service start_team_agents HTTP endpoint.
@@ -227,6 +227,16 @@ func DismissTeamNoticeHighbayPath() string {
 // ReportProgressHighbayPath returns the URL path to the highbay service report_progress HTTP endpoint.
 func ReportProgressHighbayPath() string {
 	return "/team/progress"
+}
+
+// AskPersonHighbayPath returns the URL path to the highbay service ask_person HTTP endpoint.
+func AskPersonHighbayPath() string {
+	return "/team/questions"
+}
+
+// WithdrawQuestionHighbayPath returns the URL path to the highbay service withdraw_question HTTP endpoint.
+func WithdrawQuestionHighbayPath(questionID string) string {
+	return fmt.Sprintf("/team/questions/%v/withdraw", questionID)
 }
 
 // OpenViewsHighbayPath returns the URL path to the highbay service open_views HTTP endpoint.

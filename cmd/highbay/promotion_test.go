@@ -334,8 +334,22 @@ func (f *workflowTeamFixture) ListInstalledAgentClients(context.Context) ([]stri
 // DismissNotice completes the test-only team operation without a preference store.
 func (f *workflowTeamFixture) DismissNotice(context.Context, string) error { return nil }
 
-// DismissMessage completes the test-only silent message dismissal without side effects.
-func (f *workflowTeamFixture) DismissMessage(context.Context, *genhighbay.TeamMessageRef) error {
+// AskPersonQuestion completes the test-only question save without side effects.
+func (f *workflowTeamFixture) AskPersonQuestion(
+	context.Context, string, string, string, *genhighbay.PersonQuestionSubject,
+) (*genhighbay.AskPersonResult, error) {
+	return &genhighbay.AskPersonResult{Answers: []*genhighbay.PersonQuestionAnswer{}}, nil
+}
+
+// WithdrawPersonQuestion completes the test-only withdrawal without side effects.
+func (f *workflowTeamFixture) WithdrawPersonQuestion(
+	context.Context, string, string, string, string,
+) (*genhighbay.WithdrawQuestionResult, error) {
+	return &genhighbay.WithdrawQuestionResult{Answers: []*genhighbay.PersonQuestionAnswer{}}, nil
+}
+
+// DismissPersonQuestion completes the test-only silent dismissal without side effects.
+func (f *workflowTeamFixture) DismissPersonQuestion(context.Context, string) error {
 	return nil
 }
 

@@ -264,7 +264,7 @@
   }
 }
 
-/* Unanswered @You Stage Callout */
+/* Mention chips in message prose */
 /* Mention highlight and shared Activity card (DDD .hb-live / .hb-live-foot) */
 .mention-tag {
   color: var(--accent);

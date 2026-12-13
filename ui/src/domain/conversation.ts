@@ -1,6 +1,6 @@
 // Channel display keeps attachment metadata visible without showing saved paths,
 // formats server-resolved role mentions into plain product role labels, and
-// identifies unanswered @You messages from agents.
+// tracks which sent messages the addressed agent has read or answered.
 
 import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
@@ -114,15 +114,6 @@ export function rewriteTeamMentions(
   return splitProseMentions(prose, mentions, serviceTitles, singleServiceKey)
     .map((segment) => segment.text)
     .join("");
-}
-
-// stripLeadingYouMention removes a redundant leading "@You" addressing prefix
-// from rendered prose when the surrounding header already states that the
-// message is addressed to the owner (stage callouts and quoted reply links).
-// Mid-sentence mentions and standalone "@You" messages remain intact.
-export function stripLeadingYouMention(prose: string): string {
-  const stripped = prose.replace(/^\s*@you(?:[:,]\s*|\s+)(?=\S)/i, "");
-  return stripped === "" ? prose : stripped;
 }
 
 // teamMessageRefID returns the DOM/list identifier combining channel and sequence.
@@ -252,7 +243,7 @@ export function messageDeliveryStatus(
     if (follow.sender_role === "service" || follow.sender_role === "you") continue;
     const sameAgent = follow.sender === agent.handle ||
       (follow.sender_role === agent.role && agent.service_key === undefined);
-    if (sameAgent && (follow.reply_to === sent.seq || follow.addresses_owner)) {
+    if (sameAgent && follow.reply_to === sent.seq) {
       return undefined;
     }
   }

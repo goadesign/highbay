@@ -28,16 +28,24 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
+// fixtureAskedQuestion records one ask_person call crossing the
+// control-plane to team-owner boundary.
+type fixtureAskedQuestion struct {
+	role     string
+	handle   string
+	question string
+	subject  *genhighbay.PersonQuestionSubject
+}
+
 // teamServiceFixture stands in for the project's team owner. It records each
 // call in order and reaches no terminal, Chorus server or other process.
 type teamServiceFixture struct {
-	mu                       sync.Mutex
-	snapshot                 genhighbay.TeamSnapshot
-	pendingActivities        map[string]bool
-	observedWork             map[string]ObservedWorkspaceWork
-	restartingWorkers        map[string]genhighbay.BuildTargetID
-	channelRequests          []*genhighbay.WorkspaceAgentRequest
-	channelHistoryIncomplete bool
+	mu                sync.Mutex
+	snapshot          genhighbay.TeamSnapshot
+	pendingActivities map[string]bool
+	observedWork      map[string]ObservedWorkspaceWork
+	restartingWorkers map[string]genhighbay.BuildTargetID
+	personQuestions   []*genhighbay.PersonQuestionRequest
 	// conversation is what ReadConversation returns; an empty team, channel or
 	// Chorus status is filled in like the snapshot's.
 	conversation genhighbay.TeamConversation
@@ -45,14 +53,17 @@ type teamServiceFixture struct {
 	bound        AssignmentReader
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
-	register       func(context.Context, BuildFolders) error
-	start          func(context.Context) (*genhighbay.ProjectTeam, error)
-	ensureSkeptic  func(context.Context) error
-	options        func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss        func(context.Context, string) error
-	dismissMessage func(context.Context, *genhighbay.TeamMessageRef) error
-	dismissedRefs  []*genhighbay.TeamMessageRef
-	send           func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
+	register         func(context.Context, BuildFolders) error
+	start            func(context.Context) (*genhighbay.ProjectTeam, error)
+	ensureSkeptic    func(context.Context) error
+	options          func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	dismiss          func(context.Context, string) error
+	askPerson        func(context.Context, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
+	withdrawQuestion func(context.Context, string, string, string, string) (*genhighbay.WithdrawQuestionResult, error)
+	dismissQuestion  func(context.Context, string) error
+	asked            []fixtureAskedQuestion
+	dismissedIDs     []string
+	send             func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
 	// sent is the last message SendMessage received.
@@ -141,23 +152,21 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	return &copy, nil
 }
 
-// ReadWorkspaceTeam reads the same team, pending activities, and channel requests.
+// ReadWorkspaceTeam reads the same team, pending activities, and person questions.
 func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTeam, error) {
 	snapshot, err := f.ReadTeam(ctx)
 	f.mu.Lock()
 	pending := maps.Clone(f.pendingActivities)
 	work := maps.Clone(f.observedWork)
 	restarting := maps.Clone(f.restartingWorkers)
-	requests := f.channelRequests
-	incomplete := f.channelHistoryIncomplete
+	questions := f.personQuestions
 	f.mu.Unlock()
 	return WorkspaceTeam{
-		Snapshot:                 snapshot,
-		PendingActivities:        pending,
-		ObservedWork:             work,
-		RestartingWorkers:        restarting,
-		ChannelRequests:          requests,
-		ChannelHistoryIncomplete: incomplete,
+		Snapshot:          snapshot,
+		PendingActivities: pending,
+		ObservedWork:      work,
+		RestartingWorkers: restarting,
+		PersonQuestions:   questions,
 	}, err
 }
 
@@ -503,41 +512,68 @@ func (f *teamServiceFixture) DismissNotice(ctx context.Context, notice string) e
 	return nil
 }
 
-// DismissMessage records the silent message dismissal and removes any matching
-// pending channel request from the fixture's observed state.
-func (f *teamServiceFixture) DismissMessage(ctx context.Context, ref *genhighbay.TeamMessageRef) error {
+// AskPersonQuestion records the ask and returns one saved open question.
+func (f *teamServiceFixture) AskPersonQuestion(
+	ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+) (*genhighbay.AskPersonResult, error) {
 	f.mu.Lock()
-	hook := f.dismissMessage
+	hook := f.askPerson
 	f.mu.Unlock()
 	if hook != nil {
-		if err := hook(ctx, ref); err != nil {
+		return hook(ctx, role, handle, question, subject)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, fixtureAskedQuestion{role: role, handle: handle, question: question, subject: subject})
+	id := fmt.Sprintf("q-fixture-%d", len(f.asked))
+	ref := &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: len(f.asked), SentAtMs: int64(len(f.asked))}
+	f.personQuestions = append(f.personQuestions, &genhighbay.PersonQuestionRequest{
+		QuestionID: id, Role: role, Handle: handle, Subject: subject, Question: question,
+		Message: ref, AskedAt: "2026-01-01T00:00:00Z",
+	})
+	return &genhighbay.AskPersonResult{
+		QuestionID: id, Subject: subject, Message: ref,
+		Answers: []*genhighbay.PersonQuestionAnswer{},
+	}, nil
+}
+
+// WithdrawPersonQuestion records the withdrawal and removes the question.
+func (f *teamServiceFixture) WithdrawPersonQuestion(
+	ctx context.Context, role, handle, questionID, reason string,
+) (*genhighbay.WithdrawQuestionResult, error) {
+	f.mu.Lock()
+	hook := f.withdrawQuestion
+	f.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, role, handle, questionID, reason)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.personQuestions = slices.DeleteFunc(f.personQuestions, func(q *genhighbay.PersonQuestionRequest) bool {
+		return q.QuestionID == questionID
+	})
+	return &genhighbay.WithdrawQuestionResult{
+		QuestionID: questionID, Answers: []*genhighbay.PersonQuestionAnswer{},
+	}, nil
+}
+
+// DismissPersonQuestion records the silent dismissal and removes the
+// matching open question from the fixture's observed state.
+func (f *teamServiceFixture) DismissPersonQuestion(ctx context.Context, questionID string) error {
+	f.mu.Lock()
+	hook := f.dismissQuestion
+	f.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, questionID); err != nil {
 			return err
 		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.dismissedRefs = append(f.dismissedRefs, ref)
-	kept := make([]*genhighbay.WorkspaceAgentRequest, 0, len(f.channelRequests))
-	for _, req := range f.channelRequests {
-		if req != nil && req.Message != nil &&
-			req.Message.Channel == ref.Channel &&
-			req.Message.Seq == ref.Seq &&
-			req.Message.SentAtMs == ref.SentAtMs {
-			continue
-		}
-		kept = append(kept, req)
-	}
-	f.channelRequests = kept
-	for _, msg := range f.snapshot.RecentMessages {
-		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
-			msg.Dismissed = true
-		}
-	}
-	for _, msg := range f.conversation.Messages {
-		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
-			msg.Dismissed = true
-		}
-	}
+	f.dismissedIDs = append(f.dismissedIDs, questionID)
+	f.personQuestions = slices.DeleteFunc(f.personQuestions, func(q *genhighbay.PersonQuestionRequest) bool {
+		return q.QuestionID == questionID
+	})
 	return nil
 }
 

@@ -416,8 +416,8 @@ operator action.
 Open **Needs you** to find proposals to review, unanswered questions even
 while the Architect is drafting their flows, agent requests (sign-in,
 permission, questions, blocked terminal input, non-responding
-agents that owe work, failed active sessions, and unanswered `@You` Project
-channel messages), and passing verifications. **Open activity** takes you to
+agents that owe work, failed active sessions, and questions agents asked
+you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
 to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Selecting an agent focuses its latest
@@ -427,9 +427,10 @@ terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
-For a Project channel question, **Needs you** shows the paragraph addressed to
-you. Open the message to read the rest and reply in its thread. The request
-clears when you reply or when the asker posts the resolution in that thread.
+For a question an agent asks you, **Needs you** shows the question. Open the
+message to read it in Project channel and reply in its thread; replying
+records your answer for the asker and wakes them. The question clears when
+you reply, when you dismiss it, or when the asker withdraws it.
 
 ## Workspace reference
 

@@ -366,24 +366,14 @@ func validateTeamPreferences(record Record) error {
 		}
 		notices[notice] = true
 	}
-	type dismissedKey struct {
-		channel string
-		seq     int
-	}
-	dismissed := make(map[dismissedKey]bool, len(record.DismissedMessages))
-	for _, item := range record.DismissedMessages {
-		key := dismissedKey{channel: item.Channel, seq: item.Seq}
-		if !validChannelTarget(item.Channel) || item.Seq < 1 || item.SentAtMs < 0 || dismissed[key] {
-			return errors.New("invalid dismissed team message")
+	questionIDs := make(map[string]bool, len(record.PersonQuestions))
+	for _, question := range record.PersonQuestions {
+		if !validPersonQuestion(question) || questionIDs[question.ID] {
+			return errors.New("invalid saved person question")
 		}
-		dismissed[key] = true
+		questionIDs[question.ID] = true
 	}
 	return nil
-}
-
-// validChannelTarget enforces Chorus #channel and @handle target syntax for persisted message references.
-func validChannelTarget(value string) bool {
-	return len(value) >= 2 && (value[0] == '#' || value[0] == '@') && validTeamName(value[1:])
 }
 
 // validChoice validates the literal fields shared by the transport and

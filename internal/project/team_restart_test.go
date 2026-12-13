@@ -382,7 +382,7 @@ func TestGuideActionsRespectAttachedAgent(t *testing.T) {
 					fakes.chorus.set(func(view *genchorus.SwarmView) {
 						view.Channels = []*genchorus.Channel{{
 							Name: channel, HeadSeq: seq, Messages: []*genchorus.Message{{
-								Seq: seq, Sender: attached.Handle, Text: "@You Should reservations expire?",
+								Seq: seq, Sender: attached.Handle, Text: "Should reservations expire?",
 							}},
 						}}
 						view.Agents = []*genchorus.Agent{{Handle: attached.Handle, Channels: []string{channel}}}

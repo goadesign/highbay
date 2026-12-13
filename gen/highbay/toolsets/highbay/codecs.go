@@ -38,6 +38,22 @@ func ApproveMergeResultCodec() tools.JSONCodec[*ApproveMergeResult] {
 	}
 }
 
+// AskPersonPayloadCodec returns a fresh codec for *AskPersonPayload.
+func AskPersonPayloadCodec() tools.JSONCodec[*AskPersonPayload] {
+	return tools.JSONCodec[*AskPersonPayload]{
+		ToJSON:   MarshalAskPersonPayload,
+		FromJSON: UnmarshalAskPersonPayload,
+	}
+}
+
+// AskPersonResultCodec returns a fresh codec for *AskPersonResult.
+func AskPersonResultCodec() tools.JSONCodec[*AskPersonResult] {
+	return tools.JSONCodec[*AskPersonResult]{
+		ToJSON:   MarshalAskPersonResult,
+		FromJSON: UnmarshalAskPersonResult,
+	}
+}
+
 // BeginChangePayloadCodec returns a fresh codec for *BeginChangePayload.
 func BeginChangePayloadCodec() tools.JSONCodec[*BeginChangePayload] {
 	return tools.JSONCodec[*BeginChangePayload]{
@@ -822,6 +838,22 @@ func WaitForTestWriterAssignmentResultCodec() tools.JSONCodec[*WaitForTestWriter
 	}
 }
 
+// WithdrawQuestionPayloadCodec returns a fresh codec for *WithdrawQuestionPayload.
+func WithdrawQuestionPayloadCodec() tools.JSONCodec[*WithdrawQuestionPayload] {
+	return tools.JSONCodec[*WithdrawQuestionPayload]{
+		ToJSON:   MarshalWithdrawQuestionPayload,
+		FromJSON: UnmarshalWithdrawQuestionPayload,
+	}
+}
+
+// WithdrawQuestionResultCodec returns a fresh codec for *WithdrawQuestionResult.
+func WithdrawQuestionResultCodec() tools.JSONCodec[*WithdrawQuestionResult] {
+	return tools.JSONCodec[*WithdrawQuestionResult]{
+		ToJSON:   MarshalWithdrawQuestionResult,
+		FromJSON: UnmarshalWithdrawQuestionResult,
+	}
+}
+
 var (
 	// approveMergePayloadCodec provides an untyped codec for *ApproveMergePayload.
 	approveMergePayloadCodec = tools.JSONCodec[any]{
@@ -847,6 +879,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalApproveMergeResult(data)
+		},
+	}
+	// askPersonPayloadCodec provides an untyped codec for *AskPersonPayload.
+	askPersonPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*AskPersonPayload); ok {
+				return MarshalAskPersonPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *AskPersonPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalAskPersonPayload(data)
+		},
+	}
+	// askPersonResultCodec provides an untyped codec for *AskPersonResult.
+	askPersonResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*AskPersonResult); ok {
+				return MarshalAskPersonResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *AskPersonResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalAskPersonResult(data)
 		},
 	}
 	// beginChangePayloadCodec provides an untyped codec for *BeginChangePayload.
@@ -2121,6 +2179,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalWaitForTestWriterAssignmentResult(data)
+		},
+	}
+	// withdrawQuestionPayloadCodec provides an untyped codec for *WithdrawQuestionPayload.
+	withdrawQuestionPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*WithdrawQuestionPayload); ok {
+				return MarshalWithdrawQuestionPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *WithdrawQuestionPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalWithdrawQuestionPayload(data)
+		},
+	}
+	// withdrawQuestionResultCodec provides an untyped codec for *WithdrawQuestionResult.
+	withdrawQuestionResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*WithdrawQuestionResult); ok {
+				return MarshalWithdrawQuestionResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *WithdrawQuestionResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalWithdrawQuestionResult(data)
 		},
 	}
 )
@@ -4848,6 +4932,158 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("attention_count")},
 		JSONType:    "integer",
 		Description: "Number of updates waiting for input from the person.",
+	},
+}
+var askPersonPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question to ask the person, in Markdown.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "Exactly one subject: a saved change, or the whole project.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"change_id",
+			"project",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Saved change the question is about.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+				Value:         "change_id",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The whole project, used as the subject of a person question that is not about one saved change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+				Value:         "project",
+			},
+		},
+	},
+}
+var askPersonResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The saved person question ask_person just posted, plus every answer to this asking agent's earlier questions that no earlier result delivered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question identifier; withdraw_question takes it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "Saved change or whole project the question is about, as Highbay recorded it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject")},
+		JSONType:    "object",
+		Description: "Exactly one subject: a saved change, or the whole project.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"change_id",
+			"project",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("value")},
+		JSONType:    "string",
+		Description: "Saved change the question is about.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+				Value:         "change_id",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The whole project, used as the subject of a person question that is not about one saved change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("subject"), tools.FixedField("subject"), tools.FixedField("type")},
+				Value:         "project",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
+		JSONType:    "object",
+		Description: "Exact Project channel service post carrying the question.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("message"), tools.FixedField("channel")},
+		JSONType:    "string",
+		Description: "Chorus target (#channel or @handle) carrying the message.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("message"), tools.FixedField("seq")},
+		JSONType:    "integer",
+		Description: "Monotonic sequence number of the message within channel.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("message"), tools.FixedField("sent_at_ms")},
+		JSONType:    "integer",
+		Description: "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "Answers to this agent's earlier questions, each delivered once; empty when none await delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Answers to this agent's earlier questions, each delivered once; empty when none await delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
 	},
 }
 var beginChangePayloadFields = []tools.FieldMetadata{
@@ -38655,6 +38891,63 @@ var waitForTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Description: "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.",
 	},
 }
+var withdrawQuestionPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Withdraw one of the calling agent's own open person questions because the answer is no longer needed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question to withdraw.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Short reason the question no longer needs the person's answer.",
+	},
+}
+var withdrawQuestionResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The withdrawn person question, plus every answer to this asking agent's earlier questions that no earlier result delivered.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question identifier that was withdrawn.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers")},
+		JSONType:    "array",
+		Description: "Answers to this agent's questions, each delivered once; empty when none await delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Answers to this agent's questions, each delivered once; empty when none await delivery.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question_id")},
+		JSONType:    "string",
+		Description: "Saved person question this answer settles.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("question")},
+		JSONType:    "string",
+		Description: "The exact question the agent asked.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer text.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("answers"), tools.DynamicField{}, tools.FixedField("answered_at")},
+		JSONType:    "string",
+		Description: "When the person sent the answer.",
+	},
+}
 
 // newValidationError converts a goa.ServiceError (possibly merged) into a
 // tools.ValidationError with structured FieldIssue entries. It trims any leading
@@ -38716,6 +39009,40 @@ func enrichApproveMergeResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(approveMergeResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichAskPersonPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(askPersonPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichAskPersonResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(askPersonResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -40098,6 +40425,40 @@ func enrichWaitForTestWriterAssignmentResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichWithdrawQuestionPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(withdrawQuestionPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichWithdrawQuestionResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(withdrawQuestionResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func invalidApproveMergePayloadFieldTypeError(err error) error {
 	var typeErr *json.UnmarshalTypeError
 	if !errors.As(err, &typeErr) {
@@ -40140,6 +40501,68 @@ func invalidApproveMergeResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(approveMergeResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidAskPersonPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "AskPersonPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(askPersonPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidAskPersonResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "AskPersonResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(askPersonResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -43198,6 +43621,68 @@ func invalidWaitForTestWriterAssignmentResultFieldTypeError(err error) error {
 		nil,
 	)
 }
+func invalidWithdrawQuestionPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "WithdrawQuestionPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(withdrawQuestionPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidWithdrawQuestionResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "WithdrawQuestionResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(withdrawQuestionResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
 
 // MarshalApproveMergePayload serializes *ApproveMergePayload into JSON.
 func MarshalApproveMergePayload(v *ApproveMergePayload) ([]byte, error) {
@@ -43522,6 +44007,112 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 	}
 	if in.DesignUpdates != nil {
 		out.DesignUpdates = decodeDesignUpdatesTransportToDesignUpdates(in.DesignUpdates)
+	}
+	return out, nil
+}
+
+// MarshalAskPersonPayload serializes *AskPersonPayload into JSON.
+func MarshalAskPersonPayload(v *AskPersonPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("askPersonPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.AskPersonPayloadTransport
+	out = &toolhttp.AskPersonPayloadTransport{
+		Question: &in.Question,
+	}
+	if in.Subject != nil {
+		out.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalAskPersonPayload deserializes JSON into *AskPersonPayload.
+func UnmarshalAskPersonPayload(data []byte) (*AskPersonPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("askPersonPayload JSON is empty")
+	}
+	var tv toolhttp.AskPersonPayloadTransport
+	if err := validateAskPersonPayloadJSON(data); err != nil {
+		return nil, invalidAskPersonPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidAskPersonPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateAskPersonPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichAskPersonPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *AskPersonPayload
+	out = &AskPersonPayload{
+		Question: *in.Question,
+	}
+	if in.Subject != nil {
+		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(in.Subject)
+	}
+	return out, nil
+}
+
+// MarshalAskPersonResult serializes *AskPersonResult into JSON.
+func MarshalAskPersonResult(v *AskPersonResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("askPersonResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.AskPersonResultTransport
+	out = &toolhttp.AskPersonResultTransport{
+		QuestionID: &in.QuestionID,
+	}
+	out.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
+	out.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalAskPersonResult deserializes JSON into *AskPersonResult.
+func UnmarshalAskPersonResult(data []byte) (*AskPersonResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("askPersonResult JSON is empty")
+	}
+	var tv toolhttp.AskPersonResultTransport
+	if err := validateAskPersonResultJSON(data); err != nil {
+		return nil, invalidAskPersonResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidAskPersonResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateAskPersonResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichAskPersonResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *AskPersonResult
+	out = &AskPersonResult{
+		QuestionID: *in.QuestionID,
+	}
+	out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(in.Subject)
+	out.Message = decodeTeamMessageRefTransportToTeamMessageRef(in.Message)
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 	}
 	return out, nil
 }
@@ -50606,6 +51197,104 @@ func UnmarshalWaitForTestWriterAssignmentResult(data []byte) (*WaitForTestWriter
 	return out, nil
 }
 
+// MarshalWithdrawQuestionPayload serializes *WithdrawQuestionPayload into JSON.
+func MarshalWithdrawQuestionPayload(v *WithdrawQuestionPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("withdrawQuestionPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.WithdrawQuestionPayloadTransport
+	out = &toolhttp.WithdrawQuestionPayloadTransport{
+		QuestionID: &in.QuestionID,
+		Reason:     &in.Reason,
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalWithdrawQuestionPayload deserializes JSON into *WithdrawQuestionPayload.
+func UnmarshalWithdrawQuestionPayload(data []byte) (*WithdrawQuestionPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("withdrawQuestionPayload JSON is empty")
+	}
+	var tv toolhttp.WithdrawQuestionPayloadTransport
+	if err := validateWithdrawQuestionPayloadJSON(data); err != nil {
+		return nil, invalidWithdrawQuestionPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidWithdrawQuestionPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateWithdrawQuestionPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichWithdrawQuestionPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *WithdrawQuestionPayload
+	out = &WithdrawQuestionPayload{
+		QuestionID: *in.QuestionID,
+		Reason:     *in.Reason,
+	}
+	return out, nil
+}
+
+// MarshalWithdrawQuestionResult serializes *WithdrawQuestionResult into JSON.
+func MarshalWithdrawQuestionResult(v *WithdrawQuestionResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("withdrawQuestionResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.WithdrawQuestionResultTransport
+	out = &toolhttp.WithdrawQuestionResultTransport{
+		QuestionID: &in.QuestionID,
+	}
+	out.Answers = make([]*toolhttp.PersonQuestionAnswerTransport, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalWithdrawQuestionResult deserializes JSON into *WithdrawQuestionResult.
+func UnmarshalWithdrawQuestionResult(data []byte) (*WithdrawQuestionResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("withdrawQuestionResult JSON is empty")
+	}
+	var tv toolhttp.WithdrawQuestionResultTransport
+	if err := validateWithdrawQuestionResultJSON(data); err != nil {
+		return nil, invalidWithdrawQuestionResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidWithdrawQuestionResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateWithdrawQuestionResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichWithdrawQuestionResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *WithdrawQuestionResult
+	out = &WithdrawQuestionResult{
+		QuestionID: *in.QuestionID,
+	}
+	out.Answers = make([]*PersonQuestionAnswer, len(in.Answers))
+	for i, val := range in.Answers {
+		if val == nil {
+			out.Answers[i] = nil
+			continue
+		}
+		out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
+	}
+	return out, nil
+}
+
 // validateProposeChangePayloadJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateProposeChangePayloadJSON(data []byte) error {
@@ -50994,6 +51683,46 @@ func validateReportProgressResultJSON(data []byte) error {
 		return err
 	}
 	return validateReportProgressResultJSONValue("", root, "")
+}
+
+// validateAskPersonPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateAskPersonPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateAskPersonPayloadJSONValue("", root, "")
+}
+
+// validateAskPersonResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateAskPersonResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateAskPersonResultJSONValue("", root, "")
+}
+
+// validateWithdrawQuestionPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateWithdrawQuestionPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateWithdrawQuestionPayloadJSONValue("", root, "")
+}
+
+// validateWithdrawQuestionResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateWithdrawQuestionResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateWithdrawQuestionResultJSONValue("", root, "")
 }
 
 // validateOpenViewsResultJSON parses one JSON document and checks the exact value
@@ -60264,6 +60993,407 @@ func validateReportProgressResultProgressMilestoneTransportJSONValue(path string
 				"kind",
 				"status",
 				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact question to ask the person, in Markdown.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAskPersonPayloadPersonQuestionSubjectTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadPersonQuestionSubjectTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadPersonQuestionSubjectTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "subject":
+			if err := validateAskPersonPayloadPersonQuestionSubjectTransportSubjectJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exactly one subject: a saved change, or the whole project.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadPersonQuestionSubjectTransportSubjectJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadPersonQuestionSubjectTransportSubjectJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"change_id", "project"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "change_id":
+		return validateStringJSONValue(generatedJSONChildPath(path, "value", false), branch, "Saved change the question is about.")
+	case "project":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"change_id", "project"})
+	}
+}
+
+// validateAskPersonResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers to this agent's earlier questions, each delivered once; empty when none await delivery.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAskPersonResultTeamMessageRefTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Project channel service post carrying the question.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question identifier; withdraw_question takes it.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAskPersonPayloadPersonQuestionSubjectTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change or whole project the question is about, as Highbay recorded it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answers",
+				"message",
+				"question_id",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultRootAnswersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultRootAnswersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAskPersonResultPersonQuestionAnswerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultPersonQuestionAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultPersonQuestionAnswerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's exact answer text.",
+			); err != nil {
+				return err
+			}
+		case "answered_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the person sent the answer.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact question the agent asked.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question this answer settles.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"answered_at",
+				"question",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultTeamMessageRefTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultTeamMessageRefTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "channel":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus target (#channel or @handle) carrying the message.",
+			); err != nil {
+				return err
+			}
+		case "sent_at_ms":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
+			); err != nil {
+				return err
+			}
+		case "seq":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Monotonic sequence number of the message within channel.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"channel",
+				"sent_at_ms",
+				"seq",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWithdrawQuestionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWithdrawQuestionPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question to withdraw.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short reason the question no longer needs the person's answer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_id",
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWithdrawQuestionResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWithdrawQuestionResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answers":
+			if err := validateAskPersonResultRootAnswersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers to this agent's questions, each delivered once; empty when none await delivery.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question identifier that was withdrawn.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answers",
+				"question_id",
 			})
 		}
 	}
@@ -72779,6 +73909,102 @@ func encodeDesignUpdateNotAppliedToDesignUpdateNotAppliedTransport(v *DesignUpda
 }
 func encodeDesignUpdateCancelledToDesignUpdateCancelledTransport(v *DesignUpdateCancelled) *toolhttp.DesignUpdateCancelledTransport {
 	res := &toolhttp.DesignUpdateCancelledTransport{}
+
+	return res
+}
+func decodePersonQuestionSubjectTransportToPersonQuestionSubject(v *toolhttp.PersonQuestionSubjectTransport) *PersonQuestionSubject {
+	res := &PersonQuestionSubject{}
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := QuestionSubjectChangeID(actual)
+
+		u := res.Subject
+		u.SetChangeID((QuestionSubjectChangeID)(obj))
+		res.Subject = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *ProjectSubject
+		if actual != nil {
+			obj = decodeProjectSubjectTransportToProjectSubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*ProjectSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+func decodeProjectSubjectTransportToProjectSubject(v *toolhttp.ProjectSubjectTransport) *ProjectSubject {
+	res := &ProjectSubject{}
+
+	return res
+}
+func encodePersonQuestionSubjectToPersonQuestionSubjectTransport(v *PersonQuestionSubject) *toolhttp.PersonQuestionSubjectTransport {
+	res := &toolhttp.PersonQuestionSubjectTransport{}
+	var subjectValue toolhttp.QuestionSubject
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := toolhttp.QuestionSubjectChangeIDTransport(actual)
+
+		u := subjectValue
+		u.SetChangeID((toolhttp.QuestionSubjectChangeIDTransport)(obj))
+		subjectValue = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *toolhttp.ProjectSubjectTransport
+		if actual != nil {
+			obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*toolhttp.ProjectSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+func encodeProjectSubjectToProjectSubjectTransport(v *ProjectSubject) *toolhttp.ProjectSubjectTransport {
+	res := &toolhttp.ProjectSubjectTransport{}
+
+	return res
+}
+func decodeTeamMessageRefTransportToTeamMessageRef(v *toolhttp.TeamMessageRefTransport) *TeamMessageRef {
+	res := &TeamMessageRef{
+		Channel:  *v.Channel,
+		Seq:      *v.Seq,
+		SentAtMs: *v.SentAtMs,
+	}
+
+	return res
+}
+func decodePersonQuestionAnswerTransportToPersonQuestionAnswer(v *toolhttp.PersonQuestionAnswerTransport) *PersonQuestionAnswer {
+	res := &PersonQuestionAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+		AnsweredAt: *v.AnsweredAt,
+	}
+
+	return res
+}
+func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *toolhttp.TeamMessageRefTransport {
+	res := &toolhttp.TeamMessageRefTransport{
+		Channel:  &v.Channel,
+		Seq:      &v.Seq,
+		SentAtMs: &v.SentAtMs,
+	}
+
+	return res
+}
+func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestionAnswer) *toolhttp.PersonQuestionAnswerTransport {
+	res := &toolhttp.PersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
 
 	return res
 }

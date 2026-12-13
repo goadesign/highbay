@@ -59,9 +59,20 @@ type (
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,
 		) (*genhighbay.TeamMessage, error)
-		// DismissMessage silently dismisses one Project channel message from
-		// Needs you without posting to Chorus or waking any agent.
-		DismissMessage(context.Context, *genhighbay.TeamMessageRef) error
+		// AskPersonQuestion saves one agent's question to the person, posts it
+		// to Project channel as a service message, and returns every answer to
+		// this agent's earlier questions that no earlier result delivered.
+		AskPersonQuestion(
+			ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+		) (*genhighbay.AskPersonResult, error)
+		// WithdrawPersonQuestion withdraws the calling agent's own open
+		// question and returns the agent's undelivered answers.
+		WithdrawPersonQuestion(
+			ctx context.Context, role, handle, questionID, reason string,
+		) (*genhighbay.WithdrawQuestionResult, error)
+		// DismissPersonQuestion silently dismisses one open person question
+		// from Needs you without posting to Chorus or waking any agent.
+		DismissPersonQuestion(context.Context, string) error
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
@@ -117,8 +128,7 @@ type (
 		Supervise(context.Context, AssignmentReader, chan struct{}) error
 	}
 	// WorkspaceTeam pairs the roles, pending in-flight operation keys, and
-	// unanswered requests from the same observed Project channel so the owner
-	// sees one current attention list.
+	// open person questions so the owner sees one current attention list.
 	WorkspaceTeam struct {
 		// Snapshot contains the roles and history version for the project read.
 		Snapshot *genhighbay.TeamSnapshot
@@ -135,10 +145,8 @@ type (
 		// RestartingWorkers names the target for each automatic start due,
 		// underway, or accepted but not yet visible in the terminal stream.
 		RestartingWorkers map[string]genhighbay.BuildTargetID
-		// ChannelRequests holds each retained unanswered request once.
-		ChannelRequests []*genhighbay.WorkspaceAgentRequest
-		// ChannelHistoryIncomplete indicates that older posts are unavailable.
-		ChannelHistoryIncomplete bool
+		// PersonQuestions holds each open person question once, in the order asked.
+		PersonQuestions []*genhighbay.PersonQuestionRequest
 	}
 	// ObservedWorkspaceWork records which saved work the observed role owns.
 	ObservedWorkspaceWork struct {
@@ -390,19 +398,6 @@ func (c *ControlPlane) SendTeamMessage(
 		return nil, err
 	}
 	return message, nil
-}
-
-// DismissTeamMessage silently removes one verified Project channel message from
-// Needs you through its team owner without posting to Chorus or waking any agent.
-func (c *ControlPlane) DismissTeamMessage(ctx context.Context, p *genhighbay.TeamMessageRef) error {
-	team, err := c.ownedTeam(ctx)
-	if err != nil {
-		return err
-	}
-	if err := genhighbay.ValidateTeamMessageRefValue(p); err != nil {
-		return genhighbay.MakeUnprocessable(err)
-	}
-	return team.DismissMessage(ctx, p)
 }
 
 // SetParallelBuilderLimit saves the maximum for future builds without

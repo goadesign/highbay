@@ -1004,7 +1004,7 @@ function withCompactPhoneViewport(viewports) {
 }
 
 // exerciseLongNoticeDismiss verifies the full Option 1 inbound attention journey
-// on a three-paragraph (>450 char) @You message: real Chromium 7s hover-pause &
+// on a three-paragraph (>450 char) person question: real Chromium 7s hover-pause &
 // pointer-leave auto-tuck, phone bottom-edge non-occluding geometry, anchored
 // NeedsYouTray over intact Center Stage, labeled "Read message" opening Project
 // channel without inline unfolding, silent server-owned Dismiss (zero wakes,
@@ -1508,11 +1508,11 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
     .map(item => item.querySelector(".needs-you-tray-summary")?.textContent.trim())`);
   const expected = [
     "Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
-    "Mentioned you in Project channel.",
+    "Anything else to confirm?",
   ];
   const missing = expected.filter(preview => !previews.includes(preview));
   if (missing.length > 0) {
-    throw new Error(`identity-wake-spoof: missing preview with Read message for address-only post: ${JSON.stringify(missing)}`);
+    throw new Error(`identity-wake-spoof: missing preview with Read message for minimal question post: ${JSON.stringify(missing)}`);
   }
 
   const scaleViewportNames = new Set(["desktop", "laptop", "phone", "phone-se"]);
@@ -1586,7 +1586,7 @@ async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, vie
 // reopens the tray to check the server's initial order.
 async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
   await evaluate(tab, `(() => {
-    const row = document.querySelector('#highbay-needs-you-tray [data-kind="message"]');
+    const row = document.querySelector('#highbay-needs-you-tray [data-kind="person_question"]');
     const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Reply");
     window.__queueFocusedReply = reply;
     reply.focus({ preventScroll: true });
@@ -1604,7 +1604,9 @@ async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
     };
   })()`;
   const before = await evaluate(tab, position);
-  if (!before.focused || before.row !== 0) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
+  // The first person-question Reply may follow terminal attention rows; what
+  // matters is that it is focused and then holds its row through arrivals.
+  if (!before.focused) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
   const arrivals = [
     ["queue-follow-up-posted", "Should library cards renew automatically after a move?"],
     ["queue-terminal-request", "Waiting for input in terminal"],
@@ -1963,7 +1965,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     }
     const trayReady = await until(
       tab,
-      "document.querySelector('#highbay-needs-you-tray .needs-you-tray-item[data-kind=\"message\"]') !== null",
+      "document.querySelector('#highbay-needs-you-tray .needs-you-tray-item[data-kind=\"person_question\"]') !== null",
       5000
     );
     if (trayReady.timed_out) {
@@ -1972,7 +1974,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     const clickedReply = await evaluate(
       tab,
       `(() => {
-        const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='message']"));
+        const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='person_question']"));
         const item = items.find((el) => /architect/i.test(el.textContent || ""));
         const btn = item?.querySelector("button[data-variant='secondary']");
         if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;

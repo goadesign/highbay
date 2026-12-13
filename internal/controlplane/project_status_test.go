@@ -80,13 +80,15 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 
 	check("describe", "The Architect needs your attention.", nil)
 	guide.State, guide.Attention = "waiting", "none"
-	team.channelRequests = []*genhighbay.WorkspaceAgentRequest{{
-		Role: "guide", Handle: guide.Handle, Kind: "message",
-		Summary: "Should reminders include the due date?",
-		Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1700000001000},
+	team.personQuestions = []*genhighbay.PersonQuestionRequest{{
+		QuestionID: "q-status-1", Role: "guide", Handle: guide.Handle,
+		Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+		Question: "Should reminders include the due date?",
+		Message:  &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1700000001000},
+		AskedAt:  "2026-01-01T00:00:00Z",
 	}}
 	check("describe", "The Architect needs your attention.", nil)
-	team.channelRequests = nil
+	team.personQuestions = nil
 	confirmed := saveCard(t, cp, nil)
 	check("build", "Start a build for the current agreement.", confirmed)
 	pending := saveStatusProposal(t, cp, owner, "chg-next")

@@ -11,7 +11,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-const longArchitectNotice = "@You Before we finalize the **reservation hold policy**, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.\n\n" +
+const longArchitectNotice = "Before we finalize the **reservation hold policy**, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.\n\n" +
 	"Main Branch keeps holds on the pickup shelf for seventy-two hours after check-in, while Northside and Westview clear unclaimed holds after forty-eight hours to free limited locker capacity during weekend surges.\n\n" +
 	"Nothing is blocked while we prepare the draft, so you can reply if you want one uniform window across every branch or dismiss this update if the current split still matches your plan."
 
@@ -176,7 +176,9 @@ func prepareReopenedArchitect(ctx context.Context, ws *workspace) error {
 func observeReplacementLaunch(ctx context.Context, ws *workspace) error {
 	var replies int
 	for _, event := range ws.team.Observations() {
-		if event.Kind == "user_reply" && event.Recipient == ws.guideHandle && event.ReplyTo == ws.guideQuestion {
+		// The question post is service-authored, so Chorus records the reply's
+		// recipient as that post's author; the thread identity is the proof.
+		if event.Kind == "user_reply" && event.ReplyTo == ws.guideQuestion {
 			replies++
 		}
 	}
@@ -214,49 +216,35 @@ func readReplacementReply(ctx context.Context, ws *workspace) error {
 	return observeAnswer(ctx, ws)
 }
 
-// postLongArchitectNotice sends a three-paragraph (>450 char) @You update with
-// inline bold Markdown so the browser can verify word-safe summaries, Arrival
-// Toast wrapping, Needs you tray expansion, and silent server-owned dismissal.
+// postLongArchitectNotice asks a three-paragraph (>450 char) question with
+// inline bold Markdown so the browser can verify word-safe wrapping,
+// Arrival Toast wrapping, Needs you tray expansion, and silent dismissal.
 func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
-	view, post, err := ws.postAndObserve(ctx, ws.guideHandle, longArchitectNotice)
+	result, err := ws.askPerson(ctx, longArchitectNotice)
 	if err != nil {
 		return err
 	}
-	var summary string
-	found := false
-	for _, request := range view.Waiting {
-		agent, ok := request.Request.AsAgent()
-		if ok && agent.Message != nil &&
-			agent.Message.Channel == post.Target &&
-			agent.Message.Seq == post.Seq &&
-			agent.Message.SentAtMs == post.SentAtMs {
-			summary = agent.Summary
-			found = true
-			break
-		}
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
 	}
+	found := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
+		question, ok := request.Request.AsPersonQuestion()
+		return ok && question.QuestionID == result.QuestionID && question.Question == longArchitectNotice
+	})
 	if !found {
 		return fmt.Errorf("expected long notice in Needs you")
 	}
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(summary)), "@you") {
-		return fmt.Errorf("long notice summary kept redundant @You prefix: %q", summary)
-	}
-	if trimmed, cut := strings.CutSuffix(summary, "…"); cut {
-		collapsed := strings.Join(strings.Fields(strings.TrimPrefix(longArchitectNotice, "@You ")), " ")
-		if !strings.HasPrefix(collapsed, trimmed+" ") {
-			return fmt.Errorf("long notice summary cut mid-word: %q", summary)
-		}
-	}
-	ws.guideQuestion = post.Seq
+	ws.guideQuestion = result.Message.Seq
 	ws.run.summary = "Review the three-paragraph update in the Arrival Toast and Needs you tray, then dismiss it silently."
 	return nil
 }
 
-// postPhoneDraftNotice sends a @You message while the phone viewport has focus
+// postPhoneDraftNotice asks a question while the phone viewport has focus
 // inside Discover's brief textarea so the browser proves toast suppression and
 // uninterrupted drafting alongside a Needs you badge increment.
 func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
-	const notice = "@You Should overdue reminders pause on regional library holidays?"
+	const notice = "Should overdue reminders pause on regional library holidays?"
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, notice, true); err != nil {
 		return err
 	}
@@ -264,7 +252,7 @@ func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// postQueueScaleNotices posts sixteen distinct unanswered @You messages so the
+// postQueueScaleNotices asks sixteen distinct open questions so the
 // browser proves realistic 15+ item scrolling, pinned header/footer, and viewport
 // fit inside the anchored Needs you tray across desktop and phone viewports.
 func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
@@ -274,30 +262,32 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 	}); err != nil {
 		return err
 	}
-	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	_, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
 		return err
 	}
 	topics := []string{
-		"@You Should interlibrary transfer requests expire after **seven days** if no partner branch confirms a copy?",
-		"@You Confirm whether weekend pickup lockers reserve space for accessibility holds before general holds.\n\nMain Branch has twelve accessible lockers that fill early on Saturdays, and keeping four reserved prevents members from waiting for staff assistance.",
-		"@You Should renewed audio books inherit the original branch's loan window or switch to the digital default?",
-		"@You Do guest library passes allow reserving study rooms more than twenty-four hours in advance?",
-		"@You Should damaged-book reports notify the acquisition desk immediately or batch at closing time?",
-		"@You Confirm whether expired library cards can still view past reading history in read-only mode.",
-		"@You Should quiet-room bookings auto-release if the member does not check in within fifteen minutes?",
-		"@You Confirm whether youth cards require guardian approval before placing interbranch holds.\n\nWe currently check age at checkout, and applying the same policy at hold creation avoids cancelled transfers.",
-		"@You Should self-checkout kiosks print receipts by default or ask the member each visit?",
-		"@You Confirm whether branch holiday closures automatically extend active due dates to the next open morning.",
-		"@You Should waitlist position alerts show exact queue numbers or a broad readiness estimate?",
-		"@You Confirm whether reference-only periodicals should appear in member catalog search with an in-branch badge.",
-		"@You Should lost-item replacement invoices accept partial payments at the circulation desk?",
-		"@You Confirm whether staff announcements pin to the top of the member portal for forty-eight hours.",
-		"@You\n\nShould bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?\n\nI will document the pickup schedule.",
-		"@You",
+		"Should interlibrary transfer requests expire after **seven days** if no partner branch confirms a copy?",
+		"Confirm whether weekend pickup lockers reserve space for accessibility holds before general holds.\n\nMain Branch has twelve accessible lockers that fill early on Saturdays, and keeping four reserved prevents members from waiting for staff assistance.",
+		"Should renewed audio books inherit the original branch's loan window or switch to the digital default?",
+		"Do guest library passes allow reserving study rooms more than twenty-four hours in advance?",
+		"Should damaged-book reports notify the acquisition desk immediately or batch at closing time?",
+		"Confirm whether expired library cards can still view past reading history in read-only mode.",
+		"Should quiet-room bookings auto-release if the member does not check in within fifteen minutes?",
+		"Confirm whether youth cards require guardian approval before placing interbranch holds.\n\nWe currently check age at checkout, and applying the same policy at hold creation avoids cancelled transfers.",
+		"Should self-checkout kiosks print receipts by default or ask the member each visit?",
+		"Confirm whether branch holiday closures automatically extend active due dates to the next open morning.",
+		"Should waitlist position alerts show exact queue numbers or a broad readiness estimate?",
+		"Confirm whether reference-only periodicals should appear in member catalog search with an in-branch badge.",
+		"Should lost-item replacement invoices accept partial payments at the circulation desk?",
+		"Confirm whether staff announcements pin to the top of the member portal for forty-eight hours.",
+		"Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?\n\nI will document the pickup schedule.",
+		"Anything else to confirm?",
 	}
 	for _, text := range topics {
-		ws.team.AgentMessage(current.Team.Channel, ws.guideHandle, text)
+		if _, err := ws.askPerson(ctx, text); err != nil {
+			return err
+		}
 	}
 	ws.run.summary = "Inspect sixteen pending requests inside the anchored Needs you tray across desktop and phone."
 	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
@@ -307,7 +297,7 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 
 // postQueueFollowUpNotice adds one question while the existing queue is open.
 func postQueueFollowUpNotice(ctx context.Context, ws *workspace) error {
-	const message = "@You Should library cards renew automatically after a move?"
+	const message = "Should library cards renew automatically after a move?"
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, message, true); err != nil {
 		return err
 	}
@@ -368,7 +358,7 @@ func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
 // postArchitectQuestion sends a real project-channel entry from the fixture's
 // registered Architect and waits until Highbay's browser read includes it.
 func postArchitectQuestion(ctx context.Context, ws *workspace) error {
-	const question = "I reviewed the branch pickup rules.\n\n@You Should reservations expire at closing time or after 24 hours?"
+	const question = "I reviewed the branch pickup rules.\n\nShould reservations expire at closing time or after 24 hours?"
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, question, true); err != nil {
 		return err
 	}
@@ -380,7 +370,9 @@ func postArchitectQuestion(ctx context.Context, ws *workspace) error {
 func observeAnswer(ctx context.Context, ws *workspace) error {
 	var replySeq int
 	for _, observation := range ws.team.Observations() {
-		if observation.Kind == "user_reply" && observation.Recipient == ws.guideHandle &&
+		// As above, match the reply by its thread: the service-authored
+		// question post makes Chorus name Highbay, not the asker, recipient.
+		if observation.Kind == "user_reply" &&
 			observation.ReplyTo == ws.guideQuestion && observation.Seq > replySeq {
 			replySeq = observation.Seq
 		}
@@ -418,7 +410,7 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 	if !ok || terminal.Address == previous.Address || terminal.Labels["chorus.assigned-identity"] != "true" {
 		return fmt.Errorf("the replacement Architect terminal needs its assigned Chorus identity")
 	}
-	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, "@You Should the reminder name the branch library?", true); err != nil {
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, "Should the reminder name the branch library?", true); err != nil {
 		return err
 	}
 	ws.run.summary = "The restarted Architect's question appears in Needs you."
@@ -428,7 +420,7 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 // postLookalike adds a separate participant's message without minting a role.
 func postLookalike(ctx context.Context, ws *workspace) error {
 	lookalike := ws.guideHandle + "-3"
-	if err := ws.postAndObserveQuestion(ctx, lookalike, "@You Is this separate participant visible?", false); err != nil {
+	if err := ws.postAndObserveQuestion(ctx, lookalike, "Is this separate participant visible?", false); err != nil {
 		return err
 	}
 	ws.run.summary = "Project channel contains a separate participant's question."
@@ -487,30 +479,54 @@ func evaluateFailedDesign(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// postAndObserveQuestion reads the delivered channel entry and checks whether
-// that exact entry also appears as a request in Needs you.
+// askPerson asks one question as the fixture's Architect through the real
+// ask_person operation, about the whole project.
+func (ws *workspace) askPerson(ctx context.Context, question string) (*genhighbay.AskPersonResult, error) {
+	return invoke[genhighbay.AskPersonResult](ctx, ws.guide.AskPerson(), &genhighbay.AskPersonPayload{
+		Question: question,
+		Subject: &genhighbay.PersonQuestionSubject{
+			Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{}),
+		},
+	})
+}
+
+// postAndObserveQuestion asks through ask_person when the sender is the
+// fixture's Architect and expects the question in Needs you; otherwise it
+// posts a plain channel message from the named sender and expects no
+// Needs you item for it.
 func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message string, needsYou bool) error {
-	view, post, err := ws.postAndObserve(ctx, sender, message)
+	if !needsYou {
+		_, post, err := ws.postAndObserve(ctx, sender, message)
+		if err != nil {
+			return err
+		}
+		view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+		if err != nil {
+			return err
+		}
+		waiting := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
+			question, ok := request.Request.AsPersonQuestion()
+			return ok && question.Message.Channel == post.Target && question.Message.Seq == post.Seq
+		})
+		if waiting {
+			return fmt.Errorf("expected plain channel message to stay out of Needs you")
+		}
+		return nil
+	}
+	if sender != ws.guideHandle {
+		return fmt.Errorf("postAndObserveQuestion asks only as the fixture Architect, got %q", sender)
+	}
+	result, err := ws.askPerson(ctx, message)
 	if err != nil {
 		return err
 	}
-	waiting := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
-		agent, ok := request.Request.AsAgent()
-		return ok && agent.Message != nil &&
-			agent.Message.Channel == post.Target &&
-			agent.Message.Seq == post.Seq &&
-			agent.Message.SentAtMs == post.SentAtMs
+	ws.guideQuestion = result.Message.Seq
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
+			question, ok := request.Request.AsPersonQuestion()
+			return ok && question.QuestionID == result.QuestionID
+		})
 	})
-	if waiting != needsYou {
-		return fmt.Errorf("expected question in Needs you = %t, got %t", needsYou, waiting)
-	}
-	if post.AddressesOwner != needsYou {
-		return fmt.Errorf("expected the channel to address the owner = %t, got %t", needsYou, post.AddressesOwner)
-	}
-	if needsYou {
-		ws.guideQuestion = post.Seq
-	}
-	return nil
 }
 
 // postAndObserve returns the first workspace snapshot that includes the new post.
