@@ -4632,7 +4632,7 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
 // checkActivityShrinksOnDesign moves the Architect's checklist out of the open
 // Activity panel and checks the space released beside the stage.
 async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
-  const animations = `document.querySelector(".workspace-activity-panel[data-expanded=true]")
+  const panelAnimations = `document.querySelector(".workspace-activity-panel[data-expanded=true]")
     .getAnimations({ subtree: true })`;
   const geometry = `(() => {
     const panel = document.querySelector(".workspace-activity-panel[data-expanded=true]");
@@ -4650,7 +4650,7 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
   })()`;
   const diagnostics = [];
   for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 1440)) {
-    const captureSuffix = theme === "light" ? viewport.name : `${viewport.name}-${theme}`;
+    const captureSuffix = `${viewport.name}-${theme}`;
     await setViewportAndTheme(tab, viewport, theme);
     await evaluate(tab, 'document.querySelector(".workspace-where > a").click()');
     const work = await until(tab, 'document.querySelector("main[data-view=project]") !== null');
@@ -4660,7 +4660,7 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
     const opened = await until(tab, `document.querySelectorAll(".activity-panel-role").length === 2 &&
       document.querySelector(".activity-panel-checklist") !== null`);
     if (opened.timed_out) throw new Error("Activity shrink: Work must show both agents and the Architect's checklist");
-    await waitForFiniteAnimations(tab, animations, `Activity on Work (${captureSuffix})`);
+    await waitForFiniteAnimations(tab, "document.getAnimations()", `Activity on Work (${captureSuffix})`);
     const before = await evaluate(tab, geometry);
     if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-work-${captureSuffix}.png`));
 
@@ -4676,7 +4676,7 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
     })()`);
     if (inline.timed_out) throw new Error("Activity shrink: Design did not move the Architect into the stage beside the starting Skeptic");
     await waitForPaint(tab);
-    await waitForFiniteAnimations(tab, animations, `Activity on Design (${captureSuffix})`);
+    await waitForFiniteAnimations(tab, panelAnimations, `Activity on Design (${captureSuffix})`);
     const after = await evaluate(tab, geometry);
     if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-design-${captureSuffix}.png`));
     if (after.transformedRows.length !== 0) {
