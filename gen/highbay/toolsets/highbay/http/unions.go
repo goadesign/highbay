@@ -4678,6 +4678,164 @@ func (u *ModelEndpoint) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// OriginalBriefOrigin holds exactly one of its branch values.
+type OriginalBriefOrigin struct {
+	kind         OriginalBriefOriginKind
+	savedBrief   *SavedBriefTransport
+	noSavedBrief *NoSavedBriefTransport
+}
+
+// OriginalBriefOriginKind records which OriginalBriefOrigin branch is selected.
+type OriginalBriefOriginKind string
+
+const (
+	// OriginalBriefOriginKindSavedBrief identifies the saved_brief branch.
+	OriginalBriefOriginKindSavedBrief OriginalBriefOriginKind = "saved_brief"
+	// OriginalBriefOriginKindNoSavedBrief identifies the no_saved_brief branch.
+	OriginalBriefOriginKindNoSavedBrief OriginalBriefOriginKind = "no_saved_brief"
+)
+
+// Kind returns the selected branch.
+func (u OriginalBriefOrigin) Kind() OriginalBriefOriginKind {
+	return u.kind
+}
+
+// NewOriginalBriefOriginSavedBrief constructs OriginalBriefOrigin with the saved_brief branch set.
+func NewOriginalBriefOriginSavedBrief(v *SavedBriefTransport) OriginalBriefOrigin {
+	return OriginalBriefOrigin{
+		kind:       OriginalBriefOriginKindSavedBrief,
+		savedBrief: v,
+	}
+}
+
+// AsSavedBrief returns the value when the saved_brief branch is selected.
+func (u OriginalBriefOrigin) AsSavedBrief() (_ *SavedBriefTransport, ok bool) {
+	if u.kind != OriginalBriefOriginKindSavedBrief {
+		return
+	}
+	return u.savedBrief, true
+}
+
+// SetSavedBrief selects the saved_brief branch and stores v.
+func (u *OriginalBriefOrigin) SetSavedBrief(v *SavedBriefTransport) {
+	*u = OriginalBriefOrigin{
+		kind:       OriginalBriefOriginKindSavedBrief,
+		savedBrief: v,
+	}
+}
+
+// NewOriginalBriefOriginNoSavedBrief constructs OriginalBriefOrigin with the no_saved_brief branch set.
+func NewOriginalBriefOriginNoSavedBrief(v *NoSavedBriefTransport) OriginalBriefOrigin {
+	return OriginalBriefOrigin{
+		kind:         OriginalBriefOriginKindNoSavedBrief,
+		noSavedBrief: v,
+	}
+}
+
+// AsNoSavedBrief returns the value when the no_saved_brief branch is selected.
+func (u OriginalBriefOrigin) AsNoSavedBrief() (_ *NoSavedBriefTransport, ok bool) {
+	if u.kind != OriginalBriefOriginKindNoSavedBrief {
+		return
+	}
+	return u.noSavedBrief, true
+}
+
+// SetNoSavedBrief selects the no_saved_brief branch and stores v.
+func (u *OriginalBriefOrigin) SetNoSavedBrief(v *NoSavedBriefTransport) {
+	*u = OriginalBriefOrigin{
+		kind:         OriginalBriefOriginKindNoSavedBrief,
+		noSavedBrief: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u OriginalBriefOrigin) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u OriginalBriefOrigin) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(OriginalBriefOriginKindSavedBrief),
+			string(OriginalBriefOriginKindNoSavedBrief),
+		})
+	case OriginalBriefOriginKindSavedBrief:
+		if u.savedBrief == nil {
+			return nil, goa.MissingFieldError("value", "OriginalBriefOrigin")
+		}
+		return u.savedBrief, nil
+	case OriginalBriefOriginKindNoSavedBrief:
+		if u.noSavedBrief == nil {
+			return nil, goa.MissingFieldError("value", "OriginalBriefOrigin")
+		}
+		return u.noSavedBrief, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(OriginalBriefOriginKindSavedBrief),
+			string(OriginalBriefOriginKindNoSavedBrief),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u OriginalBriefOrigin) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"state"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *OriginalBriefOrigin) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"state"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "OriginalBriefOrigin")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(OriginalBriefOriginKindSavedBrief):
+		var v *SavedBriefTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedBrief(v)
+	case string(OriginalBriefOriginKindNoSavedBrief):
+		var v *NoSavedBriefTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoSavedBrief(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "OriginalBriefOrigin")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(OriginalBriefOriginKindSavedBrief),
+			string(OriginalBriefOriginKindNoSavedBrief),
+		})
+	}
+	return nil
+}
+
 // PreservedReviewResponse holds exactly one of its branch values.
 type PreservedReviewResponse struct {
 	kind   PreservedReviewResponseKind
@@ -6671,6 +6829,270 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceKindRecorded),
 			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// SkepticWork holds exactly one of its branch values.
+type SkepticWork struct {
+	kind               SkepticWorkKind
+	reviewOwed         *SkepticReviewOwedTransport
+	recheckOwed        *SkepticRecheckOwedTransport
+	earlyAgreementOwed *SkepticEarlyAgreementOwedTransport
+	noWork             *SkepticNoWorkTransport
+}
+
+// SkepticWorkKind records which SkepticWork branch is selected.
+type SkepticWorkKind string
+
+const (
+	// SkepticWorkKindReviewOwed identifies the review_owed branch.
+	SkepticWorkKindReviewOwed SkepticWorkKind = "review_owed"
+	// SkepticWorkKindRecheckOwed identifies the recheck_owed branch.
+	SkepticWorkKindRecheckOwed SkepticWorkKind = "recheck_owed"
+	// SkepticWorkKindEarlyAgreementOwed identifies the early_agreement_owed branch.
+	SkepticWorkKindEarlyAgreementOwed SkepticWorkKind = "early_agreement_owed"
+	// SkepticWorkKindNoWork identifies the no_work branch.
+	SkepticWorkKindNoWork SkepticWorkKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u SkepticWork) Kind() SkepticWorkKind {
+	return u.kind
+}
+
+// NewSkepticWorkReviewOwed constructs SkepticWork with the review_owed branch set.
+func NewSkepticWorkReviewOwed(v *SkepticReviewOwedTransport) SkepticWork {
+	return SkepticWork{
+		kind:       SkepticWorkKindReviewOwed,
+		reviewOwed: v,
+	}
+}
+
+// AsReviewOwed returns the value when the review_owed branch is selected.
+func (u SkepticWork) AsReviewOwed() (_ *SkepticReviewOwedTransport, ok bool) {
+	if u.kind != SkepticWorkKindReviewOwed {
+		return
+	}
+	return u.reviewOwed, true
+}
+
+// SetReviewOwed selects the review_owed branch and stores v.
+func (u *SkepticWork) SetReviewOwed(v *SkepticReviewOwedTransport) {
+	*u = SkepticWork{
+		kind:       SkepticWorkKindReviewOwed,
+		reviewOwed: v,
+	}
+}
+
+// NewSkepticWorkRecheckOwed constructs SkepticWork with the recheck_owed branch set.
+func NewSkepticWorkRecheckOwed(v *SkepticRecheckOwedTransport) SkepticWork {
+	return SkepticWork{
+		kind:        SkepticWorkKindRecheckOwed,
+		recheckOwed: v,
+	}
+}
+
+// AsRecheckOwed returns the value when the recheck_owed branch is selected.
+func (u SkepticWork) AsRecheckOwed() (_ *SkepticRecheckOwedTransport, ok bool) {
+	if u.kind != SkepticWorkKindRecheckOwed {
+		return
+	}
+	return u.recheckOwed, true
+}
+
+// SetRecheckOwed selects the recheck_owed branch and stores v.
+func (u *SkepticWork) SetRecheckOwed(v *SkepticRecheckOwedTransport) {
+	*u = SkepticWork{
+		kind:        SkepticWorkKindRecheckOwed,
+		recheckOwed: v,
+	}
+}
+
+// NewSkepticWorkEarlyAgreementOwed constructs SkepticWork with the early_agreement_owed branch set.
+func NewSkepticWorkEarlyAgreementOwed(v *SkepticEarlyAgreementOwedTransport) SkepticWork {
+	return SkepticWork{
+		kind:               SkepticWorkKindEarlyAgreementOwed,
+		earlyAgreementOwed: v,
+	}
+}
+
+// AsEarlyAgreementOwed returns the value when the early_agreement_owed branch is selected.
+func (u SkepticWork) AsEarlyAgreementOwed() (_ *SkepticEarlyAgreementOwedTransport, ok bool) {
+	if u.kind != SkepticWorkKindEarlyAgreementOwed {
+		return
+	}
+	return u.earlyAgreementOwed, true
+}
+
+// SetEarlyAgreementOwed selects the early_agreement_owed branch and stores v.
+func (u *SkepticWork) SetEarlyAgreementOwed(v *SkepticEarlyAgreementOwedTransport) {
+	*u = SkepticWork{
+		kind:               SkepticWorkKindEarlyAgreementOwed,
+		earlyAgreementOwed: v,
+	}
+}
+
+// NewSkepticWorkNoWork constructs SkepticWork with the no_work branch set.
+func NewSkepticWorkNoWork(v *SkepticNoWorkTransport) SkepticWork {
+	return SkepticWork{
+		kind:   SkepticWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u SkepticWork) AsNoWork() (_ *SkepticNoWorkTransport, ok bool) {
+	if u.kind != SkepticWorkKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *SkepticWork) SetNoWork(v *SkepticNoWorkTransport) {
+	*u = SkepticWork{
+		kind:   SkepticWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u SkepticWork) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u SkepticWork) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(SkepticWorkKindReviewOwed),
+			string(SkepticWorkKindRecheckOwed),
+			string(SkepticWorkKindEarlyAgreementOwed),
+			string(SkepticWorkKindNoWork),
+		})
+	case SkepticWorkKindReviewOwed:
+		if u.reviewOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWork")
+		}
+		return u.reviewOwed, nil
+	case SkepticWorkKindRecheckOwed:
+		if u.recheckOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWork")
+		}
+		return u.recheckOwed, nil
+	case SkepticWorkKindEarlyAgreementOwed:
+		if u.earlyAgreementOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWork")
+		}
+		return u.earlyAgreementOwed, nil
+	case SkepticWorkKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWork")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(SkepticWorkKindReviewOwed),
+			string(SkepticWorkKindRecheckOwed),
+			string(SkepticWorkKindEarlyAgreementOwed),
+			string(SkepticWorkKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u SkepticWork) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("SkepticWork branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *SkepticWork) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "SkepticWork")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(SkepticWorkKindReviewOwed):
+		var v *SkepticReviewOwedTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviewOwed(v)
+	case string(SkepticWorkKindRecheckOwed):
+		var v *SkepticRecheckOwedTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecheckOwed(v)
+	case string(SkepticWorkKindEarlyAgreementOwed):
+		var v *SkepticEarlyAgreementOwedTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEarlyAgreementOwed(v)
+	case string(SkepticWorkKindNoWork):
+		var v *SkepticNoWorkTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "SkepticWork")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(SkepticWorkKindReviewOwed),
+			string(SkepticWorkKindRecheckOwed),
+			string(SkepticWorkKindEarlyAgreementOwed),
+			string(SkepticWorkKindNoWork),
 		})
 	}
 	return nil

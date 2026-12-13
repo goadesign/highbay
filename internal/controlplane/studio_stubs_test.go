@@ -84,7 +84,11 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 		Findings:         []*genhighbay.ReportedSkepticFinding{},
 	})
 	require.NoError(t, err)
-	assert.Equal(t, "reviewed", reviewRes.SkepticStatus)
+	_, reviewNoWork := reviewRes.Work.AsNoWork()
+	assert.True(t, reviewNoWork)
+	savedCard, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	assert.Equal(t, "reviewed", derefStr(savedCard.SkepticStatus))
 
 	savedLayout, err := cp.SaveDiagramLayout(user, &genhighbay.SaveDiagramLayoutPayload{
 		ChangeID:       &card.ChangeID,

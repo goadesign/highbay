@@ -2,7 +2,6 @@
 package controlplane
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -576,44 +575,6 @@ func appendSkepticAssignment(
 	return append(unread, AssignmentGeneration{Role: "skeptic", Generation: generation}), nil
 }
 
-// owedSkepticReview is one review the Skeptic owes on a saved change,
-// ordered by the global draft sequence assignmentGenerations uses for its
-// generations.
-type owedSkepticReview struct {
-	ChangeID string
-	DraftSeq uint64
-}
-
-// owedSkepticReviews returns the reviews the Skeptic owes on one saved
-// card: an unreported early-agreement review saved on the record, and a
-// complete Studio draft on the latest proposed revision whose review is
-// pending or running. A card can owe both, the early agreement first. This
-// function is the single owner of what the Skeptic owes; the Skeptic work
-// read replaces its body, never a second scan beside it.
-func owedSkepticReviews(rec storedChangeCard) []owedSkepticReview {
-	var owed []owedSkepticReview
-	if waived := rec.earlyAgreementReview; waived.ProposalRevision != "" && waived.ReportDigest == "" {
-		owed = append(owed, owedSkepticReview{
-			ChangeID: rec.card.ChangeID,
-			DraftSeq: cmp.Or(rec.skepticPass.DraftSeq, rec.draftSeq),
-		})
-	}
-	if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
-		return owed
-	}
-	latest := rec.latest()
-	if !isCompleteStudioDraft(latest.systemEval) {
-		return owed
-	}
-	if latest.skepticStatus == skepticStatusPending || latest.skepticStatus == skepticStatusRunning {
-		owed = append(owed, owedSkepticReview{
-			ChangeID: rec.card.ChangeID,
-			DraftSeq: cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq),
-		})
-	}
-	return owed
-}
-
 // buildFolders seals the Studio slice-builders case to this package.
 func (SliceBuilders) buildFolders() {}
 
@@ -707,10 +668,12 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	c.mu.RLock()
 	allCards, loadErr := c.cards.all()
 	if loadErr == nil {
+		var ownerCards []storedChangeCard
 		for _, rec := range allCards {
 			if rec.owner != c.team.Owner {
 				continue
 			}
+			ownerCards = append(ownerCards, rec)
 			if head := rec.pendingDesignUpdate(); head != nil {
 				if result.PendingDesignUpdates == nil {
 					result.PendingDesignUpdates = make(map[ArchitectTask]struct{})
@@ -718,16 +681,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				result.PendingDesignUpdates[ArchitectTask{
 					Kind: ArchitectDesignUpdate, ChangeID: rec.card.ChangeID, UpdateID: head.Item.UpdateID,
 				}] = struct{}{}
-			}
-			for _, owed := range owedSkepticReviews(rec) {
-				studioUnread, loadErr = appendSkepticAssignment(studioUnread, owed.ChangeID, owed.DraftSeq)
-				if loadErr != nil {
-					break
-				}
-				result.SkepticHasWork = true
-			}
-			if loadErr != nil {
-				break
 			}
 			if rec.proposed == nil && rec.card.Status != StatusNeedsConfirmation {
 				studioUnread, loadErr = appendSkepticFollowupNotices(studioUnread, rec.card.ChangeID, rec.earlyAgreementReview.Findings)
@@ -746,6 +699,17 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 			if loadErr != nil {
 				break
+			}
+		}
+		// The Skeptic's owed assignments come from the one derivation the
+		// work read uses, so the wake-up and the read cannot disagree.
+		if loadErr == nil {
+			for _, item := range deriveSkepticOwed(ownerCards) {
+				studioUnread, loadErr = appendSkepticAssignment(studioUnread, item.changeID, item.draftSeq)
+				if loadErr != nil {
+					break
+				}
+				result.SkepticHasWork = true
 			}
 		}
 	}
