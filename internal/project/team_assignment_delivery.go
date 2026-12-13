@@ -80,7 +80,8 @@ func assignmentReminder(work controlplane.AssignmentGeneration) string {
 
 // canRemind applies one rule to every role and client. Delivery evidence
 // is either the agent reading through the first notice posted in Project
-// channel or opening the work, or the work arriving in the agent's launch
+// channel or opening the work before any notice was posted, or the work
+// arriving in the agent's launch
 // instruction, which is itself the delivery. The agent must then have
 // stayed quiet for the whole Chorus presence window since the work was
 // first observed and since its last Highbay request, with no request in

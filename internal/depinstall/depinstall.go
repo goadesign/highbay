@@ -82,7 +82,7 @@ const (
 	goMinimum    = "go1.27.3"
 	// ChorusMinimum keeps the CLI and running server on the contract that
 	// explains how to wake a joining session and preserves unread messages.
-	ChorusMinimum = "v1.9.0"
+	ChorusMinimum = "v1.10.0"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
