@@ -354,17 +354,17 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		if work.DesignUpdate != nil && work.Unread() && !s.team.observed.notifiedOf(work) {
 			started := s.now()
-			turn, seq, err := s.wakeArchitect(ctx, *work.DesignUpdate, nil)
+			seq, err := s.wakeArchitect(ctx, *work.DesignUpdate, nil)
 			if err != nil {
 				if ctx.Err() == nil {
 					teamOutage(ctx, "highbay.team.design_update_notice", "team", err)
 				}
 			} else {
-				s.team.observed.assignmentPosted(work, false, started, turn, seq)
+				s.team.observed.assignmentPosted(work, false, started, seq)
 			}
 			continue
 		}
-		recipient, joined := s.team.observed.assignmentRecipient(worker, channel, s.team.dependencies.Shell)
+		recipient, joined := s.team.observed.assignmentRecipient(worker, channel)
 		if !joined {
 			continue
 		}
@@ -399,9 +399,9 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 	}
 	for _, batch := range batches {
-		// An earlier batch can take time to post. Read live membership, turn
-		// and request activity again immediately before deciding to send.
-		recipient, joined := s.team.observed.assignmentRecipient(batch.worker, channel, s.team.dependencies.Shell)
+		// An earlier batch can take time to post. Read live membership and
+		// request activity again immediately before deciding to send.
+		recipient, joined := s.team.observed.assignmentRecipient(batch.worker, channel)
 		if !joined {
 			continue
 		}
@@ -424,7 +424,7 @@ func (s *Server) notifyAssignments(ctx context.Context, assignments controlplane
 		}
 		span.End()
 		for _, work := range batch.work {
-			s.team.observed.assignmentPosted(work, batch.repeat, now, recipient.turn, seq)
+			s.team.observed.assignmentPosted(work, batch.repeat, now, seq)
 		}
 	}
 }

@@ -1,47 +1,48 @@
 //go:build herdr
 
-// This test exercises Highbay's managed terminal startup and the pinned
-// Chorus driver's guarded wake against an isolated real Herdr core.
+// This test exercises Highbay's managed terminal startup against an isolated
+// real Herdr core and a real Chorus daemon. The managed Architect runs its
+// own Chorus watcher in its terminal: each posted mention makes the watcher
+// exit with a signal, and the agent script rearms it at once. No prompt is
+// typed into the terminal; the watcher is the wake path.
 package project
 
 import (
+	"bytes"
 	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
+	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
-	"github.com/goadesign/chorus/chorus/hcdriver"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-type (
-	// wakeCore adapts the project's real core client to the Chorus driver.
-	wakeCore struct {
-		*hc.Client
-		labels map[string]string
-	}
-	// wakeMailbox stands in for the registered agent's unread sequences.
-	// Chorus owns the storage of those sequences.
-	wakeMailbox struct {
-		sequence atomic.Int32
-		changed  chan struct{}
-	}
-)
+// wakeCore adapts the project's real core client to TeamTerminals: the
+// core's attach stream already satisfies TerminalStream, so only the
+// Attach return type needs widening to the interface.
+type wakeCore struct {
+	*hc.Client
+}
 
-// TestHCWake takes two messages through the same idle managed Architect.
-// A shell stand-in runs in a real Core terminal through Chorus's two wake
-// delays. Unit tests separately check the launch prompt.
+// Attach returns the core's stream through the project interface.
+func (c wakeCore) Attach(ctx context.Context, request hc.AttachRequest) (TerminalStream, error) {
+	return c.Client.Attach(ctx, request)
+}
+
+// TestHCWake runs two addressed messages through the same idle managed
+// Architect by watcher alone: the terminal's watcher signals each one and
+// the agent script rearms it immediately, in the order every agent follows
+// (signal, read, restart the watch at once, then act).
 func TestHCWake(t *testing.T) {
 	if testing.Short() {
 		t.Skip("real isolated Herdr wake")
@@ -55,6 +56,15 @@ func TestHCWake(t *testing.T) {
 			t.Skip("Herdr hc executable unavailable")
 		}
 	}
+	chorusBin, err := exec.LookPath("chorus")
+	if err != nil {
+		home, homeErr := os.UserHomeDir()
+		require.NoError(t, homeErr)
+		chorusBin = filepath.Join(home, ".local", "bin", "chorus")
+		if _, err := os.Stat(chorusBin); err != nil {
+			t.Skip("Chorus executable unavailable")
+		}
+	}
 	root := t.TempDir()
 	t.Setenv("HC_SOCKET", filepath.Join(root, "s"))
 	t.Setenv("HC_SESSION", fmt.Sprintf("wake-%d", time.Now().UnixNano()))
@@ -64,7 +74,7 @@ func TestHCWake(t *testing.T) {
 	for _, key := range []string{"XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME"} {
 		t.Setenv(key, root)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
 	defer cancel()
 	out, err := exec.CommandContext(ctx, program, "server", "start").CombinedOutput()
 	require.NoError(t, err, "%s", out)
@@ -81,28 +91,102 @@ func TestHCWake(t *testing.T) {
 	server, _ := teamServer(t)
 	record, roles := server.currentTeam()
 	role := server.guide(record, roles)
-	first := filepath.Join(root, "first")
-	second := filepath.Join(root, "second")
-	// The stand-in finishes its current turn and reads the next injected
-	// turn. Only the Chorus driver can supply either line.
-	const receive = `stty -echo
-for output do
-	printf '\033]7501;state=idle\033\\'
-	IFS= read -r line || exit 1
-	printf '\033]7501;state=working\033\\'
-	printf '%s\n' "$line" > "$output"
+
+	// An isolated Chorus daemon on a free loopback port and a scratch Redis
+	// database, so the run never touches the developer's swarm state.
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	daemonAddr := listener.Addr().String()
+	require.NoError(t, listener.Close())
+	daemonCtx, stopDaemon := context.WithCancel(ctx)
+	daemon := exec.CommandContext(daemonCtx, chorusBin, "serve",
+		"-addr", daemonAddr, "-redis-db", fmt.Sprint(1+time.Now().UnixNano()%14))
+	daemon.Env = append(os.Environ(), "HOME="+root)
+	daemon.Stdout = os.Stderr
+	daemon.Stderr = os.Stderr
+	require.NoError(t, daemon.Start())
+	t.Cleanup(func() {
+		stopDaemon()
+		_ = daemon.Wait()
+	})
+	ready := false
+	for range 40 {
+		if exec.CommandContext(ctx, chorusBin, "status", "-addr", daemonAddr, "-json").
+			Run() == nil {
+			ready = true
+			break
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	if !ready {
+		t.Skip("isolated Chorus daemon unavailable")
+	}
+
+	// Join and send exist only as MCP tools (the generated HTTP client has
+	// no join, and its post refuses an agent-kind sender), so the fixture
+	// speaks MCP directly.
+	mcpCall := func(name string, arguments map[string]any) {
+		body, err := json.Marshal(map[string]any{
+			"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+			"params": map[string]any{
+				"name":      name,
+				"arguments": arguments,
+				"_meta": map[string]any{
+					"io.modelcontextprotocol/protocolVersion":    "2026-07-28",
+					"io.modelcontextprotocol/clientCapabilities": map[string]any{},
+				},
+			},
+		})
+		require.NoError(t, err)
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+daemonAddr+"/mcp", bytes.NewReader(body))
+		require.NoError(t, err)
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Accept", "application/json, text/event-stream")
+		request.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+		request.Header.Set("Mcp-Method", "tools/call")
+		request.Header.Set("Mcp-Name", name)
+		response, err := http.DefaultClient.Do(request)
+		require.NoError(t, err)
+		defer response.Body.Close()
+		require.Equal(t, http.StatusOK, response.StatusCode)
+		var rpc struct {
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		require.NoError(t, json.NewDecoder(response.Body).Decode(&rpc))
+		require.Nil(t, rpc.Error, "%s failed: %+v", name, rpc.Error)
+	}
+	join := func(agent, title string) {
+		mcpCall("join", map[string]any{
+			"agent": agent, "swarm": record.Team, "channels": []string{"#" + record.Team},
+			"model": "herdr-wake-test", "role": title,
+		})
+	}
+	join(role.Handle, "Architect")
+	poster := teamName("poster", record.ID)
+	join(poster, "Tester")
+
+	signals := filepath.Join(root, "signals.log")
+	// The stand-in agent keeps exactly one watcher running. Each signal is
+	// recorded, then the watch restarts at once before anything else runs.
+	const watchLoop = `stty -echo
+while true; do
+	out=$("$1" watch -agent "$3" -addr "$2" -wait 24h 2>&1)
+	printf '%s\n' "$out" >> "$4"
+	case "$out" in
+	*"Call read"*) echo rearmed >> "$4" ;;
+	esac
 done`
 	server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, []string, string) ([]string, error) {
-		return []string{"/bin/sh", "-c", receive, "wake-fixture", first, second}, nil
+		return []string{"/bin/sh", "-c", watchLoop, "wake-fixture", chorusBin, daemonAddr, role.Handle, signals}, nil
 	}
-	labels := map[string]string{"chorus.swarm": record.Team, "chorus.handle": role.Handle}
-	core := wakeCore{Client: client, labels: labels}
 	server.team.dependencies.DialTerminals = func(context.Context) (TeamTerminals, error) {
-		return core, nil
+		return wakeCore{client}, nil
 	}
 	t.Cleanup(func() { assert.NoError(t, server.Close()) })
 	require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"}))
-	terminals, err := client.List(ctx, hc.ListRequest{Labels: labels})
+	terminals, err := client.List(ctx, hc.ListRequest{Labels: map[string]string{"chorus.swarm": record.Team, "chorus.handle": role.Handle}})
 	require.NoError(t, err)
 	require.Len(t, terminals, 1)
 	terminal := terminals[0]
@@ -119,176 +203,29 @@ done`
 	assert.Equal(t, uint16(100), terminal.Cols)
 	assert.Equal(t, uint16(32), terminal.Rows)
 
-	mail := &wakeMailbox{changed: make(chan struct{}, 1)}
-	mail.sequence.Store(1)
-	bindings := hcdriver.NewBindings(core, "/bin/zsh", func(pid int) bool {
-		err := syscall.Kill(pid, 0)
-		return err == nil || errors.Is(err, syscall.EPERM)
-	}, func(pid int) string {
-		start, err := exec.CommandContext(ctx, "ps", "-p", strconv.Itoa(pid), "-o", "lstart=").Output()
-		if err != nil {
-			return ""
-		}
-		return strings.TrimSpace(string(start))
-	})
-	// Bind the launched role before delivering messages so wake uses its verified process.
-	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		assert.NoError(c, bindings.Bind(ctx, terminal.Address, record.Team, role.Handle))
-	}, 5*time.Second, 25*time.Millisecond)
-	ownsTerminal, err := bindings.ManagedTerminalCheck()(ctx, record.Team, role.Handle)
-	require.NoError(t, err)
-	require.True(t, ownsTerminal, "the assigned Architect must have a verified live process")
-	driverCtx, stopDriver := context.WithCancel(ctx)
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		hcdriver.Run(driverCtx, core, mail, bindings, time.Minute)
-	}()
-	defer func() {
-		stopDriver()
-		<-done
-	}()
-	awaitWake(t, first, role.Handle)
-	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		got, err := client.Get(ctx, terminal.Address)
-		if assert.NoError(c, err) && assert.NotNil(c, got.Status) {
-			assert.GreaterOrEqual(c, got.Turn, uint64(1))
-			assert.Equal(c, "idle", got.Status.State)
-		}
-	}, 5*time.Second, 25*time.Millisecond)
-	require.NoFileExists(t, second, "the first unread sequence must not wake another turn")
-	mail.sequence.Store(2)
-	mail.changed <- struct{}{}
-	awaitWake(t, second, role.Handle)
+	post := func(text string) {
+		mcpCall("send", map[string]any{
+			"agent": poster, "to": "#" + record.Team, "text": "@" + role.Handle + " " + text,
+		})
+	}
+	awaitRearmed := func(count int) {
+		t.Helper()
+		require.EventuallyWithT(t, func(c *assert.CollectT) {
+			output, err := os.ReadFile(signals)
+			if assert.NoError(c, err) {
+				assert.Contains(c, string(output), "Call read")
+				assert.GreaterOrEqual(c, strings.Count(string(output), "rearmed"), count)
+			}
+		}, 40*time.Second, 25*time.Millisecond)
+	}
+
+	post("first")
+	awaitRearmed(1)
+	post("second")
+	awaitRearmed(2)
+
 	result, err := client.Get(ctx, terminal.Address)
 	require.NoError(t, err)
 	assert.Equal(t, terminal.Address, result.Address)
-	assert.GreaterOrEqual(t, result.Turn, uint64(1))
-}
-
-// Subscribe forwards terminal facts on changes affecting a turn or its owner.
-func (c wakeCore) Subscribe(ctx context.Context, emit func(hcdriver.Update)) error {
-	return c.SubscribeEvents(ctx, c.labels, func(update hc.StreamUpdate) {
-		switch update := update.(type) {
-		case hc.Snapshot:
-			c.emitSnapshot(update.Terminals, emit)
-		case hc.Missed:
-			c.emitSnapshot(update.Terminals, emit)
-		case hc.Event:
-			term, err := c.Get(ctx, update.Terminal)
-			if err == nil {
-				emit(hcdriver.Update{Terminals: []hcdriver.Terminal{wakeTerminal(term)}})
-			}
-		}
-	})
-}
-
-// Send uses the core's status guard even when the observation is stale.
-func (c wakeCore) Send(ctx context.Context, address, status, text string) error {
-	_, err := c.Client.Send(ctx, hc.SendRequest{Terminal: address, If: status, Text: text})
-	if errors.Is(err, hc.ErrStatusMismatch) {
-		return hcdriver.ErrStatusChanged
-	}
-	return err
-}
-
-// Terminal reads the terminal and its current labels for Chorus bindings.
-func (c wakeCore) Terminal(ctx context.Context, address string) (hcdriver.Terminal, bool, error) {
-	term, err := c.Get(ctx, address)
-	if errors.Is(err, hc.ErrNotFound) {
-		return hcdriver.Terminal{}, false, nil
-	}
-	return wakeTerminal(term), err == nil, err
-}
-
-// Terminals lists the real core's terminals when Chorus checks binding ownership.
-func (c wakeCore) Terminals(ctx context.Context, includeFinished bool) ([]hcdriver.Terminal, error) {
-	terms, err := c.List(ctx, hc.ListRequest{All: includeFinished})
-	if err != nil {
-		return nil, err
-	}
-	result := make([]hcdriver.Terminal, len(terms))
-	for i, term := range terms {
-		result[i] = wakeTerminal(term)
-	}
-	return result, nil
-}
-
-// SetLabels sends binding changes to the real core.
-func (c wakeCore) SetLabels(ctx context.Context, address string, labels map[string]string) error {
-	_, err := c.Label(ctx, address, labels)
-	return err
-}
-
-// Attach returns the core's stream through the project interface.
-func (c wakeCore) Attach(ctx context.Context, request hc.AttachRequest) (TerminalStream, error) {
-	stream, err := c.Client.Attach(ctx, request)
-	if err != nil {
-		return nil, err
-	}
-	return stream, nil
-}
-
-// emitSnapshot supplies a fresh view after a new subscription or missed events.
-func (c wakeCore) emitSnapshot(terminals []hc.Terminal, emit func(hcdriver.Update)) {
-	update := hcdriver.Update{Snapshot: true}
-	for _, term := range terminals {
-		update.Terminals = append(update.Terminals, wakeTerminal(term))
-	}
-	emit(update)
-}
-
-// TouchAgent leaves fixture registration unchanged.
-func (m *wakeMailbox) TouchAgent(context.Context, string, string) error { return nil }
-
-// AgentWakePositions reports the current mention as unread. Advancing it
-// simulates the agent reading the previous mention before a new one arrives.
-func (m *wakeMailbox) AgentWakePositions(
-	context.Context, string, string,
-) (map[string]hcdriver.WakePosition, error) {
-	addressed := int(m.sequence.Load())
-	return map[string]hcdriver.WakePosition{
-		"#changes": {Read: addressed - 1, Addressed: addressed},
-	}, nil
-}
-
-// WatchSwarm signals that the fixture's unread sequence advanced.
-func (m *wakeMailbox) WatchSwarm(ctx context.Context, _ string, changed func()) error {
-	for {
-		select {
-		case <-m.changed:
-			changed()
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-}
-
-// wakeTerminal maps the real core's state to the driver's observed facts.
-func wakeTerminal(term hc.Terminal) hcdriver.Terminal {
-	result := hcdriver.Terminal{
-		Address: term.Address, State: term.State, Labels: term.Labels, Turn: term.Turn,
-	}
-	if term.PID != 0 {
-		result.PID = new(int(term.PID))
-	}
-	if term.Foreground != nil {
-		result.Foreground = &hcdriver.Foreground{Argv: term.Foreground.Argv}
-	}
-	if term.Status != nil {
-		result.Status = &hcdriver.Status{State: term.Status.State}
-	}
-	return result
-}
-
-// awaitWake observes a received instruction without writing to the terminal.
-func awaitWake(t *testing.T, path, handle string) {
-	t.Helper()
-	require.EventuallyWithT(t, func(c *assert.CollectT) {
-		output, err := os.ReadFile(path)
-		if assert.NoError(c, err) {
-			assert.Contains(c, string(output), "for @"+handle)
-			assert.Contains(c, string(output), "Call the Chorus read tool")
-		}
-	}, 40*time.Second, 25*time.Millisecond)
+	assert.Equal(t, hc.StateLive, result.State, "the managed Architect stays live on watcher wake-ups alone")
 }

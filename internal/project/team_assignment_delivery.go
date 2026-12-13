@@ -3,13 +3,11 @@
 package project
 
 import (
-	"iter"
 	"maps"
 	"slices"
 	"time"
 
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/hc"
 )
 
 type (
@@ -24,7 +22,6 @@ type (
 	// neither announces work nor consumes its one reminder.
 	assignmentDelivery struct {
 		observedAt time.Time
-		firstTurn  assignmentTurn
 		firstSeq   int
 		announced  bool
 		reminded   bool
@@ -34,32 +31,13 @@ type (
 	roleRequests struct {
 		lastActivity time.Time
 		active       int
-		turn         assignmentTurn
 	}
-
-	// assignmentTurn describes one live terminal. unknown also covers competing
-	// terminals or a terminal feed that is disconnected.
-	assignmentTurn struct {
-		terminal string
-		created  uint64
-		number   uint64
-		kind     assignmentTurnKind
-	}
-	assignmentTurnKind uint8
 
 	// assignmentRecipient captures the evidence for one delivery decision.
 	assignmentRecipient struct {
-		turn     assignmentTurn
 		requests roleRequests
 		readSeq  int
 	}
-)
-
-const (
-	assignmentTurnUnknown assignmentTurnKind = iota
-	assignmentTurnUnreported
-	assignmentTurnBusy
-	assignmentTurnComplete
 )
 
 // BeginOperation holds a reminder while a role uses a Highbay operation.
@@ -68,7 +46,7 @@ func (s *Server) BeginOperation(principal controlplane.Principal) func() {
 	switch principal.Kind {
 	case controlplane.CallerGuide, controlplane.CallerSkeptic, controlplane.CallerBuilder, controlplane.CallerTestWriter:
 		role := teamRole{Role: string(principal.Kind), Handle: principal.CallerID}
-		s.team.observed.beginRoleRequest(role, s.team.dependencies.Shell, s.now())
+		s.team.observed.beginRoleRequest(role, s.now())
 		return func() { s.team.observed.finishRoleRequest(role.Handle, s.now()) }
 	default:
 		return func() {}
@@ -100,90 +78,41 @@ func assignmentReminder(work controlplane.AssignmentGeneration) string {
 	return ""
 }
 
-// observeAssignmentTurn reports turn evidence from one role's terminals.
-// A terminal at its shell or starting up cannot prove the coding agent is idle.
-func observeAssignmentTurn(shell string, terminals iter.Seq[hc.Terminal]) assignmentTurn {
-	turn := assignmentTurn{kind: assignmentTurnUnreported}
-	seen := false
-	for terminal := range terminals {
-		if terminal.State != hc.StateLive {
-			continue
-		}
-		if seen {
-			return assignmentTurn{}
-		}
-		seen = true
-		turn = assignmentTurn{
-			terminal: terminal.Address, created: terminal.CreatedMS, number: terminal.Turn,
-			kind: assignmentTurnBusy,
-		}
-		if terminal.Reason != "" || !hc.RoleRunning(terminal, shell) {
-			continue
-		}
-		switch {
-		case !terminal.Reported && terminal.Status == nil:
-			turn.kind = assignmentTurnUnreported
-		case terminal.Reported && terminal.Status != nil &&
-			(terminal.Status.State == "idle" || terminal.Status.State == "done"):
-			turn.kind = assignmentTurnComplete
-		}
-	}
-	return turn
-}
-
-// sameTerminal compares the actual process lifetime whose turn counter is known.
-func (t assignmentTurn) sameTerminal(other assignmentTurn) bool {
-	return t.terminal != "" && t.terminal == other.terminal && t.created == other.created
-}
-
-// canRemind applies the same rule to every role. For a terminal without a
-// turn signal, quiet time uses the existing Chorus presence horizon.
+// canRemind applies one rule to every role and client. The agent must have
+// read through the first notice in Project channel or opened the work, then
+// stayed quiet for the whole Chorus presence window since the work was first
+// observed and since its last Highbay request, with no request in flight.
+// A terminal's turn status never qualifies or holds a reminder on its own:
+// under watcher-first delivery a running watcher keeps a turn looking busy,
+// and clients that report no turn were always judged by this same evidence.
 func (r assignmentRecipient) canRemind(
 	now time.Time, delivery assignmentDelivery, work controlplane.AssignmentGeneration,
 ) bool {
 	if !work.Owed() || delivery.reminded || delivery.observedAt.IsZero() || r.requests.active != 0 {
 		return false
 	}
-	switch r.turn.kind {
-	case assignmentTurnComplete:
-		if r.turn.sameTerminal(r.requests.turn) && r.turn.number <= r.requests.turn.number {
+	if delivery.firstSeq > 0 {
+		if r.readSeq < delivery.firstSeq {
 			return false
 		}
-		if r.turn.sameTerminal(delivery.firstTurn) {
-			return r.turn.number > delivery.firstTurn.number
-		}
-		// A new terminal's first completed turn can count if it started after
-		// work was delivered. Its counter cannot be compared to an old terminal's.
-		return r.turn.number > 0 && r.turn.created > 0 &&
-			!terminalTime(r.turn.created).Before(delivery.observedAt.Truncate(time.Millisecond))
-	case assignmentTurnUnreported:
-		if delivery.firstSeq > 0 {
-			if r.readSeq < delivery.firstSeq {
-				return false
-			}
-		} else if work.Unread() {
-			return false
-		}
-		return now.Sub(delivery.observedAt) >= chorusOnlineWindow &&
-			now.Sub(r.requests.lastActivity) >= chorusOnlineWindow
-	default:
+	} else if work.Unread() {
 		return false
 	}
+	return now.Sub(delivery.observedAt) >= chorusOnlineWindow &&
+		now.Sub(r.requests.lastActivity) >= chorusOnlineWindow
 }
 
-// assignmentRecipient reads the joined role's latest terminal and request
-// activity together with its read sequence in the exact Project channel.
+// assignmentRecipient reads the joined role's request activity together
+// with its read sequence in the exact Project channel.
 func (o *teamObservation) assignmentRecipient(
-	role teamRole, channel, shell string,
+	role teamRole, channel string,
 ) (assignmentRecipient, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.listeningLocked(role.Handle, channel) {
 		return assignmentRecipient{}, false
 	}
-	recipient := assignmentRecipient{
-		turn: o.assignmentTurnLocked(role, shell), requests: o.requests[role.Handle],
-	}
+	recipient := assignmentRecipient{requests: o.requests[role.Handle]}
 	for _, conversation := range o.view.Channels {
 		if conversation.Name != channel {
 			continue
@@ -198,24 +127,7 @@ func (o *teamObservation) assignmentRecipient(
 	return recipient, true
 }
 
-// assignmentTurnLocked selects the terminal facts already observed for role.
-// The caller holds the observation lock.
-func (o *teamObservation) assignmentTurnLocked(role teamRole, shell string) assignmentTurn {
-	if !o.terminalsKnown {
-		return assignmentTurn{}
-	}
-	return observeAssignmentTurn(shell, func(yield func(hc.Terminal) bool) {
-		for _, terminal := range o.terminals {
-			if matchesWorkerTerminal(terminal.Terminal, role) && !yield(terminal.Terminal) {
-				return
-			}
-		}
-	})
-}
-
-// observeAssignment records when a joined role's work was first seen. When an
-// agent reads work before the scan, its request's turn is the earliest known
-// baseline even if the terminal is already idle by the time of this read.
+// observeAssignment records when a joined role's work was first seen.
 func (o *teamObservation) observeAssignment(
 	work controlplane.AssignmentGeneration, recipient assignmentRecipient, now time.Time,
 ) assignmentDelivery {
@@ -228,10 +140,7 @@ func (o *teamObservation) observeAssignment(
 	if o.notices == nil {
 		o.notices = make(map[assignmentNoticeKey]assignmentDelivery)
 	}
-	delivery := assignmentDelivery{observedAt: now, firstTurn: recipient.turn}
-	if !work.Unread() && recipient.turn.sameTerminal(recipient.requests.turn) {
-		delivery.firstTurn = recipient.requests.turn
-	}
+	delivery := assignmentDelivery{observedAt: now}
 	o.notices[key] = delivery
 	return delivery
 }
@@ -262,7 +171,7 @@ func (o *teamObservation) notifiedOf(work controlplane.AssignmentGeneration) boo
 // assignmentPosted records a successful Chorus post or the Architect's
 // first instruction delivered by its managed terminal.
 func (o *teamObservation) assignmentPosted(
-	work controlplane.AssignmentGeneration, repeat bool, now time.Time, turn assignmentTurn, seq int,
+	work controlplane.AssignmentGeneration, repeat bool, now time.Time, seq int,
 ) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
@@ -277,12 +186,12 @@ func (o *teamObservation) assignmentPosted(
 		return
 	}
 	o.notices[key] = assignmentDelivery{
-		observedAt: now, firstTurn: turn, firstSeq: seq, announced: true,
+		observedAt: now, firstSeq: seq, announced: true,
 	}
 }
 
 // beginRoleRequest records the recipient before its authorized handler starts.
-func (o *teamObservation) beginRoleRequest(role teamRole, shell string, now time.Time) {
+func (o *teamObservation) beginRoleRequest(role teamRole, now time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.requests == nil {
@@ -292,13 +201,11 @@ func (o *teamObservation) beginRoleRequest(role teamRole, shell string, now time
 	requests.active++
 	if !now.Before(requests.lastActivity) {
 		requests.lastActivity = now
-		requests.turn = o.assignmentTurnLocked(role, shell)
 	}
 	o.requests[role.Handle] = requests
 }
 
-// finishRoleRequest ends the in-flight hold and starts a fresh quiet period
-// for a client that has no turn status.
+// finishRoleRequest ends the in-flight hold and starts a fresh quiet period.
 func (o *teamObservation) finishRoleRequest(handle string, now time.Time) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
