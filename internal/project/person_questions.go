@@ -237,9 +237,12 @@ func builderServiceHandle(record Record, serviceKey string) string {
 // serviceSenderRole maps a Highbay service sender handle back to the role
 // it posts as: the plain Highbay handle is "service" (ordinary notices),
 // a per-role handle is that role, and a Builder's per-service handle is
-// "builder" for the registered Builder of that service. The second result
-// is false for every other sender.
-func serviceSenderRole(record Record, sender string, roles []teamRole) (string, bool) {
+// "builder". A Builder sender is recognized by its fixed shape rather
+// than through the live roster, so a Builder's question posts keep their
+// author label after the Builder retires at the end of its build; only
+// reply resolution needs the roster, to pick the live Builder. The
+// second result is false for every other sender.
+func serviceSenderRole(record Record, sender string) (string, bool) {
 	if sender == highbayHandle(record) {
 		return "service", true
 	}
@@ -248,13 +251,32 @@ func serviceSenderRole(record Record, sender string, roles []teamRole) (string, 
 			return role, true
 		}
 	}
-	for _, registered := range roles {
-		if registered.Role == "builder" &&
-			roleServiceHandle(record, "builder", registered.ServiceKey) == sender {
-			return "builder", true
-		}
+	if isBuilderServiceSender(record, sender) {
+		return "builder", true
 	}
 	return "", false
+}
+
+// isBuilderServiceSender reports whether sender has a Builder service
+// sender's shape for this project: highbay-builder-<id prefix>-<6 hex
+// digest>, or the one shared Builder sender question posts carried before
+// each service had its own, so posts from before that change keep their
+// author label too.
+func isBuilderServiceSender(record Record, sender string) bool {
+	if sender == teamName("highbay-builder", record.ID) {
+		return true
+	}
+	prefix := "highbay-builder-" + record.ID[:min(8, len(record.ID))] + "-"
+	digest, ok := strings.CutPrefix(sender, prefix)
+	if !ok || len(digest) != 6 {
+		return false
+	}
+	for _, c := range digest {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // PendingPersonAnswers returns one handle's answered questions whose

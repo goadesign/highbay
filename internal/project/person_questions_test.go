@@ -634,7 +634,6 @@ func TestRoleServiceHandlesFitChorusLimits(t *testing.T) {
 		}
 		return ""
 	}
-	registered := []teamRole{{Role: "builder", Handle: "builder-1", ServiceKey: "catalog"}}
 	for _, id := range []string{strings.Repeat("a", 64), "0123456789ab"} {
 		record := Record{ID: id}
 		seen := map[string]string{highbayHandle(record): "service"}
@@ -645,13 +644,34 @@ func TestRoleServiceHandlesFitChorusLimits(t *testing.T) {
 			previous, duplicate := seen[handle]
 			assert.False(t, duplicate, "handles for %s and %s collide: %q", previous, role, handle)
 			seen[handle] = role
-			back, ok := serviceSenderRole(record, handle, registered)
+			back, ok := serviceSenderRole(record, handle)
 			assert.True(t, ok, "sender for %s maps back", role)
 			assert.Equal(t, role, back)
 		}
 		other := roleServiceHandle(record, "builder", "loans")
 		assert.LessOrEqual(t, len(other), 32, "another service's Builder handle fits Chorus's limit")
 		assert.NotEqual(t, seen["builder"], other, "each service's Builder posts from its own sender")
+	}
+}
+
+// TestBuilderQuestionPostKeepsAuthorAfterBuilderRetires verifies that a
+// Builder's question post still shows the Builder as its author after the
+// build ended and no Builder is registered any more: the per-service
+// sender is recognized by its shape, not through the live roster, so the
+// channel never shows the raw service handle as author. The shared
+// sender earlier Builder questions posted from keeps its label too.
+func TestBuilderQuestionPostKeepsAuthorAfterBuilderRetires(t *testing.T) {
+	server, _ := teamServer(t)
+	record, _ := server.currentTeam()
+	for _, sender := range []string{
+		builderServiceHandle(record, "loans"),
+		teamName("highbay-builder", record.ID),
+	} {
+		labelled := teamMessage("#"+record.Team, &genchorus.Message{
+			Seq: 9, Sender: sender, Human: new(false), Text: "Which limit applies to loans?",
+		}, record, nil)
+		assert.Equal(t, "builder", labelled.SenderRole,
+			"sender %q still reads as the Builder with no Builder registered", sender)
 	}
 }
 

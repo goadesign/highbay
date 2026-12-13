@@ -502,7 +502,7 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 		// plain Highbay sender is "service", and each role's own service
 		// sender (person questions) shows that role as the post's author.
 		// Only the server can post from these senders.
-		if senderRole, ok := serviceSenderRole(record, message.Sender, roles); ok {
+		if senderRole, ok := serviceSenderRole(record, message.Sender); ok {
 			role = senderRole
 		}
 	case message.Human != nil || kind == "human":
@@ -901,7 +901,7 @@ func (o *teamObservation) replyAgent(
 	if author == "" {
 		return "", false
 	}
-	if role, ok := serviceSenderRole(record, author, roles); ok && role != "service" {
+	if role, ok := serviceSenderRole(record, author); ok && role != "service" {
 		var handle string
 		for _, candidate := range roles {
 			if candidate.Role != role {
