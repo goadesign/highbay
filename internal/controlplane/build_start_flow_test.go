@@ -55,11 +55,11 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 }
 
 // TestStartBuildKeepsPostSaveOutcomes distinguishes author findings, operational
-// failures and reports made while required tests are being generated on the
+// failures, reports and user drops while required tests are being generated on the
 // marking read.
 func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 	t.Parallel()
-	for _, scenario := range []string{"author", "operational", "reported during generation"} {
+	for _, scenario := range []string{"author", "operational", "reported during generation", "dropped during generation"} {
 		t.Run(scenario, func(t *testing.T) {
 			cp := newBuildControlPlane(t, Options{})
 			card := saveMarkingReadBuild(t, cp, buildableChange(t, cp, "chg"))
@@ -71,6 +71,14 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				}
 				if scenario == "reported during generation" {
 					_, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
+					require.NoError(t, err)
+				}
+				if scenario == "dropped during generation" {
+					open := mustOpenBuildFile(t, cp)
+					_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser), &genhighbay.DropBuildPayload{
+						ChangeID:  card.ChangeID,
+						StartedAt: open.StartedAt.UTC().Format(time.RFC3339Nano),
+					})
 					require.NoError(t, err)
 				}
 				return &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingGeneration, Message: "The test design does not compile."}}
@@ -113,6 +121,15 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.TestWriter.Tests.Kind())
 				assert.Equal(t, 1, saved.TestWriter.Report)
 				assert.Equal(t, saved.TestWriter.Report, work.Report)
+			case "dropped during generation":
+				assert.Empty(t, outcome.NextActions)
+				saved := mustOpenBuildFile(t, cp)
+				assert.Equal(t, testsAssigned, saved.TestWriter.State, "the dropped build keeps its previous state")
+				assert.True(t, saved.TestWriter.OutcomeRead)
+				work, ok := outcome.Work.AsDropped()
+				require.True(t, ok, "first read returned %s", outcome.Work.Kind())
+				assert.Equal(t, card.ChangeID, work.ChangeID)
+				assert.Equal(t, card.RequestRevision, work.RequestRevision)
 			}
 		})
 	}
