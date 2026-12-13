@@ -4797,7 +4797,17 @@ async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
       if (opened) {
         const dialog = await until(tab, `document.getElementById("workspace-proposal-answers")?.open === true`);
         if (!dialog.timed_out) {
-          await waitForPaint(tab);
+          const finite = `document.getAnimations().filter(animation =>
+            animation.effect?.getTiming().iterations !== Infinity)`;
+          const finished = await until(tab,
+            `${finite}.every(animation => animation.playState === "finished")`, 10000);
+          if (finished.timed_out) {
+            const running = await evaluate(tab, `${finite}
+              .filter(animation => animation.playState !== "finished")
+              .map(animation => animation.animationName || animation.transitionProperty ||
+                animation.effect?.getTiming()?.id || "animation")`);
+            throw new Error(`answer-receipt: animations still running at capture: ${JSON.stringify(running)}`);
+          }
           if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-answers-${viewport.name}-${theme}.png`));
           await evaluate(tab, `document.getElementById("workspace-proposal-answers")?.close()`);
         }
