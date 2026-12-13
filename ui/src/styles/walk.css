@@ -1,7 +1,7 @@
 /* Walk the design: full-stage split rehearsal beside the live architecture viewer (ported from DDD walk.css). */
 
 .walk-page {
-  --activity-col-w: 100vw;
+  --activity-col-w: 100%;
   flex: 1;
   display: flex;
   flex-direction: column;

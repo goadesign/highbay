@@ -528,9 +528,17 @@ button.workspace-link:disabled {
    narrows instead. Agent activity arriving while the panel stays open never
    re-runs this rule, so it never moves the stage. Phones dock the panel in
    flow instead (styles/activity-panel.css). */
+/* Percentages here resolve against the shell (this element's containing
+   block), not the viewport, so a classic scrollbar cannot push the column
+   under the panel. The split rail's grid track resolves the same variable
+   against the stage's own width instead; above very wide viewports that
+   over-narrows the rail toward its floor, which is safe (the column's
+   right edge is set by the margin and inline-size in the reserved rules
+   below, never the rail). */
+
 #highbay-workspace-view > main {
   --activity-overlap: max(0px, calc(var(--s6) + var(--activity-panel-w) -
-      max(0px, (100vw - var(--activity-col-w)) / 2)));
+      max(0px, (100% - var(--activity-col-w)) / 2)));
 }
 
 .workspace-main[data-layout="project"] { --activity-col-w: 760px; }
@@ -540,8 +548,8 @@ button.workspace-link:disabled {
 
 @media (min-width: 601px) {
   #highbay-workspace-view:has(> [data-activity-reserved="true"]) > main {
-    margin-inline-start: max(0px, calc((100vw - var(--activity-col-w)) / 2 - var(--activity-overlap)));
-    inline-size: min(var(--activity-col-w), calc(100vw - var(--s6) - var(--activity-panel-w)));
+    margin-inline-start: max(0px, calc((100% - var(--activity-col-w)) / 2 - var(--activity-overlap)));
+    inline-size: min(var(--activity-col-w), calc(100% - var(--s6) - var(--activity-panel-w)));
   }
 }
 
