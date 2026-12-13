@@ -91,6 +91,8 @@ type (
 		Ambiguities []*genhighbay.AmbiguityQuestion
 		// Answers maps each ambiguity question ID to its confirmed answer.
 		Answers map[string]string
+		// QuestionCarries preserves the prior answers shown beside Story options.
+		QuestionCarries []*genhighbay.QuestionCarry `json:"question_carries,omitempty"`
 		// Examples lists concrete examples mapped to evaluator checks.
 		Examples []*genhighbay.AcceptanceExample
 		// PreservedBehaviors lists contract invariants preserved by this change.
@@ -219,6 +221,10 @@ type (
 		BaseRevision string `json:"base_revision"`
 		// Answers maps that revision's question IDs to the user's answer.
 		Answers map[string]string `json:"answers"`
+		// Earlier holds draft choices the current proposal changes or removes.
+		Earlier []earlierDraftAnswer `json:"earlier,omitempty"`
+		// Removals binds authorized removals to the current proposal.
+		Removals []string `json:"removals,omitempty"`
 	}
 
 	// proposedFile saves the evaluated facts and design of a waiting or historical revision.
@@ -513,7 +519,7 @@ func withSavedAnswerDraft(
 		return record, nil
 	}
 	latest := record.latest().card
-	if saved.BaseRevision != latest.RequestRevision || len(saved.Answers) == 0 {
+	if saved.BaseRevision != latest.RequestRevision || len(saved.Answers)+len(saved.Earlier)+len(saved.Removals) == 0 {
 		return storedChangeCard{}, fmt.Errorf("change card %q has recorded answers that are not for its latest revision", label)
 	}
 	for id, answer := range saved.Answers {
@@ -521,7 +527,27 @@ func withSavedAnswerDraft(
 			return storedChangeCard{}, fmt.Errorf("change card %q has a recorded answer its latest revision does not ask for", label)
 		}
 	}
-	record.answers = &answerDraft{baseRevision: saved.BaseRevision, answers: saved.Answers}
+	for _, previous := range saved.Earlier {
+		if previous.Question == nil || previous.Source.ChangeID != latest.ChangeID ||
+			!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) ||
+			!acceptsAnswer(previous.Question, previous.Answer) || saved.Answers[previous.Question.ID] != "" ||
+			earlierQuestionChange(previous.Question, questionByID(latest.Ambiguities, previous.Question.ID), previous.Answer) == "" {
+			return storedChangeCard{}, fmt.Errorf("change card %q has an invalid earlier question answer", label)
+		}
+	}
+	for _, updateID := range saved.Removals {
+		update := record.designUpdate(updateID)
+		if update == nil || update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplied {
+			return storedChangeCard{}, fmt.Errorf("change card %q has an unrecorded removal response", label)
+		}
+		choice, ok := update.Item.Input.AsResolveQuestionAnswer()
+		if !ok || choice.Response.Kind() != genhighbay.QuestionAnswerResponseKindRemove {
+			return storedChangeCard{}, fmt.Errorf("change card %q has an invalid removal response", label)
+		}
+	}
+	record.answers = &answerDraft{
+		baseRevision: saved.BaseRevision, answers: saved.Answers, earlier: saved.Earlier, removals: saved.Removals,
+	}
 	return record, nil
 }
 
@@ -546,6 +572,7 @@ func decodeRevision(
 		Summary:            saved.Summary,
 		Ambiguities:        saved.Ambiguities,
 		Answers:            saved.Answers,
+		QuestionCarries:    saved.QuestionCarries,
 		Examples:           saved.Examples,
 		PreservedBehaviors: saved.PreservedBehaviors,
 		BasedOn:            revisionReferences(saved.BasedOn),
@@ -566,6 +593,9 @@ func decodeRevision(
 	}
 	if card.Status != StatusNeedsConfirmation && card.Status != StatusConfirmed {
 		return nil, nil, fmt.Errorf("change card %q has unknown status %q", label, card.Status)
+	}
+	if err := validateSavedQuestionCarries(saved.ChangeID, saved.QuestionCarries); err != nil {
+		return nil, nil, fmt.Errorf("change card %q: %w", label, err)
 	}
 	if err := validateDesignPredecessors(saved.ChangeID, saved.BasedOn); err != nil {
 		return nil, nil, fmt.Errorf("change card %q has invalid earlier agreements: %w", label, err)
@@ -650,7 +680,9 @@ func (s *cardStore) save(record storedChangeCard) error {
 		}
 	}
 	if a := record.answers; a != nil {
-		file.AnswerDraft = &savedAnswerDraft{BaseRevision: a.baseRevision, Answers: a.answers}
+		file.AnswerDraft = &savedAnswerDraft{
+			BaseRevision: a.baseRevision, Answers: a.answers, Earlier: a.earlier, Removals: a.removals,
+		}
 	}
 	data, err := json.Marshal(file)
 	if err != nil {
@@ -720,6 +752,7 @@ func savedCardOf(card *genhighbay.ChangeCard) *savedCard {
 		Summary:            card.Summary,
 		Ambiguities:        card.Ambiguities,
 		Answers:            card.Answers,
+		QuestionCarries:    card.QuestionCarries,
 		Examples:           card.Examples,
 		PreservedBehaviors: card.PreservedBehaviors,
 		BasedOn:            changeRevisions(card.BasedOn),

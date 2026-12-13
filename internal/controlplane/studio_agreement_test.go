@@ -665,7 +665,7 @@ func studioCP1RevisionAnalysis(priorExamples []*genhighbay.AcceptanceExample) *g
 	}
 	return &genhighbay.CP1RevisionAnalysis{
 		Summary:            "Correlate paging alerts and gate canary rollbacks on responder confirmation.",
-		Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+		QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 		Examples:           items,
 		RemovedExampleIds:  []string{},
 		PreservedBehaviors: []string{},

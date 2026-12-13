@@ -727,8 +727,8 @@ var DecisionSubmission = Type("DecisionSubmission", func() {
 		Attribute("selected_option", String, "Exact label of the option on this proposal.", func() { Pattern(nonBlank) })
 		Attribute("custom_answer", String, "The person's answer in their own words.", func() { Pattern(nonBlank) })
 		Attribute("resolve_removal", func() {
-			Description("The person's response to a proposed removal of their previously accepted choice.")
-			Attribute("action", String, "Remove the Decision, or ask the Architect to restore the accepted commitment.", func() {
+			Description("The person's response to a proposal that would change or remove an earlier choice.")
+			Attribute("action", String, "Restore the earlier choice, or allow its removal when the question is absent.", func() {
 				Enum("remove", "keep")
 			})
 			Required("action")
@@ -822,13 +822,13 @@ func studioMethods() {
 	})
 
 	Method("answer_decisions", func() {
-		Description("Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
+		Description("Save answers to Story Decisions or responses to changes to earlier Change Card answers on the exact revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
 				Pattern("^[0-9a-f]{64}$")
 			})
-			Attribute("answers", ArrayOf(DecisionSubmission), "Distinct Decision answers to record atomically on request_revision.", func() {
+			Attribute("answers", ArrayOf(DecisionSubmission), "Distinct decisions or earlier questions answered together on request_revision.", func() {
 				MinLength(1)
 			})
 			Required("change_id", "request_revision", "answers")
@@ -837,8 +837,8 @@ func studioMethods() {
 			Attribute("receipts", ArrayOf(DecisionAnswerReceipt), "Where each submitted answer was saved, in submission order.", func() { MinLength(1) })
 			Required("receipts")
 		})
-		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
-		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
+		Error("not_found", ErrorResult, "No Change Card, Decision, or earlier question exists with the given identifiers.")
+		Error("conflict", ErrorResult, "The proposal changed, the question belongs to an earlier proposal, or the response is already saved.")
 		Error("unprocessable", ErrorResult, "A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.")
 		HTTP(func() {
 			POST("/changes/{change_id}/decisions/answers")

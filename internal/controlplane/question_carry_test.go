@@ -1,0 +1,157 @@
+// This file checks how the first Story revisits earlier Change Card answers.
+package controlplane
+
+import (
+	"testing"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestViewsPageAuthorizesCarriedAnswersAtAgreement keeps the user's original
+// words visible through the Story review and checks what stacked work inherits.
+func TestViewsPageAuthorizesCarriedAnswersAtAgreement(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+	agreed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Examples: card.Examples,
+		Answers: map[string]string{payout: payoutDraft, notice: "Nobody"},
+	})
+	require.NoError(t, err)
+
+	const (
+		payoutDecision = "payment_method"
+		payoutOption   = "Refund the original payment method"
+		payoutPromise  = "Send an instant refund to the original payment method."
+		noticeDecision = "refund_notification"
+		noticeOption   = "Skip separate notices"
+		noticePromise  = "Send no separate refund notification."
+	)
+	evaluation := baseStudioSystemEval()
+	evaluation.ModelJSON = ""
+	for i, option := range []struct{ key, question, name, commitment string }{
+		{payoutDecision, payoutQuestion, payoutOption, payoutPromise},
+		{noticeDecision, noticeQuestion, noticeOption, noticePromise},
+	} {
+		decision := evaluation.Decisions[i]
+		decision.Key, decision.Prompt = option.key, option.question
+		decision.Options = []*genhighbay.StudioDecisionOption{{
+			Label: option.name, Commitment: new(option.commitment), NoStructuralChange: true,
+			Deltas: []*genhighbay.StudioProposedDelta{},
+		}}
+	}
+	uncommittedOption := *evaluation.Decisions[0].Options[0]
+	uncommittedOption.Commitment = nil
+	uncommittedDecision := *evaluation.Decisions[0]
+	uncommittedDecision.Options = []*genhighbay.StudioDecisionOption{&uncommittedOption}
+	invalidEvaluation := *evaluation
+	invalidEvaluation.Decisions = []*genhighbay.StudioDecision{&uncommittedDecision, evaluation.Decisions[1]}
+	op := seedStudioRefreshOp(t, cp, agreedOwner, "10203040102030401020304010203040", "carry-without-commitment", &invalidEvaluation)
+	revise := func(revision string, update *string, edits ...*genhighbay.AmbiguityEdit) (*genhighbay.ChangeCard, error) {
+		payload := answerRevision(revision, edits...)
+		payload.StoryRefreshOpID, payload.DesignUpdateID = &op, update
+		return cp.ReviseChange(agreedGuide, payload)
+	}
+
+	_, err = revise(agreed.RequestRevision, nil,
+		carryQuestionEdit(payout, payoutDecision, payoutOption), removeQuestionEdit(notice))
+	assertServiceError(t, err, "unprocessable")
+	assert.ErrorContains(t, err, "needs an implemented Story option")
+	unchanged := readChange(t, cp)
+	assert.Equal(t, agreed.RequestRevision, unchanged.RequestRevision)
+	assert.Equal(t, agreed.Answers, unchanged.Answers)
+	assert.Nil(t, unchanged.ProposedRevision)
+
+	op = seedStudioRefreshOp(t, cp, agreedOwner, "11223344112233441122334411223344", "carry-payout", evaluation)
+	_, err = revise(agreed.RequestRevision, nil,
+		carryQuestionEdit(payout, payoutDecision, "Unknown Story option"), removeQuestionEdit(notice))
+	assert.ErrorContains(t, err, "needs an implemented Story option")
+	_, err = revise(agreed.RequestRevision, nil, carryQuestionEdit(payout, payoutDecision, payoutOption))
+	assert.ErrorContains(t, err, "remove the Change Card questions")
+	_, err = revise(agreed.RequestRevision, nil, carryQuestionEdit(payout, payoutDecision, payoutOption),
+		removeQuestionEdit(payout), removeQuestionEdit(notice))
+	assert.ErrorContains(t, err, "repeats question")
+
+	offer, err := revise(agreed.RequestRevision, nil,
+		carryQuestionEdit(payout, payoutDecision, payoutOption), removeQuestionEdit(notice))
+	require.NoError(t, err)
+	proposal := offer.ProposedRevision
+	require.NotNil(t, proposal)
+	require.Len(t, proposal.EarlierAnswerReviews, 1)
+	assert.Equal(t, notice, proposal.EarlierAnswerReviews[0].Previous.QuestionID)
+	receipt, err := cp.AnswerDecisions(agreedUser, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: notice, Answer: genhighbay.NewDecisionChoiceResolveRemoval(
+				&genhighbay.DecisionChoiceBranchResolveRemoval{Action: "keep"}),
+		}},
+	})
+	require.NoError(t, err)
+	require.Len(t, receipt.Receipts, 1)
+	queued, ok := receipt.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	assignment, err := cp.TakeDesignUpdate(agreedGuide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, work.UpdateID)
+
+	op = seedStudioRefreshOp(t, cp, agreedOwner, "55667788556677885566778855667788", "carry-notice", evaluation)
+	_, err = revise(proposal.RequestRevision, &queued.UpdateID)
+	assert.ErrorContains(t, err, "option that carries the earlier answer")
+	updated, err := revise(proposal.RequestRevision, &queued.UpdateID, carryQuestionEdit(notice, noticeDecision, noticeOption))
+	require.NoError(t, err)
+	proposal = updated.ProposedRevision
+	require.NotNil(t, proposal)
+	require.Len(t, proposal.QuestionCarries, 2)
+	assert.Empty(t, proposal.EarlierAnswerReviews)
+	assert.Equal(t, "Nobody", proposal.QuestionCarries[1].Previous.Answer)
+	assert.Equal(t, agreed.RequestRevision, proposal.QuestionCarries[1].Previous.Source.RequestRevision)
+	unconfirmed := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, proposal.RequestRevision)
+	assert.Nil(t, findAnswerByKey(unconfirmed.DecisionAnswers, noticeDecision))
+	basis, err := cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision}}, true)
+	require.NoError(t, err)
+	_, deferred := basis.assess("chg-later", evaluation, nil).standing[noticeDecision].AsDecideInPredecessor()
+	assert.True(t, deferred, "stacked work still waits for the person to authorize the Story commitment")
+
+	page := startPageServer(t, cp)
+	runPageScript(t, page, map[string]any{
+		"change": card.ChangeID, "revision": proposal.RequestRevision, "commitment": noticePromise,
+	}, `
+const search = "?" + new URLSearchParams({ change: input.change, revision: input.revision });
+const view = await openPage(origin, { search, link: input.link });
+const carry = await until(() => view.$$('[aria-label="Earlier choices in this design"] p').find((row) =>
+  row.textContent.includes(input.commitment)), "the proposal did not show the earlier answer beside its commitment");
+expect(carry.textContent.includes("Who is told about the refund?") && carry.textContent.includes("You chose Nobody"),
+  "the proposal omitted the earlier question or answer");
+expect(!carry.textContent.includes(input.commitment + "."), "the proposal added a second full stop");
+expect(!carry.querySelector("a, button"), "the same-change earlier answer should read inline");
+view.close();
+`)
+
+	confirmed, err := cp.ConfirmIntent(agreedUser, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
+		Answers: map[string]string{}, WaiveSkeptic: true,
+	})
+	require.NoError(t, err)
+	authorized := readDecisionSnapshot(t, cp, agreedUser, card.ChangeID, confirmed.RequestRevision)
+	answer := findAnswerByKey(authorized.DecisionAnswers, noticeDecision)
+	require.NotNil(t, answer)
+	assert.Equal(t, decisionStatusConfirmed, answer.Status)
+	assert.Equal(t, new(noticePromise), answer.Commitment)
+	assert.Equal(t, &confirmed.RequestRevision, answer.VerifiedAtRevision)
+	basis, err = cp.readDecisionBasis(agreedOwner, []changeRevision{{ChangeID: card.ChangeID, RequestRevision: confirmed.RequestRevision}}, true)
+	require.NoError(t, err)
+	settled, ok := basis.assess("chg-later", evaluation, nil).standing[noticeDecision].AsSettledInPredecessor()
+	require.True(t, ok)
+	assert.Equal(t, noticePromise, settled.Commitment)
+}
+
+// carryQuestionEdit names the Story option that now implements an earlier answer.
+func carryQuestionEdit(id, key, option string) *genhighbay.AmbiguityEdit {
+	return &genhighbay.AmbiguityEdit{Edit: genhighbay.NewQuestionEditCarry(&genhighbay.QuestionEditBranchCarry{
+		QuestionID: id, DecisionKey: key, Option: option,
+	})}
+}

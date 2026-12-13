@@ -18,9 +18,10 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.Contains(t, md, "choices in `Decision` and send `analysis.ambiguities: []`.")
 	assert.NotContains(t, md, "into the\n  analysis's `ambiguities` with concrete options")
 	assert.NotContains(t, md, "integration choice in `ambiguities`")
-	// Only a Change Card ambiguity's answer arrives in pending_answers.
-	assert.Contains(t, md, "When the user answers a Change Card ambiguity with another option or their\n  own words")
-	assert.NotContains(t, md, "When the user chooses another option or writes their own answer")
+	// Only Change Card questions use pending_answers and edit by saved ID.
+	assert.Contains(t, md, "`pending_answers` in `get_change` lists Change Card answers")
+	assert.Contains(t, md, "`question_edits`, name its saved question by ID and include the exact answer")
+	assert.Contains(t, md, "in `options` and as `draft_option`.")
 	// The skill settles Decision answers the way the Golden Path does.
 	assert.NotContains(t, md, "only for exploratory ideas")
 	assert.NotContains(t, md, "satisfies the declared `Option` delta")

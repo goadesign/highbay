@@ -81,8 +81,8 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 	}
 	secretRevision := func(priorID string) *genhighbay.CP1RevisionAnalysis {
 		return &genhighbay.CP1RevisionAnalysis{
-			Summary:     "private-analysis-summary-secret",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary:       "private-analysis-summary-secret",
+			QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &priorID, Scenario: "private-scenario-secret", InputSummary: "private-input-secret",
 				ExpectedOutcome: "private-outcome-secret", VerificationKind: "deterministic",
@@ -218,8 +218,8 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 	check01 := "check_01"
 	revision := func(summary string, priorID *string) *genhighbay.CP1RevisionAnalysis {
 		return &genhighbay.CP1RevisionAnalysis{
-			Summary:     summary,
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary:       summary,
+			QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: priorID, Scenario: "Refund at the limit", InputSummary: "Order total $80.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

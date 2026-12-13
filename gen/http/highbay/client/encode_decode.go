@@ -16843,6 +16843,57 @@ func unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(v *Ambigui
 	return res
 }
 
+// unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry builds a value of
+// type *highbay.QuestionCarry from a value of type *QuestionCarryResponseBody.
+func unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry(v *QuestionCarryResponseBody) *highbay.QuestionCarry {
+	res := &highbay.QuestionCarry{
+		DecisionKey: *v.DecisionKey,
+		Option:      *v.Option,
+	}
+	res.Previous = unmarshalRecordedQuestionAnswerResponseBodyToHighbayRecordedQuestionAnswer(v.Previous)
+
+	return res
+}
+
+// unmarshalRecordedQuestionAnswerResponseBodyToHighbayRecordedQuestionAnswer
+// builds a value of type *highbay.RecordedQuestionAnswer from a value of type
+// *RecordedQuestionAnswerResponseBody.
+func unmarshalRecordedQuestionAnswerResponseBodyToHighbayRecordedQuestionAnswer(v *RecordedQuestionAnswerResponseBody) *highbay.RecordedQuestionAnswer {
+	res := &highbay.RecordedQuestionAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+		Summary:    *v.Summary,
+	}
+	res.Source = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v.Source)
+
+	return res
+}
+
+// unmarshalChangeRevisionResponseBodyToHighbayChangeRevision builds a value of
+// type *highbay.ChangeRevision from a value of type
+// *ChangeRevisionResponseBody.
+func unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v *ChangeRevisionResponseBody) *highbay.ChangeRevision {
+	res := &highbay.ChangeRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview builds
+// a value of type *highbay.EarlierAnswerReview from a value of type
+// *EarlierAnswerReviewResponseBody.
+func unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview(v *EarlierAnswerReviewResponseBody) *highbay.EarlierAnswerReview {
+	res := &highbay.EarlierAnswerReview{
+		Change: *v.Change,
+	}
+	res.Previous = unmarshalRecordedQuestionAnswerResponseBodyToHighbayRecordedQuestionAnswer(v.Previous)
+
+	return res
+}
+
 // unmarshalAcceptanceExampleResponseBodyToHighbayAcceptanceExample builds a
 // value of type *highbay.AcceptanceExample from a value of type
 // *AcceptanceExampleResponseBody.
@@ -16959,18 +17010,6 @@ func unmarshalStoryQuestionResponseBodyToHighbayStoryQuestion(v *StoryQuestionRe
 	res.Options = make([]string, len(v.Options))
 	for i, val := range v.Options {
 		res.Options[i] = val
-	}
-
-	return res
-}
-
-// unmarshalChangeRevisionResponseBodyToHighbayChangeRevision builds a value of
-// type *highbay.ChangeRevision from a value of type
-// *ChangeRevisionResponseBody.
-func unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(v *ChangeRevisionResponseBody) *highbay.ChangeRevision {
-	res := &highbay.ChangeRevision{
-		ChangeID:        *v.ChangeID,
-		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
@@ -17178,6 +17217,22 @@ func unmarshalProposedRevisionResponseBodyToHighbayProposedRevision(v *ProposedR
 			res.Ambiguities[i] = unmarshalAmbiguityQuestionResponseBodyToHighbayAmbiguityQuestion(val)
 		}
 	}
+	res.QuestionCarries = make([]*highbay.QuestionCarry, len(v.QuestionCarries))
+	for i, val := range v.QuestionCarries {
+		if val == nil {
+			res.QuestionCarries[i] = nil
+			continue
+		}
+		res.QuestionCarries[i] = unmarshalQuestionCarryResponseBodyToHighbayQuestionCarry(val)
+	}
+	res.EarlierAnswerReviews = make([]*highbay.EarlierAnswerReview, len(v.EarlierAnswerReviews))
+	for i, val := range v.EarlierAnswerReviews {
+		if val == nil {
+			res.EarlierAnswerReviews[i] = nil
+			continue
+		}
+		res.EarlierAnswerReviews[i] = unmarshalEarlierAnswerReviewResponseBodyToHighbayEarlierAnswerReview(val)
+	}
 	res.Examples = make([]*highbay.AcceptanceExample, len(v.Examples))
 	for i, val := range v.Examples {
 		if val == nil {
@@ -17320,6 +17375,15 @@ func unmarshalDesignUpdateResponseBodyToHighbayDesignUpdate(v *DesignUpdateRespo
 		}
 		u := res.Input
 		u.SetResolveRemoval((*highbay.DesignUpdateEditBranchResolveRemoval)(obj))
+		res.Input = u
+	case "resolve_question_answer":
+		actual, _ := v.Input.AsResolveQuestionAnswer()
+		var obj *highbay.DesignUpdateEditBranchResolveQuestionAnswer
+		if actual != nil {
+			obj = unmarshalDesignUpdateEditResolveQuestionAnswerResponseBodyToHighbayDesignUpdateEditResolveQuestionAnswer(actual)
+		}
+		u := res.Input
+		u.SetResolveQuestionAnswer((*highbay.DesignUpdateEditBranchResolveQuestionAnswer)(obj))
 		res.Input = u
 	case "restore":
 		actual, _ := v.Input.AsRestore()
@@ -17520,6 +17584,74 @@ func unmarshalRecordedCommitmentResponseBodyToHighbayRecordedCommitment(v *Recor
 	return res
 }
 
+// unmarshalDesignUpdateEditResolveQuestionAnswerResponseBodyToHighbayDesignUpdateEditResolveQuestionAnswer
+// builds a value of type *highbay.DesignUpdateEditBranchResolveQuestionAnswer
+// from a value of type *DesignUpdateEditResolveQuestionAnswerResponseBody.
+func unmarshalDesignUpdateEditResolveQuestionAnswerResponseBodyToHighbayDesignUpdateEditResolveQuestionAnswer(v *DesignUpdateEditResolveQuestionAnswerResponseBody) *highbay.DesignUpdateEditBranchResolveQuestionAnswer {
+	res := &highbay.DesignUpdateEditBranchResolveQuestionAnswer{}
+	res.Previous = unmarshalRecordedQuestionAnswerResponseBodyToHighbayRecordedQuestionAnswer(v.Previous)
+	switch string(v.Response.Kind()) {
+	case "keep":
+		actual, _ := v.Response.AsKeep()
+		var obj *highbay.RetainQuestionAnswer
+		if actual != nil {
+			obj = unmarshalRetainQuestionAnswerResponseBodyToHighbayRetainQuestionAnswer(actual)
+		}
+		u := res.Response
+		u.SetKeep((*highbay.RetainQuestionAnswer)(obj))
+		res.Response = u
+	case "remove":
+		actual, _ := v.Response.AsRemove()
+		var obj *highbay.DropAnsweredQuestion
+		if actual != nil {
+			obj = unmarshalDropAnsweredQuestionResponseBodyToHighbayDropAnsweredQuestion(actual)
+		}
+		u := res.Response
+		u.SetRemove((*highbay.DropAnsweredQuestion)(obj))
+		res.Response = u
+	case "choose":
+		actual, _ := v.Response.AsChoose()
+		var obj *highbay.QuestionAnswerResponseBranchChoose
+		if actual != nil {
+			obj = unmarshalQuestionAnswerResponseChooseResponseBodyToHighbayQuestionAnswerResponseChoose(actual)
+		}
+		u := res.Response
+		u.SetChoose((*highbay.QuestionAnswerResponseBranchChoose)(obj))
+		res.Response = u
+	}
+
+	return res
+}
+
+// unmarshalRetainQuestionAnswerResponseBodyToHighbayRetainQuestionAnswer
+// builds a value of type *highbay.RetainQuestionAnswer from a value of type
+// *RetainQuestionAnswerResponseBody.
+func unmarshalRetainQuestionAnswerResponseBodyToHighbayRetainQuestionAnswer(v *RetainQuestionAnswerResponseBody) *highbay.RetainQuestionAnswer {
+	res := &highbay.RetainQuestionAnswer{}
+
+	return res
+}
+
+// unmarshalDropAnsweredQuestionResponseBodyToHighbayDropAnsweredQuestion
+// builds a value of type *highbay.DropAnsweredQuestion from a value of type
+// *DropAnsweredQuestionResponseBody.
+func unmarshalDropAnsweredQuestionResponseBodyToHighbayDropAnsweredQuestion(v *DropAnsweredQuestionResponseBody) *highbay.DropAnsweredQuestion {
+	res := &highbay.DropAnsweredQuestion{}
+
+	return res
+}
+
+// unmarshalQuestionAnswerResponseChooseResponseBodyToHighbayQuestionAnswerResponseChoose
+// builds a value of type *highbay.QuestionAnswerResponseBranchChoose from a
+// value of type *QuestionAnswerResponseChooseResponseBody.
+func unmarshalQuestionAnswerResponseChooseResponseBodyToHighbayQuestionAnswerResponseChoose(v *QuestionAnswerResponseChooseResponseBody) *highbay.QuestionAnswerResponseBranchChoose {
+	res := &highbay.QuestionAnswerResponseBranchChoose{
+		Answer: *v.Answer,
+	}
+
+	return res
+}
+
 // unmarshalDesignUpdateEditRestoreResponseBodyToHighbayDesignUpdateEditRestore
 // builds a value of type *highbay.DesignUpdateEditBranchRestore from a value
 // of type *DesignUpdateEditRestoreResponseBody.
@@ -17697,17 +17829,17 @@ func marshalHighbayCP1RevisionAnalysisToCP1RevisionAnalysisRequestBody(v *highba
 	res := &CP1RevisionAnalysisRequestBody{
 		Summary: v.Summary,
 	}
-	if v.Ambiguities != nil {
-		res.Ambiguities = make([]*CP1AnalysisAmbiguityRequestBody, len(v.Ambiguities))
-		for i, val := range v.Ambiguities {
+	if v.QuestionEdits != nil {
+		res.QuestionEdits = make([]*AmbiguityEditRequestBody, len(v.QuestionEdits))
+		for i, val := range v.QuestionEdits {
 			if val == nil {
-				res.Ambiguities[i] = nil
+				res.QuestionEdits[i] = nil
 				continue
 			}
-			res.Ambiguities[i] = marshalHighbayCP1AnalysisAmbiguityToCP1AnalysisAmbiguityRequestBody(val)
+			res.QuestionEdits[i] = marshalHighbayAmbiguityEditToAmbiguityEditRequestBody(val)
 		}
 	} else {
-		res.Ambiguities = []*CP1AnalysisAmbiguityRequestBody{}
+		res.QuestionEdits = []*AmbiguityEditRequestBody{}
 	}
 	if v.Examples != nil {
 		res.Examples = make([]*CP1RevisionAnalysisExampleRequestBody, len(v.Examples))
@@ -17741,6 +17873,100 @@ func marshalHighbayCP1RevisionAnalysisToCP1RevisionAnalysisRequestBody(v *highba
 	return res
 }
 
+// marshalHighbayAmbiguityEditToAmbiguityEditRequestBody builds a value of type
+// *AmbiguityEditRequestBody from a value of type *highbay.AmbiguityEdit.
+func marshalHighbayAmbiguityEditToAmbiguityEditRequestBody(v *highbay.AmbiguityEdit) *AmbiguityEditRequestBody {
+	res := &AmbiguityEditRequestBody{}
+	if v.Edit.Kind() != "" {
+		switch string(v.Edit.Kind()) {
+		case "add":
+			actual, _ := v.Edit.AsAdd()
+			var obj *CP1AnalysisAmbiguityRequestBody
+			if actual != nil {
+				obj = marshalHighbayCP1AnalysisAmbiguityToCP1AnalysisAmbiguityRequestBody(actual)
+			}
+			u := res.Edit
+			u.SetAdd((*CP1AnalysisAmbiguityRequestBody)(obj))
+			res.Edit = u
+		case "revise":
+			actual, _ := v.Edit.AsRevise()
+			var obj *QuestionEditReviseRequestBody
+			if actual != nil {
+				obj = marshalHighbayQuestionEditReviseToQuestionEditReviseRequestBody(actual)
+			}
+			u := res.Edit
+			u.SetRevise((*QuestionEditReviseRequestBody)(obj))
+			res.Edit = u
+		case "carry":
+			actual, _ := v.Edit.AsCarry()
+			var obj *QuestionEditCarryRequestBody
+			if actual != nil {
+				obj = marshalHighbayQuestionEditCarryToQuestionEditCarryRequestBody(actual)
+			}
+			u := res.Edit
+			u.SetCarry((*QuestionEditCarryRequestBody)(obj))
+			res.Edit = u
+		case "remove":
+			actual, _ := v.Edit.AsRemove()
+			var obj *QuestionEditRemoveRequestBody
+			if actual != nil {
+				obj = marshalHighbayQuestionEditRemoveToQuestionEditRemoveRequestBody(actual)
+			}
+			u := res.Edit
+			u.SetRemove((*QuestionEditRemoveRequestBody)(obj))
+			res.Edit = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayQuestionEditReviseToQuestionEditReviseRequestBody builds a
+// value of type *QuestionEditReviseRequestBody from a value of type
+// *highbay.QuestionEditBranchRevise.
+func marshalHighbayQuestionEditReviseToQuestionEditReviseRequestBody(v *highbay.QuestionEditBranchRevise) *QuestionEditReviseRequestBody {
+	res := &QuestionEditReviseRequestBody{
+		QuestionID:  v.QuestionID,
+		Question:    v.Question,
+		Explanation: v.Explanation,
+		DraftOption: v.DraftOption,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	} else {
+		res.Options = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayQuestionEditCarryToQuestionEditCarryRequestBody builds a value
+// of type *QuestionEditCarryRequestBody from a value of type
+// *highbay.QuestionEditBranchCarry.
+func marshalHighbayQuestionEditCarryToQuestionEditCarryRequestBody(v *highbay.QuestionEditBranchCarry) *QuestionEditCarryRequestBody {
+	res := &QuestionEditCarryRequestBody{
+		QuestionID:  v.QuestionID,
+		DecisionKey: v.DecisionKey,
+		Option:      v.Option,
+	}
+
+	return res
+}
+
+// marshalHighbayQuestionEditRemoveToQuestionEditRemoveRequestBody builds a
+// value of type *QuestionEditRemoveRequestBody from a value of type
+// *highbay.QuestionEditBranchRemove.
+func marshalHighbayQuestionEditRemoveToQuestionEditRemoveRequestBody(v *highbay.QuestionEditBranchRemove) *QuestionEditRemoveRequestBody {
+	res := &QuestionEditRemoveRequestBody{
+		QuestionID: v.QuestionID,
+	}
+
+	return res
+}
+
 // marshalHighbayCP1RevisionAnalysisExampleToCP1RevisionAnalysisExampleRequestBody
 // builds a value of type *CP1RevisionAnalysisExampleRequestBody from a value
 // of type *highbay.CP1RevisionAnalysisExample.
@@ -17763,17 +17989,17 @@ func marshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis(v *CP1Rev
 	res := &highbay.CP1RevisionAnalysis{
 		Summary: v.Summary,
 	}
-	if v.Ambiguities != nil {
-		res.Ambiguities = make([]*highbay.CP1AnalysisAmbiguity, len(v.Ambiguities))
-		for i, val := range v.Ambiguities {
+	if v.QuestionEdits != nil {
+		res.QuestionEdits = make([]*highbay.AmbiguityEdit, len(v.QuestionEdits))
+		for i, val := range v.QuestionEdits {
 			if val == nil {
-				res.Ambiguities[i] = nil
+				res.QuestionEdits[i] = nil
 				continue
 			}
-			res.Ambiguities[i] = marshalCP1AnalysisAmbiguityRequestBodyToHighbayCP1AnalysisAmbiguity(val)
+			res.QuestionEdits[i] = marshalAmbiguityEditRequestBodyToHighbayAmbiguityEdit(val)
 		}
 	} else {
-		res.Ambiguities = []*highbay.CP1AnalysisAmbiguity{}
+		res.QuestionEdits = []*highbay.AmbiguityEdit{}
 	}
 	if v.Examples != nil {
 		res.Examples = make([]*highbay.CP1RevisionAnalysisExample, len(v.Examples))
@@ -17802,6 +18028,100 @@ func marshalCP1RevisionAnalysisRequestBodyToHighbayCP1RevisionAnalysis(v *CP1Rev
 		}
 	} else {
 		res.PreservedBehaviors = []string{}
+	}
+
+	return res
+}
+
+// marshalAmbiguityEditRequestBodyToHighbayAmbiguityEdit builds a value of type
+// *highbay.AmbiguityEdit from a value of type *AmbiguityEditRequestBody.
+func marshalAmbiguityEditRequestBodyToHighbayAmbiguityEdit(v *AmbiguityEditRequestBody) *highbay.AmbiguityEdit {
+	res := &highbay.AmbiguityEdit{}
+	if v.Edit.Kind() != "" {
+		switch string(v.Edit.Kind()) {
+		case "add":
+			actual, _ := v.Edit.AsAdd()
+			var obj *highbay.CP1AnalysisAmbiguity
+			if actual != nil {
+				obj = marshalCP1AnalysisAmbiguityRequestBodyToHighbayCP1AnalysisAmbiguity(actual)
+			}
+			u := res.Edit
+			u.SetAdd((*highbay.CP1AnalysisAmbiguity)(obj))
+			res.Edit = u
+		case "revise":
+			actual, _ := v.Edit.AsRevise()
+			var obj *highbay.QuestionEditBranchRevise
+			if actual != nil {
+				obj = marshalQuestionEditReviseRequestBodyToHighbayQuestionEditRevise(actual)
+			}
+			u := res.Edit
+			u.SetRevise((*highbay.QuestionEditBranchRevise)(obj))
+			res.Edit = u
+		case "carry":
+			actual, _ := v.Edit.AsCarry()
+			var obj *highbay.QuestionEditBranchCarry
+			if actual != nil {
+				obj = marshalQuestionEditCarryRequestBodyToHighbayQuestionEditCarry(actual)
+			}
+			u := res.Edit
+			u.SetCarry((*highbay.QuestionEditBranchCarry)(obj))
+			res.Edit = u
+		case "remove":
+			actual, _ := v.Edit.AsRemove()
+			var obj *highbay.QuestionEditBranchRemove
+			if actual != nil {
+				obj = marshalQuestionEditRemoveRequestBodyToHighbayQuestionEditRemove(actual)
+			}
+			u := res.Edit
+			u.SetRemove((*highbay.QuestionEditBranchRemove)(obj))
+			res.Edit = u
+		}
+	}
+
+	return res
+}
+
+// marshalQuestionEditReviseRequestBodyToHighbayQuestionEditRevise builds a
+// value of type *highbay.QuestionEditBranchRevise from a value of type
+// *QuestionEditReviseRequestBody.
+func marshalQuestionEditReviseRequestBodyToHighbayQuestionEditRevise(v *QuestionEditReviseRequestBody) *highbay.QuestionEditBranchRevise {
+	res := &highbay.QuestionEditBranchRevise{
+		QuestionID:  v.QuestionID,
+		Question:    v.Question,
+		Explanation: v.Explanation,
+		DraftOption: v.DraftOption,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	} else {
+		res.Options = []string{}
+	}
+
+	return res
+}
+
+// marshalQuestionEditCarryRequestBodyToHighbayQuestionEditCarry builds a value
+// of type *highbay.QuestionEditBranchCarry from a value of type
+// *QuestionEditCarryRequestBody.
+func marshalQuestionEditCarryRequestBodyToHighbayQuestionEditCarry(v *QuestionEditCarryRequestBody) *highbay.QuestionEditBranchCarry {
+	res := &highbay.QuestionEditBranchCarry{
+		QuestionID:  v.QuestionID,
+		DecisionKey: v.DecisionKey,
+		Option:      v.Option,
+	}
+
+	return res
+}
+
+// marshalQuestionEditRemoveRequestBodyToHighbayQuestionEditRemove builds a
+// value of type *highbay.QuestionEditBranchRemove from a value of type
+// *QuestionEditRemoveRequestBody.
+func marshalQuestionEditRemoveRequestBodyToHighbayQuestionEditRemove(v *QuestionEditRemoveRequestBody) *highbay.QuestionEditBranchRemove {
+	res := &highbay.QuestionEditBranchRemove{
+		QuestionID: v.QuestionID,
 	}
 
 	return res

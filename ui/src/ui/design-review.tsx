@@ -1,6 +1,7 @@
 // These components describe design progress and let the person ask the Architect
 // to change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useRef } from "react";
+import type { DecisionSubmission } from "../types";
 import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
@@ -143,26 +144,30 @@ export function RowRequest({
   );
 }
 
+// QuestionChoice is one visible choice and the action it submits.
+interface QuestionChoice {
+  label: string;
+  detail?: string;
+  inDraft: boolean;
+  answer: DecisionSubmission["answer"];
+  preview?: (trigger: HTMLButtonElement) => void;
+  previewOpen?: boolean;
+}
+
 interface QuestionCardProps {
   question: string;
   explanation?: string;
   exampleCase?: string;
   progress?: { position: number; count: number };
   headerAction?: React.ReactNode;
-  options: readonly {
-    label: string;
-    detail?: string;
-    inDraft: boolean;
-    preview?: (trigger: HTMLButtonElement) => void;
-    previewOpen?: boolean;
-  }[];
+  options: readonly QuestionChoice[];
   answer?: string;
   answerNotice?: React.ReactNode;
   draft: QuestionDraft;
   disabled: boolean;
   impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
-  onAnswer: (answer: { type: "selected_option" | "custom_answer"; value: string }) => void;
+  onAnswer: (answer: DecisionSubmission["answer"]) => void;
   onSkip?: () => void;
   onBack?: () => void;
 }
@@ -221,10 +226,10 @@ export function QuestionCard({
           {options.map((item, index) => {
             const labelID = `${id}-option-${index}`;
             return (
-              <div className="ui-question-option" key={item.label} data-preview={item.previewOpen || undefined}>
+              <div className="ui-question-option" key={item.answer.type + ":" + item.label} data-preview={item.previewOpen || undefined}>
                 <button className="ui-question-pick" type="button" disabled={disabled} aria-labelledby={labelID}
                   aria-describedby={item.detail === undefined ? undefined : labelID + "-detail"}
-                  onClick={() => onAnswer({ type: "selected_option", value: item.label })}>
+                  onClick={() => onAnswer(item.answer)}>
                   <span>
                     <strong id={labelID}>{item.label}</strong>
                     {item.inDraft ? <Badge variant="accent">In this draft</Badge> : null}

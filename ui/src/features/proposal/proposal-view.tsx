@@ -18,9 +18,10 @@ import {
   type DesignNoteDraft,
 } from "../../workspace-route";
 import {
-  DecisionImpactRail, DecisionStepper, EarlierDecision, proposalDecisionQuestions, type ProposalQuestionItem,
+  DecisionImpactRail, DecisionStepper, EarlierDecision, proposalQuestions, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
+import { ProposalCarriedAnswers } from "./proposal-carried-answers";
 import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 import { UnsentAnswer } from "./unsent-answer";
 
@@ -103,9 +104,9 @@ export function ProposalView({
 
   const submittedRequest = (
     <div className="workspace-actions">
-      <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
+      <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
         Read your request
-      </Button>
+      </LinkButton>
     </div>
   );
   const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
@@ -121,22 +122,12 @@ export function ProposalView({
     .filter((item) => item.kind === "defect").map((item) => item.target_key));
   const repairs = findings.filter((item) => repairIDs.has(item.id));
   const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed").length;
-  const confirmedAnswers = "status" in revision ? revision.answers : undefined;
   const editScope = JSON.stringify([revision.request_revision, receipt]);
   const openEdit = answerEdit?.scope === editScope ? answerEdit : undefined;
   const editingAnswer = openEdit?.key;
   const laterAnswer = openEdit?.later;
 
-  const questions: ProposalQuestionItem[] = [
-    ...proposalDecisionQuestions(snapshot),
-    ...(revision.ambiguities ?? []).map((item) => ({
-      key: item.id,
-      text: item.question,
-      fromFlow: false,
-      answer: revision.pending_answers?.[item.id] ?? revision.draft_answers?.[item.id] ?? confirmedAnswers?.[item.id],
-      ambiguity: item,
-    })),
-  ];
+  const questions = proposalQuestions(snapshot, revision);
   const answered = questions.filter((item) => item.answer !== undefined);
   const earlier = questions.filter((item) => item.earlier !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
@@ -154,6 +145,8 @@ export function ProposalView({
     : decisionKey ?? stagedQuestion?.key ?? nextQuestion?.key);
   const showInlineStepper = activeQuestionKey !== undefined && laterAnswer === undefined;
   const activeQuestion = questions.find((item) => item.key === activeQuestionKey);
+  const removingQuestion = activeQuestion?.removal !== undefined || activeQuestion?.earlierAnswerReview?.change === "removed";
+  const readAgreed = decisionKey === undefined || !removingQuestion ? onOpenAgreed : undefined;
   const previewOption = preview?.decision === activeQuestionKey
     ? activeQuestion?.decision?.options.find((option) => option.label === preview?.option)
     : undefined;
@@ -179,6 +172,7 @@ export function ProposalView({
     if (update.status.state !== "pending" && update.status.state !== "applying") continue;
     for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
     if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
+    if (update.input.kind === "resolve_question_answer") savedAnswers.set(update.input.previous.question_id, update.status.state);
   }
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);
@@ -470,10 +464,10 @@ export function ProposalView({
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     {removedAnswers.map((draft) => <UnsentAnswer key={draft.key} draft={draft} disabled={disabled} onSend={onSendUnsentAnswer} />)}
-    {openCurrent === undefined && onOpenAgreed === undefined ? null : (
+    {openCurrent === undefined && readAgreed === undefined ? null : (
       <div className="workspace-actions">
         {openCurrent === undefined ? null : <Button variant="secondary" onClick={openCurrent.open}>{openCurrent.label}</Button>}
-        {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
+        {readAgreed === undefined ? null : <LinkButton variant="text" onClick={readAgreed}>Read agreed design</LinkButton>}
       </div>
     )}
     {changedDocs.length === 0 ? null : <div className="workspace-actions">
@@ -485,7 +479,7 @@ export function ProposalView({
 
   // Focused question view (opened from Needs you, a review finding, or editing a recorded answer).
   if (decisionKey !== undefined) {
-    const questionFlow = activeQuestion?.removal !== undefined ? undefined
+    const questionFlow = removingQuestion ? undefined
       : activeQuestion?.decision?.flow_key !== undefined
       ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key)
       : snapshot.flows[0];
@@ -498,24 +492,26 @@ export function ProposalView({
           {questionCard}
           {receiptNotice}
         </StageLead>
-        <StageRail
-          title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : undefined}
-          label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
-        >
-          <DecisionImpactRail
-            snapshot={snapshot}
-            decision={activeQuestion?.decision}
-            option={previewOption}
-            questionFlow={questionFlow}
-            previewOpen={previewOpen}
-            onClosePreview={closePreview}
-            designAddress={designAddress}
-            onNavigate={onNavigate}
-            fallback={<div className="focused-question-request">
-              <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>Read your request</LinkButton>
-            </div>}
-          />
-        </StageRail>
+        {removingQuestion ? null : (
+          <StageRail
+            title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : undefined}
+            label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
+          >
+            <DecisionImpactRail
+              snapshot={snapshot}
+              decision={activeQuestion?.decision}
+              option={previewOption}
+              questionFlow={questionFlow}
+              previewOpen={previewOpen}
+              onClosePreview={closePreview}
+              designAddress={designAddress}
+              onNavigate={onNavigate}
+              fallback={<div className="focused-question-request">
+                <LinkButton variant="text" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>Read your request</LinkButton>
+              </div>}
+            />
+          </StageRail>
+        )}
         {modals}
       </WorkspaceStage>
     );
@@ -529,9 +525,10 @@ export function ProposalView({
       : walkFlows.length === 0
         ? "Agrees to this proposal and its design doc. You can pause the build at any time. Building deploys nothing."
         : "Agreeing starts the build from this proposal and its design doc (deploys nothing).";
-  const agreementBlock = (
-    <ProposalAgreement {...agreement}
-      blocker={designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
+  const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
+    {(missingCarry) => <ProposalAgreement {...agreement}
+      blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
+        : designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
@@ -541,8 +538,8 @@ export function ProposalView({
       moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
         {questionCard === null ? reviewLater : null}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
-      </>} />
-  );
+      </>} />}
+  </ProposalCarriedAnswers>;
 
   // Unified Design Studio header shared across walk-ready and in-progress states.
   const studioHeader = (

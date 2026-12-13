@@ -45,6 +45,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -265,6 +271,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -374,6 +386,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -628,6 +646,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1197,6 +1221,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1569,6 +1599,12 @@ type (
 		Summary string
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1871,6 +1907,11 @@ type (
 		ChangeID string
 		// Identifier of the exact saved revision.
 		RequestRevision string
+	}
+	// AmbiguityEdit is a nested type used by the generated JSON contract.
+	AmbiguityEdit = struct {
+		// The question to add or the saved question to change.
+		Edit QuestionEdit
 	}
 	// AmbiguityQuestion is a nested type used by the generated JSON contract.
 	AmbiguityQuestion = struct {
@@ -2279,8 +2320,7 @@ type (
 	// CP1AnalysisAmbiguity is a nested type used by the generated JSON contract.
 	CP1AnalysisAmbiguity = struct {
 		// The decision as one plain sentence. Put what the choice changes, and the
-		// tradeoffs, in explanation. In a revision, repeat a question's text exactly
-		// to keep it the same question, so the user's answers to it carry over.
+		// tradeoffs, in explanation.
 		Question string
 		// What this decision controls and the concrete tradeoffs between its options,
 		// in a few plain sentences. The page shows it only when the user asks for more
@@ -2293,15 +2333,10 @@ type (
 		// When the user asked for an answer that is not listed, add their exact text
 		// as an option.
 		Options []string
-		// The one string in options, character for character, that the draft design,
-		// Story, examples and preserved behaviors you send with this proposal already
-		// implement. Set it whenever choosing another option would require changing
-		// any of them. The user can then confirm only this option. When they choose
-		// another option or write their own answer, the page asks you to implement it:
-		// revise the change (revise_change) so the draft implements their answer, keep
-		// that question's text, include their exact answer in options, and set
-		// draft_option to it. Omit it only when every option works with the draft
-		// exactly as it stands.
+		// The one string in options, character for character, that the current design,
+		// examples and preserved behaviors already implement. Set it whenever choosing
+		// another option would require changing them. The user can then confirm only
+		// this option. Omit it when every option works with the draft as it stands.
 		DraftOption *string
 	}
 	// CP1AnalysisExample is a nested type used by the generated JSON contract.
@@ -2324,10 +2359,12 @@ type (
 		// highbay://golden-path. Ground it in what they asked for or confirmed and the
 		// options the draft already implements.
 		Summary string
-		// For a project without a system design, keep and update the person's open
-		// choices under highbay://golden-path. In a system design, define each open
-		// choice as a Decision in the Story and send an empty list.
-		Ambiguities []*CP1AnalysisAmbiguity
+		// Questions to add, edit, remove, or carry. Name each saved question at most
+		// once and leave all others out. When first adopting a Story, use carry for
+		// each earlier answer it implements or remove to ask the person to drop it.
+		// Remove unanswered Change Card questions and put open choices in Story
+		// Decisions. Send [] when no questions change.
+		QuestionEdits []*AmbiguityEdit
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
 		// current example you keep or edit; omit it for new ones. For System Studio
 		// revisions whose concrete examples live on evaluated Story Flows, pass an
@@ -2535,6 +2572,14 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown string
 	}
+	// DesignUpdateEditResolveQuestionAnswer is a nested type used by the generated JSON contract.
+	DesignUpdateEditResolveQuestionAnswer = struct {
+		// The exact earlier answer the person reviewed.
+		Previous *RecordedQuestionAnswer
+		// The answer the revised plan must implement, or the person's approval to
+		// remove the question.
+		Response QuestionAnswerResponse
+	}
 	// DesignUpdateEditResolveRemoval is a nested type used by the generated JSON contract.
 	DesignUpdateEditResolveRemoval = struct {
 		// Decision the person wants to keep or remove.
@@ -2661,6 +2706,17 @@ type (
 		Key string
 		// How the Decision stands in the evaluated draft.
 		Assessment *DecisionAssessment
+	}
+	// DropAnsweredQuestion is a nested type used by the generated JSON contract.
+	DropAnsweredQuestion = struct {
+	}
+	// EarlierAnswerReview is a nested type used by the generated JSON contract.
+	EarlierAnswerReview = struct {
+		// The question and the exact earlier answer the person can keep.
+		Previous *RecordedQuestionAnswer
+		// Whether the proposal drops the question, stops accepting the answer, or
+		// offers new options.
+		Change string
 	}
 	// EarlyAgreementReview is a nested type used by the generated JSON contract.
 	EarlyAgreementReview = struct {
@@ -2871,6 +2927,12 @@ type (
 		Summary string
 		// Domain questions the user answers when adopting this revision.
 		Ambiguities []*AmbiguityQuestion
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarry
+		// Earlier answers this proposal changes or drops, in the order of the
+		// questions. Empty when they all carry forward.
+		EarlierAnswerReviews []*EarlierAnswerReview
 		// Concrete examples mapped to evaluator checks.
 		Examples []*AcceptanceExample
 		// Existing contract invariants preserved by this change.
@@ -2917,6 +2979,58 @@ type (
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string
 	}
+	// QuestionAnswerResponseChoose is a nested type used by the generated JSON contract.
+	QuestionAnswerResponseChoose = struct {
+		// The exact words of the new answer.
+		Answer string
+	}
+	// QuestionCarry is a nested type used by the generated JSON contract.
+	QuestionCarry = struct {
+		// The earlier question and the person's exact answer.
+		Previous *RecordedQuestionAnswer
+		// Evaluated Story Decision that now carries the answer.
+		DecisionKey string
+		// Exact evaluated Story option label.
+		Option string
+	}
+	// QuestionEditCarry is a nested type used by the generated JSON contract.
+	QuestionEditCarry = struct {
+		// Saved earlier question ID.
+		QuestionID string
+		// Stable key of the evaluated Story Decision.
+		DecisionKey string
+		// Exact label of the Story option that carries the answer.
+		Option string
+	}
+	// QuestionEditRemove is a nested type used by the generated JSON contract.
+	QuestionEditRemove = struct {
+		// ID of the question on the revision being edited.
+		QuestionID string
+	}
+	// QuestionEditRevise is a nested type used by the generated JSON contract.
+	QuestionEditRevise = struct {
+		// ID of the question on the revision being edited.
+		QuestionID string
+		// The decision as one plain sentence. Put what the choice changes, and the
+		// tradeoffs, in explanation.
+		Question string
+		// What this decision controls and the concrete tradeoffs between its options,
+		// in a few plain sentences. The page shows it only when the user asks for more
+		// information. Omit it when the question and its options already say
+		// everything.
+		Explanation *string
+		// At least two distinct choices, each a short one-line label that names the
+		// behavior it selects on its own; what follows from a choice belongs in
+		// explanation. The requester's answer must be exactly one of these strings.
+		// When the user asked for an answer that is not listed, add their exact text
+		// as an option.
+		Options []string
+		// The one string in options, character for character, that the current design,
+		// examples and preserved behaviors already implement. Set it whenever choosing
+		// another option would require changing them. The user can then confirm only
+		// this option. Omit it when every option works with the draft as it stands.
+		DraftOption *string
+	}
 	// RecordedCommitment is a nested type used by the generated JSON contract.
 	RecordedCommitment = struct {
 		// Label of the option the person chose.
@@ -2930,6 +3044,19 @@ type (
 	}
 	// RecordedDecision is a nested type used by the generated JSON contract.
 	RecordedDecision = struct {
+	}
+	// RecordedQuestionAnswer is a nested type used by the generated JSON contract.
+	RecordedQuestionAnswer = struct {
+		// Stable ID of the answered question.
+		QuestionID string
+		// The question the person read before answering.
+		Question string
+		// The option the person chose, exactly as saved.
+		Answer string
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevision
+		// Name of the change where this Decision belongs.
+		Summary string
 	}
 	// RecordedRunStory is a nested type used by the generated JSON contract.
 	RecordedRunStory = struct {
@@ -3082,6 +3209,9 @@ type (
 		SavedCommit RepositoryCommit
 		// Commit currently inspected in the bound workspace.
 		Commit RepositoryCommit
+	}
+	// RetainQuestionAnswer is a nested type used by the generated JSON contract.
+	RetainQuestionAnswer = struct {
 	}
 	// RevisionDecision is a nested type used by the generated JSON contract.
 	RevisionDecision = struct {

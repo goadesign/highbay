@@ -325,7 +325,7 @@ func TestReviseWithoutRefreshKeepsTheCompleteSavedSnapshot(t *testing.T) {
 								PriorID: &prior.ID, Scenario: prior.Scenario, InputSummary: prior.InputSummary,
 								ExpectedOutcome: prior.ExpectedOutcome, VerificationKind: prior.VerificationKind,
 							}},
-							Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, RemovedExampleIds: []string{},
+							QuestionEdits: []*genhighbay.AmbiguityEdit{}, RemovedExampleIds: []string{},
 							PreservedBehaviors: original.card.PreservedBehaviors,
 						},
 					})

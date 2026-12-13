@@ -233,8 +233,8 @@ func reviseReservationProposal(
 		ChangeID: card.ChangeID, RequestRevision: revision, Prompt: card.Prompt,
 		RevisionNote: note, StoryRefreshOpID: refreshID, DesignUpdateID: updateID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary:     "Explain how reservation holds expire",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1RevisionAnalysisExample{},
+			Summary:       "Explain how reservation holds expire",
+			QuestionEdits: []*genhighbay.AmbiguityEdit{}, Examples: []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds: []string{}, PreservedBehaviors: []string{"Members can still search the catalog."},
 		},
 	})

@@ -832,7 +832,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 		ChangeID: card2.ChangeID, RequestRevision: card2.RequestRevision, Prompt: card2.Prompt,
 		RevisionNote:     "Revise the change.",
 		StoryRefreshOpID: &opID, Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: card2.Summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary: card2.Summary, QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: examples, RemovedExampleIds: []string{}, PreservedBehaviors: card2.PreservedBehaviors,
 		},
 	})

@@ -162,7 +162,8 @@ page.close();
 	assert.Contains(t, decisionBlockerKeys(thirdSnapshot.Agreement), decision.Key)
 	assertNoDuplicateDecisionRequest(t, reopened, third.ChangeID, decision.Key)
 	runPageScript(t, view, map[string]any{
-		"link": pageLink, "key": decision.Key, "earlier": removedFromSecond.ChangeID, "revision": removedFromSecond.RequestRevision,
+		"link": pageLink, "key": decision.Key, "prompt": decision.Prompt,
+		"earlier": removedFromSecond.ChangeID, "revision": removedFromSecond.RequestRevision,
 		"later": third.ChangeID, "laterRevision": third.RequestRevision, "earlierTitle": removedFromSecond.Summary,
 	}, `
 const openQuestion = (change, revision, suffix) => openPage(origin, {
@@ -177,7 +178,8 @@ expect(source?.href.includes("change=" + input.earlier), "the decision link open
 expect(!later.$(".ui-question-card .ui-question-pick"), "the later request offered a duplicate answer");
 later.close();
 const earlier = await openQuestion(input.earlier, input.revision, "earlier");
-await until(() => earlier.text(".ui-question-card").includes("Keep your earlier choice?"),
+await until(() => earlier.text(".ui-question-card h2") === input.prompt &&
+  earlier.text(".ui-question-card").includes("This proposal drops the promise"),
   "the proposed removal did not display the choice");
 const buttons = earlier.$$(".ui-question-card button").map((item) => item.textContent.trim());
 expect(buttons.includes("Keep my choice") && buttons.includes("Let this change drop it"),
@@ -195,7 +197,7 @@ const removal = await until(() => earlier.$$("#highbay-needs-you-tray a[href*='d
   return params.get("change") === input.earlier && params.get("revision") === input.revision && params.get("decision") === input.key;
 }), "Needs you lost the unanswered removal");
 removal.click();
-await until(() => earlier.text(".ui-question-card h2") === "Keep your earlier choice?", "the removal did not reopen");
+await until(() => earlier.text(".ui-question-card h2") === input.prompt, "the removal did not reopen");
 earlier.close();
 `)
 }

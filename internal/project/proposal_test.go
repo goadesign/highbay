@@ -51,7 +51,7 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 		ChangeID: brief.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: "Refunds up to $60 are instant.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary: "Refunds up to $60 are instant.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &kept, Scenario: example.Scenario, InputSummary: "Order total $60.00",
 				ExpectedOutcome: example.ExpectedOutcome, VerificationKind: example.VerificationKind,

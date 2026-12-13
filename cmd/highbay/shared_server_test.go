@@ -268,8 +268,8 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"prompt":           "VIP customers get instant store credit up to $200 including tax and shipping.",
 		"revision_note":    "Include tax and shipping in the credit limit.",
 		"analysis": map[string]any{
-			"summary":     "Give VIP customers instant store credit up to $200 including tax and shipping.",
-			"ambiguities": []map[string]any{},
+			"summary":        "Give VIP customers instant store credit up to $200 including tax and shipping.",
+			"question_edits": []map[string]any{},
 			"examples": []map[string]any{{
 				"prior_id":          priorID,
 				"scenario":          "VIP refund under $200 limit",
@@ -290,7 +290,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	reconfirmedRaw := s2.callTool("14", "confirm_intent", map[string]any{
 		"change_id":        vipBrief.ChangeID,
 		"request_revision": revised.ProposedRevision.RequestRevision,
-		"answers":          map[string]string{},
+		"answers":          revised.ProposedRevision.DraftAnswers,
 		"examples":         marshalConfirmationExamples(revised.ProposedRevision.Examples),
 	})
 	reconfirmed, err := genhighbay.DecodeChangeCard(reconfirmedRaw)

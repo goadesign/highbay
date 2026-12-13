@@ -557,7 +557,8 @@ type GetStudioSourceIndexRequestBody struct {
 type AnswerDecisionsRequestBody struct {
 	// Exact proposal revision the person saw when answering.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Distinct Decision answers to record atomically on request_revision.
+	// Distinct decisions or earlier questions answered together on
+	// request_revision.
 	Answers []*DecisionSubmissionRequestBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
@@ -693,6 +694,12 @@ type ProposeChangeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -796,6 +803,12 @@ type ReviseChangeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -899,6 +912,12 @@ type ConfirmIntentResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1002,6 +1021,12 @@ type GetChangeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1105,6 +1130,12 @@ type DeclineRevisionResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1361,6 +1392,12 @@ type ApproveMergeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions surfaced at CP1, retained for audit after confirmation.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers the unconfirmed revision changes or drops. A pending
+	// proposal reports its reviews inside proposed_revision.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -11700,6 +11737,49 @@ type AmbiguityQuestionResponseBody struct {
 	Explanation *string `json:"explanation,omitempty"`
 }
 
+// QuestionCarryResponseBody is used to define fields on response body types.
+type QuestionCarryResponseBody struct {
+	// The earlier question and the person's exact answer.
+	Previous *RecordedQuestionAnswerResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Evaluated Story Decision that now carries the answer.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Exact evaluated Story option label.
+	Option string `form:"option" json:"option" xml:"option"`
+}
+
+// RecordedQuestionAnswerResponseBody is used to define fields on response body
+// types.
+type RecordedQuestionAnswerResponseBody struct {
+	// Stable ID of the answered question.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// The question the person read before answering.
+	Question string `form:"question" json:"question" xml:"question"`
+	// The option the person chose, exactly as saved.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+}
+
+// ChangeRevisionResponseBody is used to define fields on response body types.
+type ChangeRevisionResponseBody struct {
+	// Identifier of the Change Card.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// EarlierAnswerReviewResponseBody is used to define fields on response body
+// types.
+type EarlierAnswerReviewResponseBody struct {
+	// The question and the exact earlier answer the person can keep.
+	Previous *RecordedQuestionAnswerResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Whether the proposal drops the question, stops accepting the answer, or
+	// offers new options.
+	Change string `form:"change" json:"change" xml:"change"`
+}
+
 // AcceptanceExampleResponseBody is used to define fields on response body
 // types.
 type AcceptanceExampleResponseBody struct {
@@ -11782,14 +11862,6 @@ type StoryQuestionResponseBody struct {
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Suggested choices in declaration order.
 	Options []string `form:"options" json:"options" xml:"options"`
-}
-
-// ChangeRevisionResponseBody is used to define fields on response body types.
-type ChangeRevisionResponseBody struct {
-	// Identifier of the Change Card.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Identifier of the exact saved revision.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // SkepticFindingResponseBody is used to define fields on response body types.
@@ -11946,6 +12018,12 @@ type ProposedRevisionResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Domain questions the user answers when adopting this revision.
 	Ambiguities []*AmbiguityQuestionResponseBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Earlier Change Card answers shown beside the Story options that carry them,
+	// in question order.
+	QuestionCarries []*QuestionCarryResponseBody `form:"question_carries" json:"question_carries" xml:"question_carries"`
+	// Earlier answers this proposal changes or drops, in the order of the
+	// questions. Empty when they all carry forward.
+	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
 	// Concrete examples mapped to evaluator checks.
 	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
@@ -12106,6 +12184,33 @@ type RecordedCommitmentResponseBody struct {
 	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
 	// Name of the change where this Decision belongs.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
+}
+
+// DesignUpdateEditResolveQuestionAnswerResponseBody is used to define fields
+// on response body types.
+type DesignUpdateEditResolveQuestionAnswerResponseBody struct {
+	// The exact earlier answer the person reviewed.
+	Previous *RecordedQuestionAnswerResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// The answer the revised plan must implement, or the person's approval to
+	// remove the question.
+	Response QuestionAnswerResponseResponseBody `form:"response" json:"response" xml:"response"`
+}
+
+// RetainQuestionAnswerResponseBody is used to define fields on response body
+// types.
+type RetainQuestionAnswerResponseBody struct {
+}
+
+// DropAnsweredQuestionResponseBody is used to define fields on response body
+// types.
+type DropAnsweredQuestionResponseBody struct {
+}
+
+// QuestionAnswerResponseChooseResponseBody is used to define fields on
+// response body types.
+type QuestionAnswerResponseChooseResponseBody struct {
+	// The exact words of the new answer.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
 }
 
 // DesignUpdateEditRestoreResponseBody is used to define fields on response
@@ -15192,8 +15297,7 @@ type CP1AnalysisRequestBody struct {
 // types.
 type CP1AnalysisAmbiguityRequestBody struct {
 	// The decision as one plain sentence. Put what the choice changes, and the
-	// tradeoffs, in explanation. In a revision, repeat a question's text exactly
-	// to keep it the same question, so the user's answers to it carry over.
+	// tradeoffs, in explanation.
 	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
 	// What this decision controls and the concrete tradeoffs between its options,
 	// in a few plain sentences. The page shows it only when the user asks for more
@@ -15206,15 +15310,10 @@ type CP1AnalysisAmbiguityRequestBody struct {
 	// When the user asked for an answer that is not listed, add their exact text
 	// as an option.
 	Options []*string `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
-	// The one string in options, character for character, that the draft design,
-	// Story, examples and preserved behaviors you send with this proposal already
-	// implement. Set it whenever choosing another option would require changing
-	// any of them. The user can then confirm only this option. When they choose
-	// another option or write their own answer, the page asks you to implement it:
-	// revise the change (revise_change) so the draft implements their answer, keep
-	// that question's text, include their exact answer in options, and set
-	// draft_option to it. Omit it only when every option works with the draft
-	// exactly as it stands.
+	// The one string in options, character for character, that the current design,
+	// examples and preserved behaviors already implement. Set it whenever choosing
+	// another option would require changing them. The user can then confirm only
+	// this option. Omit it when every option works with the draft as it stands.
 	DraftOption *string `form:"draft_option,omitempty" json:"draft_option,omitempty" xml:"draft_option,omitempty"`
 }
 
@@ -15240,10 +15339,12 @@ type CP1RevisionAnalysisRequestBody struct {
 	// highbay://golden-path. Ground it in what they asked for or confirmed and the
 	// options the draft already implements.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// For a project without a system design, keep and update the person's open
-	// choices under highbay://golden-path. In a system design, define each open
-	// choice as a Decision in the Story and send an empty list.
-	Ambiguities []*CP1AnalysisAmbiguityRequestBody `form:"ambiguities,omitempty" json:"ambiguities,omitempty" xml:"ambiguities,omitempty"`
+	// Questions to add, edit, remove, or carry. Name each saved question at most
+	// once and leave all others out. When first adopting a Story, use carry for
+	// each earlier answer it implements or remove to ask the person to drop it.
+	// Remove unanswered Change Card questions and put open choices in Story
+	// Decisions. Send [] when no questions change.
+	QuestionEdits []*AmbiguityEditRequestBody `form:"question_edits,omitempty" json:"question_edits,omitempty" xml:"question_edits,omitempty"`
 	// Concrete acceptance examples in plain domain terms. Give prior_id for each
 	// current example you keep or edit; omit it for new ones. For System Studio
 	// revisions whose concrete examples live on evaluated Story Flows, pass an
@@ -15257,6 +15358,53 @@ type CP1RevisionAnalysisRequestBody struct {
 	// Existing user-facing behaviors of the product that this revision must keep,
 	// each stated in plain domain terms; empty when none apply.
 	PreservedBehaviors []*string `form:"preserved_behaviors,omitempty" json:"preserved_behaviors,omitempty" xml:"preserved_behaviors,omitempty"`
+}
+
+// AmbiguityEditRequestBody is used to define fields on request body types.
+type AmbiguityEditRequestBody struct {
+	// The question to add or the saved question to change.
+	Edit *QuestionEditRequestBody `form:"edit,omitempty" json:"edit,omitempty" xml:"edit,omitempty"`
+}
+
+// QuestionEditReviseRequestBody is used to define fields on request body types.
+type QuestionEditReviseRequestBody struct {
+	// ID of the question on the revision being edited.
+	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
+	// The decision as one plain sentence. Put what the choice changes, and the
+	// tradeoffs, in explanation.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// What this decision controls and the concrete tradeoffs between its options,
+	// in a few plain sentences. The page shows it only when the user asks for more
+	// information. Omit it when the question and its options already say
+	// everything.
+	Explanation *string `form:"explanation,omitempty" json:"explanation,omitempty" xml:"explanation,omitempty"`
+	// At least two distinct choices, each a short one-line label that names the
+	// behavior it selects on its own; what follows from a choice belongs in
+	// explanation. The requester's answer must be exactly one of these strings.
+	// When the user asked for an answer that is not listed, add their exact text
+	// as an option.
+	Options []*string `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+	// The one string in options, character for character, that the current design,
+	// examples and preserved behaviors already implement. Set it whenever choosing
+	// another option would require changing them. The user can then confirm only
+	// this option. Omit it when every option works with the draft as it stands.
+	DraftOption *string `form:"draft_option,omitempty" json:"draft_option,omitempty" xml:"draft_option,omitempty"`
+}
+
+// QuestionEditCarryRequestBody is used to define fields on request body types.
+type QuestionEditCarryRequestBody struct {
+	// Saved earlier question ID.
+	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
+	// Stable key of the evaluated Story Decision.
+	DecisionKey *string `form:"decision_key,omitempty" json:"decision_key,omitempty" xml:"decision_key,omitempty"`
+	// Exact label of the Story option that carries the answer.
+	Option *string `form:"option,omitempty" json:"option,omitempty" xml:"option,omitempty"`
+}
+
+// QuestionEditRemoveRequestBody is used to define fields on request body types.
+type QuestionEditRemoveRequestBody struct {
+	// ID of the question on the revision being edited.
+	QuestionID *string `form:"question_id,omitempty" json:"question_id,omitempty" xml:"question_id,omitempty"`
 }
 
 // CP1RevisionAnalysisExampleRequestBody is used to define fields on request
@@ -15544,7 +15692,7 @@ type DecisionSubmissionRequestBody struct {
 // DecisionChoiceResolveRemovalRequestBody is used to define fields on request
 // body types.
 type DecisionChoiceResolveRemovalRequestBody struct {
-	// Remove the Decision, or ask the Architect to restore the accepted commitment.
+	// Restore the earlier choice, or allow its removal when the question is absent.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
@@ -19714,12 +19862,13 @@ func (u *DesignTextSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEditResponseBody holds exactly one of its branch values.
 type DesignUpdateEditResponseBody struct {
-	kind           DesignUpdateEditResponseBodyKind
-	documentEdit   *DesignUpdateEditDocumentEditResponseBody
-	answer         *DesignUpdateEditAnswerResponseBody
-	resolveRemoval *DesignUpdateEditResolveRemovalResponseBody
-	restore        *DesignUpdateEditRestoreResponseBody
-	undo           *DesignUpdateEditUndoResponseBody
+	kind                  DesignUpdateEditResponseBodyKind
+	documentEdit          *DesignUpdateEditDocumentEditResponseBody
+	answer                *DesignUpdateEditAnswerResponseBody
+	resolveRemoval        *DesignUpdateEditResolveRemovalResponseBody
+	resolveQuestionAnswer *DesignUpdateEditResolveQuestionAnswerResponseBody
+	restore               *DesignUpdateEditRestoreResponseBody
+	undo                  *DesignUpdateEditUndoResponseBody
 }
 
 // DesignUpdateEditResponseBodyKind records which DesignUpdateEditResponseBody branch is selected.
@@ -19732,6 +19881,8 @@ const (
 	DesignUpdateEditResponseBodyKindAnswer DesignUpdateEditResponseBodyKind = "answer"
 	// DesignUpdateEditResponseBodyKindResolveRemoval identifies the resolve_removal branch.
 	DesignUpdateEditResponseBodyKindResolveRemoval DesignUpdateEditResponseBodyKind = "resolve_removal"
+	// DesignUpdateEditResponseBodyKindResolveQuestionAnswer identifies the resolve_question_answer branch.
+	DesignUpdateEditResponseBodyKindResolveQuestionAnswer DesignUpdateEditResponseBodyKind = "resolve_question_answer"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
@@ -19815,6 +19966,30 @@ func (u *DesignUpdateEditResponseBody) SetResolveRemoval(v *DesignUpdateEditReso
 	}
 }
 
+// NewDesignUpdateEditResponseBodyResolveQuestionAnswer constructs DesignUpdateEditResponseBody with the resolve_question_answer branch set.
+func NewDesignUpdateEditResponseBodyResolveQuestionAnswer(v *DesignUpdateEditResolveQuestionAnswerResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:                  DesignUpdateEditResponseBodyKindResolveQuestionAnswer,
+		resolveQuestionAnswer: v,
+	}
+}
+
+// AsResolveQuestionAnswer returns the value when the resolve_question_answer branch is selected.
+func (u DesignUpdateEditResponseBody) AsResolveQuestionAnswer() (_ *DesignUpdateEditResolveQuestionAnswerResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindResolveQuestionAnswer {
+		return
+	}
+	return u.resolveQuestionAnswer, true
+}
+
+// SetResolveQuestionAnswer selects the resolve_question_answer branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetResolveQuestionAnswer(v *DesignUpdateEditResolveQuestionAnswerResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:                  DesignUpdateEditResponseBodyKindResolveQuestionAnswer,
+		resolveQuestionAnswer: v,
+	}
+}
+
 // NewDesignUpdateEditResponseBodyRestore constructs DesignUpdateEditResponseBody with the restore branch set.
 func NewDesignUpdateEditResponseBodyRestore(v *DesignUpdateEditRestoreResponseBody) DesignUpdateEditResponseBody {
 	return DesignUpdateEditResponseBody{
@@ -19878,6 +20053,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
+			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19896,6 +20072,11 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.resolveRemoval, nil
+	case DesignUpdateEditResponseBodyKindResolveQuestionAnswer:
+		if u.resolveQuestionAnswer == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.resolveQuestionAnswer, nil
 	case DesignUpdateEditResponseBodyKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -19911,6 +20092,7 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
+			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -19990,6 +20172,12 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetResolveRemoval(v)
+	case string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer):
+		var v *DesignUpdateEditResolveQuestionAnswerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveQuestionAnswer(v)
 	case string(DesignUpdateEditResponseBodyKindRestore):
 		var v *DesignUpdateEditRestoreResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -20010,6 +20198,7 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditResponseBodyKindDocumentEdit),
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
+			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -22012,6 +22201,493 @@ func (u *ProjectCheckOutcomeResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(ProjectCheckOutcomeResponseBodyKindCompleted),
 			string(ProjectCheckOutcomeResponseBodyKindRunning),
+		})
+	}
+	return nil
+}
+
+// QuestionAnswerResponseResponseBody holds exactly one of its branch values.
+type QuestionAnswerResponseResponseBody struct {
+	kind   QuestionAnswerResponseResponseBodyKind
+	keep   *RetainQuestionAnswerResponseBody
+	remove *DropAnsweredQuestionResponseBody
+	choose *QuestionAnswerResponseChooseResponseBody
+}
+
+// QuestionAnswerResponseResponseBodyKind records which QuestionAnswerResponseResponseBody branch is selected.
+type QuestionAnswerResponseResponseBodyKind string
+
+const (
+	// QuestionAnswerResponseResponseBodyKindKeep identifies the keep branch.
+	QuestionAnswerResponseResponseBodyKindKeep QuestionAnswerResponseResponseBodyKind = "keep"
+	// QuestionAnswerResponseResponseBodyKindRemove identifies the remove branch.
+	QuestionAnswerResponseResponseBodyKindRemove QuestionAnswerResponseResponseBodyKind = "remove"
+	// QuestionAnswerResponseResponseBodyKindChoose identifies the choose branch.
+	QuestionAnswerResponseResponseBodyKindChoose QuestionAnswerResponseResponseBodyKind = "choose"
+)
+
+// Kind returns the selected branch.
+func (u QuestionAnswerResponseResponseBody) Kind() QuestionAnswerResponseResponseBodyKind {
+	return u.kind
+}
+
+// NewQuestionAnswerResponseResponseBodyKeep constructs QuestionAnswerResponseResponseBody with the keep branch set.
+func NewQuestionAnswerResponseResponseBodyKeep(v *RetainQuestionAnswerResponseBody) QuestionAnswerResponseResponseBody {
+	return QuestionAnswerResponseResponseBody{
+		kind: QuestionAnswerResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u QuestionAnswerResponseResponseBody) AsKeep() (_ *RetainQuestionAnswerResponseBody, ok bool) {
+	if u.kind != QuestionAnswerResponseResponseBodyKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *QuestionAnswerResponseResponseBody) SetKeep(v *RetainQuestionAnswerResponseBody) {
+	*u = QuestionAnswerResponseResponseBody{
+		kind: QuestionAnswerResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// NewQuestionAnswerResponseResponseBodyRemove constructs QuestionAnswerResponseResponseBody with the remove branch set.
+func NewQuestionAnswerResponseResponseBodyRemove(v *DropAnsweredQuestionResponseBody) QuestionAnswerResponseResponseBody {
+	return QuestionAnswerResponseResponseBody{
+		kind:   QuestionAnswerResponseResponseBodyKindRemove,
+		remove: v,
+	}
+}
+
+// AsRemove returns the value when the remove branch is selected.
+func (u QuestionAnswerResponseResponseBody) AsRemove() (_ *DropAnsweredQuestionResponseBody, ok bool) {
+	if u.kind != QuestionAnswerResponseResponseBodyKindRemove {
+		return
+	}
+	return u.remove, true
+}
+
+// SetRemove selects the remove branch and stores v.
+func (u *QuestionAnswerResponseResponseBody) SetRemove(v *DropAnsweredQuestionResponseBody) {
+	*u = QuestionAnswerResponseResponseBody{
+		kind:   QuestionAnswerResponseResponseBodyKindRemove,
+		remove: v,
+	}
+}
+
+// NewQuestionAnswerResponseResponseBodyChoose constructs QuestionAnswerResponseResponseBody with the choose branch set.
+func NewQuestionAnswerResponseResponseBodyChoose(v *QuestionAnswerResponseChooseResponseBody) QuestionAnswerResponseResponseBody {
+	return QuestionAnswerResponseResponseBody{
+		kind:   QuestionAnswerResponseResponseBodyKindChoose,
+		choose: v,
+	}
+}
+
+// AsChoose returns the value when the choose branch is selected.
+func (u QuestionAnswerResponseResponseBody) AsChoose() (_ *QuestionAnswerResponseChooseResponseBody, ok bool) {
+	if u.kind != QuestionAnswerResponseResponseBodyKindChoose {
+		return
+	}
+	return u.choose, true
+}
+
+// SetChoose selects the choose branch and stores v.
+func (u *QuestionAnswerResponseResponseBody) SetChoose(v *QuestionAnswerResponseChooseResponseBody) {
+	*u = QuestionAnswerResponseResponseBody{
+		kind:   QuestionAnswerResponseResponseBodyKindChoose,
+		choose: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionAnswerResponseResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionAnswerResponseResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(QuestionAnswerResponseResponseBodyKindKeep),
+			string(QuestionAnswerResponseResponseBodyKindRemove),
+			string(QuestionAnswerResponseResponseBodyKindChoose),
+		})
+	case QuestionAnswerResponseResponseBodyKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponseResponseBody")
+		}
+		return u.keep, nil
+	case QuestionAnswerResponseResponseBodyKindRemove:
+		if u.remove == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponseResponseBody")
+		}
+		return u.remove, nil
+	case QuestionAnswerResponseResponseBodyKindChoose:
+		if u.choose == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponseResponseBody")
+		}
+		return u.choose, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(QuestionAnswerResponseResponseBodyKindKeep),
+			string(QuestionAnswerResponseResponseBodyKindRemove),
+			string(QuestionAnswerResponseResponseBodyKindChoose),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u QuestionAnswerResponseResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("QuestionAnswerResponseResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *QuestionAnswerResponseResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "QuestionAnswerResponseResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(QuestionAnswerResponseResponseBodyKindKeep):
+		var v *RetainQuestionAnswerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(QuestionAnswerResponseResponseBodyKindRemove):
+		var v *DropAnsweredQuestionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemove(v)
+	case string(QuestionAnswerResponseResponseBodyKindChoose):
+		var v *QuestionAnswerResponseChooseResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChoose(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "QuestionAnswerResponseResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(QuestionAnswerResponseResponseBodyKindKeep),
+			string(QuestionAnswerResponseResponseBodyKindRemove),
+			string(QuestionAnswerResponseResponseBodyKindChoose),
+		})
+	}
+	return nil
+}
+
+// QuestionEditRequestBody holds exactly one of its branch values.
+type QuestionEditRequestBody struct {
+	kind   QuestionEditRequestBodyKind
+	add    *CP1AnalysisAmbiguityRequestBody
+	revise *QuestionEditReviseRequestBody
+	carry  *QuestionEditCarryRequestBody
+	remove *QuestionEditRemoveRequestBody
+}
+
+// QuestionEditRequestBodyKind records which QuestionEditRequestBody branch is selected.
+type QuestionEditRequestBodyKind string
+
+const (
+	// QuestionEditRequestBodyKindAdd identifies the add branch.
+	QuestionEditRequestBodyKindAdd QuestionEditRequestBodyKind = "add"
+	// QuestionEditRequestBodyKindRevise identifies the revise branch.
+	QuestionEditRequestBodyKindRevise QuestionEditRequestBodyKind = "revise"
+	// QuestionEditRequestBodyKindCarry identifies the carry branch.
+	QuestionEditRequestBodyKindCarry QuestionEditRequestBodyKind = "carry"
+	// QuestionEditRequestBodyKindRemove identifies the remove branch.
+	QuestionEditRequestBodyKindRemove QuestionEditRequestBodyKind = "remove"
+)
+
+// Kind returns the selected branch.
+func (u QuestionEditRequestBody) Kind() QuestionEditRequestBodyKind {
+	return u.kind
+}
+
+// NewQuestionEditRequestBodyAdd constructs QuestionEditRequestBody with the add branch set.
+func NewQuestionEditRequestBodyAdd(v *CP1AnalysisAmbiguityRequestBody) QuestionEditRequestBody {
+	return QuestionEditRequestBody{
+		kind: QuestionEditRequestBodyKindAdd,
+		add:  v,
+	}
+}
+
+// AsAdd returns the value when the add branch is selected.
+func (u QuestionEditRequestBody) AsAdd() (_ *CP1AnalysisAmbiguityRequestBody, ok bool) {
+	if u.kind != QuestionEditRequestBodyKindAdd {
+		return
+	}
+	return u.add, true
+}
+
+// SetAdd selects the add branch and stores v.
+func (u *QuestionEditRequestBody) SetAdd(v *CP1AnalysisAmbiguityRequestBody) {
+	*u = QuestionEditRequestBody{
+		kind: QuestionEditRequestBodyKindAdd,
+		add:  v,
+	}
+}
+
+// NewQuestionEditRequestBodyRevise constructs QuestionEditRequestBody with the revise branch set.
+func NewQuestionEditRequestBodyRevise(v *QuestionEditReviseRequestBody) QuestionEditRequestBody {
+	return QuestionEditRequestBody{
+		kind:   QuestionEditRequestBodyKindRevise,
+		revise: v,
+	}
+}
+
+// AsRevise returns the value when the revise branch is selected.
+func (u QuestionEditRequestBody) AsRevise() (_ *QuestionEditReviseRequestBody, ok bool) {
+	if u.kind != QuestionEditRequestBodyKindRevise {
+		return
+	}
+	return u.revise, true
+}
+
+// SetRevise selects the revise branch and stores v.
+func (u *QuestionEditRequestBody) SetRevise(v *QuestionEditReviseRequestBody) {
+	*u = QuestionEditRequestBody{
+		kind:   QuestionEditRequestBodyKindRevise,
+		revise: v,
+	}
+}
+
+// NewQuestionEditRequestBodyCarry constructs QuestionEditRequestBody with the carry branch set.
+func NewQuestionEditRequestBodyCarry(v *QuestionEditCarryRequestBody) QuestionEditRequestBody {
+	return QuestionEditRequestBody{
+		kind:  QuestionEditRequestBodyKindCarry,
+		carry: v,
+	}
+}
+
+// AsCarry returns the value when the carry branch is selected.
+func (u QuestionEditRequestBody) AsCarry() (_ *QuestionEditCarryRequestBody, ok bool) {
+	if u.kind != QuestionEditRequestBodyKindCarry {
+		return
+	}
+	return u.carry, true
+}
+
+// SetCarry selects the carry branch and stores v.
+func (u *QuestionEditRequestBody) SetCarry(v *QuestionEditCarryRequestBody) {
+	*u = QuestionEditRequestBody{
+		kind:  QuestionEditRequestBodyKindCarry,
+		carry: v,
+	}
+}
+
+// NewQuestionEditRequestBodyRemove constructs QuestionEditRequestBody with the remove branch set.
+func NewQuestionEditRequestBodyRemove(v *QuestionEditRemoveRequestBody) QuestionEditRequestBody {
+	return QuestionEditRequestBody{
+		kind:   QuestionEditRequestBodyKindRemove,
+		remove: v,
+	}
+}
+
+// AsRemove returns the value when the remove branch is selected.
+func (u QuestionEditRequestBody) AsRemove() (_ *QuestionEditRemoveRequestBody, ok bool) {
+	if u.kind != QuestionEditRequestBodyKindRemove {
+		return
+	}
+	return u.remove, true
+}
+
+// SetRemove selects the remove branch and stores v.
+func (u *QuestionEditRequestBody) SetRemove(v *QuestionEditRemoveRequestBody) {
+	*u = QuestionEditRequestBody{
+		kind:   QuestionEditRequestBodyKindRemove,
+		remove: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionEditRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionEditRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(QuestionEditRequestBodyKindAdd),
+			string(QuestionEditRequestBodyKindRevise),
+			string(QuestionEditRequestBodyKindCarry),
+			string(QuestionEditRequestBodyKindRemove),
+		})
+	case QuestionEditRequestBodyKindAdd:
+		if u.add == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEditRequestBody")
+		}
+		return u.add, nil
+	case QuestionEditRequestBodyKindRevise:
+		if u.revise == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEditRequestBody")
+		}
+		return u.revise, nil
+	case QuestionEditRequestBodyKindCarry:
+		if u.carry == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEditRequestBody")
+		}
+		return u.carry, nil
+	case QuestionEditRequestBodyKindRemove:
+		if u.remove == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEditRequestBody")
+		}
+		return u.remove, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(QuestionEditRequestBodyKindAdd),
+			string(QuestionEditRequestBodyKindRevise),
+			string(QuestionEditRequestBodyKindCarry),
+			string(QuestionEditRequestBodyKindRemove),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u QuestionEditRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("QuestionEditRequestBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *QuestionEditRequestBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "QuestionEditRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(QuestionEditRequestBodyKindAdd):
+		var v *CP1AnalysisAmbiguityRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAdd(v)
+	case string(QuestionEditRequestBodyKindRevise):
+		var v *QuestionEditReviseRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevise(v)
+	case string(QuestionEditRequestBodyKindCarry):
+		var v *QuestionEditCarryRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCarry(v)
+	case string(QuestionEditRequestBodyKindRemove):
+		var v *QuestionEditRemoveRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemove(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "QuestionEditRequestBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(QuestionEditRequestBodyKindAdd),
+			string(QuestionEditRequestBodyKindRevise),
+			string(QuestionEditRequestBodyKindCarry),
+			string(QuestionEditRequestBodyKindRemove),
 		})
 	}
 	return nil
@@ -26087,6 +26763,30 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCard) *ProposeChangeRespons
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
 	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -26209,6 +26909,30 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCard) *ReviseChangeResponseB
 			}
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
+	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -26333,6 +27057,30 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCard) *ConfirmIntentRespons
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
 	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -26456,6 +27204,30 @@ func NewGetChangeResponseBody(res *highbay.ChangeCard) *GetChangeResponseBody {
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
 	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -26578,6 +27350,30 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCard) *DeclineRevisionRes
 			}
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
+	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -27034,6 +27830,30 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCard) *ApproveMergeResponseB
 			}
 			body.Ambiguities[i] = marshalHighbayAmbiguityQuestionToAmbiguityQuestionResponseBody(val)
 		}
+	}
+	if res.QuestionCarries != nil {
+		body.QuestionCarries = make([]*QuestionCarryResponseBody, len(res.QuestionCarries))
+		for i, val := range res.QuestionCarries {
+			if val == nil {
+				body.QuestionCarries[i] = nil
+				continue
+			}
+			body.QuestionCarries[i] = marshalHighbayQuestionCarryToQuestionCarryResponseBody(val)
+		}
+	} else {
+		body.QuestionCarries = []*QuestionCarryResponseBody{}
+	}
+	if res.EarlierAnswerReviews != nil {
+		body.EarlierAnswerReviews = make([]*EarlierAnswerReviewResponseBody, len(res.EarlierAnswerReviews))
+		for i, val := range res.EarlierAnswerReviews {
+			if val == nil {
+				body.EarlierAnswerReviews[i] = nil
+				continue
+			}
+			body.EarlierAnswerReviews[i] = marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -30541,6 +31361,15 @@ func NewChangeDesignAnswerResponseBody(res *highbay.DesignUpdate) *ChangeDesignA
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -30748,6 +31577,15 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignU
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -30884,6 +31722,15 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignU
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -31007,6 +31854,15 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesig
 			}
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
@@ -31132,6 +31988,15 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdat
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
 			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -31255,6 +32120,15 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDes
 			}
 			u := body.Input
 			u.SetResolveRemoval((*DesignUpdateEditResolveRemovalResponseBody)(obj))
+			body.Input = u
+		case "resolve_question_answer":
+			actual, _ := res.Input.AsResolveQuestionAnswer()
+			var obj *DesignUpdateEditResolveQuestionAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveQuestionAnswerToDesignUpdateEditResolveQuestionAnswerResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
@@ -40936,8 +41810,8 @@ func ValidateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 	if body.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
 	}
-	if body.Ambiguities == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ambiguities", "body"))
+	if body.QuestionEdits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_edits", "body"))
 	}
 	if body.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
@@ -40954,12 +41828,12 @@ func ValidateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
 		}
 	}
-	for _, e := range body.Ambiguities {
+	for _, e := range body.QuestionEdits {
 		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.ambiguities", "[*]"))
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_edits", "[*]"))
 		}
 		if e != nil {
-			if err2 := validateCP1AnalysisAmbiguityRequestBody(e, "body.ambiguities[*]"); err2 != nil {
+			if err2 := validateAmbiguityEditRequestBody(e, "body.question_edits[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -41001,8 +41875,8 @@ func validateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 	if body.Summary == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
 	}
-	if body.Ambiguities == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ambiguities", path))
+	if body.QuestionEdits == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_edits", path))
 	}
 	if body.Examples == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("examples", path))
@@ -41019,12 +41893,12 @@ func validateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 280, false))
 		}
 	}
-	for _, e := range body.Ambiguities {
+	for _, e := range body.QuestionEdits {
 		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError(path+".ambiguities", "[*]"))
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".question_edits", "[*]"))
 		}
 		if e != nil {
-			if err2 := validateCP1AnalysisAmbiguityRequestBody(e, path+".ambiguities[*]"); err2 != nil {
+			if err2 := validateAmbiguityEditRequestBody(e, path+".question_edits[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -41055,6 +41929,270 @@ func validateCP1RevisionAnalysisRequestBody(body *CP1RevisionAnalysisRequestBody
 		}
 		if e != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern(path+".preserved_behaviors[*]", *e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+	return
+}
+
+// ValidateAmbiguityEditRequestBody runs the validations defined on
+// AmbiguityEdit
+func ValidateAmbiguityEditRequestBody(body *AmbiguityEditRequestBody) (err error) {
+	if body.Edit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("edit", "body"))
+	}
+	if body.Edit != nil {
+
+		if err2 := body.Edit.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Edit.Kind()) {
+			case "add":
+				actual, _ := body.Edit.AsAdd()
+				if actual != nil {
+					if err2 := validateCP1AnalysisAmbiguityRequestBody(actual, "body.edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revise":
+				actual, _ := body.Edit.AsRevise()
+				if actual != nil {
+					if err2 := validateQuestionEditReviseRequestBody(actual, "body.edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "carry":
+				actual, _ := body.Edit.AsCarry()
+				if actual != nil {
+					if err2 := validateQuestionEditCarryRequestBody(actual, "body.edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "remove":
+				actual, _ := body.Edit.AsRemove()
+				if actual != nil {
+					if err2 := validateQuestionEditRemoveRequestBody(actual, "body.edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateAmbiguityEditRequestBody checks AmbiguityEdit and reports errors
+// using the path supplied by its caller
+func validateAmbiguityEditRequestBody(body *AmbiguityEditRequestBody, path string) (err error) {
+	if body.Edit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("edit", path))
+	}
+	if body.Edit != nil {
+
+		if err2 := body.Edit.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Edit.Kind()) {
+			case "add":
+				actual, _ := body.Edit.AsAdd()
+				if actual != nil {
+					if err2 := validateCP1AnalysisAmbiguityRequestBody(actual, path+".edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "revise":
+				actual, _ := body.Edit.AsRevise()
+				if actual != nil {
+					if err2 := validateQuestionEditReviseRequestBody(actual, path+".edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "carry":
+				actual, _ := body.Edit.AsCarry()
+				if actual != nil {
+					if err2 := validateQuestionEditCarryRequestBody(actual, path+".edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "remove":
+				actual, _ := body.Edit.AsRemove()
+				if actual != nil {
+					if err2 := validateQuestionEditRemoveRequestBody(actual, path+".edit.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateQuestionEditReviseRequestBody runs the validations defined on
+// QuestionEditRevise
+func ValidateQuestionEditReviseRequestBody(body *QuestionEditReviseRequestBody) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if body.Explanation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.explanation", *body.Explanation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Explanation) > 600 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.explanation", *body.Explanation, utf8.RuneCountInString(*body.Explanation), 600, false))
+		}
+	}
+	if len(body.Options) < 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.options", body.Options, len(body.Options), 2, true))
+	}
+	for _, e := range body.Options {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.options", "[*]"))
+		}
+		if e != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.options[*]", *e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+	if body.DraftOption != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.draft_option", *body.DraftOption, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// validateQuestionEditReviseRequestBody checks QuestionEditRevise and reports
+// errors using the path supplied by its caller
+func validateQuestionEditReviseRequestBody(body *QuestionEditReviseRequestBody, path string) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if body.Explanation != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".explanation", *body.Explanation, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Explanation) > 600 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".explanation", *body.Explanation, utf8.RuneCountInString(*body.Explanation), 600, false))
+		}
+	}
+	if len(body.Options) < 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".options", body.Options, len(body.Options), 2, true))
+	}
+	for _, e := range body.Options {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".options", "[*]"))
+		}
+		if e != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".options[*]", *e, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+	if body.DraftOption != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".draft_option", *body.DraftOption, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateQuestionEditCarryRequestBody runs the validations defined on
+// QuestionEditCarry
+func ValidateQuestionEditCarryRequestBody(body *QuestionEditCarryRequestBody) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Option != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.option", *body.Option, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// validateQuestionEditCarryRequestBody checks QuestionEditCarry and reports
+// errors using the path supplied by its caller
+func validateQuestionEditCarryRequestBody(body *QuestionEditCarryRequestBody, path string) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", path))
+	}
+	if body.Option == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("option", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Option != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".option", *body.Option, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return
+}
+
+// ValidateQuestionEditRemoveRequestBody runs the validations defined on
+// QuestionEditRemove
+func ValidateQuestionEditRemoveRequestBody(body *QuestionEditRemoveRequestBody) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
+		}
+	}
+	return
+}
+
+// validateQuestionEditRemoveRequestBody checks QuestionEditRemove and reports
+// errors using the path supplied by its caller
+func validateQuestionEditRemoveRequestBody(body *QuestionEditRemoveRequestBody, path string) (err error) {
+	if body.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", path))
+	}
+	if body.QuestionID != nil {
+		if utf8.RuneCountInString(*body.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
 		}
 	}
 	return

@@ -88,7 +88,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		RevisionNote:    "Refine flow notes without card-level examples",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            "Correlate alerts and roll back faulty canaries cleanly.",
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
@@ -284,7 +284,7 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 		RevisionNote:    "Drop card examples without listing check_01",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            proposed.Summary,
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
@@ -300,7 +300,7 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 		RevisionNote:    "Retire legacy card example into flow examples",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            proposed.Summary,
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{"check_01"},
 			PreservedBehaviors: []string{},
@@ -342,7 +342,7 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 		RevisionNote:    "Try removing all examples on a legacy card",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            proposed.Summary,
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{"check_01"},
 			PreservedBehaviors: []string{},
@@ -457,7 +457,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		StoryRefreshOpID: &studioOp,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            legacy.Summary,
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{"check_01"},
 			PreservedBehaviors: []string{},
@@ -476,7 +476,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		StoryRefreshOpID: &backToLegacyOp,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            toStudio.Summary,
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},
@@ -518,7 +518,7 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		StoryRefreshOpID: &studioOp2,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            "Refined Studio summary.",
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: []string{},

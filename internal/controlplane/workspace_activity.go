@@ -106,7 +106,8 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 				UpdateID: update.Item.UpdateID, RequestRevision: record.latest().card.RequestRevision,
 				Kind: string(kind), Phase: string(phase),
 				HasAnswers: kind == genhighbay.DesignUpdateEditKindAnswer ||
-					kind == genhighbay.DesignUpdateEditKindResolveRemoval || update.Item.Reply != nil,
+					kind == genhighbay.DesignUpdateEditKindResolveRemoval ||
+					kind == genhighbay.DesignUpdateEditKindResolveQuestionAnswer || update.Item.Reply != nil,
 			}
 			entries = append(entries, activityWork{
 				subject: genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID)),

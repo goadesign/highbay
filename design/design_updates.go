@@ -92,6 +92,16 @@ var DesignAnswer = Type("DesignAnswer", func() {
 	Required("decision_key", "answer", "selection", "seen_revision")
 })
 
+// RetainQuestionAnswer asks the Architect to restore the earlier answer.
+var RetainQuestionAnswer = Type("RetainQuestionAnswer", func() {
+	Description("Restore the earlier answer on its saved question ID.")
+})
+
+// DropAnsweredQuestion records the person's approval to drop that question.
+var DropAnsweredQuestion = Type("DropAnsweredQuestion", func() {
+	Description("Keep the question out of the proposal.")
+})
+
 // designUpdateEdits defines the accepted inputs and the kinds shown in activity.
 var designUpdateEdits = []struct {
 	// name is the input kind recorded when a person saves an update.
@@ -113,13 +123,30 @@ var designUpdateEdits = []struct {
 		Required("choices")
 	}},
 	{"resolve_removal", func() {
-		Description("The person's response to a proposal that drops an accepted Decision.")
+		Description("The person's response to a draft that changes or drops an accepted Story commitment.")
 		Attribute("decision_key", String, "Decision the person wants to keep or remove.", func() { MinLength(1) })
 		Attribute("action", String, "Whether the person allows removal or wants the earlier commitment restored.", func() {
 			Enum("remove", "keep")
 		})
 		Attribute("previous", RecordedCommitment, "Exact earlier choice the person wants to remove or restore.")
 		Required("decision_key", "action", "previous")
+	}},
+	{"resolve_question_answer", func() {
+		Description("The response to a proposal that changes or drops an earlier Change Card answer.")
+		Attribute("previous", RecordedQuestionAnswer, "The exact earlier answer the person reviewed.")
+		OneOf("response", "The answer the revised plan must implement, or the person's approval to remove the question.", func() {
+			TypeName("QuestionAnswerResponse")
+			Meta("oneof:json:flatten")
+			Meta("oneof:type:field", "kind")
+			Attribute("keep", RetainQuestionAnswer)
+			Attribute("remove", DropAnsweredQuestion)
+			Attribute("choose", func() {
+				Description("Implement the person's new answer on the same question.")
+				Attribute("answer", String, "The exact words of the new answer.", func() { Pattern(nonBlank) })
+				Required("answer")
+			})
+		})
+		Required("previous", "response")
 	}},
 	{"restore", func() {
 		Description("An earlier design the person wants to restore as a new proposal.")

@@ -4,6 +4,7 @@ package controlplane
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -13,6 +14,8 @@ import (
 // revisionDecisionAssessment is shared by Agreement, Needs you, the Studio,
 // and Story refresh. The evaluated Story remains the authored design.
 type revisionDecisionAssessment struct {
+	// carried shows Story options that remain for the person to authorize at Agreement.
+	carried map[string]*genhighbay.StudioDecisionOption
 	// standing records the decision outcome by stable key.
 	standing map[string]genhighbay.DecisionStanding
 	// inDraft identifies the current option that implements an earlier answer.
@@ -64,7 +67,20 @@ func (c *ControlPlane) assessRevisionDecisions(
 	if err := record.readEarlierDecisionChoices(revision, basis); err != nil {
 		return revisionDecisionAssessment{}, err
 	}
-	return basis.assess(revision.card.ChangeID, revision.systemEval, revision.decisionAnswers), nil
+	assessment := basis.assess(revision.card.ChangeID, revision.systemEval, revision.decisionAnswers)
+	if revision.card.Status != StatusConfirmed && len(revision.card.QuestionCarries) != 0 {
+		assessment.carried = make(map[string]*genhighbay.StudioDecisionOption, len(revision.card.QuestionCarries))
+		for _, carry := range revision.card.QuestionCarries {
+			option := questionCarryOption(revision.systemEval, carry)
+			if option == nil {
+				return revisionDecisionAssessment{}, fmt.Errorf("the saved carry for question %q has no implemented Story option",
+					carry.Previous.QuestionID)
+			}
+			assessment.carried[carry.DecisionKey] = option
+			assessment.inDraft[carry.DecisionKey] = option
+		}
+	}
+	return assessment, nil
 }
 
 // readEarlierDecisionChoices includes answers recorded before this revision,
@@ -297,6 +313,9 @@ func (record storedChangeCard) clearAcceptedRemovals(
 // question reports whether the person can answer here, independently of
 // whether the question blocks Agreement on an unfinished Flow.
 func (a revisionDecisionAssessment) question(key string) bool {
+	if a.carried[key] != nil {
+		return false
+	}
 	standing := a.standing[key]
 	switch standing.Kind() {
 	case genhighbay.DecisionStandingKindOpen, genhighbay.DecisionStandingKindChangedCommitment:
@@ -311,7 +330,7 @@ func (a revisionDecisionAssessment) question(key string) bool {
 
 // blocks reports whether an existing Decision still prevents Agreement.
 func (a revisionDecisionAssessment) blocks(decision *genhighbay.StudioDecision) bool {
-	if a.unfinished[decision.FlowKey] {
+	if a.unfinished[decision.FlowKey] || a.carried[decision.Key] != nil {
 		return false
 	}
 	switch a.standing[decision.Key].Kind() {

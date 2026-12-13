@@ -151,7 +151,7 @@ func (c *ControlPlane) saveDecisionChoices(
 	seen := make(map[string]bool, len(submissions))
 	prepared := make([]preparedDecisionSubmission, 0, len(submissions))
 	for _, sub := range submissions {
-		entry, err := prepareDecisionSubmission(latest, assessment, sub)
+		entry, err := prepareDecisionSubmission(record, latest, assessment, sub)
 		if err != nil {
 			return nil, err
 		}
@@ -167,8 +167,8 @@ func (c *ControlPlane) saveDecisionChoices(
 	for index, entry := range prepared {
 		key := submissions[index].DecisionKey
 		receipt := &genhighbay.DecisionAnswerReceipt{DecisionKey: key}
-		if removal, ok := entry.edit.AsResolveRemoval(); ok {
-			updateID, changed, err := c.acceptRemovalResponse(ctx, &record, requestRevision, removal)
+		if earlierChoiceKey(entry.edit) != "" {
+			updateID, changed, err := c.acceptEarlierChoice(ctx, &record, requestRevision, entry.edit)
 			if err != nil {
 				return nil, err
 			}
@@ -183,7 +183,7 @@ func (c *ControlPlane) saveDecisionChoices(
 		recorded := findRecordedDecisionAnswer(latest.decisionAnswers, key)
 		unchanged := sameDecisionChoice(recorded, entry.item)
 		needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || entry.item.Status != decisionStatusConfirmed)
-		updateID, changed, err := c.acceptDecisionUpdate(ctx, &record, answer.Choices[0], needsUpdate)
+		updateID, changed, err := c.acceptDecisionUpdate(ctx, &record, answer.Choices[0], needsUpdate, assessment)
 		if err != nil {
 			return nil, err
 		}
@@ -221,30 +221,47 @@ func (c *ControlPlane) saveDecisionChoices(
 // prepareDecisionSubmission resolves the submitted label or words against
 // the evaluated decisions on the exact revision.
 func prepareDecisionSubmission(
-	revision storedRevision, assessment revisionDecisionAssessment, submission *genhighbay.DecisionSubmission,
+	record storedChangeCard, revision storedRevision, assessment revisionDecisionAssessment,
+	submission *genhighbay.DecisionSubmission,
 ) (preparedDecisionSubmission, error) {
 	if submission == nil {
 		return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
 	}
+	if review := record.earlierQuestionReview(submission.DecisionKey); review != nil {
+		return prepareEarlierQuestionAnswer(revision.card, review, submission.Answer)
+	}
 	if revision.systemEval == nil {
 		return preparedDecisionSubmission{}, genhighbay.MakeNotFound(errors.New("the change has no evaluated decisions"))
+	}
+	if assessment.carried[submission.DecisionKey] != nil {
+		return preparedDecisionSubmission{}, genhighbay.MakeConflict(errors.New("review the carried choice in the proposal, or ask the Architect to revise it before Agreement"))
 	}
 	if source, deferred := assessment.standing[submission.DecisionKey].AsDecideInPredecessor(); deferred {
 		return preparedDecisionSubmission{}, genhighbay.MakeConflict(fmt.Errorf("answer this Decision in %s", source.Summary))
 	}
 	if removal, ok := submission.Answer.AsResolveRemoval(); ok {
-		for _, prior := range assessment.removals {
-			if prior.DecisionKey != submission.DecisionKey {
-				continue
-			}
-			if removal.Action != "keep" && removal.Action != "remove" {
-				return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose keep or remove"))
-			}
-			return preparedDecisionSubmission{edit: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
-				DecisionKey: prior.DecisionKey, Action: removal.Action, Previous: prior.Previous,
-			})}, nil
+		var choice *genhighbay.RecordedCommitment
+		switch removal.Action {
+		case "keep":
+			choice, _ = assessment.standing[submission.DecisionKey].AsChangedCommitment()
+		case "remove":
+		default:
+			return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("choose keep or remove"))
 		}
-		return preparedDecisionSubmission{}, genhighbay.MakeNotFound(errors.New("the proposal has no removal to answer for this Decision"))
+		if choice == nil {
+			for _, prior := range assessment.removals {
+				if prior.DecisionKey == submission.DecisionKey {
+					choice = prior.Previous
+					break
+				}
+			}
+		}
+		if choice == nil {
+			return preparedDecisionSubmission{}, genhighbay.MakeNotFound(errors.New("the proposal has no earlier choice to resolve for this Decision"))
+		}
+		return preparedDecisionSubmission{edit: genhighbay.NewDesignUpdateEditResolveRemoval(&genhighbay.DesignUpdateEditBranchResolveRemoval{
+			DecisionKey: submission.DecisionKey, Action: removal.Action, Previous: choice,
+		})}, nil
 	}
 	decision := findDecision(revision.systemEval.Decisions, submission.DecisionKey)
 	if decision == nil {

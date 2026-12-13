@@ -871,7 +871,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onAnswer={async (question, answer, nextDecision, draftUpdateID) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
-          if (question.fromFlow) {
+          if (question.fromFlow || question.earlierAnswerReview !== undefined) {
             return onUpdateProposal("answer_decisions", {
               change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
             }, afterAnswer, proposalDecisionStorageKey(changeID, requestRevision, question.key, draftUpdateID));

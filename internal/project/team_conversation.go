@@ -431,8 +431,8 @@ func messageContext(context genhighbay.TeamMessageSubject, answers []controlplan
 	return text.String()
 }
 
-// answersContext tells the guide which answers the user chose on the page,
-// each under its question's text. Answers the revision does not implement yet
+// answersContext tells the guide which answers the user chose on the page.
+// Answers the revision does not implement yet name the saved question and
 // come first, with what a revision must do for the user to see them applied:
 // revise_change is refused until it does. Answers the revision already
 // implements follow, so the guide keeps accepting them, which revise_change
@@ -445,7 +445,7 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 		if answer.Implemented {
 			kept.WriteString(line)
 		} else {
-			waiting.WriteString(line)
+			waiting.WriteString(line + " (question `" + answer.QuestionID + "`)")
 		}
 	}
 	where := " (change `" + requested.ChangeID + "`, request revision `" + requested.RequestRevision + "`)"
@@ -456,7 +456,7 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 		return text.String()
 	}
 	text.WriteString("\n\n**Revise the draft to implement my answers**" + where + ":" + waiting.String() +
-		"\nRepeat each of these questions' text exactly, include my exact answer in its options, set its draft_option to it," +
+		"\nEdit these saved questions by ID in question_edits, include my exact answer in the options, set its draft_option to it," +
 		" change the design, Story, examples and preserved behaviors to match, and submit the revision with revise_change," +
 		" which is refused until it implements every answer above.")
 	if kept.Len() > 0 {

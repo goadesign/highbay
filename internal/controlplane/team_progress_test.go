@@ -550,7 +550,7 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		RevisionNote:    "Add renewal limit to checkout",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            "Add tool checkout with renewal limit",
-			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
+			QuestionEdits:      []*genhighbay.AmbiguityEdit{},
 			Examples:           revExamples,
 			RemovedExampleIds:  []string{},
 			PreservedBehaviors: agreedCard.PreservedBehaviors,

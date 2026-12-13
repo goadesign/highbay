@@ -51,6 +51,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -313,6 +319,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -428,6 +440,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -724,6 +742,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1389,6 +1413,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -1815,6 +1845,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions surfaced at CP1, retained for audit after confirmation.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers the unconfirmed revision changes or drops. A pending
+		// proposal reports its reviews inside proposed_revision.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Owner-confirmed answers keyed by ambiguity question ID when status is
 		// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 		// ambiguity questions). Each answer equals one of its question's declared
@@ -2183,6 +2219,14 @@ type (
 		ChangeID *string `json:"change_id"`
 		// Identifier of the exact saved revision.
 		RequestRevision *string `json:"request_revision"`
+	}
+	// AmbiguityEditTransport is the internal JSON transport type for AmbiguityEditTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AmbiguityEditTransport struct {
+		// The question to add or the saved question to change.
+		Edit *QuestionEdit `json:"edit"`
 	}
 	// AmbiguityQuestionTransport is the internal JSON transport type for AmbiguityQuestionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2675,8 +2719,7 @@ type (
 	// the public tool type.
 	CP1AnalysisAmbiguityTransport struct {
 		// The decision as one plain sentence. Put what the choice changes, and the
-		// tradeoffs, in explanation. In a revision, repeat a question's text exactly
-		// to keep it the same question, so the user's answers to it carry over.
+		// tradeoffs, in explanation.
 		Question *string `json:"question"`
 		// What this decision controls and the concrete tradeoffs between its options,
 		// in a few plain sentences. The page shows it only when the user asks for more
@@ -2689,15 +2732,10 @@ type (
 		// When the user asked for an answer that is not listed, add their exact text
 		// as an option.
 		Options []*string `json:"options"`
-		// The one string in options, character for character, that the draft design,
-		// Story, examples and preserved behaviors you send with this proposal already
-		// implement. Set it whenever choosing another option would require changing
-		// any of them. The user can then confirm only this option. When they choose
-		// another option or write their own answer, the page asks you to implement it:
-		// revise the change (revise_change) so the draft implements their answer, keep
-		// that question's text, include their exact answer in options, and set
-		// draft_option to it. Omit it only when every option works with the draft
-		// exactly as it stands.
+		// The one string in options, character for character, that the current design,
+		// examples and preserved behaviors already implement. Set it whenever choosing
+		// another option would require changing them. The user can then confirm only
+		// this option. Omit it when every option works with the draft as it stands.
 		DraftOption *string `json:"draft_option,omitempty"`
 	}
 	// CP1AnalysisExampleTransport is the internal JSON transport type for CP1AnalysisExampleTransport.
@@ -2774,10 +2812,12 @@ type (
 		// highbay://golden-path. Ground it in what they asked for or confirmed and the
 		// options the draft already implements.
 		Summary *string `json:"summary"`
-		// For a project without a system design, keep and update the person's open
-		// choices under highbay://golden-path. In a system design, define each open
-		// choice as a Decision in the Story and send an empty list.
-		Ambiguities []*CP1AnalysisAmbiguityTransport `json:"ambiguities"`
+		// Questions to add, edit, remove, or carry. Name each saved question at most
+		// once and leave all others out. When first adopting a Story, use carry for
+		// each earlier answer it implements or remove to ask the person to drop it.
+		// Remove unanswered Change Card questions and put open choices in Story
+		// Decisions. Send [] when no questions change.
+		QuestionEdits []*AmbiguityEditTransport `json:"question_edits"`
 		// Concrete acceptance examples in plain domain terms. Give prior_id for each
 		// current example you keep or edit; omit it for new ones. For System Studio
 		// revisions whose concrete examples live on evaluated Story Flows, pass an
@@ -3012,6 +3052,17 @@ type (
 		// Full accepted Markdown, including an outside edit to a generated block.
 		Markdown *string `json:"markdown"`
 	}
+	// DesignUpdateEditResolveQuestionAnswerTransport is the internal JSON transport type for DesignUpdateEditResolveQuestionAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignUpdateEditResolveQuestionAnswerTransport struct {
+		// The exact earlier answer the person reviewed.
+		Previous *RecordedQuestionAnswerTransport `json:"previous"`
+		// The answer the revised plan must implement, or the person's approval to
+		// remove the question.
+		Response *QuestionAnswerResponse `json:"response"`
+	}
 	// DesignUpdateEditResolveRemovalTransport is the internal JSON transport type for DesignUpdateEditResolveRemovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3204,6 +3255,23 @@ type (
 		Key *string `json:"key"`
 		// How the Decision stands in the evaluated draft.
 		Assessment *DecisionAssessmentTransport `json:"assessment"`
+	}
+	// DropAnsweredQuestionTransport is the internal JSON transport type for DropAnsweredQuestionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DropAnsweredQuestionTransport struct {
+	}
+	// EarlierAnswerReviewTransport is the internal JSON transport type for EarlierAnswerReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EarlierAnswerReviewTransport struct {
+		// The question and the exact earlier answer the person can keep.
+		Previous *RecordedQuestionAnswerTransport `json:"previous"`
+		// Whether the proposal drops the question, stops accepting the answer, or
+		// offers new options.
+		Change *string `json:"change"`
 	}
 	// EarlyAgreementReviewTransport is the internal JSON transport type for EarlyAgreementReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3492,6 +3560,12 @@ type (
 		Summary *string `json:"summary"`
 		// Domain questions the user answers when adopting this revision.
 		Ambiguities []*AmbiguityQuestionTransport `json:"ambiguities,omitempty"`
+		// Earlier Change Card answers shown beside the Story options that carry them,
+		// in question order.
+		QuestionCarries []*QuestionCarryTransport `json:"question_carries"`
+		// Earlier answers this proposal changes or drops, in the order of the
+		// questions. Empty when they all carry forward.
+		EarlierAnswerReviews []*EarlierAnswerReviewTransport `json:"earlier_answer_reviews"`
 		// Concrete examples mapped to evaluator checks.
 		Examples []*AcceptanceExampleTransport `json:"examples"`
 		// Existing contract invariants preserved by this change.
@@ -3538,6 +3612,73 @@ type (
 		// design files. Adopting the revision binds it to its own design source.
 		ChangedDesignFiles []string `json:"changed_design_files"`
 	}
+	// QuestionAnswerResponseChooseTransport is the internal JSON transport type for QuestionAnswerResponseChooseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionAnswerResponseChooseTransport struct {
+		// The exact words of the new answer.
+		Answer *string `json:"answer"`
+	}
+	// QuestionCarryTransport is the internal JSON transport type for QuestionCarryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionCarryTransport struct {
+		// The earlier question and the person's exact answer.
+		Previous *RecordedQuestionAnswerTransport `json:"previous"`
+		// Evaluated Story Decision that now carries the answer.
+		DecisionKey *string `json:"decision_key"`
+		// Exact evaluated Story option label.
+		Option *string `json:"option"`
+	}
+	// QuestionEditCarryTransport is the internal JSON transport type for QuestionEditCarryTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionEditCarryTransport struct {
+		// Saved earlier question ID.
+		QuestionID *string `json:"question_id"`
+		// Stable key of the evaluated Story Decision.
+		DecisionKey *string `json:"decision_key"`
+		// Exact label of the Story option that carries the answer.
+		Option *string `json:"option"`
+	}
+	// QuestionEditRemoveTransport is the internal JSON transport type for QuestionEditRemoveTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionEditRemoveTransport struct {
+		// ID of the question on the revision being edited.
+		QuestionID *string `json:"question_id"`
+	}
+	// QuestionEditReviseTransport is the internal JSON transport type for QuestionEditReviseTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	QuestionEditReviseTransport struct {
+		// ID of the question on the revision being edited.
+		QuestionID *string `json:"question_id"`
+		// The decision as one plain sentence. Put what the choice changes, and the
+		// tradeoffs, in explanation.
+		Question *string `json:"question"`
+		// What this decision controls and the concrete tradeoffs between its options,
+		// in a few plain sentences. The page shows it only when the user asks for more
+		// information. Omit it when the question and its options already say
+		// everything.
+		Explanation *string `json:"explanation,omitempty"`
+		// At least two distinct choices, each a short one-line label that names the
+		// behavior it selects on its own; what follows from a choice belongs in
+		// explanation. The requester's answer must be exactly one of these strings.
+		// When the user asked for an answer that is not listed, add their exact text
+		// as an option.
+		Options []*string `json:"options"`
+		// The one string in options, character for character, that the current design,
+		// examples and preserved behaviors already implement. Set it whenever choosing
+		// another option would require changing them. The user can then confirm only
+		// this option. Omit it when every option works with the draft as it stands.
+		DraftOption *string `json:"draft_option,omitempty"`
+	}
 	// RecordedCommitmentTransport is the internal JSON transport type for RecordedCommitmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3557,6 +3698,22 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	RecordedDecisionTransport struct {
+	}
+	// RecordedQuestionAnswerTransport is the internal JSON transport type for RecordedQuestionAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RecordedQuestionAnswerTransport struct {
+		// Stable ID of the answered question.
+		QuestionID *string `json:"question_id"`
+		// The question the person read before answering.
+		Question *string `json:"question"`
+		// The option the person chose, exactly as saved.
+		Answer *string `json:"answer"`
+		// Saved change and revision that recorded the choice.
+		Source *ChangeRevisionTransport `json:"source"`
+		// Name of the change where this Decision belongs.
+		Summary *string `json:"summary"`
 	}
 	// RecordedRunStoryTransport is the internal JSON transport type for RecordedRunStoryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3754,6 +3911,12 @@ type (
 		SavedCommit *RepositoryCommitTransport `json:"saved_commit"`
 		// Commit currently inspected in the bound workspace.
 		Commit *RepositoryCommitTransport `json:"commit"`
+	}
+	// RetainQuestionAnswerTransport is the internal JSON transport type for RetainQuestionAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RetainQuestionAnswerTransport struct {
 	}
 	// RevisionDecisionTransport is the internal JSON transport type for RevisionDecisionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

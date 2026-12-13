@@ -421,8 +421,8 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 			ChangeID: "chg", RequestRevision: saved.RequestRevision, Prompt: "Refunds up to $60 are instant.",
 			RevisionNote: "Revise the change.",
 			Analysis: &genhighbay.CP1RevisionAnalysis{
-				Summary:     summary,
-				Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Summary:       summary,
+				QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 					PriorID: &check01, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
 					ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
@@ -455,7 +455,7 @@ func TestChangeAuthoringToolSchemasUsePlainLanguage(t *testing.T) {
 			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
 		},
 		"revise_change": {
-			"short proposal headline", "define each open choice as a Decision",
+			"short proposal headline", "put open choices in Story Decisions", "Name each saved question at most once",
 			"Keep Highbay runner flags and repository file paths out of Change Card fields.",
 		},
 		"submit_design_review": {"title that names the consequence", "what it means for the user"},

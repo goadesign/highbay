@@ -45,7 +45,6 @@ func TestDeferProposal(t *testing.T) {
 	assert.Equal(t, deferred, reopened)
 
 	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Use a lower refund limit", card.Examples[0].ID)
-	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 	updated, err := cp.ReviseChange(guide, payload)
 	require.NoError(t, err)
 	view, err := cp.GetWorkspace(user)

@@ -96,7 +96,8 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
 
   const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
-  const title = path !== undefined ? formatUpdatePath(path) : input.kind === "resolve_removal" ? "Earlier choice"
+  const title = path !== undefined ? formatUpdatePath(path)
+    : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"
     : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update";
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
@@ -130,6 +131,13 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           <strong>{decisionRemovalLabel[input.action]}</strong> · {input.previous.option}
         </blockquote>
       )}
+      {input.kind !== "resolve_question_answer" ? null : (
+        <blockquote className="request-answer-quote">
+          {input.response.kind === "choose" ? renderMessageMarkdown(input.response.answer, { softBreak: "space" }) : (
+            <><strong>{decisionRemovalLabel[input.response.kind]}</strong> · {input.previous.answer}</>
+          )}
+        </blockquote>
+      )}
       {item.reply === undefined ? null : (
         <blockquote className="request-answer-quote">
           {renderMessageMarkdown(item.reply.answer, { softBreak: "space" })}
@@ -142,7 +150,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           <Button variant="ghost" disabled={controls.disabled} onClick={() => controls.onCancel(id)}>Cancel update</Button>
         </div>
       ) : null}
-      {status.state === "applied" ? (
+      {status.state === "applied" && input.kind !== "resolve_question_answer" ? (
         <>
           <div className="document-update-meta">
             <span>Applied · {status.changes.length === 0 ? "Wording only" : "Updated design"}</span>

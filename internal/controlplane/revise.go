@@ -26,7 +26,8 @@ import (
 // structural checks the HTTP and MCP decoders apply. It then checks the rules
 // that span fields: every example of the revised revision is kept
 // (examples[].prior_id) or dropped (removed_example_ids) exactly once, and
-// each ambiguity's options are distinct. Kept examples keep their IDs, new
+// question edits name an existing ID at most once. Edited questions keep
+// their ID. Kept examples keep their IDs, new
 // examples get the lowest unused check_NN ID, and the revision is built in
 // needs_confirmation status with no answers, confirmed_by or approval. When
 // story_refresh_op_id is given, the revision adopts the evaluated Stories and
@@ -111,7 +112,7 @@ func (c *ControlPlane) ReviseChange(
 		}
 	}
 	var updateResult *checkedDesignUpdate
-	if applying != nil {
+	if applying != nil && applying.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
 		updateResult, err = c.checkDesignUpdateResult(ctx, record, latest, *applying, snapshot)
 		if err != nil {
 			return nil, err
@@ -129,7 +130,11 @@ func (c *ControlPlane) ReviseChange(
 	// are the ones the caller's request_revision names; Phase 3 saves only
 	// while that is still the latest revision, so they are still its examples
 	// and questions then.
-	ambiguities, examples, preserved, err := revisedCardContent(p.ChangeID, latest.card, p.Analysis, snapshot.systemEval != nil)
+	carries, err := record.storyQuestionCarries(latest, snapshot.systemEval, p.Analysis.QuestionEdits)
+	if err != nil {
+		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
+	}
+	ambiguities, examples, preserved, err := revisedCardContent(latest.card, record.card, record.answers, p.Analysis, snapshot.systemEval != nil)
 	if err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return nil, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
@@ -147,10 +152,29 @@ func (c *ControlPlane) ReviseChange(
 		RevisionNote:       &note,
 		Summary:            p.Analysis.Summary,
 		Ambiguities:        ambiguities,
+		QuestionCarries:    carries,
 		Examples:           examples,
 		PreservedBehaviors: preserved,
 		Stories:            storySummaryItemsOrNil(snapshot.stories),
 		BasedOn:            revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
+	}
+	if applying != nil && applying.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+		response, _ := applying.Item.Input.AsResolveQuestionAnswer()
+		if snapshot.systemEval != nil {
+			switch response.Response.Kind() {
+			case genhighbay.QuestionAnswerResponseKindKeep:
+				carry := carriedQuestion(carries, response.Previous.QuestionID)
+				if carry == nil || p.StoryRefreshOpID == nil {
+					return nil, genhighbay.MakeUnprocessable(errors.New("refresh the Story and name the Decision option that carries the earlier answer"))
+				}
+			case genhighbay.QuestionAnswerResponseKindChoose:
+				return nil, genhighbay.MakeUnprocessable(errors.New("implement this answer on the Change Card before carrying it into the Story"))
+			}
+		}
+		updateResult, err = record.checkQuestionAnswerResponse(*applying, revised)
+		if err != nil {
+			return nil, err
+		}
 	}
 	baselineCommit := latest.baselineCommit
 	baselineDesign, baselineEval := latest.baselineDesignCommit, latest.baselineEval
@@ -215,7 +239,7 @@ func (c *ControlPlane) DeclineRevision(
 	if err := genhighbay.ValidateDeclineRevisionPayloadValue(p); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	record, err := c.declineRevision(principal, p)
+	record, err := c.declineRevision(ctx, principal, p)
 	if err != nil {
 		return nil, err
 	}
@@ -336,8 +360,13 @@ func (c *ControlPlane) saveRevision(
 	if err != nil {
 		return storedChangeCard{}, err
 	}
-	if applying != nil && !sameDesignUpdatePreparation(&updateResult.Assignment, applying) {
-		return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the Design update changed while checking its result; take the current assignment again"))
+	if applying != nil {
+		if !sameDesignUpdatePreparation(&updateResult.Assignment, applying) {
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the Design update changed while checking its result; take the current assignment again"))
+		}
+		if response, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok && !current.questionAnswerResponseCurrent(response) {
+			return storedChangeCard{}, genhighbay.MakeConflict(errors.New("the earlier answer changed while you were applying this update"))
+		}
 	}
 	if p.StoryRefreshOpID == nil {
 		// Metadata stays outside request_revision. Another refresh may have
@@ -362,7 +391,7 @@ func (c *ControlPlane) saveRevision(
 		)
 	}
 	revisedFrom := priorRev.card
-	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities); err != nil {
+	if err := checkRecordedAnswers(revisedFrom, current.answers, next.card.Ambiguities, next.card.QuestionCarries); err != nil {
 		span.SetAttributes(attribute.String("highbay.public_summary", cp1RejectedAnalysisSummary(true)))
 		return storedChangeCard{}, genhighbay.MakeUnprocessable(fmt.Errorf("invalid analysis: %w", err))
 	}
@@ -447,7 +476,13 @@ func (c *ControlPlane) saveRevision(
 	if restoredAnswer != nil {
 		setRevisionDecision(&next, restoredAnswer, nil)
 	}
-	carried := carriedAnswers(revisedFrom, current.answers, next.card)
+	carried := carriedAnswers(revisedFrom, current, next.card)
+	if applying != nil {
+		if response, ok := applying.Item.Input.AsResolveQuestionAnswer(); ok &&
+			carriedQuestion(next.card.QuestionCarries, response.Previous.QuestionID) == nil {
+			carried = recordAppliedQuestionAnswer(carried, rev, applying.Item.UpdateID, response)
+		}
+	}
 	saved := storedChangeCard{
 		card:                 next.card,
 		owner:                principal.ID,
@@ -503,7 +538,9 @@ func (c *ControlPlane) saveRevision(
 
 // declineRevision removes the proposal p names from its change under c.mu
 // and returns the saved change.
-func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.DeclineRevisionPayload) (storedChangeCard, error) {
+func (c *ControlPlane) declineRevision(
+	ctx context.Context, principal Principal, p *genhighbay.DeclineRevisionPayload,
+) (storedChangeCard, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, exists, err := c.cards.load(p.ChangeID)
@@ -533,6 +570,19 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 	record.rememberDesign(declined)
 	// The recorded answers and proposal-only revision tracking belonged to the declined proposal.
 	record.answers = nil
+	var retired []*savedDesignUpdate
+	for i := range record.designUpdates {
+		update := &record.designUpdates[i]
+		if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+			continue
+		}
+		switch update.Item.Status.Kind() {
+		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
+			genhighbay.DesignUpdateStateKindNeedsAttention:
+			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
+			retired = append(retired, update)
+		}
+	}
 	if declinedRev != record.card.RequestRevision && declinedRev != record.earlyAgreementReview.ProposalRevision {
 		delete(record.revisionTargets, declinedRev)
 		if len(record.revisionTargets) == 0 {
@@ -552,6 +602,12 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 	}
 	if err := c.cards.save(record); err != nil {
 		return storedChangeCard{}, err
+	}
+	for _, update := range retired {
+		c.retireDesignUpdateInputs(ctx, p.ChangeID, update)
+	}
+	if len(retired) != 0 {
+		notifyAssignmentsChanged(c.cards.assignmentsChanged)
 	}
 	return record, nil
 }
@@ -586,18 +642,20 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
 	out := &genhighbay.ProposedRevision{
-		Prompt:             card.Prompt,
-		RevisionNote:       card.RevisionNote,
-		Summary:            card.Summary,
-		Ambiguities:        card.Ambiguities,
-		Examples:           card.Examples,
-		PreservedBehaviors: card.PreservedBehaviors,
-		BasedOn:            revisionReferences(changeRevisions(card.BasedOn)),
-		Stories:            card.Stories,
-		RequestRevision:    card.RequestRevision,
-		DraftAnswers:       draftAnswers,
-		PendingAnswers:     pendingAnswers,
-		ChangedDesignFiles: changed,
+		EarlierAnswerReviews: record.earlierAnswerReviews(),
+		QuestionCarries:      nonNilSlice(card.QuestionCarries),
+		Prompt:               card.Prompt,
+		RevisionNote:         card.RevisionNote,
+		Summary:              card.Summary,
+		Ambiguities:          card.Ambiguities,
+		Examples:             card.Examples,
+		PreservedBehaviors:   card.PreservedBehaviors,
+		BasedOn:              revisionReferences(changeRevisions(card.BasedOn)),
+		Stories:              card.Stories,
+		RequestRevision:      card.RequestRevision,
+		DraftAnswers:         draftAnswers,
+		PendingAnswers:       pendingAnswers,
+		ChangedDesignFiles:   changed,
 	}
 	if record.proposed.skepticStatus != "" {
 		s := record.proposed.skepticStatus

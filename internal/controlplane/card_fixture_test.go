@@ -12,6 +12,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// addQuestionEdit asks the revision to add a new question.
+func addQuestionEdit(question *genhighbay.CP1AnalysisAmbiguity) *genhighbay.AmbiguityEdit {
+	return &genhighbay.AmbiguityEdit{Edit: genhighbay.NewQuestionEditAdd(question)}
+}
+
+// reviseQuestionEdit changes the wording or options of the saved question.
+func reviseQuestionEdit(id string, question *genhighbay.CP1AnalysisAmbiguity) *genhighbay.AmbiguityEdit {
+	return &genhighbay.AmbiguityEdit{Edit: genhighbay.NewQuestionEditRevise(&genhighbay.QuestionEditBranchRevise{
+		QuestionID: id, Question: question.Question, Options: question.Options,
+		DraftOption: question.DraftOption, Explanation: question.Explanation,
+	})}
+}
+
+// removeQuestionEdit asks the revision to drop the question named by id.
+func removeQuestionEdit(id string) *genhighbay.AmbiguityEdit {
+	return &genhighbay.AmbiguityEdit{Edit: genhighbay.NewQuestionEditRemove(
+		&genhighbay.QuestionEditBranchRemove{QuestionID: id},
+	)}
+}
+
 // saveBriefFixture prepares a brief with a known change ID for tests that start
 // at the proposal boundary, such as tests of revision and example identities.
 func saveBriefFixture(t *testing.T, cp *ControlPlane, owner, changeID, words string) {

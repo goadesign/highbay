@@ -2181,12 +2181,13 @@ func (u *DesignTextSource) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEdit holds exactly one of its branch values.
 type DesignUpdateEdit struct {
-	kind           DesignUpdateEditKind
-	documentEdit   *DesignUpdateEditDocumentEdit
-	answer         *DesignUpdateEditAnswer
-	resolveRemoval *DesignUpdateEditResolveRemoval
-	restore        *DesignUpdateEditRestore
-	undo           *DesignUpdateEditUndo
+	kind                  DesignUpdateEditKind
+	documentEdit          *DesignUpdateEditDocumentEdit
+	answer                *DesignUpdateEditAnswer
+	resolveRemoval        *DesignUpdateEditResolveRemoval
+	resolveQuestionAnswer *DesignUpdateEditResolveQuestionAnswer
+	restore               *DesignUpdateEditRestore
+	undo                  *DesignUpdateEditUndo
 }
 
 // DesignUpdateEditKind records which DesignUpdateEdit branch is selected.
@@ -2199,6 +2200,8 @@ const (
 	DesignUpdateEditKindAnswer DesignUpdateEditKind = "answer"
 	// DesignUpdateEditKindResolveRemoval identifies the resolve_removal branch.
 	DesignUpdateEditKindResolveRemoval DesignUpdateEditKind = "resolve_removal"
+	// DesignUpdateEditKindResolveQuestionAnswer identifies the resolve_question_answer branch.
+	DesignUpdateEditKindResolveQuestionAnswer DesignUpdateEditKind = "resolve_question_answer"
 	// DesignUpdateEditKindRestore identifies the restore branch.
 	DesignUpdateEditKindRestore DesignUpdateEditKind = "restore"
 	// DesignUpdateEditKindUndo identifies the undo branch.
@@ -2282,6 +2285,30 @@ func (u *DesignUpdateEdit) SetResolveRemoval(v *DesignUpdateEditResolveRemoval) 
 	}
 }
 
+// NewDesignUpdateEditResolveQuestionAnswer constructs DesignUpdateEdit with the resolve_question_answer branch set.
+func NewDesignUpdateEditResolveQuestionAnswer(v *DesignUpdateEditResolveQuestionAnswer) DesignUpdateEdit {
+	return DesignUpdateEdit{
+		kind:                  DesignUpdateEditKindResolveQuestionAnswer,
+		resolveQuestionAnswer: v,
+	}
+}
+
+// AsResolveQuestionAnswer returns the value when the resolve_question_answer branch is selected.
+func (u DesignUpdateEdit) AsResolveQuestionAnswer() (_ *DesignUpdateEditResolveQuestionAnswer, ok bool) {
+	if u.kind != DesignUpdateEditKindResolveQuestionAnswer {
+		return
+	}
+	return u.resolveQuestionAnswer, true
+}
+
+// SetResolveQuestionAnswer selects the resolve_question_answer branch and stores v.
+func (u *DesignUpdateEdit) SetResolveQuestionAnswer(v *DesignUpdateEditResolveQuestionAnswer) {
+	*u = DesignUpdateEdit{
+		kind:                  DesignUpdateEditKindResolveQuestionAnswer,
+		resolveQuestionAnswer: v,
+	}
+}
+
 // NewDesignUpdateEditRestore constructs DesignUpdateEdit with the restore branch set.
 func NewDesignUpdateEditRestore(v *DesignUpdateEditRestore) DesignUpdateEdit {
 	return DesignUpdateEdit{
@@ -2345,6 +2372,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
+			string(DesignUpdateEditKindResolveQuestionAnswer),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -2363,6 +2391,11 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
 		}
 		return u.resolveRemoval, nil
+	case DesignUpdateEditKindResolveQuestionAnswer:
+		if u.resolveQuestionAnswer == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
+		}
+		return u.resolveQuestionAnswer, nil
 	case DesignUpdateEditKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEdit")
@@ -2378,6 +2411,7 @@ func (u DesignUpdateEdit) Value() (any, error) {
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
+			string(DesignUpdateEditKindResolveQuestionAnswer),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -2457,6 +2491,12 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetResolveRemoval(v)
+	case string(DesignUpdateEditKindResolveQuestionAnswer):
+		var v *DesignUpdateEditResolveQuestionAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveQuestionAnswer(v)
 	case string(DesignUpdateEditKindRestore):
 		var v *DesignUpdateEditRestore
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -2477,6 +2517,7 @@ func (u *DesignUpdateEdit) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditKindDocumentEdit),
 			string(DesignUpdateEditKindAnswer),
 			string(DesignUpdateEditKindResolveRemoval),
+			string(DesignUpdateEditKindResolveQuestionAnswer),
 			string(DesignUpdateEditKindRestore),
 			string(DesignUpdateEditKindUndo),
 		})
@@ -4163,6 +4204,493 @@ func (u *ProjectCheckOutcome) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(ProjectCheckOutcomeKindCompleted),
 			string(ProjectCheckOutcomeKindRunning),
+		})
+	}
+	return nil
+}
+
+// QuestionAnswerResponse holds exactly one of its branch values.
+type QuestionAnswerResponse struct {
+	kind   QuestionAnswerResponseKind
+	keep   *RetainQuestionAnswer
+	remove *DropAnsweredQuestion
+	choose *QuestionAnswerResponseChoose
+}
+
+// QuestionAnswerResponseKind records which QuestionAnswerResponse branch is selected.
+type QuestionAnswerResponseKind string
+
+const (
+	// QuestionAnswerResponseKindKeep identifies the keep branch.
+	QuestionAnswerResponseKindKeep QuestionAnswerResponseKind = "keep"
+	// QuestionAnswerResponseKindRemove identifies the remove branch.
+	QuestionAnswerResponseKindRemove QuestionAnswerResponseKind = "remove"
+	// QuestionAnswerResponseKindChoose identifies the choose branch.
+	QuestionAnswerResponseKindChoose QuestionAnswerResponseKind = "choose"
+)
+
+// Kind returns the selected branch.
+func (u QuestionAnswerResponse) Kind() QuestionAnswerResponseKind {
+	return u.kind
+}
+
+// NewQuestionAnswerResponseKeep constructs QuestionAnswerResponse with the keep branch set.
+func NewQuestionAnswerResponseKeep(v *RetainQuestionAnswer) QuestionAnswerResponse {
+	return QuestionAnswerResponse{
+		kind: QuestionAnswerResponseKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u QuestionAnswerResponse) AsKeep() (_ *RetainQuestionAnswer, ok bool) {
+	if u.kind != QuestionAnswerResponseKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *QuestionAnswerResponse) SetKeep(v *RetainQuestionAnswer) {
+	*u = QuestionAnswerResponse{
+		kind: QuestionAnswerResponseKindKeep,
+		keep: v,
+	}
+}
+
+// NewQuestionAnswerResponseRemove constructs QuestionAnswerResponse with the remove branch set.
+func NewQuestionAnswerResponseRemove(v *DropAnsweredQuestion) QuestionAnswerResponse {
+	return QuestionAnswerResponse{
+		kind:   QuestionAnswerResponseKindRemove,
+		remove: v,
+	}
+}
+
+// AsRemove returns the value when the remove branch is selected.
+func (u QuestionAnswerResponse) AsRemove() (_ *DropAnsweredQuestion, ok bool) {
+	if u.kind != QuestionAnswerResponseKindRemove {
+		return
+	}
+	return u.remove, true
+}
+
+// SetRemove selects the remove branch and stores v.
+func (u *QuestionAnswerResponse) SetRemove(v *DropAnsweredQuestion) {
+	*u = QuestionAnswerResponse{
+		kind:   QuestionAnswerResponseKindRemove,
+		remove: v,
+	}
+}
+
+// NewQuestionAnswerResponseChoose constructs QuestionAnswerResponse with the choose branch set.
+func NewQuestionAnswerResponseChoose(v *QuestionAnswerResponseChoose) QuestionAnswerResponse {
+	return QuestionAnswerResponse{
+		kind:   QuestionAnswerResponseKindChoose,
+		choose: v,
+	}
+}
+
+// AsChoose returns the value when the choose branch is selected.
+func (u QuestionAnswerResponse) AsChoose() (_ *QuestionAnswerResponseChoose, ok bool) {
+	if u.kind != QuestionAnswerResponseKindChoose {
+		return
+	}
+	return u.choose, true
+}
+
+// SetChoose selects the choose branch and stores v.
+func (u *QuestionAnswerResponse) SetChoose(v *QuestionAnswerResponseChoose) {
+	*u = QuestionAnswerResponse{
+		kind:   QuestionAnswerResponseKindChoose,
+		choose: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionAnswerResponse) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionAnswerResponse) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(QuestionAnswerResponseKindKeep),
+			string(QuestionAnswerResponseKindRemove),
+			string(QuestionAnswerResponseKindChoose),
+		})
+	case QuestionAnswerResponseKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponse")
+		}
+		return u.keep, nil
+	case QuestionAnswerResponseKindRemove:
+		if u.remove == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponse")
+		}
+		return u.remove, nil
+	case QuestionAnswerResponseKindChoose:
+		if u.choose == nil {
+			return nil, goa.MissingFieldError("value", "QuestionAnswerResponse")
+		}
+		return u.choose, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(QuestionAnswerResponseKindKeep),
+			string(QuestionAnswerResponseKindRemove),
+			string(QuestionAnswerResponseKindChoose),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u QuestionAnswerResponse) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("QuestionAnswerResponse branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *QuestionAnswerResponse) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "QuestionAnswerResponse")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(QuestionAnswerResponseKindKeep):
+		var v *RetainQuestionAnswer
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(QuestionAnswerResponseKindRemove):
+		var v *DropAnsweredQuestion
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemove(v)
+	case string(QuestionAnswerResponseKindChoose):
+		var v *QuestionAnswerResponseChoose
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChoose(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "QuestionAnswerResponse")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(QuestionAnswerResponseKindKeep),
+			string(QuestionAnswerResponseKindRemove),
+			string(QuestionAnswerResponseKindChoose),
+		})
+	}
+	return nil
+}
+
+// QuestionEdit holds exactly one of its branch values.
+type QuestionEdit struct {
+	kind   QuestionEditKind
+	add    *CP1AnalysisAmbiguity
+	revise *QuestionEditRevise
+	carry  *QuestionEditCarry
+	remove *QuestionEditRemove
+}
+
+// QuestionEditKind records which QuestionEdit branch is selected.
+type QuestionEditKind string
+
+const (
+	// QuestionEditKindAdd identifies the add branch.
+	QuestionEditKindAdd QuestionEditKind = "add"
+	// QuestionEditKindRevise identifies the revise branch.
+	QuestionEditKindRevise QuestionEditKind = "revise"
+	// QuestionEditKindCarry identifies the carry branch.
+	QuestionEditKindCarry QuestionEditKind = "carry"
+	// QuestionEditKindRemove identifies the remove branch.
+	QuestionEditKindRemove QuestionEditKind = "remove"
+)
+
+// Kind returns the selected branch.
+func (u QuestionEdit) Kind() QuestionEditKind {
+	return u.kind
+}
+
+// NewQuestionEditAdd constructs QuestionEdit with the add branch set.
+func NewQuestionEditAdd(v *CP1AnalysisAmbiguity) QuestionEdit {
+	return QuestionEdit{
+		kind: QuestionEditKindAdd,
+		add:  v,
+	}
+}
+
+// AsAdd returns the value when the add branch is selected.
+func (u QuestionEdit) AsAdd() (_ *CP1AnalysisAmbiguity, ok bool) {
+	if u.kind != QuestionEditKindAdd {
+		return
+	}
+	return u.add, true
+}
+
+// SetAdd selects the add branch and stores v.
+func (u *QuestionEdit) SetAdd(v *CP1AnalysisAmbiguity) {
+	*u = QuestionEdit{
+		kind: QuestionEditKindAdd,
+		add:  v,
+	}
+}
+
+// NewQuestionEditRevise constructs QuestionEdit with the revise branch set.
+func NewQuestionEditRevise(v *QuestionEditRevise) QuestionEdit {
+	return QuestionEdit{
+		kind:   QuestionEditKindRevise,
+		revise: v,
+	}
+}
+
+// AsRevise returns the value when the revise branch is selected.
+func (u QuestionEdit) AsRevise() (_ *QuestionEditRevise, ok bool) {
+	if u.kind != QuestionEditKindRevise {
+		return
+	}
+	return u.revise, true
+}
+
+// SetRevise selects the revise branch and stores v.
+func (u *QuestionEdit) SetRevise(v *QuestionEditRevise) {
+	*u = QuestionEdit{
+		kind:   QuestionEditKindRevise,
+		revise: v,
+	}
+}
+
+// NewQuestionEditCarry constructs QuestionEdit with the carry branch set.
+func NewQuestionEditCarry(v *QuestionEditCarry) QuestionEdit {
+	return QuestionEdit{
+		kind:  QuestionEditKindCarry,
+		carry: v,
+	}
+}
+
+// AsCarry returns the value when the carry branch is selected.
+func (u QuestionEdit) AsCarry() (_ *QuestionEditCarry, ok bool) {
+	if u.kind != QuestionEditKindCarry {
+		return
+	}
+	return u.carry, true
+}
+
+// SetCarry selects the carry branch and stores v.
+func (u *QuestionEdit) SetCarry(v *QuestionEditCarry) {
+	*u = QuestionEdit{
+		kind:  QuestionEditKindCarry,
+		carry: v,
+	}
+}
+
+// NewQuestionEditRemove constructs QuestionEdit with the remove branch set.
+func NewQuestionEditRemove(v *QuestionEditRemove) QuestionEdit {
+	return QuestionEdit{
+		kind:   QuestionEditKindRemove,
+		remove: v,
+	}
+}
+
+// AsRemove returns the value when the remove branch is selected.
+func (u QuestionEdit) AsRemove() (_ *QuestionEditRemove, ok bool) {
+	if u.kind != QuestionEditKindRemove {
+		return
+	}
+	return u.remove, true
+}
+
+// SetRemove selects the remove branch and stores v.
+func (u *QuestionEdit) SetRemove(v *QuestionEditRemove) {
+	*u = QuestionEdit{
+		kind:   QuestionEditKindRemove,
+		remove: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionEdit) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionEdit) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(QuestionEditKindAdd),
+			string(QuestionEditKindRevise),
+			string(QuestionEditKindCarry),
+			string(QuestionEditKindRemove),
+		})
+	case QuestionEditKindAdd:
+		if u.add == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEdit")
+		}
+		return u.add, nil
+	case QuestionEditKindRevise:
+		if u.revise == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEdit")
+		}
+		return u.revise, nil
+	case QuestionEditKindCarry:
+		if u.carry == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEdit")
+		}
+		return u.carry, nil
+	case QuestionEditKindRemove:
+		if u.remove == nil {
+			return nil, goa.MissingFieldError("value", "QuestionEdit")
+		}
+		return u.remove, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(QuestionEditKindAdd),
+			string(QuestionEditKindRevise),
+			string(QuestionEditKindCarry),
+			string(QuestionEditKindRemove),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u QuestionEdit) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("QuestionEdit branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *QuestionEdit) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "QuestionEdit")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(QuestionEditKindAdd):
+		var v *CP1AnalysisAmbiguity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAdd(v)
+	case string(QuestionEditKindRevise):
+		var v *QuestionEditRevise
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevise(v)
+	case string(QuestionEditKindCarry):
+		var v *QuestionEditCarry
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCarry(v)
+	case string(QuestionEditKindRemove):
+		var v *QuestionEditRemove
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRemove(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "QuestionEdit")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(QuestionEditKindAdd),
+			string(QuestionEditKindRevise),
+			string(QuestionEditKindCarry),
+			string(QuestionEditKindRemove),
 		})
 	}
 	return nil

@@ -97,7 +97,7 @@ func proposedCardContent(
 	if studioDesign && len(in.Ambiguities) > 0 {
 		return nil, nil, nil, errors.New("ambiguities: in a system design, define open choices as Story Decisions and send an empty list")
 	}
-	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, nil)
+	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -121,28 +121,26 @@ func proposedCardContent(
 // or edited examples keep their prior IDs; each new example gets the lowest
 // check_NN ID absent from both the prior and the resulting tables. Non-Studio
 // revisions (studioDesign == false) require at least one card-level example;
-// Studio revisions carry open Decisions on evaluated Story Flows, must send an
-// empty ambiguities list, and may send [] for examples while accounting for any
-// retired prior card examples in removed_example_ids.
-// Ambiguities are checked as for a proposal; a question whose text is
-// unchanged keeps its prior ID (questionIDs). The preserved behaviors are
-// returned as a new non-nil slice. The error names the first broken rule.
+// Studio revisions carry open Decisions on evaluated Story Flows. They keep
+// no Change Card questions and may send [] for examples while accounting for
+// any retired prior card examples in removed_example_ids. Question edits
+// retain the saved identity and order. The error names the first broken rule.
 func revisedCardContent(
-	changeID string,
-	prior *genhighbay.ChangeCard,
+	prior, inForce *genhighbay.ChangeCard,
+	draft *answerDraft,
 	in *genhighbay.CP1RevisionAnalysis,
 	studioDesign bool,
 ) ([]*genhighbay.AmbiguityQuestion, []*genhighbay.AcceptanceExample, []string, error) {
 	if !studioDesign && len(in.Examples) == 0 {
 		return nil, nil, nil, errors.New("examples: at least one example is required")
 	}
-	if studioDesign && len(in.Ambiguities) > 0 {
-		return nil, nil, nil, errors.New("ambiguities: in a system design, define open choices as Story Decisions and send an empty list")
-	}
 	priorExamples := prior.Examples
-	ambiguities, err := validateAmbiguities(changeID, in.Ambiguities, prior.Ambiguities)
+	ambiguities, err := reviseAmbiguities(prior, inForce, draft, in.QuestionEdits)
 	if err != nil {
 		return nil, nil, nil, err
+	}
+	if studioDesign && len(ambiguities) > 0 {
+		return nil, nil, nil, errors.New("question_edits: in a system design, define open choices as Story Decisions and remove the Change Card questions")
 	}
 
 	priorMap := make(map[string]bool, len(priorExamples))
@@ -230,87 +228,131 @@ func allocateExampleID(reserved map[string]bool) string {
 	}
 }
 
-// validateAmbiguities gives each ambiguity question its code-owned ID
-// (questionIDs, against the prior revision's questions, nil for a proposal)
-// and rejects a question that repeats an option, comparing options both
-// exactly and with surrounding whitespace removed. It returns nil when in is
-// empty, so a card without ambiguities hashes them as null, as saved cards
-// always have.
+// validateAmbiguities checks the questions on a first proposal and assigns
+// their IDs in list order. A card without questions keeps its nil list.
 func validateAmbiguities(
-	changeID string,
-	in []*genhighbay.CP1AnalysisAmbiguity,
-	prior []*genhighbay.AmbiguityQuestion,
+	changeID string, in []*genhighbay.CP1AnalysisAmbiguity,
 ) ([]*genhighbay.AmbiguityQuestion, error) {
 	if len(in) == 0 {
 		return nil, nil
 	}
-	ids := questionIDs(changeID, in, prior)
 	out := make([]*genhighbay.AmbiguityQuestion, 0, len(in))
 	for i, q := range in {
-		id := ids[i]
-		seenOpts := make(map[string]bool, len(q.Options)*2)
-		opts := make([]string, 0, len(q.Options))
-		for j, opt := range q.Options {
-			trimmed := strings.TrimSpace(opt)
-			if seenOpts[opt] || seenOpts[trimmed] {
-				return nil, fmt.Errorf("ambiguity %q (ambiguities[%d]) has duplicate option at options[%d]", id, i, j)
-			}
-			seenOpts[opt] = true
-			seenOpts[trimmed] = true
-			opts = append(opts, opt)
+		id := fmt.Sprintf("%s-ambiguity-%02d", changeID, i+1)
+		question, err := ambiguityQuestion(id, "ambiguities", i, q.Question, q.Options, q.DraftOption, q.Explanation)
+		if err != nil {
+			return nil, err
 		}
-		// The draft option is one of the options exactly, never a trimmed or
-		// reworded form: the page compares the user's answer with it.
-		if q.DraftOption != nil && !slices.Contains(opts, *q.DraftOption) {
-			return nil, fmt.Errorf("ambiguity %q (ambiguities[%d]) has draft_option %q, which is not one of its options: %q", id, i, *q.DraftOption, opts)
-		}
-		out = append(out, &genhighbay.AmbiguityQuestion{
-			ID:          id,
-			Question:    q.Question,
-			Options:     opts,
-			DraftOption: q.DraftOption,
-			Explanation: q.Explanation,
-		})
+		out = append(out, question)
 	}
 	return out, nil
 }
 
-// questionIDs returns the code-owned ID of each question of in, in order. A
-// question whose text, ignoring surrounding whitespace, is that of a question
-// in prior keeps that question's ID, so answers recorded for it still name
-// it; when several share one text they take the prior IDs in order, each at
-// most once. Every other question gets the lowest <changeID>-ambiguity-NN
-// that neither prior nor the result uses, which numbers a proposal's
-// questions, with no prior, in list order.
-func questionIDs(
-	changeID string, in []*genhighbay.CP1AnalysisAmbiguity, prior []*genhighbay.AmbiguityQuestion,
-) []string {
-	used := make(map[string]bool, len(prior)+len(in))
-	unclaimed := make(map[string][]string, len(prior))
-	for _, q := range prior {
-		used[q.ID] = true
-		text := strings.TrimSpace(q.Question)
-		unclaimed[text] = append(unclaimed[text], q.ID)
+// reviseAmbiguities applies edits to the questions on prior in their saved
+// order. Additions reserve the IDs of the current questions and of the
+// revision still in force, including earlier draft answers awaiting review.
+// Each existing ID may be changed once.
+func reviseAmbiguities(
+	prior, inForce *genhighbay.ChangeCard, draft *answerDraft, edits []*genhighbay.AmbiguityEdit,
+) ([]*genhighbay.AmbiguityQuestion, error) {
+	if len(edits) == 0 {
+		return prior.Ambiguities, nil
 	}
-	ids := make([]string, len(in))
-	for i, q := range in {
-		text := strings.TrimSpace(q.Question)
-		if kept := unclaimed[text]; len(kept) > 0 {
-			ids[i], unclaimed[text] = kept[0], kept[1:]
+	questions := slices.Clone(prior.Ambiguities)
+	current := make(map[string]int, len(questions))
+	reserved := make(map[string]bool, len(questions)+len(inForce.Ambiguities))
+	for i, q := range questions {
+		current[q.ID], reserved[q.ID] = i, true
+	}
+	for _, q := range inForce.Ambiguities {
+		reserved[q.ID] = true
+	}
+	if draft != nil {
+		for _, answer := range draft.earlier {
+			reserved[answer.Question.ID] = true
 		}
 	}
-	next := 1
-	for i := range ids {
-		for ids[i] == "" {
-			candidate := fmt.Sprintf("%s-ambiguity-%02d", changeID, next)
-			next++
-			if !used[candidate] {
-				used[candidate] = true
-				ids[i] = candidate
+	changed := make(map[string]bool, len(edits))
+	nextID := 1
+	for i, entry := range edits {
+		if add, ok := entry.Edit.AsAdd(); ok {
+			var id string
+			for {
+				id = fmt.Sprintf("%s-ambiguity-%02d", prior.ChangeID, nextID)
+				nextID++
+				if !reserved[id] {
+					break
+				}
 			}
+			q, err := ambiguityQuestion(id, "question_edits", i, add.Question, add.Options, add.DraftOption, add.Explanation)
+			if err != nil {
+				return nil, err
+			}
+			questions = append(questions, q)
+			continue
 		}
+		revision, revising := entry.Edit.AsRevise()
+		carry, carrying := entry.Edit.AsCarry()
+		var id string
+		switch {
+		case revising:
+			id = revision.QuestionID
+		case carrying:
+			id = carry.QuestionID
+		default:
+			removal, _ := entry.Edit.AsRemove()
+			id = removal.QuestionID
+		}
+		index, known := current[id]
+		if !known && !carrying {
+			return nil, fmt.Errorf("question_edits[%d] references unknown question %q", i, id)
+		}
+		if changed[id] {
+			return nil, fmt.Errorf("question_edits[%d] repeats question %q", i, id)
+		}
+		changed[id] = true
+		if !known {
+			// A carry can resolve a review of a question already removed.
+			continue
+		}
+		if !revising {
+			questions[index] = nil
+			continue
+		}
+		q, err := ambiguityQuestion(id, "question_edits", i,
+			revision.Question, revision.Options, revision.DraftOption, revision.Explanation)
+		if err != nil {
+			return nil, err
+		}
+		questions[index] = q
 	}
-	return ids
+	questions = slices.DeleteFunc(questions, func(q *genhighbay.AmbiguityQuestion) bool { return q == nil })
+	if len(questions) == 0 {
+		return nil, nil
+	}
+	return questions, nil
+}
+
+// ambiguityQuestion refuses duplicate options and a draft option that differs
+// from its listed option, so accepting the draft uses the person's exact words.
+func ambiguityQuestion(
+	id, field string, index int, question string, options []string, draftOption, explanation *string,
+) (*genhighbay.AmbiguityQuestion, error) {
+	seen := make(map[string]bool, len(options))
+	for i, option := range options {
+		trimmed := strings.TrimSpace(option)
+		if seen[trimmed] {
+			return nil, fmt.Errorf("ambiguity %q (%s[%d]) has duplicate option at options[%d]", id, field, index, i)
+		}
+		seen[trimmed] = true
+	}
+	if draftOption != nil && !slices.Contains(options, *draftOption) {
+		return nil, fmt.Errorf("ambiguity %q (%s[%d]) has draft_option %q, which is not one of its options: %q",
+			id, field, index, *draftOption, options)
+	}
+	return &genhighbay.AmbiguityQuestion{
+		ID: id, Question: question, Options: options, DraftOption: draftOption, Explanation: explanation,
+	}, nil
 }
 
 // validateAmbiguityAnswers verifies that answers resolves every open ambiguity
@@ -492,6 +534,9 @@ func (c *ControlPlane) confirm(
 	if blocker := record.designUpdateAgreementBlocker(); blocker != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
 	}
+	if blocker := record.earlierAnswerAgreementBlocker(); blocker != nil {
+		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(errors.New(blocker.Message))
+	}
 	baseline, err := c.studioAgreementBaseline(ctx, record, base, adopting)
 	if err != nil {
 		return storedChangeCard{}, false, err
@@ -526,18 +571,20 @@ func (c *ControlPlane) confirm(
 	// submission returns existing below.
 	confirmedBy := principal.ID
 	confirmed := &genhighbay.ChangeCard{
-		ChangeID:           existing.ChangeID,
-		Status:             StatusConfirmed,
-		Prompt:             existing.Prompt,
-		RevisionNote:       existing.RevisionNote,
-		Summary:            existing.Summary,
-		Ambiguities:        existing.Ambiguities,
-		Answers:            maps.Clone(p.Answers),
-		Examples:           examples,
-		PreservedBehaviors: slices.Clone(existing.PreservedBehaviors),
-		BasedOn:            revisionReferences(changeRevisions(existing.BasedOn)),
-		Stories:            storySummaryItemsOrNil(base.stories),
-		ConfirmedBy:        &confirmedBy,
+		EarlierAnswerReviews: []*genhighbay.EarlierAnswerReview{},
+		QuestionCarries:      nonNilSlice(existing.QuestionCarries),
+		ChangeID:             existing.ChangeID,
+		Status:               StatusConfirmed,
+		Prompt:               existing.Prompt,
+		RevisionNote:         existing.RevisionNote,
+		Summary:              existing.Summary,
+		Ambiguities:          existing.Ambiguities,
+		Answers:              maps.Clone(p.Answers),
+		Examples:             examples,
+		PreservedBehaviors:   slices.Clone(existing.PreservedBehaviors),
+		BasedOn:              revisionReferences(changeRevisions(existing.BasedOn)),
+		Stories:              storySummaryItemsOrNil(base.stories),
+		ConfirmedBy:          &confirmedBy,
 	}
 	if effectiveSkepticStatus != "" {
 		s := effectiveSkepticStatus
@@ -629,8 +676,18 @@ func (c *ControlPlane) confirm(
 	if base.systemEval != nil || len(record.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(record.revisionOrder, rev)
 	}
-	// Adopting empties the proposal slot; the adopted revision carries no
-	// approval, since the user has approved no result of it.
+	// Agreement is the first authorization of the Story commitment. The
+	// Architect's carry only identifies what is shown beside the earlier answer.
+	confirmedChoices := cloneDecisionAnswers(base.decisionAnswers)
+	for _, carry := range base.card.QuestionCarries {
+		if option := decisions.carried[carry.DecisionKey]; option != nil {
+			confirmedChoices = upsertDecisionAnswer(confirmedChoices, &genhighbay.DecisionAnswerState{
+				DecisionKey: carry.DecisionKey, Answer: option.Label, Commitment: option.Commitment,
+				SeenRevision: base.card.RequestRevision, VerifiedAtRevision: &rev, Status: decisionStatusConfirmed,
+			})
+		}
+	}
+	// Adopting empties the proposal slot; promotion follows verification.
 	saved := storedChangeCard{
 		card:                 confirmed,
 		owner:                record.owner,
@@ -647,7 +704,7 @@ func (c *ControlPlane) confirm(
 		skepticPass:          base.skepticPass,
 		earlyAgreementReview: earlyAgreementReview,
 		skepticFindings:      cloneSkepticFindings(base.skepticFindings),
-		decisionAnswers:      cloneDecisionAnswers(base.decisionAnswers),
+		decisionAnswers:      confirmedChoices,
 		pendingOptionChecks:  maps.Clone(base.pendingOptionChecks),
 		verifiedTransitions:  slices.Clone(base.verifiedTransitions),
 		revisionTargets:      revTargets,

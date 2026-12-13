@@ -427,6 +427,11 @@ export function formatBranchLabel(label: string): string {
   return trimmed;
 }
 
+// sentenceEnd closes a sentence when its last displayed words lack punctuation.
+export function sentenceEnd(words: string): string {
+  return /[.!?…]$/u.test(words.trimEnd()) ? "" : ".";
+}
+
 // changeShortTitle derives a scannable title from the first sentence or clause
 // of summary so titles never show raw slugs or digests.
 export function changeShortTitle(summary: string, fallbackId: string, maxChars = 56): string {

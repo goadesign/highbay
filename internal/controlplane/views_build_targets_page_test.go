@@ -329,7 +329,6 @@ func TestViewsPageLandsOnTheBuildUpdate(t *testing.T) {
 	card, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Change the shipment receipt", card.Examples[0].ID)
-	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 	proposed, err := fixture.ReviseChange(guide, payload)
 	require.NoError(t, err)
 	require.NotNil(t, proposed.ProposedRevision)

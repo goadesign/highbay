@@ -379,7 +379,7 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 		ChangeID: "existing", RequestRevision: seed.RequestRevision, Prompt: "private-feature-request",
 		RevisionNote: "Revise the change.",
 		Analysis: &genhighbay.CP1RevisionAnalysis{
-			Summary: "private-analysis-summary", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Summary: "private-analysis-summary", QuestionEdits: []*genhighbay.AmbiguityEdit{},
 			Examples: []*genhighbay.CP1RevisionAnalysisExample{{
 				PriorID: &reference, Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",

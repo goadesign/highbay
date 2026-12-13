@@ -1790,18 +1790,18 @@ save.
 The Architect keeps or edits each current example by naming it in `prior_id`,
 lists each dropped one in `removed_example_ids`, and restates the decisions
 that still hold, because the revision has no confirmed answers of its own.
-Kept and edited examples keep their IDs; added ones get the lowest free
-`check_NN`. A question keeps its ID when the revision repeats its text
-exactly, apart from surrounding spaces; a question with new text gets the
-lowest `<change_id>-ambiguity-NN` that neither revision uses.
+Kept and edited examples keep their IDs. Added examples get the lowest free
+`check_NN`. The Architect sends only added, edited, and removed questions in
+`question_edits`. Editing a question by ID keeps its place and any answer
+that the revised draft still accepts. Highbay assigns IDs to new questions.
 
 The answers the user chose on the revised revision bind the new one:
 
 | The answer is | The new revision |
 | --- | --- |
-| In `pending_answers` | Must keep that question's text and name the answer as its `draft_option`, which requires it among the `options`. Otherwise the call is refused and names the question and answer. The answer then appears in the new revision's `draft_answers`. |
-| In `draft_answers` | Must still accept the answer when it keeps the question's text; otherwise the call is refused and names the question and answer. The answer then carries over, unless the revision adds other options to the question. A revision that rewords or removes the question drops the answer. |
-| A confirmed answer of the agreed revision | Carries over to `draft_answers` when the new revision keeps the question's text, still accepts the answer and adds no other option to the question; otherwise it is dropped and the user answers that question again. |
+| In `pending_answers` | The revision must keep the question's ID and include the answer in `options` and as its `draft_option`. A refusal names the question and answer. On success the answer appears in the new revision's `draft_answers`. |
+| In `draft_answers` | When the revision keeps the question, it must still accept the selected answer. The answer carries over unless the person needs to see a new option. |
+| A confirmed answer of the agreed revision | Carries over to `draft_answers` when the revision keeps the question's ID, accepts the answer, and adds no other option. |
 With `story_refresh_op_id`, the revision saves what that succeeded
 [`refresh_story`](#refresh_story) operation evaluated from the draft—its
 design, Stories, architecture, `go.mod` and made-from record—without reading
@@ -2096,8 +2096,13 @@ one reminder. An Architect attached through Chorus alone receives the first
 notice.
 
 The Architect calls `take_design_update` and receives the prepared source,
-accepted input and exact assignment. It evaluates the result with
-`refresh_story` and publishes through `revise_change` with the assignment's
+accepted input and exact assignment. For Story updates, it evaluates the result
+with `refresh_story`. For a response to an earlier Change Card answer, it uses
+the accepted input to revise the Change Card. When a Story proposal drops an
+earlier answer and the person chooses to keep it, the Architect refreshes the
+Story and names the implemented option using a `carry` question edit. Design
+shows the earlier answer beside the Story commitment. Agreement authorizes
+that commitment. The Architect calls `revise_change` with the assignment's
 `update_id` as `design_update_id`. When an existing Decision or a constraint
 blocks the edit, `report_design_update_attention` keeps that update at the
 head of the queue until the person responds or cancels it, storing the

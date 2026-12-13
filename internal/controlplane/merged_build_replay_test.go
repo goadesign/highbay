@@ -97,7 +97,6 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			writeWorkspaceFiles(t, filepath.Join(repo, draftFolderName), files)
 			refresh := mustRefreshStory(t, cp, agreedGuide)
 			payload := revisionPayload(card.ChangeID, card.RequestRevision, "Confirm the recorded item.", card.Examples[0].ID)
-			payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
 			payload.StoryRefreshOpID = refresh.OpID
 			revised, err := cp.ReviseChange(agreedGuide, payload)
 			require.NoError(t, err)

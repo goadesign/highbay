@@ -1433,7 +1433,7 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	assert.ErrorContains(t, err, "neither the revision in force nor the proposed revision", "a replaced proposal is refused")
 	adopted, err := second.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
 		ChangeID: card.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
-		Answers: map[string]string{card.ChangeID + "-ambiguity-01": "with_tax"}, Examples: revised.ProposedRevision.Examples,
+		Answers: map[string]string{}, Examples: revised.ProposedRevision.Examples,
 	})
 	require.NoError(t, err)
 	finalPreview, err := second.PreviewArchitecture(guide, &genhighbay.PreviewArchitecturePayload{ChangeID: card.ChangeID, RequestRevision: adopted.RequestRevision})
