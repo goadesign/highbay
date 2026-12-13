@@ -49,6 +49,8 @@ type teamServiceFixture struct {
 	// personAnswers holds undelivered answers per handle, mirroring the
 	// project owner's once-only queue for work-read and ask tests.
 	personAnswers map[string][]*genhighbay.PersonQuestionAnswer
+	// takeAnswersErr, when set, fails TakePersonAnswers without draining.
+	takeAnswersErr error
 	// conversation is what ReadConversation returns; an empty team, channel or
 	// Chorus status is filled in like the snapshot's.
 	conversation genhighbay.TeamConversation
@@ -557,6 +559,9 @@ func (f *teamServiceFixture) TakePersonAnswers(
 ) ([]*genhighbay.PersonQuestionAnswer, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.takeAnswersErr != nil {
+		return nil, f.takeAnswersErr
+	}
 	return f.takePersonAnswersLocked(handle), nil
 }
 

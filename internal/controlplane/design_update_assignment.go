@@ -37,11 +37,9 @@ func (c *ControlPlane) TakeDesignUpdate(
 	if err != nil {
 		return nil, err
 	}
-	answers, err := c.takePersonAnswers(ctx, principal)
-	if err != nil {
-		return nil, err
-	}
-	assignment.Answers = answers
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.take_design_update_answers")
+	defer span.End()
+	assignment.Answers = c.drainPersonAnswers(ctx, span, principal)
 	return assignment, nil
 }
 

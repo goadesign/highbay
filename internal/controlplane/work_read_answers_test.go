@@ -6,6 +6,7 @@
 package controlplane
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -148,6 +149,45 @@ func TestArchitectTakeDeliversPersonAnswersOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, assignment.Answers)
 	assert.Empty(t, assignment.Answers, "each answer is delivered exactly once")
+}
+
+// TestTesterReadServesVerdictWhenAnswerDeliveryFails verifies that a
+// failed answers drain never unserves a Tester outcome whose serving
+// already consumed the verdict: the read returns the verdict with an
+// empty answers list, and the next read delivers the answer.
+func TestTesterReadServesVerdictWhenAnswerDeliveryFails(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{})
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
+	card := buildableChange(t, cp, "chg")
+	saved := saveAssignedBuildFixture(t, cp, card)
+	writer := asCaller("alice@example.com", CallerTestWriter)
+
+	require.Equal(t, genhighbay.TestWriterWorkKindAssigned,
+		testWriterOutcome(t, cp, writer).Work.Kind())
+	_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser),
+		&genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: verdictTime(saved.StartedAt)})
+	require.NoError(t, err)
+
+	seedPersonAnswers(t, cp, string(CallerTestWriter),
+		fixturePersonAnswer("q-1", "Which queue?", "Use the refunds queue."))
+	fixture := cp.team.Service.(*teamServiceFixture)
+	fixture.mu.Lock()
+	fixture.takeAnswersErr = errors.New("save failed")
+	fixture.mu.Unlock()
+
+	first := testWriterOutcome(t, cp, writer)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, first.Work.Kind(),
+		"the verdict is served even though answer delivery failed")
+	assert.NotNil(t, first.Answers)
+	assert.Empty(t, first.Answers, "a failed delivery returns no answers and deletes nothing")
+
+	fixture.mu.Lock()
+	fixture.takeAnswersErr = nil
+	fixture.mu.Unlock()
+	second := testWriterOutcome(t, cp, writer)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, second.Work.Kind())
+	require.Len(t, second.Answers, 1, "the next read delivers the answer")
+	assert.Equal(t, "Use the refunds queue.", second.Answers[0].Answer)
 }
 
 // TestWorkReadDeliverySuppressesAskPersonAnswers verifies once-only

@@ -77,11 +77,7 @@ func (c *ControlPlane) GetBuilderAssignment(ctx context.Context) (*genhighbay.Bu
 	if err != nil {
 		return nil, err
 	}
-	answers, err := c.takePersonAnswers(ctx, principal)
-	if err != nil {
-		return nil, recordBuildError(span, err, "deliver person answers")
-	}
-	outcome.Answers = answers
+	outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
 	return outcome, nil
 }
 
