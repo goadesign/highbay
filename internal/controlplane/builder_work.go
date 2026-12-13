@@ -8,6 +8,7 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verifyrun"
 	goa "goa.design/goa/v3/pkg"
 )
@@ -271,6 +272,16 @@ func (c *ControlPlane) serveBuilderWork(
 	case genhighbay.BuilderWorkKindAssigned, genhighbay.BuilderWorkKindRepair, genhighbay.BuilderWorkKindVerifyNow:
 		read, err := c.readBuilderAssignment(ctx, work.held.file)
 		if err != nil {
+			if errors.Is(err, testwriter.ErrSliceReplayInterrupted) {
+				message := "Git stopped while Highbay prepared your working folder."
+				if errors.Is(err, context.DeadlineExceeded) {
+					message = "Highbay ran out of time preparing your working folder."
+				}
+				return nil, genhighbay.MakeWorkingCopyBusy(errors.New(message +
+					" Call get_builder_assignment once more. If Git still cannot prepare your copy," +
+					" use ask_person so the person can check Git and system load on the Highbay machine." +
+					" Read your assignment after they reply."))
+			}
 			var refused *goa.ServiceError
 			if errors.As(err, &refused) && (refused.Name == "no_build" || refused.Name == "not_found") {
 				return nil, builderAssignmentChanged()
