@@ -21,7 +21,6 @@ const getSkepticAssignmentSpan = "highbay.controlplane.get_skeptic_assignment"
 
 // The valid next calls a Skeptic work outcome can name.
 const (
-	nextGetSkepticAssignment  = genhighbay.SkepticNextAction("get_skeptic_assignment")
 	nextGetStudioSnapshot     = genhighbay.SkepticNextAction("get_studio_snapshot")
 	nextGetChange             = genhighbay.SkepticNextAction("get_change")
 	nextGetBrief              = genhighbay.SkepticNextAction("get_brief")
@@ -288,7 +287,7 @@ func (c *ControlPlane) buildSkepticOutcome(
 	if snap.owed == nil {
 		return &genhighbay.SkepticAssignmentOutcome{
 			Work:        genhighbay.NewSkepticWorkNoWork(&genhighbay.SkepticNoWork{}),
-			NextActions: []genhighbay.SkepticNextAction{nextGetSkepticAssignment},
+			NextActions: []genhighbay.SkepticNextAction{},
 		}, nil
 	}
 	owed := snap.owed

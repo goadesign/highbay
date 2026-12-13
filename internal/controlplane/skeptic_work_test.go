@@ -237,8 +237,9 @@ func TestGetSkepticAssignmentOutcomes(t *testing.T) {
 }
 
 // TestGetSkepticAssignmentNoWorkIsBare proves the waiting read returns the
-// bare truthful outcome after its bounded wait: no waiting instruction, and
-// the read itself (kept as recovery) as the only next action.
+// bare truthful outcome after its bounded wait: no waiting instruction and
+// no next actions, so the Skeptic waits for its assignment notice instead
+// of being told to read again.
 func TestGetSkepticAssignmentNoWorkIsBare(t *testing.T) {
 	t.Parallel()
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
@@ -248,5 +249,5 @@ func TestGetSkepticAssignmentNoWorkIsBare(t *testing.T) {
 	require.NoError(t, err)
 	_, ok := outcome.Work.AsNoWork()
 	require.True(t, ok)
-	assert.Equal(t, []genhighbay.SkepticNextAction{nextGetSkepticAssignment}, outcome.NextActions)
+	assert.Empty(t, outcome.NextActions)
 }

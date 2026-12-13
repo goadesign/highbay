@@ -183,8 +183,8 @@ Read `highbay://golden-path` for the review rules and
    `.highbay-draft`). For a recheck, `based_on` names the revision your
    latest submitted review covered; check the repairs so the combined
    design still fulfills those commitments together. A `no_work` outcome
-   means no review is owed; wait
-   for the next assignment notice.
+   carries no next actions and means no review is owed; wait for the next
+   assignment notice instead of calling again.
 2. For a `recheck_owed` outcome, inspect each repair named in `defect_ids`
    and report one `passed` or `failed` result with an observation for each
    ID, alongside any new findings from the same inspection. For a
@@ -202,8 +202,8 @@ Read `highbay://golden-path` for the review rules and
    - Say what you checked, what could fail, and its consequence for the person.
    - `submit_design_review` returns your next work outcome: follow its
      `next_actions` and do the next owed review or recheck at once instead
-     of waiting for a new notice. When it returns `no_work`, follow this
-     session's Chorus waiting instructions.
+     of waiting for a new notice. When it returns `no_work`, wait for the
+     next assignment notice.
 
 ## Follow the build
 
