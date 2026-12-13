@@ -255,10 +255,11 @@ func (b decisionBasis) assess(
 					assessment.inDraft[key] = option
 				}
 			}
-		case previous.choice == nil || answer != nil && answer.Commitment == nil &&
+		case previous.choice == nil || answer != nil &&
+			derefStr(answer.Commitment) != previous.choice.Commitment &&
 			!previous.agreed && previous.choice.Source.ChangeID == changeID:
-			// Once the Architect applies new words, a choice from an older
-			// draft of this proposal cannot answer the resulting question.
+			// A newer answer that needs confirmation replaces the choice
+			// from an older draft of this proposal.
 			assessment.standing[key] = genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
 		default:
 			option := optionWithCommitment(decision, previous.choice.Commitment)
