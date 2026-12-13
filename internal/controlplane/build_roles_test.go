@@ -52,6 +52,9 @@ func TestBuilderOnlyBuildRequiresStoredSettings(t *testing.T) {
 			opts.Verification = nil
 			opts.Team = &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}}
 			reopened := newBuildControlPlane(t, opts)
+			// The reopened reads return the waiting no-work outcome;
+			// keep its bound short, above any plausible first derivation.
+			reopened.assignmentWait, reopened.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			user := asCaller("alice@example.com", CallerUser)
 			builder := asCaller("alice@example.com", CallerBuilder)
 			writer := asCaller("alice@example.com", CallerTestWriter)

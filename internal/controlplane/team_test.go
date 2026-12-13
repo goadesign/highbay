@@ -1553,6 +1553,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 		Verification: &VerificationConfig{RunsDir: runsDir},
 		Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
 	})
+	// The configured read below returns the waiting no-work outcome;
+	// keep its bound short, above any plausible first-derivation time.
+	configured.assignmentWait, configured.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	configuredTeam, err := configured.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, configuredTeam.BuilderHasWork)
