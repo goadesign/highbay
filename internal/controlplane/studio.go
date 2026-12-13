@@ -311,12 +311,13 @@ func (record *storedChangeCard) setProposalDecision(
 }
 
 // setRevisionDecision replaces the choice and discards verification of a
-// different commitment.
+// different commitment or a superseded implementation.
 func setRevisionDecision(
 	revision *storedRevision, answer *genhighbay.DecisionAnswerState, check *pendingDecisionOptionCheck,
 ) {
 	prior := findRecordedDecisionAnswer(revision.decisionAnswers, answer.DecisionKey)
-	if prior == nil || derefStr(prior.Commitment) != derefStr(answer.Commitment) {
+	if prior == nil || prior.Status == decisionStatusSuperseded ||
+		derefStr(prior.Commitment) != derefStr(answer.Commitment) {
 		revision.verifiedTransitions = removeDecisionTransition(slices.Clone(revision.verifiedTransitions), answer.DecisionKey)
 	}
 	revision.decisionAnswers = upsertDecisionAnswer(revision.decisionAnswers, answer)
@@ -721,7 +722,7 @@ func prepareDecisionAnswer(
 	item.Commitment = opt.Commitment
 	prior := findRecordedDecisionAnswer(latest.decisionAnswers, decision.Key)
 	if prior != nil && prior.Commitment != nil && *prior.Commitment == *opt.Commitment &&
-		prior.Status != decisionStatusOptionsUpdated {
+		prior.Status != decisionStatusOptionsUpdated && prior.Status != decisionStatusSuperseded {
 		item.Status = prior.Status
 		item.VerifiedAtRevision = prior.VerifiedAtRevision
 		item.SupersededBy = prior.SupersededBy

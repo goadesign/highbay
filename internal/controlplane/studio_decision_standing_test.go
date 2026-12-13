@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -250,6 +251,57 @@ func TestAppliedRemovalClearsOnlyTheAcceptedChoice(t *testing.T) {
 			record.clearAcceptedRemovals(revision, choices)
 			_, kept := choices[key]
 			assert.Equal(t, test.wantChoice, kept)
+		})
+	}
+}
+
+// TestDecisionAssessmentUsesLatestUnagreedAnswer checks that an older draft's
+// choice cannot settle a different answer the current draft needs confirmed.
+func TestDecisionAssessmentUsesLatestUnagreedAnswer(t *testing.T) {
+	t.Parallel()
+	const (
+		key    = "delivery_channel"
+		banner = "Show alerts on the dashboard."
+		email  = "Email alerts to the requester."
+	)
+	decision := &genhighbay.StudioDecision{
+		Key: key, FlowKey: "send_alerts", Prompt: "How should alerts arrive?",
+		Options: []*genhighbay.StudioDecisionOption{{
+			Label: "Dashboard banner", Commitment: new(banner), NoStructuralChange: true,
+		}},
+	}
+	current := &genhighbay.DecisionAnswerState{
+		DecisionKey: key, Answer: "Email", Commitment: new(email), Status: decisionStatusOptionsUpdated,
+	}
+	for _, test := range []struct {
+		name    string
+		earlier string
+		want    genhighbay.DecisionStandingKind
+	}{
+		{"an older different choice cannot answer the current question", banner, genhighbay.DecisionStandingKindOpen},
+		{"the same earlier choice still shows why it needs review", email, genhighbay.DecisionStandingKindChangedCommitment},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			const changeID = "alerts"
+			earlier := &genhighbay.DecisionAnswerState{
+				DecisionKey: key, Commitment: new(test.earlier), Status: decisionStatusConfirmed,
+			}
+			basis := decisionBasis{choices: map[string]earlierDecision{
+				key: {
+					answer: earlier,
+					choice: &genhighbay.RecordedCommitment{
+						Commitment: test.earlier, Source: &genhighbay.ChangeRevision{ChangeID: changeID},
+					},
+				},
+			}}
+			assessment := basis.assess(changeID, &designeval.SystemEvaluation{
+				Decisions: []*genhighbay.StudioDecision{decision},
+			}, []*genhighbay.DecisionAnswerState{current})
+			assert.Equal(t, test.want, assessment.standing[key].Kind())
+			assert.Same(t, current, assessment.answers[key])
+			assert.Nil(t, assessment.inDraft[key])
+			assert.True(t, assessment.question(key), "Needs you must ask for the current choice")
+			assert.True(t, assessment.blocks(decision), "Agreement must wait for the current choice")
 		})
 	}
 }
