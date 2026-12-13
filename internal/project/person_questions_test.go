@@ -394,6 +394,30 @@ func TestQuestionAuthorSurvivesDeliveryAndReopen(t *testing.T) {
 	}
 }
 
+// TestRoleServiceHandlesFitChorusLimits pins the per-role service sender
+// handles: every one matches Chorus's handle shape, fits its 32-character
+// limit, is distinct per role for the same project (teamName truncates
+// bases at 19 characters, so a shared prefix could collide), and maps
+// back to exactly its role.
+func TestRoleServiceHandlesFitChorusLimits(t *testing.T) {
+	roles := []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}
+	for _, id := range []string{strings.Repeat("a", 64), "0123456789ab"} {
+		record := Record{ID: id}
+		seen := map[string]string{highbayHandle(record): "service"}
+		for _, role := range roles {
+			handle := roleServiceHandle(record, role)
+			assert.LessOrEqual(t, len(handle), 32, "handle for %s fits Chorus's limit", role)
+			assert.Regexp(t, `^[a-zA-Z0-9][a-zA-Z0-9_-]*$`, handle, "handle for %s matches Chorus's handle shape", role)
+			previous, duplicate := seen[handle]
+			assert.False(t, duplicate, "handles for %s and %s collide: %q", previous, role, handle)
+			seen[handle] = role
+			back, ok := serviceSenderRole(record, handle)
+			assert.True(t, ok, "sender for %s maps back", role)
+			assert.Equal(t, role, back)
+		}
+	}
+}
+
 // TestOpenQuestionSurvivesRetentionGap verifies an open question is
 // listed from its saved record even when its Project channel post has
 // fallen out of the retained Chorus view.
