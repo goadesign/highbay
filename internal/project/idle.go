@@ -28,8 +28,6 @@ type (
 	requestActivity struct {
 		admitted  bool
 		following bool
-		// roleHandle identifies the assignment recipient using this request.
-		roleHandle string
 	}
 
 	// requestActivityKey carries the HTTP request's lifetime to its authenticator.
@@ -142,17 +140,13 @@ func (s *Server) finishRequest(activity *requestActivity) {
 		return
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if activity.following {
 		s.idle.following--
 	} else {
 		s.idle.active--
 	}
-	finished := s.now()
-	s.idle.lastRequest = finished
-	s.mu.Unlock()
-	if activity.roleHandle != "" {
-		s.team.observed.finishRoleRequest(activity.roleHandle, finished)
-	}
+	s.idle.lastRequest = s.now()
 }
 
 // managedWorkMayBeRunningLocked trusts only a connected Herdr observation and

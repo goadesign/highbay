@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -14,6 +15,7 @@ import (
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	genhighbayserver "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
@@ -26,6 +28,25 @@ type assignmentSource struct {
 	mu          sync.Mutex
 	assignments controlplane.TeamAssignments
 	err         error
+}
+
+// heldBuilderRead keeps a real generated HTTP endpoint in flight until the
+// supervisor test lets the work read complete.
+type heldBuilderRead struct {
+	genhighbay.Service
+	started chan<- struct{}
+	release <-chan struct{}
+}
+
+// GetBuilderAssignment completes when the test releases the work read.
+func (s heldBuilderRead) GetBuilderAssignment(context.Context) (*genhighbay.BuilderAssignmentOutcome, error) {
+	close(s.started)
+	<-s.release
+	return &genhighbay.BuilderAssignmentOutcome{
+		Work:        genhighbay.NewBuilderWorkNoWork(&genhighbay.BuilderNoWork{}),
+		NextActions: []genhighbay.BuilderNextAction{},
+		Answers:     []*genhighbay.PersonQuestionAnswer{},
+	}, nil
 }
 
 // read is the controlplane.AssignmentReader.
@@ -377,18 +398,12 @@ func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {
 				close(release)
 			}
 		}()
-		handler := server.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if _, err := server.Authenticate(r); err != nil {
-				http.Error(w, err.Error(), http.StatusUnauthorized)
-				return
-			}
-			close(requestStarted)
-			<-release
-			w.WriteHeader(http.StatusNoContent)
-		}))
+		handler := server.Handler(controlplane.NewHTTPHandler(
+			heldBuilderRead{started: requestStarted, release: release}, server.Authenticate,
+		))
 		token, err := readCredential(server.state.AgentFile(handle))
 		require.NoError(t, err)
-		request := httptest.NewRequest(http.MethodGet, server.state.Origin()+"/assignment", nil)
+		request := httptest.NewRequest(http.MethodGet, server.state.Origin()+genhighbayserver.GetBuilderAssignmentHighbayPath(), nil)
 		request.Header.Set("Authorization", "Bearer "+token)
 		reply := httptest.NewRecorder()
 		go handler.ServeHTTP(reply, request)
@@ -409,15 +424,35 @@ func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {
 
 		close(release)
 		synctest.Wait()
-		require.Equal(t, http.StatusNoContent, reply.Code)
+		require.Equal(t, http.StatusOK, reply.Code, reply.Body.String())
 		time.Sleep(chorusOnlineWindow - time.Second)
 		synctest.Wait()
 		require.Len(t, fakes.chorus.posted(), 1, "the completed request starts the quiet period again")
+		for _, frame := range []struct {
+			method, response string
+			status           int
+		}{
+			{method: "ping", response: `"code":-32601`, status: http.StatusNotFound},
+			{method: "tools/list", response: `"result"`, status: http.StatusOK},
+		} {
+			body := `{"jsonrpc":"2.0","id":1,"method":"` + frame.method + `","params":{` +
+				`"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`
+			request := httptest.NewRequest(http.MethodPost, server.state.Origin()+"/mcp", strings.NewReader(body))
+			request.Header.Set("Authorization", "Bearer "+token)
+			request.Header.Set("Content-Type", "application/json")
+			request.Header.Set("Accept", "application/json")
+			request.Header.Set("MCP-Protocol-Version", "2026-07-28")
+			request.Header.Set("Mcp-Method", frame.method)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			require.Equal(t, frame.status, response.Code, frame.method)
+			require.True(t, strings.Contains(response.Body.String(), frame.response), frame.method)
+		}
 		time.Sleep(time.Second)
 		signalChange(changed)
 		synctest.Wait()
 		posts := fakes.chorus.posted()
-		require.Len(t, posts, 2, "the member read the first notice even though a later mention is still unread")
+		require.Len(t, posts, 2, "authenticated MCP protocol traffic does not reset the completed work read's quiet period")
 		assert.Contains(t, posts[1].Text, "@"+handle+" Highbay reminder:")
 		assert.Contains(t, posts[1].Text, "get_builder_assignment")
 

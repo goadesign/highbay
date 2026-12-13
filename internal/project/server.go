@@ -178,20 +178,9 @@ func (s *Server) Authenticate(r *http.Request) (controlplane.Principal, error) {
 		return controlplane.Principal{}, err
 	}
 	s.mu.Lock()
-	admitted := s.admitRequestLocked(r.Context())
-	s.mu.Unlock()
-	if !admitted {
+	defer s.mu.Unlock()
+	if !s.admitRequestLocked(r.Context()) {
 		return controlplane.Principal{}, errors.New("the project server is stopping")
-	}
-	// Idle shutdown reads the team observation before taking Server.mu.
-	// Record the role's activity after releasing Server.mu and before the handler runs.
-	if activity, ok := r.Context().Value(requestActivityKey{}).(*requestActivity); ok && activity.roleHandle == "" {
-		switch principal.Kind {
-		case controlplane.CallerGuide, controlplane.CallerSkeptic, controlplane.CallerBuilder, controlplane.CallerTestWriter:
-			activity.roleHandle = principal.CallerID
-			role := teamRole{Role: string(principal.Kind), Handle: principal.CallerID}
-			s.team.observed.beginRoleRequest(role, s.team.dependencies.Shell, s.now())
-		}
 	}
 	return principal, nil
 }
@@ -301,7 +290,8 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			mux.ServeHTTP(w, r)
 			return
 		}
-		application.ServeHTTP(w, r)
+		ctx := controlplane.WithOperationObserver(r.Context(), s.beginAgentOperation)
+		application.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

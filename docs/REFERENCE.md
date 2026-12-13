@@ -3836,9 +3836,10 @@ Highbay can post one reminder per unfinished assignment during a server run.
 For a terminal that reports turns, Highbay waits for an idle or done terminal
 after a completed turn. For a joined session without turn status, Highbay
 waits until the session has read through the first notice or has already
-opened the work before it was announced, then checks for five minutes
-without a Highbay request. A reminder points the agent to its current work
-read. Chorus decides whether it can wake the session for the message.
+opened the work before it was announced. The session must also go five
+minutes without a Highbay operation. A reminder points the agent to its
+current work read. Chorus decides whether it can wake the session for the
+message.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers

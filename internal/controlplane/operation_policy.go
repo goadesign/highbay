@@ -16,6 +16,9 @@ import (
 // CallerKind is the trusted purpose of a project credential.
 type CallerKind string
 
+// operationObserverKey carries the project server's operation lifetime hook.
+type operationObserverKey struct{}
+
 const (
 	// CallerUser is a browser session belonging to the project's owner.
 	CallerUser CallerKind = "user"
@@ -150,6 +153,13 @@ func OperationAllowed(kind CallerKind, operation string) bool {
 	return false
 }
 
+// WithOperationObserver lets the project server observe allowed Highbay
+// operations after the endpoint policy admits the caller. The observer's
+// completion callback, when present, runs when the operation returns.
+func WithOperationObserver(ctx context.Context, observe func(Principal) func()) context.Context {
+	return context.WithValue(ctx, operationObserverKey{}, observe)
+}
+
 // authorizeOperation refuses before the operation touches domain state.
 func authorizeOperation(
 	name string, next goa.Endpoint, recorder trace.Tracer, begin operationActivity,
@@ -167,6 +177,11 @@ func authorizeOperation(
 		principal, ok := PrincipalFromContext(ctx)
 		if !ok || !OperationAllowed(principal.Kind, name) {
 			return nil, genhighbay.MakeForbidden(fmt.Errorf("caller may not call %s", name))
+		}
+		if observe, ok := ctx.Value(operationObserverKey{}).(func(Principal) func()); ok {
+			if finish := observe(principal); finish != nil {
+				defer finish()
+			}
 		}
 		var accepted bool
 		if begin != nil {

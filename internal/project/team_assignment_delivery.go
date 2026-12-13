@@ -62,6 +62,19 @@ const (
 	assignmentTurnComplete
 )
 
+// beginAgentOperation holds a reminder while a role uses a Highbay operation.
+// The endpoint policy calls it after transport authentication released Server.mu.
+func (s *Server) beginAgentOperation(principal controlplane.Principal) func() {
+	switch principal.Kind {
+	case controlplane.CallerGuide, controlplane.CallerSkeptic, controlplane.CallerBuilder, controlplane.CallerTestWriter:
+		role := teamRole{Role: string(principal.Kind), Handle: principal.CallerID}
+		s.team.observed.beginRoleRequest(role, s.team.dependencies.Shell, s.now())
+		return func() { s.team.observed.finishRoleRequest(role.Handle, s.now()) }
+	default:
+		return nil
+	}
+}
+
 // noticeKey keeps Builder slots and otherwise identical role generations
 // independent.
 func noticeKey(work controlplane.AssignmentGeneration) assignmentNoticeKey {
