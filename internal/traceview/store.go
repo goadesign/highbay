@@ -336,7 +336,6 @@ func repairTail(f *os.File, size int64) error {
 func decodeSpan(line []byte) (savedSpan, error) {
 	var record savedSpan
 	decoder := json.NewDecoder(bytes.NewReader(line))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&record); err != nil {
 		return record, fmt.Errorf("decode trace history: %w", err)
 	}

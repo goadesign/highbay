@@ -149,15 +149,16 @@ func (c *ControlPlane) changeList(ctx context.Context, span trace.Span, owner st
 	if err != nil {
 		return nil, err
 	}
+	// A card or brief that cannot be read stays out of the list — the
+	// workspace view names it with its recovery action — instead of
+	// refusing every readable change. The failure stays on the span.
 	if len(state.unreadableCards) > 0 {
 		span.RecordError(state.unreadableCards[0].err)
 		span.SetStatus(codes.Error, "read change cards")
-		return nil, errors.New("list changes: saved change cards could not be read")
 	}
 	if len(state.unreadableBriefs) > 0 {
 		span.RecordError(state.unreadableBriefs[0].err)
 		span.SetStatus(codes.Error, "read submitted briefs")
-		return nil, errors.New("list changes: saved briefs could not be read")
 	}
 	return state.list, nil
 }

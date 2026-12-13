@@ -436,8 +436,15 @@ func TestDecodeReportReadsExactlyOneSavedReport(t *testing.T) {
 	extra, err := json.Marshal(withExtra)
 	require.NoError(t, err)
 
+	t.Run("unknown field ignored", func(t *testing.T) {
+		// A report is written only by the verifier into the run directory,
+		// so a field a later build removed must not make it unreadable.
+		got, err := DecodeReport(bytes.NewReader(extra))
+		require.NoError(t, err)
+		assert.Equal(t, r.Digest, got.Digest)
+	})
+
 	cases := map[string][]byte{
-		"unknown field":  extra,
 		"trailing value": append(append([]byte{}, saved...), []byte(`{}`)...),
 		"empty input":    nil,
 	}

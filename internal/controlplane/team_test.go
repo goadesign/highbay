@@ -1002,6 +1002,30 @@ func TestTeamAssignmentGenerations(t *testing.T) {
 	require.NoError(t, os.WriteFile(name, original, 0600))
 }
 
+// TestAssignmentInventoryToleratesUnreadableCard proves one truly
+// unreadable Change Card (broken beyond unknown fields) does not refuse the
+// assignment inventory for the readable cards: it is omitted, and its work
+// is absent until the record is repaired. Restoring the all()-based refusal
+// in assignmentGenerations makes this fail.
+func TestAssignmentInventoryToleratesUnreadableCard(t *testing.T) {
+	t.Parallel()
+	f := &teamServiceFixture{}
+	opts := Options{CardsDir: t.TempDir(), WorkspaceDir: t.TempDir(),
+		Team: &TeamBinding{Owner: "alice@example.com", Service: f}}
+	cp := newBuildControlPlane(t, opts)
+	card := buildableChange(t, cp, "alice@example.com")
+	saveAssignedBuildFixture(t, cp, card)
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, opts)
+
+	require.NoError(t, os.WriteFile(cp.cards.path("broken"), []byte("{"), 0o600))
+	assignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assignments.BuilderHasWork)
+	assert.True(t, assignments.TestWriterHasWork)
+	require.Len(t, assignments.Unread, 2)
+}
+
 // TestTeamAssignmentGenerationsMatchBuildWork uses the saved build's actual
 // projection: a stored evaluator has no test-writer work, but still owes the
 // builder's read. Ordinary projects continue to owe both unread assignments.

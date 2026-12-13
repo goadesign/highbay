@@ -31,6 +31,24 @@ func codecMadeFrom() madeFromRecord {
 	}
 }
 
+// TestMadeFromRecordIgnoresRemovedFields proves a provenance record
+// carrying a field a later build removed still decodes: made-from.json is
+// written only by the control plane. Restoring DisallowUnknownFields in
+// decodeMadeFrom makes this fail.
+func TestMadeFromRecordIgnoresRemovedFields(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(codecMadeFrom())
+	require.NoError(t, err)
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal(raw, &doc))
+	doc["removed_field"] = true
+	raw, err = json.Marshal(doc)
+	require.NoError(t, err)
+	saved, err := decodeMadeFrom(raw)
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, saved.Write)
+}
+
 // TestMadeFromRecordStrictDecode permits interrupted additions/deletions while
 // refusing contradictory entry order, versions, drop identities and write bounds.
 func TestMadeFromRecordStrictDecode(t *testing.T) {

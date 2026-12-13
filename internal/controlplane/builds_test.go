@@ -461,17 +461,17 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 		tests      genhighbay.WrittenTestProgressKind
 		notStarted bool
 	}{
-		{name: "unknown field", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }, refusal: "unknown field"},
-		{name: "unknown assignment field", edit: func(f map[string]any) map[string]any {
+		{name: "removed top-level field ignored", edit: func(f map[string]any) map[string]any { f["extra"] = true; return f }},
+		{name: "removed assignment field ignored", edit: func(f map[string]any) map[string]any {
 			f["builder"].(map[string]any)["extra"] = true
 			return f
-		}, refusal: "unknown field"},
+		}},
 		{name: "trailing data", edit: func(f map[string]any) map[string]any { return f }, trailer: "{}", refusal: "trailing data"},
 		{name: "another change's build", edit: func(f map[string]any) map[string]any { f["change_id"] = "other"; return f }, notStarted: true},
-		{name: "builder state", edit: func(f map[string]any) map[string]any {
+		{name: "removed builder state field ignored", edit: func(f map[string]any) map[string]any {
 			f["builder"].(map[string]any)["state"] = "assigned"
 			return f
-		}, refusal: "unknown field"},
+		}},
 		{name: "unknown test writer state", edit: func(f map[string]any) map[string]any {
 			f["test_writer"].(map[string]any)["state"] = "approved"
 			return f

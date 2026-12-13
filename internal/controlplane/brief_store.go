@@ -129,7 +129,6 @@ func (s *cardStore) loadBriefDirectory(name string) (briefRecord, bool, error) {
 	}
 	var brief briefRecord
 	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(&brief); err != nil {
 		return briefRecord{}, false, fmt.Errorf("decode brief: %w", err)
 	}

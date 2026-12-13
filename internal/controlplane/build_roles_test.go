@@ -136,8 +136,9 @@ func TestBuildRoleRecordIsStrict(t *testing.T) {
 				fields["test_writer"].(map[string]any)["working_folder"] = folder
 				raw, err = json.Marshal(fields)
 				require.NoError(t, err)
-				_, err = decodeOpenBuild(raw)
-				assert.ErrorContains(t, err, "unknown field")
+				decoded, err := decodeOpenBuild(raw)
+				require.NoError(t, err, "a field a later build removed (working_folder) is ignored, not refused")
+				assert.Equal(t, roles, decoded.Roles)
 			})
 		}
 	}

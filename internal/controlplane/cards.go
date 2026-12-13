@@ -342,13 +342,12 @@ func (s *cardStore) load(changeID string) (storedChangeCard, bool, error) {
 	return rec, true, nil
 }
 
-// decodeCardBytes strictly decodes and validates a saved cardFile payload. When
+// decodeCardBytes decodes and validates a saved cardFile payload. When
 // requireExactID is true, f.Card.ChangeID must equal label; otherwise label is
 // the card filename and f.Card.ChangeID must hash to fileName.
 func decodeCardBytes(label, fileName string, requireExactID bool, data []byte) (storedChangeCard, error) {
 	var f cardFile
 	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	if err := dec.Decode(&f); err != nil {
 		return storedChangeCard{}, fmt.Errorf("decode change card %q: %w", label, err)
 	}
@@ -772,7 +771,7 @@ func persistedStories(card *genhighbay.ChangeCard, stories []designeval.StorySum
 }
 
 // all returns every saved card in s in directory order. Every saved card
-// file is validated with the same strict decoder as load, so one unreadable
+// file is validated with the same decoder as load, so one unreadable
 // card fails the call rather than being skipped.
 func (s *cardStore) all() ([]storedChangeCard, error) {
 	records, unreadable, err := s.scan()
@@ -785,7 +784,7 @@ func (s *cardStore) all() ([]storedChangeCard, error) {
 	return records, nil
 }
 
-// scan uses the strict card decoder for each file, collecting every per-file
+// scan uses the card decoder for each file, collecting every per-file
 // problem separately from a failure to read the store itself.
 func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 	if s.lock == nil {
