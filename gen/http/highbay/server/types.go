@@ -257,18 +257,6 @@ type SendTeamMessageRequestBody struct {
 	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
-// DismissTeamMessageRequestBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP request body.
-type DismissTeamMessageRequestBody struct {
-	// Chorus target (#channel or @handle) carrying the message.
-	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
-	// Monotonic sequence number of the message within channel.
-	Seq *int `form:"seq,omitempty" json:"seq,omitempty" xml:"seq,omitempty"`
-	// Unix timestamp in milliseconds recorded by Chorus when the message was
-	// posted.
-	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
-}
-
 // StartTeamAgentsRequestBody is the type of the "highbay" service
 // "start_team_agents" endpoint HTTP request body.
 type StartTeamAgentsRequestBody struct {
@@ -340,6 +328,23 @@ type ReportProgressRequestBody struct {
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
 	// Full ordered checklist of up to eight steps for this turn.
 	Steps []*ProgressStepRequestBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
+// AskPersonRequestBody is the type of the "highbay" service "ask_person"
+// endpoint HTTP request body.
+type AskPersonRequestBody struct {
+	// The exact question to ask the person, in Markdown.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// What the question is about. Required from the Architect; refused from every
+	// other role, whose subject Highbay derives.
+	Subject *PersonQuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// WithdrawQuestionRequestBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP request body.
+type WithdrawQuestionRequestBody struct {
+	// Short reason the question no longer needs the person's answer.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // MergeChangeRequestBody is the type of the "highbay" service "merge_change"
@@ -1769,16 +1774,10 @@ type SendTeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -1848,6 +1847,30 @@ type ReportProgressResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
+}
+
+// AskPersonResponseBody is the type of the "highbay" service "ask_person"
+// endpoint HTTP response body.
+type AskPersonResponseBody struct {
+	// Saved person question identifier; withdraw_question takes it.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Saved change or whole project the question is about, as Highbay recorded it.
+	Subject *PersonQuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
+	// Answers to this agent's earlier questions, each delivered once; empty when
+	// none await delivery.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+}
+
+// WithdrawQuestionResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body.
+type WithdrawQuestionResponseBody struct {
+	// Saved person question identifier that was withdrawn.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Answers to this agent's questions, each delivered once; empty when none
+	// await delivery.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // OpenViewsResponseBody is the type of the "highbay" service "open_views"
@@ -1961,12 +1984,8 @@ type GetWorkspaceResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2685,12 +2704,8 @@ type DeferProposalResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2933,12 +2948,8 @@ type SetAsideChangeResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -3001,12 +3012,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -5901,9 +5908,10 @@ type SendTeamMessageForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageConflictResponseBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP response body for the "conflict" error.
-type DismissTeamMessageConflictResponseBody struct {
+// DismissPersonQuestionNotFoundResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "not_found" error.
+type DismissPersonQuestionNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5919,10 +5927,10 @@ type DismissTeamMessageConflictResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageUnprocessableResponseBody is the type of the "highbay"
-// service "dismiss_team_message" endpoint HTTP response body for the
-// "unprocessable" error.
-type DismissTeamMessageUnprocessableResponseBody struct {
+// DismissPersonQuestionConflictResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "conflict" error.
+type DismissPersonQuestionConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5938,10 +5946,10 @@ type DismissTeamMessageUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageTeamUnavailableResponseBody is the type of the "highbay"
-// service "dismiss_team_message" endpoint HTTP response body for the
-// "team_unavailable" error.
-type DismissTeamMessageTeamUnavailableResponseBody struct {
+// DismissPersonQuestionTeamUnavailableResponseBody is the type of the
+// "highbay" service "dismiss_person_question" endpoint HTTP response body for
+// the "team_unavailable" error.
+type DismissPersonQuestionTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5957,9 +5965,10 @@ type DismissTeamMessageTeamUnavailableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageForbiddenResponseBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP response body for the "forbidden" error.
-type DismissTeamMessageForbiddenResponseBody struct {
+// DismissPersonQuestionForbiddenResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "forbidden" error.
+type DismissPersonQuestionForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -6558,6 +6567,151 @@ type ReportProgressTeamUnavailableResponseBody struct {
 // ReportProgressForbiddenResponseBody is the type of the "highbay" service
 // "report_progress" endpoint HTTP response body for the "forbidden" error.
 type ReportProgressForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonNotFoundResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "not_found" error.
+type AskPersonNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonUnprocessableResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "unprocessable" error.
+type AskPersonUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonTeamUnavailableResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "team_unavailable" error.
+type AskPersonTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonForbiddenResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "forbidden" error.
+type AskPersonForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionNotFoundResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "not_found" error.
+type WithdrawQuestionNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionConflictResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "conflict" error.
+type WithdrawQuestionConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionTeamUnavailableResponseBody is the type of the "highbay"
+// service "withdraw_question" endpoint HTTP response body for the
+// "team_unavailable" error.
+type WithdrawQuestionTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionForbiddenResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "forbidden" error.
+type WithdrawQuestionForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12954,16 +13108,10 @@ type TeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -13072,6 +13220,41 @@ type InstalledAgentModelResponseBody struct {
 	Efforts []string `form:"efforts" json:"efforts" xml:"efforts"`
 	// Default reasoning effort reported by the client for this model.
 	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
+}
+
+// PersonQuestionSubjectResponseBody is used to define fields on response body
+// types.
+type PersonQuestionSubjectResponseBody struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject QuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+}
+
+// ProjectSubjectResponseBody is used to define fields on response body types.
+type ProjectSubjectResponseBody struct {
+}
+
+// TeamMessageRefResponseBody is used to define fields on response body types.
+type TeamMessageRefResponseBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel string `form:"channel" json:"channel" xml:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq int `form:"seq" json:"seq" xml:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+}
+
+// PersonQuestionAnswerResponseBody is used to define fields on response body
+// types.
+type PersonQuestionAnswerResponseBody struct {
+	// Saved person question this answer settles.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// The exact question the agent asked.
+	Question string `form:"question" json:"question" xml:"question"`
+	// The person's exact answer text.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// When the person sent the answer.
+	AnsweredAt string `form:"answered_at" json:"answered_at" xml:"answered_at"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -13293,8 +13476,8 @@ type BuildTargetResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal, design question, Design update, agent request, working copy
-	// review, or passing verdict.
+	// The proposal, design question, Design update, agent request, person
+	// question, working copy review, or passing verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
@@ -13339,20 +13522,6 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Exact Project channel message identity (channel, sequence number, and
-	// millisecond send timestamp) for a message request.
-	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
-// TeamMessageRefResponseBody is used to define fields on response body types.
-type TeamMessageRefResponseBody struct {
-	// Chorus target (#channel or @handle) carrying the message.
-	Channel string `form:"channel" json:"channel" xml:"channel"`
-	// Monotonic sequence number of the message within channel.
-	Seq int `form:"seq" json:"seq" xml:"seq"`
-	// Unix timestamp in milliseconds recorded by Chorus when the message was
-	// posted.
-	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
 }
 
 // WorkspaceWorkingCopyReviewResponseBody is used to define fields on response
@@ -13362,6 +13531,28 @@ type WorkspaceWorkingCopyReviewResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Identity of that review within the displayed target.
 	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
+}
+
+// PersonQuestionRequestResponseBody is used to define fields on response body
+// types.
+type PersonQuestionRequestResponseBody struct {
+	// Saved person question identifier; dismiss_person_question and
+	// withdraw_question take it.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Project role that asked the question.
+	Role string `form:"role" json:"role" xml:"role"`
+	// Chorus handle that asked the question.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// The agent's assigned service when a Builder asked from a service slice.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Saved change or whole project the question is about.
+	Subject *PersonQuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+	// The exact question the agent asked.
+	Question string `form:"question" json:"question" xml:"question"`
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
+	// When the agent asked the question.
+	AskedAt string `form:"asked_at" json:"asked_at" xml:"asked_at"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -15615,6 +15806,17 @@ type ProgressStepRequestBody struct {
 	// Optional short note describing the current observation or what this step is
 	// waiting on.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
+}
+
+// PersonQuestionSubjectRequestBody is used to define fields on request body
+// types.
+type PersonQuestionSubjectRequestBody struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject *QuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// ProjectSubjectRequestBody is used to define fields on request body types.
+type ProjectSubjectRequestBody struct {
 }
 
 // ExistingServiceRequestBody is used to define fields on request body types.
@@ -22765,6 +22967,316 @@ func (u *QuestionEditRequestBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// QuestionSubjectRequestBody holds exactly one of its branch values.
+type QuestionSubjectRequestBody struct {
+	kind     QuestionSubjectRequestBodyKind
+	changeID string
+	project  *ProjectSubjectRequestBody
+}
+
+// QuestionSubjectRequestBodyKind records which QuestionSubjectRequestBody branch is selected.
+type QuestionSubjectRequestBodyKind string
+
+const (
+	// QuestionSubjectRequestBodyKindChangeID identifies the change_id branch.
+	QuestionSubjectRequestBodyKindChangeID QuestionSubjectRequestBodyKind = "change_id"
+	// QuestionSubjectRequestBodyKindProject identifies the project branch.
+	QuestionSubjectRequestBodyKindProject QuestionSubjectRequestBodyKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubjectRequestBody) Kind() QuestionSubjectRequestBodyKind {
+	return u.kind
+}
+
+// NewQuestionSubjectRequestBodyChangeID constructs QuestionSubjectRequestBody with the change_id branch set.
+func NewQuestionSubjectRequestBodyChangeID(v string) QuestionSubjectRequestBody {
+	return QuestionSubjectRequestBody{
+		kind:     QuestionSubjectRequestBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubjectRequestBody) AsChangeID() (_ string, ok bool) {
+	if u.kind != QuestionSubjectRequestBodyKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubjectRequestBody) SetChangeID(v string) {
+	*u = QuestionSubjectRequestBody{
+		kind:     QuestionSubjectRequestBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectRequestBodyProject constructs QuestionSubjectRequestBody with the project branch set.
+func NewQuestionSubjectRequestBodyProject(v *ProjectSubjectRequestBody) QuestionSubjectRequestBody {
+	return QuestionSubjectRequestBody{
+		kind:    QuestionSubjectRequestBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubjectRequestBody) AsProject() (_ *ProjectSubjectRequestBody, ok bool) {
+	if u.kind != QuestionSubjectRequestBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubjectRequestBody) SetProject(v *ProjectSubjectRequestBody) {
+	*u = QuestionSubjectRequestBody{
+		kind:    QuestionSubjectRequestBodyKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubjectRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubjectRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	case QuestionSubjectRequestBodyKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectRequestBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubjectRequestBody")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubjectRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubjectRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubjectRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectRequestBodyKindChangeID):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectRequestBodyKindProject):
+		var v *ProjectSubjectRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubjectRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	}
+	return nil
+}
+
+// QuestionSubjectResponseBody holds exactly one of its branch values.
+type QuestionSubjectResponseBody struct {
+	kind     QuestionSubjectResponseBodyKind
+	changeID string
+	project  *ProjectSubjectResponseBody
+}
+
+// QuestionSubjectResponseBodyKind records which QuestionSubjectResponseBody branch is selected.
+type QuestionSubjectResponseBodyKind string
+
+const (
+	// QuestionSubjectResponseBodyKindChangeID identifies the change_id branch.
+	QuestionSubjectResponseBodyKindChangeID QuestionSubjectResponseBodyKind = "change_id"
+	// QuestionSubjectResponseBodyKindProject identifies the project branch.
+	QuestionSubjectResponseBodyKindProject QuestionSubjectResponseBodyKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubjectResponseBody) Kind() QuestionSubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewQuestionSubjectResponseBodyChangeID constructs QuestionSubjectResponseBody with the change_id branch set.
+func NewQuestionSubjectResponseBodyChangeID(v string) QuestionSubjectResponseBody {
+	return QuestionSubjectResponseBody{
+		kind:     QuestionSubjectResponseBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubjectResponseBody) AsChangeID() (_ string, ok bool) {
+	if u.kind != QuestionSubjectResponseBodyKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubjectResponseBody) SetChangeID(v string) {
+	*u = QuestionSubjectResponseBody{
+		kind:     QuestionSubjectResponseBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectResponseBodyProject constructs QuestionSubjectResponseBody with the project branch set.
+func NewQuestionSubjectResponseBodyProject(v *ProjectSubjectResponseBody) QuestionSubjectResponseBody {
+	return QuestionSubjectResponseBody{
+		kind:    QuestionSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubjectResponseBody) AsProject() (_ *ProjectSubjectResponseBody, ok bool) {
+	if u.kind != QuestionSubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubjectResponseBody) SetProject(v *ProjectSubjectResponseBody) {
+	*u = QuestionSubjectResponseBody{
+		kind:    QuestionSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	case QuestionSubjectResponseBodyKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubjectResponseBody")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectResponseBodyKindChangeID):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectResponseBodyKindProject):
+		var v *ProjectSubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	}
+	return nil
+}
+
 // RepairApprovalResponseBody holds exactly one of its branch values.
 type RepairApprovalResponseBody struct {
 	kind        RepairApprovalResponseBodyKind
@@ -26152,6 +26664,7 @@ type WorkspaceRequestResponseBody struct {
 	designUpdate      *WorkspaceDesignUpdateResponseBody
 	agent             *WorkspaceAgentRequestResponseBody
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
+	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
 }
 
@@ -26169,6 +26682,8 @@ const (
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
 	// WorkspaceRequestResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
 	WorkspaceRequestResponseBodyKindWorkingCopyReview WorkspaceRequestResponseBodyKind = "working_copy_review"
+	// WorkspaceRequestResponseBodyKindPersonQuestion identifies the person_question branch.
+	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
 )
@@ -26298,6 +26813,30 @@ func (u *WorkspaceRequestResponseBody) SetWorkingCopyReview(v *WorkspaceWorkingC
 	}
 }
 
+// NewWorkspaceRequestResponseBodyPersonQuestion constructs WorkspaceRequestResponseBody with the person_question branch set.
+func NewWorkspaceRequestResponseBodyPersonQuestion(v *PersonQuestionRequestResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindPersonQuestion,
+		personQuestion: v,
+	}
+}
+
+// AsPersonQuestion returns the value when the person_question branch is selected.
+func (u WorkspaceRequestResponseBody) AsPersonQuestion() (_ *PersonQuestionRequestResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindPersonQuestion {
+		return
+	}
+	return u.personQuestion, true
+}
+
+// SetPersonQuestion selects the person_question branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetPersonQuestion(v *PersonQuestionRequestResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindPersonQuestion,
+		personQuestion: v,
+	}
+}
+
 // NewWorkspaceRequestResponseBodyVerdict constructs WorkspaceRequestResponseBody with the verdict branch set.
 func NewWorkspaceRequestResponseBodyVerdict(v *WorkspaceVerdictResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
@@ -26339,6 +26878,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
@@ -26366,6 +26906,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.workingCopyReview, nil
+	case WorkspaceRequestResponseBodyKindPersonQuestion:
+		if u.personQuestion == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.personQuestion, nil
 	case WorkspaceRequestResponseBodyKindVerdict:
 		if u.verdict == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -26378,6 +26923,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -26444,6 +26990,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkingCopyReview(v)
+	case string(WorkspaceRequestResponseBodyKindPersonQuestion):
+		var v *PersonQuestionRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPersonQuestion(v)
 	case string(WorkspaceRequestResponseBodyKindVerdict):
 		var v *WorkspaceVerdictResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26460,6 +27012,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -28538,17 +29091,15 @@ func NewGetTeamConversationResponseBody(res *highbay.TeamConversation) *GetTeamC
 // of the "send_team_message" endpoint of the "highbay" service.
 func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageResponseBody {
 	body := &SendTeamMessageResponseBody{
-		ID:             res.ID,
-		Target:         res.Target,
-		Seq:            res.Seq,
-		Sender:         res.Sender,
-		SenderRole:     res.SenderRole,
-		Model:          res.Model,
-		Text:           res.Text,
-		AddressesOwner: res.AddressesOwner,
-		ReplyTo:        res.ReplyTo,
-		SentAtMs:       res.SentAtMs,
-		Dismissed:      res.Dismissed,
+		ID:         res.ID,
+		Target:     res.Target,
+		Seq:        res.Seq,
+		Sender:     res.Sender,
+		SenderRole: res.SenderRole,
+		Model:      res.Model,
+		Text:       res.Text,
+		ReplyTo:    res.ReplyTo,
+		SentAtMs:   res.SentAtMs,
 	}
 	if res.Mentions != nil {
 		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))
@@ -28733,6 +29284,54 @@ func NewReportProgressResponseBody(res *highbay.TeamRoleProgress) *ReportProgres
 	return body
 }
 
+// NewAskPersonResponseBody builds the HTTP response body from the result of
+// the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonResponseBody(res *highbay.AskPersonResult) *AskPersonResponseBody {
+	body := &AskPersonResponseBody{
+		QuestionID: res.QuestionID,
+	}
+	if res.Subject != nil {
+		body.Subject = marshalHighbayPersonQuestionSubjectToPersonQuestionSubjectResponseBody(res.Subject)
+	}
+	if res.Message != nil {
+		body.Message = marshalHighbayTeamMessageRefToTeamMessageRefResponseBody(res.Message)
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
+	return body
+}
+
+// NewWithdrawQuestionResponseBody builds the HTTP response body from the
+// result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionResponseBody(res *highbay.WithdrawQuestionResult) *WithdrawQuestionResponseBody {
+	body := &WithdrawQuestionResponseBody{
+		QuestionID: res.QuestionID,
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
+	return body
+}
+
 // NewOpenViewsResponseBody builds the HTTP response body from the result of
 // the "open_views" endpoint of the "highbay" service.
 func NewOpenViewsResponseBody(res *highbay.OpenViewsResult) *OpenViewsResponseBody {
@@ -28813,12 +29412,11 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
 	body := &GetWorkspaceResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -29958,12 +30556,11 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary
 // of the "defer_proposal" endpoint of the "highbay" service.
 func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposalResponseBody {
 	body := &DeferProposalResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -30431,12 +31028,11 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 // of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChangeResponseBody {
 	body := &SetAsideChangeResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -30604,12 +31200,11 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 // result of the "restore_set_aside_change" endpoint of the "highbay" service.
 func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *RestoreSetAsideChangeResponseBody {
 	body := &RestoreSetAsideChangeResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -34204,10 +34799,11 @@ func NewSendTeamMessageForbiddenResponseBody(res *goa.ServiceError) *SendTeamMes
 	return body
 }
 
-// NewDismissTeamMessageConflictResponseBody builds the HTTP response body from
-// the result of the "dismiss_team_message" endpoint of the "highbay" service.
-func NewDismissTeamMessageConflictResponseBody(res *goa.ServiceError) *DismissTeamMessageConflictResponseBody {
-	body := &DismissTeamMessageConflictResponseBody{
+// NewDismissPersonQuestionNotFoundResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
+// service.
+func NewDismissPersonQuestionNotFoundResponseBody(res *goa.ServiceError) *DismissPersonQuestionNotFoundResponseBody {
+	body := &DismissPersonQuestionNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34218,11 +34814,11 @@ func NewDismissTeamMessageConflictResponseBody(res *goa.ServiceError) *DismissTe
 	return body
 }
 
-// NewDismissTeamMessageUnprocessableResponseBody builds the HTTP response body
-// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// NewDismissPersonQuestionConflictResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
 // service.
-func NewDismissTeamMessageUnprocessableResponseBody(res *goa.ServiceError) *DismissTeamMessageUnprocessableResponseBody {
-	body := &DismissTeamMessageUnprocessableResponseBody{
+func NewDismissPersonQuestionConflictResponseBody(res *goa.ServiceError) *DismissPersonQuestionConflictResponseBody {
+	body := &DismissPersonQuestionConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34233,11 +34829,11 @@ func NewDismissTeamMessageUnprocessableResponseBody(res *goa.ServiceError) *Dism
 	return body
 }
 
-// NewDismissTeamMessageTeamUnavailableResponseBody builds the HTTP response
-// body from the result of the "dismiss_team_message" endpoint of the "highbay"
-// service.
-func NewDismissTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *DismissTeamMessageTeamUnavailableResponseBody {
-	body := &DismissTeamMessageTeamUnavailableResponseBody{
+// NewDismissPersonQuestionTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "dismiss_person_question" endpoint of the
+// "highbay" service.
+func NewDismissPersonQuestionTeamUnavailableResponseBody(res *goa.ServiceError) *DismissPersonQuestionTeamUnavailableResponseBody {
+	body := &DismissPersonQuestionTeamUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34248,11 +34844,11 @@ func NewDismissTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *Di
 	return body
 }
 
-// NewDismissTeamMessageForbiddenResponseBody builds the HTTP response body
-// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// NewDismissPersonQuestionForbiddenResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
 // service.
-func NewDismissTeamMessageForbiddenResponseBody(res *goa.ServiceError) *DismissTeamMessageForbiddenResponseBody {
-	body := &DismissTeamMessageForbiddenResponseBody{
+func NewDismissPersonQuestionForbiddenResponseBody(res *goa.ServiceError) *DismissPersonQuestionForbiddenResponseBody {
+	body := &DismissPersonQuestionForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34717,6 +35313,118 @@ func NewReportProgressTeamUnavailableResponseBody(res *goa.ServiceError) *Report
 // the result of the "report_progress" endpoint of the "highbay" service.
 func NewReportProgressForbiddenResponseBody(res *goa.ServiceError) *ReportProgressForbiddenResponseBody {
 	body := &ReportProgressForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonNotFoundResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonNotFoundResponseBody(res *goa.ServiceError) *AskPersonNotFoundResponseBody {
+	body := &AskPersonNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonUnprocessableResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonUnprocessableResponseBody(res *goa.ServiceError) *AskPersonUnprocessableResponseBody {
+	body := &AskPersonUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonTeamUnavailableResponseBody builds the HTTP response body from
+// the result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonTeamUnavailableResponseBody(res *goa.ServiceError) *AskPersonTeamUnavailableResponseBody {
+	body := &AskPersonTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonForbiddenResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonForbiddenResponseBody(res *goa.ServiceError) *AskPersonForbiddenResponseBody {
+	body := &AskPersonForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionNotFoundResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionNotFoundResponseBody(res *goa.ServiceError) *WithdrawQuestionNotFoundResponseBody {
+	body := &WithdrawQuestionNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionConflictResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionConflictResponseBody(res *goa.ServiceError) *WithdrawQuestionConflictResponseBody {
+	body := &WithdrawQuestionConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionTeamUnavailableResponseBody builds the HTTP response body
+// from the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionTeamUnavailableResponseBody(res *goa.ServiceError) *WithdrawQuestionTeamUnavailableResponseBody {
+	body := &WithdrawQuestionTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionForbiddenResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionForbiddenResponseBody(res *goa.ServiceError) *WithdrawQuestionForbiddenResponseBody {
+	body := &WithdrawQuestionForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -39134,14 +39842,11 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 	return v
 }
 
-// NewDismissTeamMessageTeamMessageRef builds a highbay service
-// dismiss_team_message endpoint payload.
-func NewDismissTeamMessageTeamMessageRef(body *DismissTeamMessageRequestBody) *highbay.TeamMessageRef {
-	v := &highbay.TeamMessageRef{
-		Channel:  *body.Channel,
-		Seq:      *body.Seq,
-		SentAtMs: *body.SentAtMs,
-	}
+// NewDismissPersonQuestionPayload builds a highbay service
+// dismiss_person_question endpoint payload.
+func NewDismissPersonQuestionPayload(questionID string) *highbay.DismissPersonQuestionPayload {
+	v := &highbay.DismissPersonQuestionPayload{}
+	v.QuestionID = questionID
 
 	return v
 }
@@ -39345,6 +40050,29 @@ func NewReportProgressPayload(body *ReportProgressRequestBody) *highbay.ReportPr
 			v.Steps[i] = unmarshalProgressStepRequestBodyToHighbayProgressStep(val)
 		}
 	}
+
+	return v
+}
+
+// NewAskPersonPayload builds a highbay service ask_person endpoint payload.
+func NewAskPersonPayload(body *AskPersonRequestBody) *highbay.AskPersonPayload {
+	v := &highbay.AskPersonPayload{
+		Question: *body.Question,
+	}
+	if body.Subject != nil {
+		v.Subject = unmarshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(body.Subject)
+	}
+
+	return v
+}
+
+// NewWithdrawQuestionPayload builds a highbay service withdraw_question
+// endpoint payload.
+func NewWithdrawQuestionPayload(body *WithdrawQuestionRequestBody, questionID string) *highbay.WithdrawQuestionPayload {
+	v := &highbay.WithdrawQuestionPayload{
+		Reason: *body.Reason,
+	}
+	v.QuestionID = questionID
 
 	return v
 }
@@ -40544,34 +41272,6 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 	return
 }
 
-// ValidateDismissTeamMessageRequestBody runs the validations defined on
-// DismissTeamMessageRequestBody
-func ValidateDismissTeamMessageRequestBody(body *DismissTeamMessageRequestBody) (err error) {
-	if body.Channel == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
-	}
-	if body.Seq == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
-	}
-	if body.SentAtMs == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
-	}
-	if body.Channel != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	if body.Seq != nil {
-		if *body.Seq < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
-		}
-	}
-	if body.SentAtMs != nil {
-		if *body.SentAtMs < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
-		}
-	}
-	return
-}
-
 // ValidateStartTeamAgentsRequestBody runs the validations defined on
 // StartTeamAgentsRequestBody
 func ValidateStartTeamAgentsRequestBody(body *StartTeamAgentsRequestBody) (err error) {
@@ -40784,6 +41484,47 @@ func ValidateReportProgressRequestBody(body *ReportProgressRequestBody) (err err
 			if err2 := validateProgressStepRequestBody(e, "body.steps[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateAskPersonRequestBody runs the validations defined on
+// AskPersonRequestBody
+func ValidateAskPersonRequestBody(body *AskPersonRequestBody) (err error) {
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
+		}
+	}
+	if body.Subject != nil {
+		if err2 := validatePersonQuestionSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateWithdrawQuestionRequestBody runs the validations defined on
+// WithdrawQuestionRequestBody
+func ValidateWithdrawQuestionRequestBody(body *WithdrawQuestionRequestBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 160, false))
 		}
 	}
 	return
@@ -43094,6 +43835,54 @@ func validateProgressStepRequestBody(body *ProgressStepRequestBody, path string)
 		if utf8.RuneCountInString(*body.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
 		}
+	}
+	return
+}
+
+// ValidatePersonQuestionSubjectRequestBody runs the validations defined on
+// PersonQuestionSubject
+func ValidatePersonQuestionSubjectRequestBody(body *PersonQuestionSubjectRequestBody) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change_id":
+				actual, _ := body.Subject.AsChangeID()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validatePersonQuestionSubjectRequestBody checks PersonQuestionSubject and
+// reports errors using the path supplied by its caller
+func validatePersonQuestionSubjectRequestBody(body *PersonQuestionSubjectRequestBody, path string) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change_id":
+				actual, _ := body.Subject.AsChangeID()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }

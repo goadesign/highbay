@@ -802,35 +802,25 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 	return v, nil
 }
 
-// BuildDismissTeamMessagePayload builds the payload for the highbay
-// dismiss_team_message endpoint from CLI flags.
-func BuildDismissTeamMessagePayload(highbayDismissTeamMessageBody *string) (*highbay.TeamMessageRef, error) {
+// BuildDismissPersonQuestionPayload builds the payload for the highbay
+// dismiss_person_question endpoint from CLI flags.
+func BuildDismissPersonQuestionPayload(highbayDismissPersonQuestionQuestionID *string) (*highbay.DismissPersonQuestionPayload, error) {
 	var err error
-	var body DismissTeamMessageRequestBody
+	var questionID string
 	{
-		if highbayDismissTeamMessageBody == nil {
-			return nil, fmt.Errorf("missing required flag --body")
+		if highbayDismissPersonQuestionQuestionID == nil {
+			return nil, fmt.Errorf("missing required flag --question-id")
 		}
-		err = json.Unmarshal([]byte(*highbayDismissTeamMessageBody), &body)
-		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"channel\": \"#e\",\n      \"sent_at_ms\": 8169999617860786661,\n      \"seq\": 5173324593037025971\n   }'")
-		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-		if body.Seq < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", body.Seq, 1, true))
-		}
-		if body.SentAtMs < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", body.SentAtMs, 0, true))
+		questionID = *highbayDismissPersonQuestionQuestionID
+		if utf8.RuneCountInString(questionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("question_id", questionID, utf8.RuneCountInString(questionID), 1, true))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	v := &highbay.TeamMessageRef{
-		Channel:  body.Channel,
-		Seq:      body.Seq,
-		SentAtMs: body.SentAtMs,
-	}
+	v := &highbay.DismissPersonQuestionPayload{}
+	v.QuestionID = questionID
 
 	return v, nil
 }
@@ -1384,6 +1374,90 @@ func BuildReportProgressPayload(highbayReportProgressBody *string) (*highbay.Rep
 			v.Steps[i] = marshalProgressStepRequestBodyToHighbayProgressStep(val)
 		}
 	}
+
+	return v, nil
+}
+
+// BuildAskPersonPayload builds the payload for the highbay ask_person endpoint
+// from CLI flags.
+func BuildAskPersonPayload(highbayAskPersonBody *string) (*highbay.AskPersonPayload, error) {
+	var err error
+	var body AskPersonRequestBody
+	{
+		if highbayAskPersonBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayAskPersonBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 1, true))
+		}
+		if utf8.RuneCountInString(body.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", body.Question, utf8.RuneCountInString(body.Question), 3500, false))
+		}
+		if body.Subject != nil {
+			if err2 := validatePersonQuestionSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.AskPersonPayload{
+		Question: body.Question,
+	}
+	if body.Subject != nil {
+		v.Subject = marshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(body.Subject)
+	}
+
+	return v, nil
+}
+
+// BuildWithdrawQuestionPayload builds the payload for the highbay
+// withdraw_question endpoint from CLI flags.
+func BuildWithdrawQuestionPayload(highbayWithdrawQuestionBody *string, highbayWithdrawQuestionQuestionID *string) (*highbay.WithdrawQuestionPayload, error) {
+	var err error
+	var body WithdrawQuestionRequestBody
+	{
+		if highbayWithdrawQuestionBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayWithdrawQuestionBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"reason\": \"a\"\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", body.Reason, utf8.RuneCountInString(body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(body.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", body.Reason, utf8.RuneCountInString(body.Reason), 160, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var questionID string
+	{
+		if highbayWithdrawQuestionQuestionID == nil {
+			return nil, fmt.Errorf("missing required flag --question-id")
+		}
+		questionID = *highbayWithdrawQuestionQuestionID
+		if utf8.RuneCountInString(questionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("question_id", questionID, utf8.RuneCountInString(questionID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.WithdrawQuestionPayload{
+		Reason: body.Reason,
+	}
+	v.QuestionID = questionID
 
 	return v, nil
 }

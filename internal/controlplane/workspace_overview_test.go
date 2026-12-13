@@ -32,17 +32,20 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 			{Role: "test_writer", Handle: "tester-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "skeptic", Handle: "skeptic-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 		}},
-		channelRequests: []*genhighbay.WorkspaceAgentRequest{
+		personQuestions: []*genhighbay.PersonQuestionRequest{
 			{
-				Role: "test_repair", Handle: handle, Kind: "message", Summary: "Which amount is allowed?",
+				QuestionID: "q-amount", Role: "test_repair", Handle: handle,
+				Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+				Question: "Which amount is allowed?", AskedAt: "2026-01-01T00:00:00Z",
 				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000},
 			},
 			{
-				Role: "test_repair", Handle: handle, Kind: "message", Summary: "Which account owns the refund?",
+				QuestionID: "q-account", Role: "test_repair", Handle: handle,
+				Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+				Question: "Which account owns the refund?", AskedAt: "2026-01-01T00:00:01Z",
 				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 8, SentAtMs: 1700000000000},
 			},
 		},
-		channelHistoryIncomplete: true,
 	}}
 	cp := newControlPlane(t, Options{Team: team})
 	saveBriefFixture(t, cp, team.Owner, "refunds", "Cap daily refunds.")
@@ -79,26 +82,25 @@ func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	assert.Equal(t, "error", failed.Kind)
 	assert.Equal(t, "architect", failed.Handle)
 	for i, seq := range []int{7, 8} {
-		message, ok := workspace.Waiting[4+i].Request.AsAgent()
+		question, ok := workspace.Waiting[4+i].Request.AsPersonQuestion()
 		require.True(t, ok)
-		assert.Equal(t, "message", message.Kind)
-		assert.Equal(t, handle, message.Handle)
-		assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: seq, SentAtMs: 1700000000000}, message.Message)
+		assert.Equal(t, handle, question.Handle)
+		assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: seq, SentAtMs: 1700000000000}, question.Message)
 	}
-	assert.Equal(t, new(true), workspace.ChannelHistoryIncomplete)
 }
 
-// TestDismissTeamMessageAdvancesWorkspaceVersionAndForwardsOwner checks that
-// dismiss_team_message is CallerUser-only, forwards to the team owner, and
+// TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner checks that
+// dismiss_person_question is CallerUser-only, forwards to the team owner, and
 // immediately changes ChangeList.Version so wait_for_changes wakes sibling tabs.
-func TestDismissTeamMessageAdvancesWorkspaceVersionAndForwardsOwner(t *testing.T) {
+func TestDismissPersonQuestionAdvancesWorkspaceVersionAndForwardsOwner(t *testing.T) {
 	t.Parallel()
-	ref := &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 12, SentAtMs: 1700000012000}
 	team := &teamServiceFixture{
-		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
-			Role: "guide", Handle: "architect", Kind: "message",
-			Summary: "Should reminders include the due date?",
-			Message: ref,
+		personQuestions: []*genhighbay.PersonQuestionRequest{{
+			QuestionID: "q-dismiss-1", Role: "guide", Handle: "architect",
+			Subject:  &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+			Question: "Should reminders include the due date?",
+			AskedAt:  "2026-01-01T00:00:00Z",
+			Message:  &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 12, SentAtMs: 1700000012000},
 		}},
 	}
 	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "alice", Service: team}})
@@ -109,16 +111,17 @@ func TestDismissTeamMessageAdvancesWorkspaceVersionAndForwardsOwner(t *testing.T
 	require.NoError(t, err)
 	require.Len(t, before.Waiting, 1)
 
-	assert.False(t, OperationAllowed(CallerGuide, "dismiss_team_message"))
-	assert.True(t, OperationAllowed(CallerUser, "dismiss_team_message"))
-	require.Error(t, cp.DismissTeamMessage(other, ref))
-	require.Error(t, cp.DismissTeamMessage(user, &genhighbay.TeamMessageRef{Channel: "invalid", Seq: 1, SentAtMs: 1}))
+	assert.False(t, OperationAllowed(CallerGuide, "dismiss_person_question"))
+	assert.True(t, OperationAllowed(CallerUser, "dismiss_person_question"))
+	require.Error(t, cp.DismissPersonQuestion(other, &genhighbay.DismissPersonQuestionPayload{QuestionID: "q-dismiss-1"}))
+	require.Error(t, cp.DismissPersonQuestion(user, &genhighbay.DismissPersonQuestionPayload{QuestionID: ""}))
 
-	require.NoError(t, cp.DismissTeamMessage(user, ref))
+	require.NoError(t, cp.DismissPersonQuestion(user, &genhighbay.DismissPersonQuestionPayload{QuestionID: "q-dismiss-1"}))
 	after, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	assert.Empty(t, after.Waiting)
 	assert.NotEqual(t, before.Version, after.Version, "silent dismissal must advance workspace version for wait_for_changes")
+	assert.Equal(t, []string{"q-dismiss-1"}, team.dismissedIDs)
 }
 
 // TestWorkspaceDeliversOwedWorkerErrors verifies that errored assignment-bearing

@@ -1060,13 +1060,13 @@ reopened.close();
 // TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest verifies that:
 //  1. LiveTeamCard orders messages newest-first, formats inline **bold** without
 //     raw asterisks, and expands multi-line Markdown in place;
-//  2. An unanswered @You message renders the top-of-stage AgentMessageCallout
+//  2. An open person question renders in the Needs you tray
 //
 // TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest proves:
-//  1. Unanswered @You agent messages surface in the anchored Needs you tray
+//  1. Open person questions surface in the anchored Needs you tray
 //     without injecting an in-flow banner or LiveTeamCard above Proposal reading;
 //  2. Clicking Reply inside the tray opens Project channel with reply_to pre-bound,
-//     while clicking Dismiss sends POST /team/messages/dismiss silently with zero
+//     while clicking Dismiss sends POST /team/questions/{id}/dismiss silently with zero
 //     POST /team/messages calls;
 //  3. Clicking a Proposal flow's edit pen opens an inline .row-request box
 //     beneath that flow lane (submitting on Cmd/Ctrl+Enter) rather than a modal;
@@ -1102,11 +1102,9 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			Sender:     "skeptic-1",
 			SenderRole: "skeptic",
 			Target:     fixtureTeamChannel,
-			Text:       "@You should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
-			Mentions: []*genhighbay.TeamMessageMention{
-				{Handle: "you", Role: "you"},
-			},
-			SentAtMs: 1_700_000_002_000,
+			Text:       "Should **Sev-1 canary** rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
+			Mentions:   []*genhighbay.TeamMessageMention{},
+			SentAtMs:   1_700_000_002_000,
 		},
 	}
 	team := &teamServiceFixture{
@@ -1120,11 +1118,13 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 			},
 		},
-		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
-			Role:    "skeptic",
-			Handle:  "skeptic-1",
-			Kind:    "message",
-			Summary: "should Sev-1 canary rollbacks require responder sign-off?",
+		personQuestions: []*genhighbay.PersonQuestionRequest{{
+			QuestionID: "q-skeptic-1",
+			Role:       "skeptic",
+			Handle:     "skeptic-1",
+			Subject:    &genhighbay.PersonQuestionSubject{Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{})},
+			Question:   "Should Sev-1 canary rollbacks require responder sign-off?\n\n- Option A: always require on-call approval.\n- Option B: auto-rollback canaries under 5 minutes.",
+			AskedAt:    "2026-01-01T00:00:00Z",
 			Message: &genhighbay.TeamMessageRef{
 				Channel:  fixtureTeamChannel,
 				Seq:      3,
@@ -1170,10 +1170,10 @@ expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
 needsBtn.click();
 const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Needs you tray did not open");
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
-expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
+expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("Should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
-expect(tray.querySelector(".needs-you-tray-summary").textContent === "should Sev-1 canary rollbacks require responder sign-off?",
-  "Needs you must preview the addressed paragraph");
+expect(tray.querySelector(".needs-you-tray-summary").textContent.includes("Sev-1 canary rollbacks require responder sign-off"),
+  "Needs you must preview the question");
 expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
   "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
 const readBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Read message");
@@ -1270,18 +1270,15 @@ expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
   replyReq.body.text === "Always require responder approval.",
   "tray Reply did not preserve to:team and reply_to=3");
 
-// 4. Silent Dismiss inside Needs you tray calls POST /team/messages/dismiss without posting to Chorus.
+// 4. Silent Dismiss inside Needs you tray calls POST /team/questions/q-skeptic-1/dismiss without posting to Chorus.
 const messagesBeforeDismiss = page.sent("POST", "/team/messages").length;
 page.$("#highbay-needs-you-toggle").click();
 const trayForDismiss = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not open for dismiss");
 const dismissBtn = trayForDismiss.querySelector('button[aria-label="Dismiss from Needs you"]');
-expect(dismissBtn !== null, "Needs you tray message item had no Dismiss button");
+expect(dismissBtn !== null, "Needs you tray question item had no Dismiss button");
 dismissBtn.click();
-const dismissReq = await until(() => page.sent("POST", "/team/messages/dismiss")[0],
-  "clicking Dismiss did not call POST /team/messages/dismiss");
-expect(dismissReq.body.channel === input.channel && dismissReq.body.seq === 3 &&
-  dismissReq.body.sent_at_ms === 1700000002000,
-  "POST /team/messages/dismiss did not send exact TeamMessageRef");
+await until(() => page.sent("POST", "/team/questions/q-skeptic-1/dismiss")[0],
+  "clicking Dismiss did not call POST /team/questions/q-skeptic-1/dismiss");
 expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
   "silent Dismiss must never post a message to Chorus");
 page.close();

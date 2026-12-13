@@ -91,7 +91,7 @@ const PAGE_OPERATIONS = [
   "highbay#defer_proposal",
   "highbay#get_team_conversation",
   "highbay#send_team_message",
-  "highbay#dismiss_team_message",
+  "highbay#dismiss_person_question",
   "highbay#restart_team_role",
   "highbay#start_team_role",
   "highbay#set_parallel_builder_limit",

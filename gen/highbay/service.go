@@ -404,13 +404,11 @@ type Service interface {
 	// message that cannot be posted records nothing. Such messages are handled one
 	// at a time.
 	SendTeamMessage(context.Context, *SendTeamMessagePayload) (res *TeamMessage, err error)
-	// Silently dismiss one Project channel message from Needs you without posting
-	// to Chorus or waking any agent. Highbay verifies the message against the
-	// observed Chorus channel by channel, sequence number, and Chorus's
-	// millisecond send timestamp (sent_at_ms), rejecting channel recreations
-	// posted in any later millisecond with conflict. Only the user's browser
+	// Silently dismiss one open person question from Needs you without posting to
+	// Chorus or waking any agent. The question's Project channel post stays
+	// readable; the asking agent can still withdraw it. Only the user's browser
 	// session may call it.
-	DismissTeamMessage(context.Context, *TeamMessageRef) (err error)
+	DismissPersonQuestion(context.Context, *DismissPersonQuestionPayload) (err error)
 	// Start missing project agents in herdr-core using explicit choices, otherwise
 	// saved choices and installed cross-family defaults. Never replaces a running
 	// guide. Only the user's browser session may call it.
@@ -456,6 +454,19 @@ type Service interface {
 	// assignment state and adds them to reads and to this result; the payload
 	// carries only the agent's own steps.
 	ReportProgress(context.Context, *ReportProgressPayload) (res *TeamRoleProgress, err error)
+	// Ask the project owner one question. Highbay derives the asking role and
+	// handle from authentication, saves the question, posts it to Project channel
+	// as a service message attributed to the asking role, and shows it in Needs
+	// you. The result names the saved question_id and carries every answer to this
+	// agent's earlier questions that no earlier result delivered, so an answer
+	// still reaches the agent when its Chorus wake was missed.
+	AskPerson(context.Context, *AskPersonPayload) (res *AskPersonResult, err error)
+	// Withdraw one of the calling agent's own open person questions because the
+	// person no longer needs to answer it. Highbay derives the asking agent from
+	// authentication and refuses any other agent's question. The result also
+	// carries every answer to this agent's questions that no earlier result
+	// delivered.
+	WithdrawQuestion(context.Context, *WithdrawQuestionPayload) (res *WithdrawQuestionResult, err error)
 	// Open Highbay's browser workspace at the user's request and return the
 	// project's Chorus team, #channel, and guide handle. The project owner mints
 	// and opens the private browser link locally; no browser credential is
@@ -838,7 +849,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [115]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [117]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -1171,6 +1182,29 @@ type ArchitecturePreviewResult struct {
 	Tools []*ToolContract
 	// Plain-English summary of topology and guardrails.
 	Banner string
+}
+
+// AskPersonPayload is the payload type of the highbay service ask_person
+// method.
+type AskPersonPayload struct {
+	// The exact question to ask the person, in Markdown.
+	Question string
+	// What the question is about. Required from the Architect; refused from every
+	// other role, whose subject Highbay derives.
+	Subject *PersonQuestionSubject
+}
+
+// AskPersonResult is the result type of the highbay service ask_person method.
+type AskPersonResult struct {
+	// Saved person question identifier; withdraw_question takes it.
+	QuestionID string
+	// Saved change or whole project the question is about, as Highbay recorded it.
+	Subject *PersonQuestionSubject
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRef
+	// Answers to this agent's earlier questions, each delivered once; empty when
+	// none await delivery.
+	Answers []*PersonQuestionAnswer
 }
 
 // AttachRoleTerminalPayload is the payload type of the highbay service
@@ -2626,6 +2660,13 @@ type DiscardTestRepairPayload struct {
 	RepairID TestRepairID
 }
 
+// DismissPersonQuestionPayload is the payload type of the highbay service
+// dismiss_person_question method.
+type DismissPersonQuestionPayload struct {
+	// Saved person question to dismiss.
+	QuestionID string
+}
+
 // DismissTeamNoticePayload is the payload type of the highbay service
 // dismiss_team_notice method.
 type DismissTeamNoticePayload struct {
@@ -3475,6 +3516,49 @@ type PauseBuildPayload struct {
 	TargetID BuildTargetID
 }
 
+// The person's answer to one agent question, carried in the asking agent's
+// next ask_person or withdraw_question result.
+type PersonQuestionAnswer struct {
+	// Saved person question this answer settles.
+	QuestionID string
+	// The exact question the agent asked.
+	Question string
+	// The person's exact answer text.
+	Answer string
+	// When the person sent the answer.
+	AnsweredAt string
+}
+
+// One open question an agent asked the project owner with ask_person. Highbay
+// shows it in Needs you until the person answers, dismisses, or the asker
+// withdraws it.
+type PersonQuestionRequest struct {
+	// Saved person question identifier; dismiss_person_question and
+	// withdraw_question take it.
+	QuestionID string
+	// Project role that asked the question.
+	Role string
+	// Chorus handle that asked the question.
+	Handle string
+	// The agent's assigned service when a Builder asked from a service slice.
+	ServiceKey *string
+	// Saved change or whole project the question is about.
+	Subject *PersonQuestionSubject
+	// The exact question the agent asked.
+	Question string
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRef
+	// When the agent asked the question.
+	AskedAt string
+}
+
+// What a person question is about: one saved change named by its change_id, or
+// the whole project.
+type PersonQuestionSubject struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject QuestionSubject
+}
+
 // PreviewArchitecturePayload is the payload type of the highbay service
 // preview_architecture method.
 type PreviewArchitecturePayload struct {
@@ -3531,6 +3615,11 @@ type ProjectCheckRunning struct {
 	// Guidance explaining that the check is still running on the server and that
 	// calling check_project again waits on the same operation.
 	Message string
+}
+
+// The whole project, used as the subject of a person question that is not
+// about one saved change.
+type ProjectSubject struct {
 }
 
 // ProjectTeam is the result type of the highbay service start_team_agents
@@ -3759,6 +3848,9 @@ type QuestionEditBranchRevise struct {
 	// this option. Omit it when every option works with the draft as it stands.
 	DraftOption *string
 }
+
+// Saved change the question is about.
+type QuestionSubjectBranchChangeID string
 
 // ReadCheckOutputPayload is the payload type of the highbay service
 // read_check_output method.
@@ -5719,16 +5811,10 @@ type TeamMessage struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMention
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner bool
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed bool
 }
 
 // User-attached file or screenshot uploaded with a browser conversation
@@ -5756,8 +5842,10 @@ type TeamMessageMention struct {
 	ServiceKey *string
 }
 
-// TeamMessageRef is the payload type of the highbay service
-// dismiss_team_message method.
+// Identity of one observed Project channel message. Highbay compares channel,
+// seq, and sent_at_ms (Chorus's millisecond send timestamp) so channel
+// recreations posted in any later millisecond are rejected rather than matched
+// by sequence number alone.
 type TeamMessageRef struct {
 	// Chorus target (#channel or @handle) carrying the message.
 	Channel string
@@ -6718,6 +6806,25 @@ type WaitForTestWriterAssignmentPayload struct {
 	SinceVersion *string
 }
 
+// WithdrawQuestionPayload is the payload type of the highbay service
+// withdraw_question method.
+type WithdrawQuestionPayload struct {
+	// Saved person question to withdraw.
+	QuestionID string
+	// Short reason the question no longer needs the person's answer.
+	Reason string
+}
+
+// WithdrawQuestionResult is the result type of the highbay service
+// withdraw_question method.
+type WithdrawQuestionResult struct {
+	// Saved person question identifier that was withdrawn.
+	QuestionID string
+	// Answers to this agent's questions, each delivered once; empty when none
+	// await delivery.
+	Answers []*PersonQuestionAnswer
+}
+
 // The Builder's copy is checked out on a branch.
 type WorkingCopyBranch struct {
 	// Name of the branch checked out in the copy.
@@ -6804,15 +6911,12 @@ type WorkspaceAgentRequest struct {
 	Kind string
 	// A short description of what the agent is waiting for.
 	Summary string
-	// Exact Project channel message identity (channel, sequence number, and
-	// millisecond send timestamp) for a message request.
-	Message *TeamMessageRef
 }
 
 // One request for the project owner's attention.
 type WorkspaceAttention struct {
-	// The proposal, design question, Design update, agent request, working copy
-	// review, or passing verdict.
+	// The proposal, design question, Design update, agent request, person
+	// question, working copy review, or passing verdict.
 	Request WorkspaceRequest
 }
 
@@ -6931,12 +7035,8 @@ type WorkspaceOverview struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttention
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChange
 	// The build that currently accepts work, including its newest target.
@@ -7305,6 +7405,46 @@ func (value *architectBriefInt64Transport) UnmarshalJSON(data []byte) error {
 
 // ValidatearchitectBriefInt64Transport checks decoded JSON before it becomes a service value.
 func ValidatearchitectBriefInt64Transport(value architectBriefInt64Transport) (err error) {
+
+	return err
+}
+
+// askPersonResultInt64Transport stores JSON fields until they have been validated.
+type askPersonResultInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *askPersonResultInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode askPersonResultInt64Transport integer: %w", err)
+	}
+	*value = askPersonResultInt64Transport(number)
+	return nil
+}
+
+// ValidateaskPersonResultInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateaskPersonResultInt64Transport(value askPersonResultInt64Transport) (err error) {
+
+	return err
+}
+
+// askPersonResultIntTransport stores JSON fields until they have been validated.
+type askPersonResultIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *askPersonResultIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode askPersonResultIntTransport integer: %w", err)
+	}
+	*value = askPersonResultIntTransport(number)
+	return nil
+}
+
+// ValidateaskPersonResultIntTransport checks decoded JSON before it becomes a service value.
+func ValidateaskPersonResultIntTransport(value askPersonResultIntTransport) (err error) {
 
 	return err
 }
@@ -8261,6 +8401,90 @@ func validatejsonArchitecturePreviewResultTransport(value *jsonArchitecturePrevi
 	for _, e := range value.Tools {
 		if e != nil {
 			if err2 := validatejsonToolContractTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonAskPersonPayloadTransport stores JSON fields until they have been validated.
+type jsonAskPersonPayloadTransport struct {
+	// The exact question to ask the person, in Markdown.
+	Question *string `json:"question"`
+	// What the question is about. Required from the Architect; refused from every
+	// other role, whose subject Highbay derives.
+	Subject *jsonPersonQuestionSubjectTransport `json:"subject,omitempty"`
+}
+
+// validatejsonAskPersonPayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonAskPersonPayloadTransport(value *jsonAskPersonPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 3500, false))
+		}
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonPersonQuestionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonAskPersonResultTransport stores JSON fields until they have been validated.
+type jsonAskPersonResultTransport struct {
+	// Saved person question identifier; withdraw_question takes it.
+	QuestionID *string `json:"question_id"`
+	// Saved change or whole project the question is about, as Highbay recorded it.
+	Subject *jsonPersonQuestionSubjectTransport `json:"subject"`
+	// Exact Project channel service post carrying the question.
+	Message *jsonTeamMessageRefTransport `json:"message"`
+	// Answers to this agent's earlier questions, each delivered once; empty when
+	// none await delivery.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
+}
+
+// validatejsonAskPersonResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonAskPersonResultTransport(value *jsonAskPersonResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonPersonQuestionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if err2 := validatejsonTeamMessageRefTransport(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -14571,6 +14795,146 @@ func validatejsonOperatorEvaluatorTestsTransport(value *jsonOperatorEvaluatorTes
 	return err
 }
 
+// jsonPersonQuestionAnswerTransport stores JSON fields until they have been validated.
+type jsonPersonQuestionAnswerTransport struct {
+	// Saved person question this answer settles.
+	QuestionID *string `json:"question_id"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// The person's exact answer text.
+	Answer *string `json:"answer"`
+	// When the person sent the answer.
+	AnsweredAt *string `json:"answered_at"`
+}
+
+// validatejsonPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
+func validatejsonPersonQuestionAnswerTransport(value *jsonPersonQuestionAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.AnsweredAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.AnsweredAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// jsonPersonQuestionRequestTransport stores JSON fields until they have been validated.
+type jsonPersonQuestionRequestTransport struct {
+	// Saved person question identifier; dismiss_person_question and
+	// withdraw_question take it.
+	QuestionID *string `json:"question_id"`
+	// Project role that asked the question.
+	Role *string `json:"role"`
+	// Chorus handle that asked the question.
+	Handle *string `json:"handle"`
+	// The agent's assigned service when a Builder asked from a service slice.
+	ServiceKey *string `json:"service_key,omitempty"`
+	// Saved change or whole project the question is about.
+	Subject *jsonPersonQuestionSubjectTransport `json:"subject"`
+	// The exact question the agent asked.
+	Question *string `json:"question"`
+	// Exact Project channel service post carrying the question.
+	Message *jsonTeamMessageRefTransport `json:"message"`
+	// When the agent asked the question.
+	AskedAt *string `json:"asked_at"`
+}
+
+// validatejsonPersonQuestionRequestTransport checks decoded JSON before it becomes a service value.
+func validatejsonPersonQuestionRequestTransport(value *jsonPersonQuestionRequestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Role == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
+	}
+	if value.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.AskedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asked_at", "body"))
+	}
+	if value.Role != nil {
+		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
+		}
+	}
+	if value.Subject != nil {
+		if err2 := validatejsonPersonQuestionSubjectTransport(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if err2 := validatejsonTeamMessageRefTransport(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.AskedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.asked_at", *value.AskedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// jsonPersonQuestionSubjectTransport stores JSON fields until they have been validated.
+type jsonPersonQuestionSubjectTransport struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject *jsonQuestionSubjectTransport `json:"subject"`
+}
+
+// validatejsonPersonQuestionSubjectTransport checks decoded JSON before it becomes a service value.
+func validatejsonPersonQuestionSubjectTransport(value *jsonPersonQuestionSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if value.Subject != nil {
+
+		if err2 := value.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Subject.Kind()) {
+			case "change_id":
+				actual, _ := value.Subject.AsChangeID()
+				if utf8.RuneCountInString(string(actual)) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // jsonPreviewArchitecturePayloadTransport stores JSON fields until they have been validated.
 type jsonPreviewArchitecturePayloadTransport struct {
 	// Change Card identifier.
@@ -14751,6 +15115,19 @@ func validatejsonProjectCheckRunningTransport(value *jsonProjectCheckRunningTran
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
+	return err
+}
+
+// jsonProjectSubjectTransport stores JSON fields until they have been validated.
+type jsonProjectSubjectTransport struct {
+}
+
+// validatejsonProjectSubjectTransport checks decoded JSON before it becomes a service value.
+func validatejsonProjectSubjectTransport(value *jsonProjectSubjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -15342,6 +15719,17 @@ func validatejsonQuestionEditBranchReviseTransport(value *jsonQuestionEditBranch
 	}
 	if value.DraftOption != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.draft_option", *value.DraftOption, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// jsonQuestionSubjectBranchChangeIDTransport stores JSON fields until they have been validated.
+type jsonQuestionSubjectBranchChangeIDTransport string
+
+// validatejsonQuestionSubjectBranchChangeIDTransport checks decoded JSON before it becomes a service value.
+func validatejsonQuestionSubjectBranchChangeIDTransport(value jsonQuestionSubjectBranchChangeIDTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
 	}
 	return err
 }
@@ -20652,10 +21040,10 @@ type jsonTeamMessageRefTransport struct {
 	// Chorus target (#channel or @handle) carrying the message.
 	Channel *string `json:"channel"`
 	// Monotonic sequence number of the message within channel.
-	Seq *teamMessageRefIntTransport `json:"seq"`
+	Seq *askPersonResultIntTransport `json:"seq"`
 	// Unix timestamp in milliseconds recorded by Chorus when the message was
 	// posted.
-	SentAtMs *teamMessageRefInt64Transport `json:"sent_at_ms"`
+	SentAtMs *askPersonResultInt64Transport `json:"sent_at_ms"`
 }
 
 // validatejsonTeamMessageRefTransport checks decoded JSON before it becomes a service value.
@@ -20709,16 +21097,10 @@ type jsonTeamMessageTransport struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*jsonTeamMessageMentionTransport `json:"mentions"`
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner *bool `json:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *teamConversationIntTransport `json:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *teamConversationInt64Transport `json:"sent_at_ms"`
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed *bool `json:"dismissed"`
 }
 
 // validatejsonTeamMessageTransport checks decoded JSON before it becomes a service value.
@@ -20747,14 +21129,8 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	if value.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
 	}
-	if value.AddressesOwner == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("addresses_owner", "body"))
-	}
 	if value.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
-	}
-	if value.Dismissed == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", "body"))
 	}
 	if value.Seq != nil {
 		if int(*value.Seq) < 1 {
@@ -23702,6 +24078,72 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	return err
 }
 
+// jsonWithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
+type jsonWithdrawQuestionPayloadTransport struct {
+	// Saved person question to withdraw.
+	QuestionID *string `json:"question_id"`
+	// Short reason the question no longer needs the person's answer.
+	Reason *string `json:"reason"`
+}
+
+// validatejsonWithdrawQuestionPayloadTransport checks decoded JSON before it becomes a service value.
+func validatejsonWithdrawQuestionPayloadTransport(value *jsonWithdrawQuestionPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.QuestionID != nil {
+		if utf8.RuneCountInString(*value.QuestionID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 160, false))
+		}
+	}
+	return err
+}
+
+// jsonWithdrawQuestionResultTransport stores JSON fields until they have been validated.
+type jsonWithdrawQuestionResultTransport struct {
+	// Saved person question identifier that was withdrawn.
+	QuestionID *string `json:"question_id"`
+	// Answers to this agent's questions, each delivered once; empty when none
+	// await delivery.
+	Answers []*jsonPersonQuestionAnswerTransport `json:"answers"`
+}
+
+// validatejsonWithdrawQuestionResultTransport checks decoded JSON before it becomes a service value.
+func validatejsonWithdrawQuestionResultTransport(value *jsonWithdrawQuestionResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validatejsonPersonQuestionAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonWorkingCopyBranchTransport stores JSON fields until they have been validated.
 type jsonWorkingCopyBranchTransport struct {
 	// Name of the branch checked out in the copy.
@@ -24055,9 +24497,6 @@ type jsonWorkspaceAgentRequestTransport struct {
 	Kind *string `json:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary *string `json:"summary"`
-	// Exact Project channel message identity (channel, sequence number, and
-	// millisecond send timestamp) for a message request.
-	Message *jsonTeamMessageRefTransport `json:"message,omitempty"`
 }
 
 // validatejsonWorkspaceAgentRequestTransport checks decoded JSON before it becomes a service value.
@@ -24083,13 +24522,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 		}
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error" || *value.Kind == "message") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
-		}
-	}
-	if value.Message != nil {
-		if err2 := validatejsonTeamMessageRefTransport(value.Message); err2 != nil {
-			err = goa.MergeErrors(err, err2)
+		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
 		}
 	}
 	return err
@@ -24097,8 +24531,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 
 // jsonWorkspaceAttentionTransport stores JSON fields until they have been validated.
 type jsonWorkspaceAttentionTransport struct {
-	// The proposal, design question, Design update, agent request, working copy
-	// review, or passing verdict.
+	// The proposal, design question, Design update, agent request, person
+	// question, working copy review, or passing verdict.
 	Request *jsonWorkspaceRequestTransport `json:"request"`
 }
 
@@ -24148,6 +24582,13 @@ func validatejsonWorkspaceAttentionTransport(value *jsonWorkspaceAttentionTransp
 				actual, _ := value.Request.AsWorkingCopyReview()
 				if actual != nil {
 					if err2 := validatejsonWorkspaceWorkingCopyReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "person_question":
+				actual, _ := value.Request.AsPersonQuestion()
+				if actual != nil {
+					if err2 := validatejsonPersonQuestionRequestTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -24426,12 +24867,8 @@ type jsonWorkspaceOverviewTransport struct {
 	// repository design readable under Current design.
 	HasCurrentDesign *bool `json:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `json:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*jsonUnreadableWorkspaceChangeTransport `json:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -25032,46 +25469,6 @@ func (value *teamConversationIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidateteamConversationIntTransport checks decoded JSON before it becomes a service value.
 func ValidateteamConversationIntTransport(value teamConversationIntTransport) (err error) {
-
-	return err
-}
-
-// teamMessageRefInt64Transport stores JSON fields until they have been validated.
-type teamMessageRefInt64Transport int64
-
-// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
-// declared range. Decimal and exponent spellings do not change its value.
-func (value *teamMessageRefInt64Transport) UnmarshalJSON(data []byte) error {
-	number, err := rawjson.DecodeInteger[int64](data)
-	if err != nil {
-		return fmt.Errorf("decode teamMessageRefInt64Transport integer: %w", err)
-	}
-	*value = teamMessageRefInt64Transport(number)
-	return nil
-}
-
-// ValidateteamMessageRefInt64Transport checks decoded JSON before it becomes a service value.
-func ValidateteamMessageRefInt64Transport(value teamMessageRefInt64Transport) (err error) {
-
-	return err
-}
-
-// teamMessageRefIntTransport stores JSON fields until they have been validated.
-type teamMessageRefIntTransport int
-
-// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
-// declared range. Decimal and exponent spellings do not change its value.
-func (value *teamMessageRefIntTransport) UnmarshalJSON(data []byte) error {
-	number, err := rawjson.DecodeInteger[int](data)
-	if err != nil {
-		return fmt.Errorf("decode teamMessageRefIntTransport integer: %w", err)
-	}
-	*value = teamMessageRefIntTransport(number)
-	return nil
-}
-
-// ValidateteamMessageRefIntTransport checks decoded JSON before it becomes a service value.
-func ValidateteamMessageRefIntTransport(value teamMessageRefIntTransport) (err error) {
 
 	return err
 }
@@ -25834,6 +26231,96 @@ func validateToolInputBindingOriginal(value *ToolInputBinding) (err error) {
 	if value.InjectedFields == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("injected_fields", "value"))
 	}
+	return err
+}
+
+// validateAskPersonPayloadOriginal checks the original typed value before JSON conversion.
+func validateAskPersonPayloadOriginal(value *AskPersonPayload) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.question", value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Question) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 1, true))
+	}
+	if utf8.RuneCountInString(value.Question) > 3500 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 3500, false))
+	}
+	if value.Subject != nil {
+		if err2 := validatePersonQuestionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validatePersonQuestionSubjectOriginal checks the original typed value before JSON conversion.
+func validatePersonQuestionSubjectOriginal(value *PersonQuestionSubject) (err error) {
+	if value.Subject.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+
+	if err2 := value.Subject.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Subject.Kind()) {
+		case "change_id":
+			actual, _ := value.Subject.AsChangeID()
+			if utf8.RuneCountInString(string(actual)) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("value.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
+			}
+		}
+	}
+
+	return err
+}
+
+// validateAskPersonResultOriginal checks the original typed value before JSON conversion.
+func validateAskPersonResultOriginal(value *AskPersonResult) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "value"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
+	if value.Subject != nil {
+		if err2 := validatePersonQuestionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if err2 := validateTeamMessageRefOriginal(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateTeamMessageRefOriginal checks the original typed value before JSON conversion.
+func validateTeamMessageRefOriginal(value *TeamMessageRef) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.channel", value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	if value.Seq < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.seq", value.Seq, 1, true))
+	}
+	if value.SentAtMs < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.sent_at_ms", value.SentAtMs, 0, true))
+	}
+	return err
+}
+
+// validatePersonQuestionAnswerOriginal checks the original typed value before JSON conversion.
+func validatePersonQuestionAnswerOriginal(value *PersonQuestionAnswer) (err error) {
+	if utf8.RuneCountInString(value.QuestionID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question_id", value.QuestionID, utf8.RuneCountInString(value.QuestionID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.answered_at", value.AnsweredAt, goa.FormatDateTime))
 	return err
 }
 
@@ -29122,6 +29609,31 @@ func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
 	return err
 }
 
+// validatePersonQuestionRequestOriginal checks the original typed value before JSON conversion.
+func validatePersonQuestionRequestOriginal(value *PersonQuestionRequest) (err error) {
+	if value.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "value"))
+	}
+	if value.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "value"))
+	}
+	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
+	}
+	if value.Subject != nil {
+		if err2 := validatePersonQuestionSubjectOriginal(value.Subject); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Message != nil {
+		if err2 := validateTeamMessageRefOriginal(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.asked_at", value.AskedAt, goa.FormatDateTime))
+	return err
+}
+
 // validateProgressMilestoneOriginal checks the original typed value before JSON conversion.
 func validateProgressMilestoneOriginal(value *ProgressMilestone) (err error) {
 	if !(value.Kind == "tests_accepted" || value.Kind == "slice_check_passed" || value.Kind == "verification" || value.Kind == "review_submitted" || value.Kind == "design_update_taken") {
@@ -31101,18 +31613,6 @@ func validateTeamMessageMentionOriginal(value *TeamMessageMention) (err error) {
 	return err
 }
 
-// validateTeamMessageRefOriginal checks the original typed value before JSON conversion.
-func validateTeamMessageRefOriginal(value *TeamMessageRef) (err error) {
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.channel", value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	if value.Seq < 1 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.seq", value.Seq, 1, true))
-	}
-	if value.SentAtMs < 0 {
-		err = goa.MergeErrors(err, goa.InvalidRangeError("value.sent_at_ms", value.SentAtMs, 0, true))
-	}
-	return err
-}
-
 // validateTeamRoleProgressOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 	if value.ChangeID != nil {
@@ -31862,6 +32362,36 @@ func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error)
 	return err
 }
 
+// validateWithdrawQuestionPayloadOriginal checks the original typed value before JSON conversion.
+func validateWithdrawQuestionPayloadOriginal(value *WithdrawQuestionPayload) (err error) {
+	if utf8.RuneCountInString(value.QuestionID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question_id", value.QuestionID, utf8.RuneCountInString(value.QuestionID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.reason", value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Reason) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
+	}
+	if utf8.RuneCountInString(value.Reason) > 160 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 160, false))
+	}
+	return err
+}
+
+// validateWithdrawQuestionResultOriginal checks the original typed value before JSON conversion.
+func validateWithdrawQuestionResultOriginal(value *WithdrawQuestionResult) (err error) {
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "value"))
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := validatePersonQuestionAnswerOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // validateWorkingCopyReviewIDOriginal checks the original typed value before JSON conversion.
 func validateWorkingCopyReviewIDOriginal(value WorkingCopyReviewID) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value", string(value), "^[0-9a-f]{32}$"))
@@ -32002,13 +32532,8 @@ func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err er
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
-	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error" || value.Kind == "message") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
-	}
-	if value.Message != nil {
-		if err2 := validateTeamMessageRefOriginal(value.Message); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
+	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
 	}
 	return err
 }
@@ -32034,6 +32559,13 @@ func validateWorkspaceAttentionOriginal(value *WorkspaceAttention) (err error) {
 			actual, _ := value.Request.AsWorkingCopyReview()
 			if actual != nil {
 				if err2 := validateWorkspaceWorkingCopyReviewOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "person_question":
+			actual, _ := value.Request.AsPersonQuestion()
+			if actual != nil {
+				if err2 := validatePersonQuestionRequestOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -37682,6 +38214,152 @@ func (u *jsonQuestionEditTransport) UnmarshalJSON(data []byte) error {
 	return u.Validate()
 }
 
+// jsonQuestionSubjectTransport stores exactly one selected Goa OneOf branch.
+type jsonQuestionSubjectTransport struct {
+	kind     jsonQuestionSubjectTransportKind
+	ChangeID jsonQuestionSubjectBranchChangeIDTransport
+	Project  *jsonProjectSubjectTransport
+}
+
+// jsonQuestionSubjectTransportKind identifies the selected branch of jsonQuestionSubjectTransport.
+type jsonQuestionSubjectTransportKind string
+
+const (
+	jsonQuestionSubjectTransportKindChangeID jsonQuestionSubjectTransportKind = "change_id"
+	jsonQuestionSubjectTransportKindProject  jsonQuestionSubjectTransportKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u jsonQuestionSubjectTransport) Kind() jsonQuestionSubjectTransportKind {
+	return u.kind
+}
+
+// newjsonQuestionSubjectTransportChangeID creates jsonQuestionSubjectTransport with its change_id branch selected.
+func newjsonQuestionSubjectTransportChangeID(value jsonQuestionSubjectBranchChangeIDTransport) jsonQuestionSubjectTransport {
+	return jsonQuestionSubjectTransport{kind: jsonQuestionSubjectTransportKindChangeID, ChangeID: value}
+}
+
+// AsChangeID returns the change_id branch when it is selected.
+func (u jsonQuestionSubjectTransport) AsChangeID() (_ jsonQuestionSubjectBranchChangeIDTransport, ok bool) {
+	if u.kind != jsonQuestionSubjectTransportKindChangeID {
+		return
+	}
+	return u.ChangeID, true
+}
+
+// SetChangeID selects the change_id branch.
+func (u *jsonQuestionSubjectTransport) SetChangeID(value jsonQuestionSubjectBranchChangeIDTransport) {
+	u.kind = jsonQuestionSubjectTransportKindChangeID
+	u.ChangeID = value
+}
+
+// newjsonQuestionSubjectTransportProject creates jsonQuestionSubjectTransport with its project branch selected.
+func newjsonQuestionSubjectTransportProject(value *jsonProjectSubjectTransport) jsonQuestionSubjectTransport {
+	return jsonQuestionSubjectTransport{kind: jsonQuestionSubjectTransportKindProject, Project: value}
+}
+
+// AsProject returns the project branch when it is selected.
+func (u jsonQuestionSubjectTransport) AsProject() (_ *jsonProjectSubjectTransport, ok bool) {
+	if u.kind != jsonQuestionSubjectTransportKindProject {
+		return
+	}
+	return u.Project, true
+}
+
+// SetProject selects the project branch.
+func (u *jsonQuestionSubjectTransport) SetProject(value *jsonProjectSubjectTransport) {
+	u.kind = jsonQuestionSubjectTransportKindProject
+	u.Project = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonQuestionSubjectTransport) Validate() error {
+	switch u.kind {
+	case jsonQuestionSubjectTransportKindChangeID:
+		return nil
+	case jsonQuestionSubjectTransportKindProject:
+		if u.Project == nil {
+			return goa.MissingFieldError("value", "jsonQuestionSubjectTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonQuestionSubjectTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonQuestionSubjectTransportKindChangeID), string(jsonQuestionSubjectTransportKindProject)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonQuestionSubjectTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonQuestionSubjectTransportKindChangeID:
+		value = u.ChangeID
+	case jsonQuestionSubjectTransportKindProject:
+		value = u.Project
+	default:
+		return nil, fmt.Errorf("unexpected jsonQuestionSubjectTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonQuestionSubjectTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonQuestionSubjectTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonQuestionSubjectTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonQuestionSubjectTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonQuestionSubjectTransportKindChangeID):
+		var value jsonQuestionSubjectBranchChangeIDTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonQuestionSubjectTransportKindChangeID
+		u.ChangeID = value
+	case string(jsonQuestionSubjectTransportKindProject):
+		var value *jsonProjectSubjectTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonQuestionSubjectTransportKindProject
+		u.Project = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonQuestionSubjectTransportKindChangeID), string(jsonQuestionSubjectTransportKindProject)})
+	}
+	return u.Validate()
+}
+
 // jsonRepairApprovalTransport stores exactly one selected Goa OneOf branch.
 type jsonRepairApprovalTransport struct {
 	kind        jsonRepairApprovalTransportKind
@@ -40485,6 +41163,7 @@ type jsonWorkspaceRequestTransport struct {
 	DesignUpdate      *jsonWorkspaceDesignUpdateTransport
 	Agent             *jsonWorkspaceAgentRequestTransport
 	WorkingCopyReview *jsonWorkspaceWorkingCopyReviewTransport
+	PersonQuestion    *jsonPersonQuestionRequestTransport
 	Verdict           *jsonWorkspaceVerdictTransport
 }
 
@@ -40497,6 +41176,7 @@ const (
 	jsonWorkspaceRequestTransportKindDesignUpdate      jsonWorkspaceRequestTransportKind = "design_update"
 	jsonWorkspaceRequestTransportKindAgent             jsonWorkspaceRequestTransportKind = "agent"
 	jsonWorkspaceRequestTransportKindWorkingCopyReview jsonWorkspaceRequestTransportKind = "working_copy_review"
+	jsonWorkspaceRequestTransportKindPersonQuestion    jsonWorkspaceRequestTransportKind = "person_question"
 	jsonWorkspaceRequestTransportKindVerdict           jsonWorkspaceRequestTransportKind = "verdict"
 )
 
@@ -40600,6 +41280,25 @@ func (u *jsonWorkspaceRequestTransport) SetWorkingCopyReview(value *jsonWorkspac
 	u.WorkingCopyReview = value
 }
 
+// newjsonWorkspaceRequestTransportPersonQuestion creates jsonWorkspaceRequestTransport with its person_question branch selected.
+func newjsonWorkspaceRequestTransportPersonQuestion(value *jsonPersonQuestionRequestTransport) jsonWorkspaceRequestTransport {
+	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindPersonQuestion, PersonQuestion: value}
+}
+
+// AsPersonQuestion returns the person_question branch when it is selected.
+func (u jsonWorkspaceRequestTransport) AsPersonQuestion() (_ *jsonPersonQuestionRequestTransport, ok bool) {
+	if u.kind != jsonWorkspaceRequestTransportKindPersonQuestion {
+		return
+	}
+	return u.PersonQuestion, true
+}
+
+// SetPersonQuestion selects the person_question branch.
+func (u *jsonWorkspaceRequestTransport) SetPersonQuestion(value *jsonPersonQuestionRequestTransport) {
+	u.kind = jsonWorkspaceRequestTransportKindPersonQuestion
+	u.PersonQuestion = value
+}
+
 // newjsonWorkspaceRequestTransportVerdict creates jsonWorkspaceRequestTransport with its verdict branch selected.
 func newjsonWorkspaceRequestTransportVerdict(value *jsonWorkspaceVerdictTransport) jsonWorkspaceRequestTransport {
 	return jsonWorkspaceRequestTransport{kind: jsonWorkspaceRequestTransportKindVerdict, Verdict: value}
@@ -40647,6 +41346,11 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
 		}
 		return nil
+	case jsonWorkspaceRequestTransportKindPersonQuestion:
+		if u.PersonQuestion == nil {
+			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
+		}
+		return nil
 	case jsonWorkspaceRequestTransportKindVerdict:
 		if u.Verdict == nil {
 			return goa.MissingFieldError("value", "jsonWorkspaceRequestTransport")
@@ -40655,7 +41359,7 @@ func (u jsonWorkspaceRequestTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonWorkspaceRequestTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict)})
 	}
 }
 
@@ -40676,6 +41380,8 @@ func (u jsonWorkspaceRequestTransport) MarshalJSON() ([]byte, error) {
 		value = u.Agent
 	case jsonWorkspaceRequestTransportKindWorkingCopyReview:
 		value = u.WorkingCopyReview
+	case jsonWorkspaceRequestTransportKindPersonQuestion:
+		value = u.PersonQuestion
 	case jsonWorkspaceRequestTransportKindVerdict:
 		value = u.Verdict
 	default:
@@ -40759,6 +41465,15 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonWorkspaceRequestTransportKindWorkingCopyReview
 		u.WorkingCopyReview = value
+	case string(jsonWorkspaceRequestTransportKindPersonQuestion):
+		var value *jsonPersonQuestionRequestTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonWorkspaceRequestTransportKindPersonQuestion
+		u.PersonQuestion = value
 	case string(jsonWorkspaceRequestTransportKindVerdict):
 		var value *jsonWorkspaceVerdictTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -40769,7 +41484,7 @@ func (u *jsonWorkspaceRequestTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonWorkspaceRequestTransportKindVerdict
 		u.Verdict = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindVerdict)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonWorkspaceRequestTransportKindProposal), string(jsonWorkspaceRequestTransportKindQuestion), string(jsonWorkspaceRequestTransportKindDesignUpdate), string(jsonWorkspaceRequestTransportKindAgent), string(jsonWorkspaceRequestTransportKindWorkingCopyReview), string(jsonWorkspaceRequestTransportKindPersonQuestion), string(jsonWorkspaceRequestTransportKindVerdict)})
 	}
 	return u.Validate()
 }
@@ -42907,6 +43622,211 @@ func DecodeArchitecturePreviewResult(data []byte) (out *ArchitecturePreviewResul
 				continue
 			}
 			out.Tools[i] = decodeToolContractTransportToToolContract(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeAskPersonPayload turns a service value into JSON using the field names in the Goa design.
+func EncodeAskPersonPayload(in *AskPersonPayload) ([]byte, error) {
+	if err := checkAskPersonPayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode AskPersonPayload JSON: %w", err)
+	}
+	if err := validateAskPersonPayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AskPersonPayload value: %w", err)
+	}
+	var body *jsonAskPersonPayloadTransport
+	{
+		body = &jsonAskPersonPayloadTransport{
+			Question: &in.Question,
+		}
+		if in.Subject != nil {
+			body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
+		}
+	}
+	if err := validatejsonAskPersonPayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AskPersonPayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AskPersonPayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAskPersonPayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAskPersonPayloadValue(in *AskPersonPayload) error {
+	if err := checkAskPersonPayloadValue(in); err != nil {
+		return fmt.Errorf("validate AskPersonPayload value: %w", err)
+	}
+	if err := validateAskPersonPayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate AskPersonPayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AskPersonPayload")
+	}
+
+	var body *jsonAskPersonPayloadTransport
+	{
+		body = &jsonAskPersonPayloadTransport{
+			Question: &in.Question,
+		}
+		if in.Subject != nil {
+			body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
+		}
+	}
+	if err := validatejsonAskPersonPayloadTransport(body); err != nil {
+		return fmt.Errorf("validate AskPersonPayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAskPersonPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeAskPersonPayload(data []byte) (out *AskPersonPayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AskPersonPayload JSON: %w", err)
+	}
+	if err := validateAskPersonPayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AskPersonPayload JSON: %w", err)
+	}
+	var body *jsonAskPersonPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AskPersonPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AskPersonPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AskPersonPayload JSON after first value: %w", err)
+	}
+	if err := validatejsonAskPersonPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate AskPersonPayload JSON: %w", err)
+	}
+	{
+		out = &AskPersonPayload{
+			Question: *body.Question,
+		}
+		if body.Subject != nil {
+			out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
+		}
+	}
+	return out, nil
+}
+
+// EncodeAskPersonResult turns a service value into JSON using the field names in the Goa design.
+func EncodeAskPersonResult(in *AskPersonResult) ([]byte, error) {
+	if err := checkAskPersonResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode AskPersonResult JSON: %w", err)
+	}
+	if err := validateAskPersonResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AskPersonResult value: %w", err)
+	}
+	var body *jsonAskPersonResultTransport
+	{
+		body = &jsonAskPersonResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport2(in.Subject)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := validatejsonAskPersonResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AskPersonResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AskPersonResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAskPersonResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAskPersonResultValue(in *AskPersonResult) error {
+	if err := checkAskPersonResultValue(in); err != nil {
+		return fmt.Errorf("validate AskPersonResult value: %w", err)
+	}
+	if err := validateAskPersonResultOriginal(in); err != nil {
+		return fmt.Errorf("validate AskPersonResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AskPersonResult")
+	}
+
+	var body *jsonAskPersonResultTransport
+	{
+		body = &jsonAskPersonResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport2(in.Subject)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := validatejsonAskPersonResultTransport(body); err != nil {
+		return fmt.Errorf("validate AskPersonResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAskPersonResult checks JSON field names from the Goa design and returns a service value.
+func DecodeAskPersonResult(data []byte) (out *AskPersonResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AskPersonResult JSON: %w", err)
+	}
+	if err := validateAskPersonResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AskPersonResult JSON: %w", err)
+	}
+	var body *jsonAskPersonResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AskPersonResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AskPersonResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AskPersonResult JSON after first value: %w", err)
+	}
+	if err := validatejsonAskPersonResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate AskPersonResult JSON: %w", err)
+	}
+	{
+		out = &AskPersonResult{
+			QuestionID: *body.QuestionID,
+		}
+		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
+		out.Message = decodeTeamMessageRefTransportToTeamMessageRef(body.Message)
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
 		}
 	}
 	return out, nil
@@ -59033,6 +59953,337 @@ func DecodeOperatorEvaluatorTests(data []byte) (out *OperatorEvaluatorTests, err
 	return out, nil
 }
 
+// EncodePersonQuestionAnswer turns a service value into JSON using the field names in the Goa design.
+func EncodePersonQuestionAnswer(in *PersonQuestionAnswer) ([]byte, error) {
+	if err := checkPersonQuestionAnswerValue(in); err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionAnswer JSON: %w", err)
+	}
+	if err := validatePersonQuestionAnswerOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionAnswer value: %w", err)
+	}
+	var body *jsonPersonQuestionAnswerTransport
+	{
+		body = &jsonPersonQuestionAnswerTransport{
+			QuestionID: &in.QuestionID,
+			Question:   &in.Question,
+			Answer:     &in.Answer,
+			AnsweredAt: &in.AnsweredAt,
+		}
+	}
+	if err := validatejsonPersonQuestionAnswerTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionAnswer JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionAnswer JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePersonQuestionAnswerValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePersonQuestionAnswerValue(in *PersonQuestionAnswer) error {
+	if err := checkPersonQuestionAnswerValue(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionAnswer value: %w", err)
+	}
+	if err := validatePersonQuestionAnswerOriginal(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionAnswer value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PersonQuestionAnswer")
+	}
+
+	var body *jsonPersonQuestionAnswerTransport
+	{
+		body = &jsonPersonQuestionAnswerTransport{
+			QuestionID: &in.QuestionID,
+			Question:   &in.Question,
+			Answer:     &in.Answer,
+			AnsweredAt: &in.AnsweredAt,
+		}
+	}
+	if err := validatejsonPersonQuestionAnswerTransport(body); err != nil {
+		return fmt.Errorf("validate PersonQuestionAnswer value: %w", err)
+	}
+	return nil
+}
+
+// DecodePersonQuestionAnswer checks JSON field names from the Goa design and returns a service value.
+func DecodePersonQuestionAnswer(data []byte) (out *PersonQuestionAnswer, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PersonQuestionAnswer JSON: %w", err)
+	}
+	if err := validateAskPersonResultJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionAnswer JSON: %w", err)
+	}
+	var body *jsonPersonQuestionAnswerTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionAnswer JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PersonQuestionAnswer JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PersonQuestionAnswer JSON after first value: %w", err)
+	}
+	if err := validatejsonPersonQuestionAnswerTransport(body); err != nil {
+		return out, fmt.Errorf("validate PersonQuestionAnswer JSON: %w", err)
+	}
+	{
+		out = &PersonQuestionAnswer{
+			QuestionID: *body.QuestionID,
+			Question:   *body.Question,
+			Answer:     *body.Answer,
+			AnsweredAt: *body.AnsweredAt,
+		}
+	}
+	return out, nil
+}
+
+// EncodePersonQuestionRequest turns a service value into JSON using the field names in the Goa design.
+func EncodePersonQuestionRequest(in *PersonQuestionRequest) ([]byte, error) {
+	if err := checkPersonQuestionRequestValue(in); err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionRequest JSON: %w", err)
+	}
+	if err := validatePersonQuestionRequestOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionRequest value: %w", err)
+	}
+	var body *jsonPersonQuestionRequestTransport
+	{
+		body = &jsonPersonQuestionRequestTransport{
+			QuestionID: &in.QuestionID,
+			Role:       &in.Role,
+			Handle:     &in.Handle,
+			ServiceKey: in.ServiceKey,
+			Question:   &in.Question,
+			AskedAt:    &in.AskedAt,
+		}
+		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+	}
+	if err := validatejsonPersonQuestionRequestTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionRequest JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionRequest JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePersonQuestionRequestValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePersonQuestionRequestValue(in *PersonQuestionRequest) error {
+	if err := checkPersonQuestionRequestValue(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionRequest value: %w", err)
+	}
+	if err := validatePersonQuestionRequestOriginal(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionRequest value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PersonQuestionRequest")
+	}
+
+	var body *jsonPersonQuestionRequestTransport
+	{
+		body = &jsonPersonQuestionRequestTransport{
+			QuestionID: &in.QuestionID,
+			Role:       &in.Role,
+			Handle:     &in.Handle,
+			ServiceKey: in.ServiceKey,
+			Question:   &in.Question,
+			AskedAt:    &in.AskedAt,
+		}
+		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+	}
+	if err := validatejsonPersonQuestionRequestTransport(body); err != nil {
+		return fmt.Errorf("validate PersonQuestionRequest value: %w", err)
+	}
+	return nil
+}
+
+// DecodePersonQuestionRequest checks JSON field names from the Goa design and returns a service value.
+func DecodePersonQuestionRequest(data []byte) (out *PersonQuestionRequest, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PersonQuestionRequest JSON: %w", err)
+	}
+	if err := validatePersonQuestionRequestJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionRequest JSON: %w", err)
+	}
+	var body *jsonPersonQuestionRequestTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionRequest JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PersonQuestionRequest JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PersonQuestionRequest JSON after first value: %w", err)
+	}
+	if err := validatejsonPersonQuestionRequestTransport(body); err != nil {
+		return out, fmt.Errorf("validate PersonQuestionRequest JSON: %w", err)
+	}
+	{
+		out = &PersonQuestionRequest{
+			QuestionID: *body.QuestionID,
+			Role:       *body.Role,
+			Handle:     *body.Handle,
+			ServiceKey: body.ServiceKey,
+			Question:   *body.Question,
+			AskedAt:    *body.AskedAt,
+		}
+		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
+		out.Message = decodeTeamMessageRefTransportToTeamMessageRef(body.Message)
+	}
+	return out, nil
+}
+
+// EncodePersonQuestionSubject turns a service value into JSON using the field names in the Goa design.
+func EncodePersonQuestionSubject(in *PersonQuestionSubject) ([]byte, error) {
+	if err := checkPersonQuestionSubjectValue(in); err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionSubject JSON: %w", err)
+	}
+	if err := validatePersonQuestionSubjectOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionSubject value: %w", err)
+	}
+	var body *jsonPersonQuestionSubjectTransport
+	{
+		body = &jsonPersonQuestionSubjectTransport{}
+		var subjectValue jsonQuestionSubjectTransport
+		switch string(in.Subject.Kind()) {
+		case "change_id":
+			actual, _ := in.Subject.AsChangeID()
+			obj := jsonQuestionSubjectBranchChangeIDTransport(actual)
+
+			u := subjectValue
+			u.SetChangeID((jsonQuestionSubjectBranchChangeIDTransport)(obj))
+			subjectValue = u
+		case "project":
+			actual, _ := in.Subject.AsProject()
+			var obj *jsonProjectSubjectTransport
+			if actual != nil {
+				obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+			}
+			u := subjectValue
+			u.SetProject((*jsonProjectSubjectTransport)(obj))
+			subjectValue = u
+		}
+		body.Subject = &subjectValue
+	}
+	if err := validatejsonPersonQuestionSubjectTransport(body); err != nil {
+		return nil, fmt.Errorf("validate PersonQuestionSubject JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode PersonQuestionSubject JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidatePersonQuestionSubjectValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidatePersonQuestionSubjectValue(in *PersonQuestionSubject) error {
+	if err := checkPersonQuestionSubjectValue(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionSubject value: %w", err)
+	}
+	if err := validatePersonQuestionSubjectOriginal(in); err != nil {
+		return fmt.Errorf("validate PersonQuestionSubject value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "PersonQuestionSubject")
+	}
+
+	var body *jsonPersonQuestionSubjectTransport
+	{
+		body = &jsonPersonQuestionSubjectTransport{}
+		var subjectValue jsonQuestionSubjectTransport
+		switch string(in.Subject.Kind()) {
+		case "change_id":
+			actual, _ := in.Subject.AsChangeID()
+			obj := jsonQuestionSubjectBranchChangeIDTransport(actual)
+
+			u := subjectValue
+			u.SetChangeID((jsonQuestionSubjectBranchChangeIDTransport)(obj))
+			subjectValue = u
+		case "project":
+			actual, _ := in.Subject.AsProject()
+			var obj *jsonProjectSubjectTransport
+			if actual != nil {
+				obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+			}
+			u := subjectValue
+			u.SetProject((*jsonProjectSubjectTransport)(obj))
+			subjectValue = u
+		}
+		body.Subject = &subjectValue
+	}
+	if err := validatejsonPersonQuestionSubjectTransport(body); err != nil {
+		return fmt.Errorf("validate PersonQuestionSubject value: %w", err)
+	}
+	return nil
+}
+
+// DecodePersonQuestionSubject checks JSON field names from the Goa design and returns a service value.
+func DecodePersonQuestionSubject(data []byte) (out *PersonQuestionSubject, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode PersonQuestionSubject JSON: %w", err)
+	}
+	if err := validateAskPersonPayloadJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionSubject JSON: %w", err)
+	}
+	var body *jsonPersonQuestionSubjectTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode PersonQuestionSubject JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode PersonQuestionSubject JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode PersonQuestionSubject JSON after first value: %w", err)
+	}
+	if err := validatejsonPersonQuestionSubjectTransport(body); err != nil {
+		return out, fmt.Errorf("validate PersonQuestionSubject JSON: %w", err)
+	}
+	{
+		out = &PersonQuestionSubject{}
+		switch string(body.Subject.Kind()) {
+		case "change_id":
+			actual, _ := body.Subject.AsChangeID()
+			obj := QuestionSubjectBranchChangeID(actual)
+
+			u := out.Subject
+			u.SetChangeID((QuestionSubjectBranchChangeID)(obj))
+			out.Subject = u
+		case "project":
+			actual, _ := body.Subject.AsProject()
+			var obj *ProjectSubject
+			if actual != nil {
+				obj = decodeProjectSubjectTransportToProjectSubject(actual)
+			}
+			u := out.Subject
+			u.SetProject((*ProjectSubject)(obj))
+			out.Subject = u
+		}
+	}
+	return out, nil
+}
+
 // EncodePreviewArchitecturePayload turns a service value into JSON using the field names in the Goa design.
 func EncodePreviewArchitecturePayload(in *PreviewArchitecturePayload) ([]byte, error) {
 	if err := checkPreviewArchitecturePayloadValue(in); err != nil {
@@ -59518,6 +60769,77 @@ func DecodeProjectCheckRunning(data []byte) (out *ProjectCheckRunning, err error
 		out = &ProjectCheckRunning{
 			Message: *body.Message,
 		}
+	}
+	return out, nil
+}
+
+// EncodeProjectSubject turns a service value into JSON using the field names in the Goa design.
+func EncodeProjectSubject(in *ProjectSubject) ([]byte, error) {
+	if err := checkProjectSubjectValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProjectSubject JSON: %w", err)
+	}
+	var body *jsonProjectSubjectTransport
+	{
+		body = &jsonProjectSubjectTransport{}
+	}
+	if err := validatejsonProjectSubjectTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProjectSubject JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProjectSubject JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProjectSubjectValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProjectSubjectValue(in *ProjectSubject) error {
+	if err := checkProjectSubjectValue(in); err != nil {
+		return fmt.Errorf("validate ProjectSubject value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProjectSubject")
+	}
+
+	var body *jsonProjectSubjectTransport
+	{
+		body = &jsonProjectSubjectTransport{}
+	}
+	if err := validatejsonProjectSubjectTransport(body); err != nil {
+		return fmt.Errorf("validate ProjectSubject value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProjectSubject checks JSON field names from the Goa design and returns a service value.
+func DecodeProjectSubject(data []byte) (out *ProjectSubject, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProjectSubject JSON: %w", err)
+	}
+	if err := validateAskPersonPayloadJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProjectSubject JSON: %w", err)
+	}
+	var body *jsonProjectSubjectTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProjectSubject JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProjectSubject JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProjectSubject JSON after first value: %w", err)
+	}
+	if err := validatejsonProjectSubjectTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProjectSubject JSON: %w", err)
+	}
+	{
+		out = &ProjectSubject{}
 	}
 	return out, nil
 }
@@ -73147,14 +74469,12 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:             &in.ID,
-			Target:         &in.Target,
-			Sender:         &in.Sender,
-			SenderRole:     &in.SenderRole,
-			Model:          in.Model,
-			Text:           &in.Text,
-			AddressesOwner: &in.AddressesOwner,
-			Dismissed:      &in.Dismissed,
+			ID:         &in.ID,
+			Target:     &in.Target,
+			Sender:     &in.Sender,
+			SenderRole: &in.SenderRole,
+			Model:      in.Model,
+			Text:       &in.Text,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -73201,14 +74521,12 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:             &in.ID,
-			Target:         &in.Target,
-			Sender:         &in.Sender,
-			SenderRole:     &in.SenderRole,
-			Model:          in.Model,
-			Text:           &in.Text,
-			AddressesOwner: &in.AddressesOwner,
-			Dismissed:      &in.Dismissed,
+			ID:         &in.ID,
+			Target:     &in.Target,
+			Sender:     &in.Sender,
+			SenderRole: &in.SenderRole,
+			Model:      in.Model,
+			Text:       &in.Text,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -73259,16 +74577,14 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 	}
 	{
 		out = &TeamMessage{
-			ID:             *body.ID,
-			Target:         *body.Target,
-			Seq:            int(*body.Seq),
-			Sender:         *body.Sender,
-			SenderRole:     *body.SenderRole,
-			Model:          body.Model,
-			Text:           *body.Text,
-			AddressesOwner: *body.AddressesOwner,
-			SentAtMs:       int64(*body.SentAtMs),
-			Dismissed:      *body.Dismissed,
+			ID:         *body.ID,
+			Target:     *body.Target,
+			Seq:        int(*body.Seq),
+			Sender:     *body.Sender,
+			SenderRole: *body.SenderRole,
+			Model:      body.Model,
+			Text:       *body.Text,
+			SentAtMs:   int64(*body.SentAtMs),
 		}
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
@@ -73477,9 +74793,9 @@ func EncodeTeamMessageRef(in *TeamMessageRef) ([]byte, error) {
 		body = &jsonTeamMessageRefTransport{
 			Channel: &in.Channel,
 		}
-		seq := teamMessageRefIntTransport(in.Seq)
+		seq := askPersonResultIntTransport(in.Seq)
 		body.Seq = &seq
-		sentAtMs := teamMessageRefInt64Transport(in.SentAtMs)
+		sentAtMs := askPersonResultInt64Transport(in.SentAtMs)
 		body.SentAtMs = &sentAtMs
 	}
 	if err := validatejsonTeamMessageRefTransport(body); err != nil {
@@ -73512,9 +74828,9 @@ func ValidateTeamMessageRefValue(in *TeamMessageRef) error {
 		body = &jsonTeamMessageRefTransport{
 			Channel: &in.Channel,
 		}
-		seq := teamMessageRefIntTransport(in.Seq)
+		seq := askPersonResultIntTransport(in.Seq)
 		body.Seq = &seq
-		sentAtMs := teamMessageRefInt64Transport(in.SentAtMs)
+		sentAtMs := askPersonResultInt64Transport(in.SentAtMs)
 		body.SentAtMs = &sentAtMs
 	}
 	if err := validatejsonTeamMessageRefTransport(body); err != nil {
@@ -73529,7 +74845,7 @@ func DecodeTeamMessageRef(data []byte) (out *TeamMessageRef, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TeamMessageRef JSON: %w", err)
 	}
-	if err := validateTeamMessageRefJSONValue("", root, ""); err != nil {
+	if err := validateAskPersonResultJSONValue4("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TeamMessageRef JSON: %w", err)
 	}
 	var body *jsonTeamMessageRefTransport
@@ -81068,6 +82384,199 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 	return out, nil
 }
 
+// EncodeWithdrawQuestionPayload turns a service value into JSON using the field names in the Goa design.
+func EncodeWithdrawQuestionPayload(in *WithdrawQuestionPayload) ([]byte, error) {
+	if err := checkWithdrawQuestionPayloadValue(in); err != nil {
+		return nil, fmt.Errorf("encode WithdrawQuestionPayload JSON: %w", err)
+	}
+	if err := validateWithdrawQuestionPayloadOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WithdrawQuestionPayload value: %w", err)
+	}
+	var body *jsonWithdrawQuestionPayloadTransport
+	{
+		body = &jsonWithdrawQuestionPayloadTransport{
+			QuestionID: &in.QuestionID,
+			Reason:     &in.Reason,
+		}
+	}
+	if err := validatejsonWithdrawQuestionPayloadTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WithdrawQuestionPayload JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WithdrawQuestionPayload JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWithdrawQuestionPayloadValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWithdrawQuestionPayloadValue(in *WithdrawQuestionPayload) error {
+	if err := checkWithdrawQuestionPayloadValue(in); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionPayload value: %w", err)
+	}
+	if err := validateWithdrawQuestionPayloadOriginal(in); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionPayload value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WithdrawQuestionPayload")
+	}
+
+	var body *jsonWithdrawQuestionPayloadTransport
+	{
+		body = &jsonWithdrawQuestionPayloadTransport{
+			QuestionID: &in.QuestionID,
+			Reason:     &in.Reason,
+		}
+	}
+	if err := validatejsonWithdrawQuestionPayloadTransport(body); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionPayload value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWithdrawQuestionPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeWithdrawQuestionPayload(data []byte) (out *WithdrawQuestionPayload, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: %w", err)
+	}
+	if err := validateWithdrawQuestionPayloadJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: %w", err)
+	}
+	var body *jsonWithdrawQuestionPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON after first value: %w", err)
+	}
+	if err := validatejsonWithdrawQuestionPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate WithdrawQuestionPayload JSON: %w", err)
+	}
+	{
+		out = &WithdrawQuestionPayload{
+			QuestionID: *body.QuestionID,
+			Reason:     *body.Reason,
+		}
+	}
+	return out, nil
+}
+
+// EncodeWithdrawQuestionResult turns a service value into JSON using the field names in the Goa design.
+func EncodeWithdrawQuestionResult(in *WithdrawQuestionResult) ([]byte, error) {
+	if err := checkWithdrawQuestionResultValue(in); err != nil {
+		return nil, fmt.Errorf("encode WithdrawQuestionResult JSON: %w", err)
+	}
+	if err := validateWithdrawQuestionResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WithdrawQuestionResult value: %w", err)
+	}
+	var body *jsonWithdrawQuestionResultTransport
+	{
+		body = &jsonWithdrawQuestionResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := validatejsonWithdrawQuestionResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WithdrawQuestionResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WithdrawQuestionResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWithdrawQuestionResultValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWithdrawQuestionResultValue(in *WithdrawQuestionResult) error {
+	if err := checkWithdrawQuestionResultValue(in); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionResult value: %w", err)
+	}
+	if err := validateWithdrawQuestionResultOriginal(in); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionResult value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "WithdrawQuestionResult")
+	}
+
+	var body *jsonWithdrawQuestionResultTransport
+	{
+		body = &jsonWithdrawQuestionResultTransport{
+			QuestionID: &in.QuestionID,
+		}
+		body.Answers = make([]*jsonPersonQuestionAnswerTransport, len(in.Answers))
+		for i, val := range in.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = encodePersonQuestionAnswerToPersonQuestionAnswerTransport(val)
+		}
+	}
+	if err := validatejsonWithdrawQuestionResultTransport(body); err != nil {
+		return fmt.Errorf("validate WithdrawQuestionResult value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWithdrawQuestionResult checks JSON field names from the Goa design and returns a service value.
+func DecodeWithdrawQuestionResult(data []byte) (out *WithdrawQuestionResult, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionResult JSON: %w", err)
+	}
+	if err := validateWithdrawQuestionResultJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionResult JSON: %w", err)
+	}
+	var body *jsonWithdrawQuestionResultTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WithdrawQuestionResult JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WithdrawQuestionResult JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WithdrawQuestionResult JSON after first value: %w", err)
+	}
+	if err := validatejsonWithdrawQuestionResultTransport(body); err != nil {
+		return out, fmt.Errorf("validate WithdrawQuestionResult JSON: %w", err)
+	}
+	{
+		out = &WithdrawQuestionResult{
+			QuestionID: *body.QuestionID,
+		}
+		out.Answers = make([]*PersonQuestionAnswer, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				out.Answers[i] = nil
+				continue
+			}
+			out.Answers[i] = decodePersonQuestionAnswerTransportToPersonQuestionAnswer(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeWorkingCopyBranch turns a service value into JSON using the field names in the Goa design.
 func EncodeWorkingCopyBranch(in *WorkingCopyBranch) ([]byte, error) {
 	if err := checkWorkingCopyBranchValue(in); err != nil {
@@ -82064,9 +83573,6 @@ func EncodeWorkspaceAgentRequest(in *WorkspaceAgentRequest) ([]byte, error) {
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
 		}
-		if in.Message != nil {
-			body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
-		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
 		return nil, fmt.Errorf("validate WorkspaceAgentRequest JSON: %w", err)
@@ -82101,9 +83607,6 @@ func ValidateWorkspaceAgentRequestValue(in *WorkspaceAgentRequest) error {
 			ServiceKey: in.ServiceKey,
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
-		}
-		if in.Message != nil {
-			body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
 		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
@@ -82143,9 +83646,6 @@ func DecodeWorkspaceAgentRequest(data []byte) (out *WorkspaceAgentRequest, err e
 			ServiceKey: body.ServiceKey,
 			Kind:       *body.Kind,
 			Summary:    *body.Summary,
-		}
-		if body.Message != nil {
-			out.Message = decodeTeamMessageRefTransportToTeamMessageRef(body.Message)
 		}
 	}
 	return out, nil
@@ -82208,6 +83708,15 @@ func EncodeWorkspaceAttention(in *WorkspaceAttention) ([]byte, error) {
 			}
 			u := requestValue
 			u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
+			requestValue = u
+		case "person_question":
+			actual, _ := in.Request.AsPersonQuestion()
+			var obj *jsonPersonQuestionRequestTransport
+			if actual != nil {
+				obj = encodePersonQuestionRequestToPersonQuestionRequestTransport(actual)
+			}
+			u := requestValue
+			u.SetPersonQuestion((*jsonPersonQuestionRequestTransport)(obj))
 			requestValue = u
 		case "verdict":
 			actual, _ := in.Request.AsVerdict()
@@ -82295,6 +83804,15 @@ func ValidateWorkspaceAttentionValue(in *WorkspaceAttention) error {
 			}
 			u := requestValue
 			u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
+			requestValue = u
+		case "person_question":
+			actual, _ := in.Request.AsPersonQuestion()
+			var obj *jsonPersonQuestionRequestTransport
+			if actual != nil {
+				obj = encodePersonQuestionRequestToPersonQuestionRequestTransport(actual)
+			}
+			u := requestValue
+			u.SetPersonQuestion((*jsonPersonQuestionRequestTransport)(obj))
 			requestValue = u
 		case "verdict":
 			actual, _ := in.Request.AsVerdict()
@@ -82385,6 +83903,15 @@ func DecodeWorkspaceAttention(data []byte) (out *WorkspaceAttention, err error) 
 			}
 			u := out.Request
 			u.SetWorkingCopyReview((*WorkspaceWorkingCopyReview)(obj))
+			out.Request = u
+		case "person_question":
+			actual, _ := body.Request.AsPersonQuestion()
+			var obj *PersonQuestionRequest
+			if actual != nil {
+				obj = decodePersonQuestionRequestTransportToPersonQuestionRequest(actual)
+			}
+			u := out.Request
+			u.SetPersonQuestion((*PersonQuestionRequest)(obj))
 			out.Request = u
 		case "verdict":
 			actual, _ := body.Request.AsVerdict()
@@ -82982,12 +84509,11 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 	var body *jsonWorkspaceOverviewTransport
 	{
 		body = &jsonWorkspaceOverviewTransport{
-			Version:                  &in.Version,
-			HasCurrentDesign:         &in.HasCurrentDesign,
-			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
-			TargetBranch:             in.TargetBranch,
-			TargetBranchCommit:       in.TargetBranchCommit,
-			InitializingPhase:        in.InitializingPhase,
+			Version:            &in.Version,
+			HasCurrentDesign:   &in.HasCurrentDesign,
+			TargetBranch:       in.TargetBranch,
+			TargetBranchCommit: in.TargetBranchCommit,
+			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
@@ -83127,12 +84653,11 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 	var body *jsonWorkspaceOverviewTransport
 	{
 		body = &jsonWorkspaceOverviewTransport{
-			Version:                  &in.Version,
-			HasCurrentDesign:         &in.HasCurrentDesign,
-			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
-			TargetBranch:             in.TargetBranch,
-			TargetBranchCommit:       in.TargetBranchCommit,
-			InitializingPhase:        in.InitializingPhase,
+			Version:            &in.Version,
+			HasCurrentDesign:   &in.HasCurrentDesign,
+			TargetBranch:       in.TargetBranch,
+			TargetBranchCommit: in.TargetBranchCommit,
+			InitializingPhase:  in.InitializingPhase,
 		}
 		body.Team = encodeTeamSnapshotToTeamSnapshotTransport(in.Team)
 		body.Activity = make([]*jsonWorkspaceActivityTransport, len(in.Activity))
@@ -83276,12 +84801,11 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 	}
 	{
 		out = &WorkspaceOverview{
-			Version:                  *body.Version,
-			HasCurrentDesign:         *body.HasCurrentDesign,
-			ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
-			TargetBranch:             body.TargetBranch,
-			TargetBranchCommit:       body.TargetBranchCommit,
-			InitializingPhase:        body.InitializingPhase,
+			Version:            *body.Version,
+			HasCurrentDesign:   *body.HasCurrentDesign,
+			TargetBranch:       body.TargetBranch,
+			TargetBranchCommit: body.TargetBranchCommit,
+			InitializingPhase:  body.InitializingPhase,
 		}
 		out.Team = decodeTeamSnapshotTransportToTeamSnapshot(body.Team)
 		out.Activity = make([]*WorkspaceActivity, len(body.Activity))
@@ -85781,6 +87305,56 @@ func decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(v *jsonOperat
 	return res
 }
 
+func decodePersonQuestionAnswerTransportToPersonQuestionAnswer(v *jsonPersonQuestionAnswerTransport) *PersonQuestionAnswer {
+	res := &PersonQuestionAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+		AnsweredAt: *v.AnsweredAt,
+	}
+
+	return res
+}
+
+func decodePersonQuestionRequestTransportToPersonQuestionRequest(v *jsonPersonQuestionRequestTransport) *PersonQuestionRequest {
+	res := &PersonQuestionRequest{
+		QuestionID: *v.QuestionID,
+		Role:       *v.Role,
+		Handle:     *v.Handle,
+		ServiceKey: v.ServiceKey,
+		Question:   *v.Question,
+		AskedAt:    *v.AskedAt,
+	}
+	res.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(v.Subject)
+	res.Message = decodeTeamMessageRefTransportToTeamMessageRef(v.Message)
+
+	return res
+}
+
+func decodePersonQuestionSubjectTransportToPersonQuestionSubject(v *jsonPersonQuestionSubjectTransport) *PersonQuestionSubject {
+	res := &PersonQuestionSubject{}
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := QuestionSubjectBranchChangeID(actual)
+
+		u := res.Subject
+		u.SetChangeID((QuestionSubjectBranchChangeID)(obj))
+		res.Subject = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *ProjectSubject
+		if actual != nil {
+			obj = decodeProjectSubjectTransportToProjectSubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*ProjectSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+
 func decodeProgressMilestoneTransportToProgressMilestone(v *jsonProgressMilestoneTransport) *ProgressMilestone {
 	res := &ProgressMilestone{
 		Kind:   *v.Kind,
@@ -85821,6 +87395,12 @@ func decodeProjectCheckRunningTransportToProjectCheckRunning(v *jsonProjectCheck
 	res := &ProjectCheckRunning{
 		Message: *v.Message,
 	}
+
+	return res
+}
+
+func decodeProjectSubjectTransportToProjectSubject(v *jsonProjectSubjectTransport) *ProjectSubject {
+	res := &ProjectSubject{}
 
 	return res
 }
@@ -87734,16 +89314,14 @@ func decodeTeamMessageRefTransportToTeamMessageRef(v *jsonTeamMessageRefTranspor
 
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
-		ID:             *v.ID,
-		Target:         *v.Target,
-		Seq:            int(*v.Seq),
-		Sender:         *v.Sender,
-		SenderRole:     *v.SenderRole,
-		Model:          v.Model,
-		Text:           *v.Text,
-		AddressesOwner: *v.AddressesOwner,
-		SentAtMs:       int64(*v.SentAtMs),
-		Dismissed:      *v.Dismissed,
+		ID:         *v.ID,
+		Target:     *v.Target,
+		Seq:        int(*v.Seq),
+		Sender:     *v.Sender,
+		SenderRole: *v.SenderRole,
+		Model:      v.Model,
+		Text:       *v.Text,
+		SentAtMs:   int64(*v.SentAtMs),
 	}
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
@@ -88822,9 +90400,6 @@ func decodeWorkspaceAgentRequestTransportToWorkspaceAgentRequest(v *jsonWorkspac
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
 	}
-	if v.Message != nil {
-		res.Message = decodeTeamMessageRefTransportToTeamMessageRef(v.Message)
-	}
 
 	return res
 }
@@ -88876,6 +90451,15 @@ func decodeWorkspaceAttentionTransportToWorkspaceAttention(v *jsonWorkspaceAtten
 		}
 		u := res.Request
 		u.SetWorkingCopyReview((*WorkspaceWorkingCopyReview)(obj))
+		res.Request = u
+	case "person_question":
+		actual, _ := v.Request.AsPersonQuestion()
+		var obj *PersonQuestionRequest
+		if actual != nil {
+			obj = decodePersonQuestionRequestTransportToPersonQuestionRequest(actual)
+		}
+		u := res.Request
+		u.SetPersonQuestion((*PersonQuestionRequest)(obj))
 		res.Request = u
 	case "verdict":
 		actual, _ := v.Request.AsVerdict()
@@ -91614,6 +93198,110 @@ func encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(v *OperatorEv
 	return res
 }
 
+func encodePersonQuestionAnswerToPersonQuestionAnswerTransport(v *PersonQuestionAnswer) *jsonPersonQuestionAnswerTransport {
+	res := &jsonPersonQuestionAnswerTransport{
+		QuestionID: &v.QuestionID,
+		Question:   &v.Question,
+		Answer:     &v.Answer,
+		AnsweredAt: &v.AnsweredAt,
+	}
+
+	return res
+}
+
+func encodePersonQuestionRequestToPersonQuestionRequestTransport(v *PersonQuestionRequest) *jsonPersonQuestionRequestTransport {
+	res := &jsonPersonQuestionRequestTransport{
+		QuestionID: &v.QuestionID,
+		Role:       &v.Role,
+		Handle:     &v.Handle,
+		ServiceKey: v.ServiceKey,
+		Question:   &v.Question,
+		AskedAt:    &v.AskedAt,
+	}
+	res.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(v.Subject)
+	res.Message = encodeTeamMessageRefToTeamMessageRefTransport(v.Message)
+
+	return res
+}
+
+func encodePersonQuestionSubjectToPersonQuestionSubjectTransport(v *PersonQuestionSubject) *jsonPersonQuestionSubjectTransport {
+	res := &jsonPersonQuestionSubjectTransport{}
+	var subjectValue jsonQuestionSubjectTransport
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := jsonQuestionSubjectBranchChangeIDTransport(actual)
+
+		u := subjectValue
+		u.SetChangeID((jsonQuestionSubjectBranchChangeIDTransport)(obj))
+		subjectValue = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *jsonProjectSubjectTransport
+		if actual != nil {
+			obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*jsonProjectSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+
+func encodePersonQuestionSubjectToPersonQuestionSubjectTransport2(v *PersonQuestionSubject) *jsonPersonQuestionSubjectTransport {
+	res := &jsonPersonQuestionSubjectTransport{}
+	var subjectValue jsonQuestionSubjectTransport
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := jsonQuestionSubjectBranchChangeIDTransport(actual)
+
+		u := subjectValue
+		u.SetChangeID((jsonQuestionSubjectBranchChangeIDTransport)(obj))
+		subjectValue = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *jsonProjectSubjectTransport
+		if actual != nil {
+			obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*jsonProjectSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+
+func encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(v *PersonQuestionSubject) *jsonPersonQuestionSubjectTransport {
+	res := &jsonPersonQuestionSubjectTransport{}
+	var subjectValue jsonQuestionSubjectTransport
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := jsonQuestionSubjectBranchChangeIDTransport(actual)
+
+		u := subjectValue
+		u.SetChangeID((jsonQuestionSubjectBranchChangeIDTransport)(obj))
+		subjectValue = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *jsonProjectSubjectTransport
+		if actual != nil {
+			obj = encodeProjectSubjectToProjectSubjectTransport(actual)
+		}
+		u := subjectValue
+		u.SetProject((*jsonProjectSubjectTransport)(obj))
+		subjectValue = u
+	}
+	res.Subject = &subjectValue
+
+	return res
+}
+
 func encodeProgressMilestoneToProgressMilestoneTransport(v *ProgressMilestone) *jsonProgressMilestoneTransport {
 	res := &jsonProgressMilestoneTransport{
 		Kind:   &v.Kind,
@@ -91654,6 +93342,12 @@ func encodeProjectCheckRunningToProjectCheckRunningTransport(v *ProjectCheckRunn
 	res := &jsonProjectCheckRunningTransport{
 		Message: &v.Message,
 	}
+
+	return res
+}
+
+func encodeProjectSubjectToProjectSubjectTransport(v *ProjectSubject) *jsonProjectSubjectTransport {
+	res := &jsonProjectSubjectTransport{}
 
 	return res
 }
@@ -94796,9 +96490,9 @@ func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *jsonTeamM
 	res := &jsonTeamMessageRefTransport{
 		Channel: &v.Channel,
 	}
-	seq := teamMessageRefIntTransport(v.Seq)
+	seq := askPersonResultIntTransport(v.Seq)
 	res.Seq = &seq
-	sentAtMs := teamMessageRefInt64Transport(v.SentAtMs)
+	sentAtMs := askPersonResultInt64Transport(v.SentAtMs)
 	res.SentAtMs = &sentAtMs
 
 	return res
@@ -94806,14 +96500,12 @@ func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *jsonTeamM
 
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:             &v.ID,
-		Target:         &v.Target,
-		Sender:         &v.Sender,
-		SenderRole:     &v.SenderRole,
-		Model:          v.Model,
-		Text:           &v.Text,
-		AddressesOwner: &v.AddressesOwner,
-		Dismissed:      &v.Dismissed,
+		ID:         &v.ID,
+		Target:     &v.Target,
+		Sender:     &v.Sender,
+		SenderRole: &v.SenderRole,
+		Model:      v.Model,
+		Text:       &v.Text,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -94837,14 +96529,12 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 
 func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:             &v.ID,
-		Target:         &v.Target,
-		Sender:         &v.Sender,
-		SenderRole:     &v.SenderRole,
-		Model:          v.Model,
-		Text:           &v.Text,
-		AddressesOwner: &v.AddressesOwner,
-		Dismissed:      &v.Dismissed,
+		ID:         &v.ID,
+		Target:     &v.Target,
+		Sender:     &v.Sender,
+		SenderRole: &v.SenderRole,
+		Model:      v.Model,
+		Text:       &v.Text,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -96130,9 +97820,6 @@ func encodeWorkspaceAgentRequestToWorkspaceAgentRequestTransport(v *WorkspaceAge
 		Kind:       &v.Kind,
 		Summary:    &v.Summary,
 	}
-	if v.Message != nil {
-		res.Message = encodeTeamMessageRefToTeamMessageRefTransport(v.Message)
-	}
 
 	return res
 }
@@ -96185,6 +97872,15 @@ func encodeWorkspaceAttentionToWorkspaceAttentionTransport(v *WorkspaceAttention
 		}
 		u := requestValue
 		u.SetWorkingCopyReview((*jsonWorkspaceWorkingCopyReviewTransport)(obj))
+		requestValue = u
+	case "person_question":
+		actual, _ := v.Request.AsPersonQuestion()
+		var obj *jsonPersonQuestionRequestTransport
+		if actual != nil {
+			obj = encodePersonQuestionRequestToPersonQuestionRequestTransport(actual)
+		}
+		u := requestValue
+		u.SetPersonQuestion((*jsonPersonQuestionRequestTransport)(obj))
 		requestValue = u
 	case "verdict":
 		actual, _ := v.Request.AsVerdict()
@@ -99226,6 +100922,348 @@ func validateArchitecturePreviewResultJSONValue3(path string, value any, descrip
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact question to ask the person, in Markdown.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAskPersonPayloadJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "subject":
+			if err := validateAskPersonPayloadJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exactly one subject: a saved change, or the whole project.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonPayloadJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "change_id":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Saved change the question is about.")
+	case "project":
+		return validateAskPersonPayloadJSONValue4(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateAskPersonPayloadJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonPayloadJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answers":
+			if err := validateAskPersonResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers to this agent's earlier questions, each delivered once; empty when none await delivery.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAskPersonResultJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Project channel service post carrying the question.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question identifier; withdraw_question takes it.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAskPersonPayloadJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change or whole project the question is about, as Highbay recorded it.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answers",
+				"message",
+				"question_id",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateAskPersonResultJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answer":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The person's exact answer text.",
+			); err != nil {
+				return err
+			}
+		case "answered_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the person sent the answer.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact question the agent asked.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question this answer settles.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answer",
+				"answered_at",
+				"question",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateAskPersonResultJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAskPersonResultJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "channel":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus target (#channel or @handle) carrying the message.",
+			); err != nil {
+				return err
+			}
+		case "sent_at_ms":
+			if err := validateArchitectBriefJSONValue15(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
+			); err != nil {
+				return err
+			}
+		case "seq":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Monotonic sequence number of the message within channel.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"channel",
+				"sent_at_ms",
+				"seq",
+			})
 		}
 	}
 	return nil
@@ -113513,6 +115551,98 @@ func validateOpenViewsResultJSONValue(path string, value any, description string
 	return nil
 }
 
+// validatePersonQuestionRequestJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validatePersonQuestionRequestJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "asked_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the agent asked the question.",
+			); err != nil {
+				return err
+			}
+		case "handle":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus handle that asked the question.",
+			); err != nil {
+				return err
+			}
+		case "message":
+			if err := validateAskPersonResultJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact Project channel service post carrying the question.",
+			); err != nil {
+				return err
+			}
+		case "question":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The exact question the agent asked.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question identifier; dismiss_person_question and withdraw_question take it.",
+			); err != nil {
+				return err
+			}
+		case "role":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Project role that asked the question.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The agent's assigned service when a Builder asked from a service slice.",
+			); err != nil {
+				return err
+			}
+		case "subject":
+			if err := validateAskPersonPayloadJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved change or whole project the question is about.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"asked_at",
+				"handle",
+				"message",
+				"question",
+				"question_id",
+				"role",
+				"service_key",
+				"subject",
+			})
+		}
+	}
+	return nil
+}
+
 // validatePreviewArchitecturePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validatePreviewArchitecturePayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -121916,20 +124046,6 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "addresses_owner":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when a project agent sent the owner a direct message or addressed them at the start of a Project channel paragraph.",
-			); err != nil {
-				return err
-			}
-		case "dismissed":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when the project owner silently dismissed this message from Needs you without posting a reply.",
-			); err != nil {
-				return err
-			}
 		case "id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -122002,8 +124118,6 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"addresses_owner",
-				"dismissed",
 				"id",
 				"mentions",
 				"model",
@@ -122093,58 +124207,6 @@ func validateTeamConversationJSONValue5(path string, value any, description stri
 				"handle",
 				"role",
 				"service_key",
-			})
-		}
-	}
-	return nil
-}
-
-// validateTeamMessageRefJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTeamMessageRefJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "channel":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Chorus target (#channel or @handle) carrying the message.",
-			); err != nil {
-				return err
-			}
-		case "sent_at_ms":
-			if err := validateArchitectBriefJSONValue15(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
-			); err != nil {
-				return err
-			}
-		case "seq":
-			if err := validateAgentPolicyJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Monotonic sequence number of the message within channel.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"channel",
-				"sent_at_ms",
-				"seq",
 			})
 		}
 	}
@@ -124790,6 +126852,121 @@ func validateVerifyChangePayloadJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateWithdrawQuestionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWithdrawQuestionPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question to withdraw.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short reason the question no longer needs the person's answer.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_id",
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWithdrawQuestionResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWithdrawQuestionResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "answers":
+			if err := validateWithdrawQuestionResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Answers to this agent's questions, each delivered once; empty when none await delivery.",
+			); err != nil {
+				return err
+			}
+		case "question_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved person question identifier that was withdrawn.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"answers",
+				"question_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateWithdrawQuestionResultJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateWithdrawQuestionResultJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateAskPersonResultJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateWorkspaceActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateWorkspaceActivityJSONValue(path string, value any, description string) error {
 	field := path
@@ -125159,13 +127336,6 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "message":
-			if err := validateTeamMessageRefJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact Project channel message identity (channel, sequence number, and millisecond send timestamp) for a message request.",
-			); err != nil {
-				return err
-			}
 		case "role":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -125191,7 +127361,6 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			return unknownJSONFieldError(path, key, []string{
 				"handle",
 				"kind",
-				"message",
 				"role",
 				"service_key",
 				"summary",
@@ -125224,7 +127393,7 @@ func validateWorkspaceAttentionJSONValue(path string, value any, description str
 		case "request":
 			if err := validateWorkspaceAttentionJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The proposal, design question, Design update, agent request, working copy review, or passing verdict.",
+				typed[key], "The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.",
 			); err != nil {
 				return err
 			}
@@ -125274,6 +127443,8 @@ func validateWorkspaceAttentionJSONValue2(path string, value any, description st
 		return validateWorkspaceAgentRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "working_copy_review":
 		return validateWorkspaceAttentionJSONValue6(generatedJSONChildPath(path, "value", false), branch, "")
+	case "person_question":
+		return validatePersonQuestionRequestJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "verdict":
 		return validateWorkspaceAttentionJSONValue7(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -125806,13 +127977,6 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
-		case "channel_history_incomplete":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.",
-			); err != nil {
-				return err
-			}
 		case "checkable_merges":
 			if err := validateWorkspaceOverviewJSONValue7(
 				generatedJSONChildPath(path, key, false),
@@ -125935,7 +128099,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "waiting":
 			if err := validateWorkspaceOverviewJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.",
+				typed[key], "Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.",
 			); err != nil {
 				return err
 			}
@@ -125951,7 +128115,6 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"activity",
 				"adoption",
 				"agreement_summaries",
-				"channel_history_incomplete",
 				"checkable_merges",
 				"designing",
 				"has_current_design",
@@ -127924,6 +130087,177 @@ func checkArchitecturePreviewResultToolInputBindingValue(in *ToolInputBinding, f
 			if !utf8.ValidString(string(item1)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "injected_fields", false), strconv.Itoa(index1), true))
 			}
+		}
+	}
+	return nil
+}
+
+// checkAskPersonPayloadValue checks text and cycles before conversion.
+func checkAskPersonPayloadValue(in *AskPersonPayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAskPersonPayloadAskPersonPayloadValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkAskPersonPayloadAskPersonPayloadValue checks one generated value on the active path.
+func checkAskPersonPayloadAskPersonPayloadValue(in *AskPersonPayload, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Question)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question", false))
+		}
+		if err := checkAskPersonPayloadPersonQuestionSubjectValue(in.Subject, generatedJSONChildPath(field, "subject", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkAskPersonPayloadPersonQuestionSubjectValue checks one generated value on the active path.
+func checkAskPersonPayloadPersonQuestionSubjectValue(in *PersonQuestionSubject, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Subject.AsChangeID(); ok {
+			_ = branch1
+			if err := checkAskPersonPayloadQuestionSubjectChangeIDValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "subject", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Subject.AsProject(); ok {
+			_ = branch1
+			if err := checkAskPersonPayloadProjectSubjectValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "subject", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkAskPersonPayloadQuestionSubjectChangeIDValue checks one generated value on the active path.
+func checkAskPersonPayloadQuestionSubjectChangeIDValue(in QuestionSubjectBranchChangeID, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkAskPersonPayloadProjectSubjectValue checks one generated value on the active path.
+func checkAskPersonPayloadProjectSubjectValue(in *ProjectSubject, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return nil
+}
+
+// checkAskPersonResultValue checks text and cycles before conversion.
+func checkAskPersonResultValue(in *AskPersonResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAskPersonResultAskPersonResultValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkAskPersonResultAskPersonResultValue checks one generated value on the active path.
+func checkAskPersonResultAskPersonResultValue(in *AskPersonResult, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		if err := checkAskPersonPayloadPersonQuestionSubjectValue(in.Subject, generatedJSONChildPath(field, "subject", false), active); err != nil {
+			return err
+		}
+		if err := checkAskPersonResultTeamMessageRefValue(in.Message, generatedJSONChildPath(field, "message", false), active); err != nil {
+			return err
+		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkAskPersonResultTeamMessageRefValue checks one generated value on the active path.
+func checkAskPersonResultTeamMessageRefValue(in *TeamMessageRef, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Channel)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "channel", false))
+		}
+	}
+	return nil
+}
+
+// checkAskPersonResultPersonQuestionAnswerValue checks one generated value on the active path.
+func checkAskPersonResultPersonQuestionAnswerValue(in *PersonQuestionAnswer, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		if !utf8.ValidString(string(in.Question)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question", false))
+		}
+		if !utf8.ValidString(string(in.Answer)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "answer", false))
+		}
+		if !utf8.ValidString(string(in.AnsweredAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "answered_at", false))
 		}
 	}
 	return nil
@@ -135768,6 +138102,83 @@ func checkOperatorEvaluatorTestsValue(in *OperatorEvaluatorTests) error {
 	return nil
 }
 
+// checkPersonQuestionAnswerValue checks text and cycles before conversion.
+func checkPersonQuestionAnswerValue(in *PersonQuestionAnswer) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAskPersonResultPersonQuestionAnswerValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkPersonQuestionRequestValue checks text and cycles before conversion.
+func checkPersonQuestionRequestValue(in *PersonQuestionRequest) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkPersonQuestionRequestPersonQuestionRequestValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkPersonQuestionRequestPersonQuestionRequestValue checks one generated value on the active path.
+func checkPersonQuestionRequestPersonQuestionRequestValue(in *PersonQuestionRequest, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		if !utf8.ValidString(string(in.Role)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
+		}
+		if !utf8.ValidString(string(in.Handle)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "handle", false))
+		}
+		if in.ServiceKey != nil {
+			if !utf8.ValidString(string(*in.ServiceKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "service_key", false))
+			}
+		}
+		if err := checkAskPersonPayloadPersonQuestionSubjectValue(in.Subject, generatedJSONChildPath(field, "subject", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.Question)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question", false))
+		}
+		if err := checkAskPersonResultTeamMessageRefValue(in.Message, generatedJSONChildPath(field, "message", false), active); err != nil {
+			return err
+		}
+		if !utf8.ValidString(string(in.AskedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "asked_at", false))
+		}
+	}
+	return nil
+}
+
+// checkPersonQuestionSubjectValue checks text and cycles before conversion.
+func checkPersonQuestionSubjectValue(in *PersonQuestionSubject) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAskPersonPayloadPersonQuestionSubjectValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkPreviewArchitecturePayloadValue checks text and cycles before conversion.
 func checkPreviewArchitecturePayloadValue(in *PreviewArchitecturePayload) error {
 	if in == nil {
@@ -135885,6 +138296,18 @@ func checkProjectCheckRunningValue(in *ProjectCheckRunning) error {
 	}
 	active := make(map[any]bool)
 	if err := checkCheckProjectResultProjectCheckRunningValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkProjectSubjectValue checks text and cycles before conversion.
+func checkProjectSubjectValue(in *ProjectSubject) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAskPersonPayloadProjectSubjectValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -140304,26 +142727,8 @@ func checkTeamMessageRefValue(in *TeamMessageRef) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkTeamMessageRefTeamMessageRefValue(in, "$", active); err != nil {
+	if err := checkAskPersonResultTeamMessageRefValue(in, "$", active); err != nil {
 		return err
-	}
-	return nil
-}
-
-// checkTeamMessageRefTeamMessageRefValue checks one generated value on the active path.
-func checkTeamMessageRefTeamMessageRefValue(in *TeamMessageRef, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Channel)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "channel", false))
-		}
 	}
 	return nil
 }
@@ -142136,6 +144541,76 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, f
 	return nil
 }
 
+// checkWithdrawQuestionPayloadValue checks text and cycles before conversion.
+func checkWithdrawQuestionPayloadValue(in *WithdrawQuestionPayload) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkWithdrawQuestionPayloadWithdrawQuestionPayloadValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkWithdrawQuestionPayloadWithdrawQuestionPayloadValue checks one generated value on the active path.
+func checkWithdrawQuestionPayloadWithdrawQuestionPayloadValue(in *WithdrawQuestionPayload, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+	}
+	return nil
+}
+
+// checkWithdrawQuestionResultValue checks text and cycles before conversion.
+func checkWithdrawQuestionResultValue(in *WithdrawQuestionResult) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkWithdrawQuestionResultWithdrawQuestionResultValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkWithdrawQuestionResultWithdrawQuestionResultValue checks one generated value on the active path.
+func checkWithdrawQuestionResultWithdrawQuestionResultValue(in *WithdrawQuestionResult, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.QuestionID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question_id", false))
+		}
+		for index1, item1 := range in.Answers {
+			_ = index1
+			_ = item1
+			if err := checkAskPersonResultPersonQuestionAnswerValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "answers", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // checkWorkingCopyBranchValue checks text and cycles before conversion.
 func checkWorkingCopyBranchValue(in *WorkingCopyBranch) error {
 	if in == nil {
@@ -142415,9 +144890,6 @@ func checkWorkspaceAgentRequestWorkspaceAgentRequestValue(in *WorkspaceAgentRequ
 		if !utf8.ValidString(string(in.Summary)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
 		}
-		if err := checkTeamMessageRefTeamMessageRefValue(in.Message, generatedJSONChildPath(field, "message", false), active); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -142472,6 +144944,12 @@ func checkWorkspaceAttentionWorkspaceAttentionValue(in *WorkspaceAttention, fiel
 		if branch1, ok := in.Request.AsWorkingCopyReview(); ok {
 			_ = branch1
 			if err := checkWorkspaceAttentionWorkspaceWorkingCopyReviewValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "request", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Request.AsPersonQuestion(); ok {
+			_ = branch1
+			if err := checkPersonQuestionRequestPersonQuestionRequestValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "request", false), "value", false), active); err != nil {
 				return err
 			}
 		}

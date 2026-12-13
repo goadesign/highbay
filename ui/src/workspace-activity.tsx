@@ -328,7 +328,7 @@ function describeAgent(
   const lastReport = state.type === "stopped"
     ? lastAgentReportLine(state.value.last_report, subject, props.changes, serviceTitles) : undefined;
   const recent = workspace.team.recent_messages.filter((message) =>
-    message.target === workspace.team.channel && message.sender === role.handle && !message.addresses_owner);
+    message.target === workspace.team.channel && message.sender === role.handle);
   const messages = recent.length === 0 ? undefined : {
     label: `${recent.length} recent ${recent.length === 1 ? "message" : "messages"} · Open in Project channel`,
     onClick: () => agents.focusAgentInChannel(role, recent.at(-1)?.id, workspace.team.recent_messages),

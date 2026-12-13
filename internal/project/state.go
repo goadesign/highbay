@@ -59,9 +59,11 @@ type (
 		MaxParallelBuilders int `json:"max_parallel_builders,omitempty"`
 		// DismissedNotices contains the known recommendations dismissed by this user.
 		DismissedNotices []string `json:"dismissed_notices,omitempty"`
-		// DismissedMessages records Project channel messages the owner silently
-		// dismissed from Needs you without posting a Chorus reply.
-		DismissedMessages []dismissedMessage `json:"dismissed_messages,omitempty"`
+		// PersonQuestions holds the agent questions awaiting the owner,
+		// answered-not-yet-delivered answers, and silently dismissed
+		// questions. A record is deleted once its answer is delivered or it
+		// is withdrawn; Project channel holds the history.
+		PersonQuestions []personQuestion `json:"person_questions,omitempty"`
 		// Agents maps each stable actor ID to its trusted role and working folder; secrets are separate files.
 		Agents map[string]agentRecord `json:"agents"`
 		// RetiredAgentRoles preserves author roles after credentials are revoked.
@@ -75,13 +77,27 @@ type (
 		ServiceKey string `json:"service_key,omitempty"`
 		Terminal   string `json:"terminal,omitempty"`
 	}
-	// dismissedMessage records one Project channel message silently dismissed
-	// from Needs you, matched by channel, sequence number, and Chorus's
-	// millisecond send timestamp.
-	dismissedMessage struct {
-		Channel  string `json:"channel"`
-		Seq      int    `json:"seq"`
-		SentAtMs int64  `json:"sent_at_ms"`
+	// personQuestion is one agent question to the project owner, saved when
+	// the agent calls ask_person and deleted once its answer has been
+	// delivered to the asker or the asker withdraws it. State is open while
+	// Needs you shows it, answered while its answer awaits delivery in the
+	// asker's next ask_person or withdraw_question result, and dismissed
+	// when the owner silently dismissed it. ChangeID empty means the
+	// question is about the whole project. Seq and SentAtMs identify the
+	// Project channel service post carrying the question (0 until posted).
+	personQuestion struct {
+		ID         string     `json:"id"`
+		Role       string     `json:"role"`
+		Handle     string     `json:"handle"`
+		ServiceKey string     `json:"service_key,omitempty"`
+		ChangeID   string     `json:"change_id,omitempty"`
+		Question   string     `json:"question"`
+		State      string     `json:"state"`
+		Seq        int        `json:"seq,omitempty"`
+		SentAtMs   int64      `json:"sent_at_ms,omitempty"`
+		AskedAt    time.Time  `json:"asked_at"`
+		Answer     string     `json:"answer,omitempty"`
+		AnsweredAt *time.Time `json:"answered_at,omitempty"`
 	}
 	// Lock serializes CLI starts until an answering server owns the existing store lock.
 	Lock struct {

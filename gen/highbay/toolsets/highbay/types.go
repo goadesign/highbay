@@ -132,6 +132,26 @@ type (
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdates
 	}
+	// AskPersonPayload defines the JSON payload for the highbay.ask_person tool.
+	AskPersonPayload = struct {
+		// The exact question to ask the person, in Markdown.
+		Question string
+		// What the question is about. Required from the Architect; refused from every
+		// other role, whose subject Highbay derives.
+		Subject *PersonQuestionSubject
+	}
+	// AskPersonResult defines the JSON result for the highbay.ask_person tool.
+	AskPersonResult = struct {
+		// Saved person question identifier; withdraw_question takes it.
+		QuestionID string
+		// Saved change or whole project the question is about, as Highbay recorded it.
+		Subject *PersonQuestionSubject
+		// Exact Project channel service post carrying the question.
+		Message *TeamMessageRef
+		// Answers to this agent's earlier questions, each delivered once; empty when
+		// none await delivery.
+		Answers []*PersonQuestionAnswer
+	}
 	// BeginChangePayload defines the JSON payload for the highbay.begin_change tool.
 	BeginChangePayload = struct {
 		// The person's exact words asking for a new change in this session.
@@ -1861,6 +1881,21 @@ type (
 		// list differs; compare it only for equality.
 		Version string
 	}
+	// WithdrawQuestionPayload defines the JSON payload for the highbay.withdraw_question tool.
+	WithdrawQuestionPayload = struct {
+		// Saved person question to withdraw.
+		QuestionID string
+		// Short reason the question no longer needs the person's answer.
+		Reason string
+	}
+	// WithdrawQuestionResult defines the JSON result for the highbay.withdraw_question tool.
+	WithdrawQuestionResult = struct {
+		// Saved person question identifier that was withdrawn.
+		QuestionID string
+		// Answers to this agent's questions, each delivered once; empty when none
+		// await delivery.
+		Answers []*PersonQuestionAnswer
+	}
 	// AcceptanceExample is a nested type used by the generated JSON contract.
 	AcceptanceExample = struct {
 		// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -2863,6 +2898,22 @@ type (
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
 	}
+	// PersonQuestionAnswer is a nested type used by the generated JSON contract.
+	PersonQuestionAnswer = struct {
+		// Saved person question this answer settles.
+		QuestionID string
+		// The exact question the agent asked.
+		Question string
+		// The person's exact answer text.
+		Answer string
+		// When the person sent the answer.
+		AnsweredAt string
+	}
+	// PersonQuestionSubject is a nested type used by the generated JSON contract.
+	PersonQuestionSubject = struct {
+		// Exactly one subject: a saved change, or the whole project.
+		Subject QuestionSubject
+	}
 	// ProgressMilestone is a nested type used by the generated JSON contract.
 	ProgressMilestone = struct {
 		// Which server-owned transition this row records.
@@ -2898,6 +2949,9 @@ type (
 		// Guidance explaining that the check is still running on the server and that
 		// calling check_project again waits on the same operation.
 		Message string
+	}
+	// ProjectSubject is a nested type used by the generated JSON contract.
+	ProjectSubject = struct {
 	}
 	// PromotionApproval is a nested type used by the generated JSON contract.
 	PromotionApproval = struct {
@@ -3047,6 +3101,8 @@ type (
 		// this option. Omit it when every option works with the draft as it stands.
 		DraftOption *string
 	}
+	// QuestionSubjectChangeID is a nested type used by the generated JSON contract.
+	QuestionSubjectChangeID = string
 	// RecordedCommitment is a nested type used by the generated JSON contract.
 	RecordedCommitment = struct {
 		// Label of the option the person chose.
@@ -4068,6 +4124,16 @@ type (
 		Fields []*StudioWireField
 		// Response body or message shape.
 		Body *StudioContractValue
+	}
+	// TeamMessageRef is a nested type used by the generated JSON contract.
+	TeamMessageRef = struct {
+		// Chorus target (#channel or @handle) carrying the message.
+		Channel string
+		// Monotonic sequence number of the message within channel.
+		Seq int
+		// Unix timestamp in milliseconds recorded by Chorus when the message was
+		// posted.
+		SentAtMs int64
 	}
 	// TestCoverageNotRecorded is a nested type used by the generated JSON contract.
 	TestCoverageNotRecorded = struct {

@@ -47,7 +47,7 @@ type Client struct {
 	GetTeamEndpoint                     goa.Endpoint
 	GetTeamConversationEndpoint         goa.Endpoint
 	SendTeamMessageEndpoint             goa.Endpoint
-	DismissTeamMessageEndpoint          goa.Endpoint
+	DismissPersonQuestionEndpoint       goa.Endpoint
 	StartTeamAgentsEndpoint             goa.Endpoint
 	StartTeamRoleEndpoint               goa.Endpoint
 	SetParallelBuilderLimitEndpoint     goa.Endpoint
@@ -59,6 +59,8 @@ type Client struct {
 	ListTeamAgentOptionsEndpoint        goa.Endpoint
 	DismissTeamNoticeEndpoint           goa.Endpoint
 	ReportProgressEndpoint              goa.Endpoint
+	AskPersonEndpoint                   goa.Endpoint
+	WithdrawQuestionEndpoint            goa.Endpoint
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
@@ -133,7 +135,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, getAgentTerminalOutput, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, getAgentTerminalOutput, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -167,7 +169,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		GetTeamEndpoint:                     getTeam,
 		GetTeamConversationEndpoint:         getTeamConversation,
 		SendTeamMessageEndpoint:             sendTeamMessage,
-		DismissTeamMessageEndpoint:          dismissTeamMessage,
+		DismissPersonQuestionEndpoint:       dismissPersonQuestion,
 		StartTeamAgentsEndpoint:             startTeamAgents,
 		StartTeamRoleEndpoint:               startTeamRole,
 		SetParallelBuilderLimitEndpoint:     setParallelBuilderLimit,
@@ -179,6 +181,8 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		ListTeamAgentOptionsEndpoint:        listTeamAgentOptions,
 		DismissTeamNoticeEndpoint:           dismissTeamNotice,
 		ReportProgressEndpoint:              reportProgress,
+		AskPersonEndpoint:                   askPerson,
+		WithdrawQuestionEndpoint:            withdrawQuestion,
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
@@ -780,16 +784,16 @@ func (c *Client) SendTeamMessage(ctx context.Context, p *SendTeamMessagePayload)
 	return ires.(*TeamMessage), nil
 }
 
-// DismissTeamMessage calls the "dismiss_team_message" endpoint of the
+// DismissPersonQuestion calls the "dismiss_person_question" endpoint of the
 // "highbay" service.
-// DismissTeamMessage may return the following errors:
-//   - "conflict" (type *goa.ServiceError): The named sequence number does not exist yet in the observed Project channel, falls inside an unretained history gap, or belongs to a different message incarnation whose sent_at_ms differs.
-//   - "unprocessable" (type *goa.ServiceError): The channel does not match this project's primary Project channel.
-//   - "team_unavailable" (type *goa.ServiceError): Chorus has not yet been observed for this project or the dismissal preference could not be saved.
+// DismissPersonQuestion may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No open or dismissed person question has this question_id; answered and withdrawn questions are already settled.
+//   - "conflict" (type *goa.ServiceError): The person already answered this question, so there is nothing to dismiss.
+//   - "team_unavailable" (type *goa.ServiceError): The dismissal could not be saved.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) DismissTeamMessage(ctx context.Context, p *TeamMessageRef) (err error) {
-	_, err = c.DismissTeamMessageEndpoint(ctx, p)
+func (c *Client) DismissPersonQuestion(ctx context.Context, p *DismissPersonQuestionPayload) (err error) {
+	_, err = c.DismissPersonQuestionEndpoint(ctx, p)
 	return
 }
 
@@ -944,6 +948,39 @@ func (c *Client) ReportProgress(ctx context.Context, p *ReportProgressPayload) (
 		return
 	}
 	return ires.(*TeamRoleProgress), nil
+}
+
+// AskPerson calls the "ask_person" endpoint of the "highbay" service.
+// AskPerson may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The Architect's subject change_id names no saved Change Card or brief owned by the caller.
+//   - "unprocessable" (type *goa.ServiceError): The Architect supplied no subject, another role supplied a subject, or the question is blank.
+//   - "team_unavailable" (type *goa.ServiceError): The project team is not configured to accept questions, or the question could not be posted to Project channel or saved.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) AskPerson(ctx context.Context, p *AskPersonPayload) (res *AskPersonResult, err error) {
+	var ires any
+	ires, err = c.AskPersonEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*AskPersonResult), nil
+}
+
+// WithdrawQuestion calls the "withdraw_question" endpoint of the "highbay"
+// service.
+// WithdrawQuestion may return the following errors:
+//   - "not_found" (type *goa.ServiceError): No person question with this question_id was asked by the calling agent, or it was already answered, delivered, and deleted.
+//   - "conflict" (type *goa.ServiceError): The person already answered this question, so it cannot be withdrawn.
+//   - "team_unavailable" (type *goa.ServiceError): The project team is not configured to accept withdrawals, or the withdrawal could not be saved.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) WithdrawQuestion(ctx context.Context, p *WithdrawQuestionPayload) (res *WithdrawQuestionResult, err error) {
+	var ires any
+	ires, err = c.WithdrawQuestionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*WithdrawQuestionResult), nil
 }
 
 // OpenViews calls the "open_views" endpoint of the "highbay" service.

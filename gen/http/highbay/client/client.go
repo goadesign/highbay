@@ -144,9 +144,9 @@ type Client struct {
 	// send_team_message endpoint.
 	SendTeamMessageDoer goahttp.Doer
 
-	// DismissTeamMessage Doer is the HTTP client used to make requests to the
-	// dismiss_team_message endpoint.
-	DismissTeamMessageDoer goahttp.Doer
+	// DismissPersonQuestion Doer is the HTTP client used to make requests to the
+	// dismiss_person_question endpoint.
+	DismissPersonQuestionDoer goahttp.Doer
 
 	// StartTeamAgents Doer is the HTTP client used to make requests to the
 	// start_team_agents endpoint.
@@ -191,6 +191,14 @@ type Client struct {
 	// ReportProgress Doer is the HTTP client used to make requests to the
 	// report_progress endpoint.
 	ReportProgressDoer goahttp.Doer
+
+	// AskPerson Doer is the HTTP client used to make requests to the ask_person
+	// endpoint.
+	AskPersonDoer goahttp.Doer
+
+	// WithdrawQuestion Doer is the HTTP client used to make requests to the
+	// withdraw_question endpoint.
+	WithdrawQuestionDoer goahttp.Doer
 
 	// OpenViews Doer is the HTTP client used to make requests to the open_views
 	// endpoint.
@@ -542,7 +550,7 @@ func NewClient(
 		GetTeamDoer:                     doer,
 		GetTeamConversationDoer:         doer,
 		SendTeamMessageDoer:             doer,
-		DismissTeamMessageDoer:          doer,
+		DismissPersonQuestionDoer:       doer,
 		StartTeamAgentsDoer:             doer,
 		StartTeamRoleDoer:               doer,
 		SetParallelBuilderLimitDoer:     doer,
@@ -554,6 +562,8 @@ func NewClient(
 		ListTeamAgentOptionsDoer:        doer,
 		DismissTeamNoticeDoer:           doer,
 		ReportProgressDoer:              doer,
+		AskPersonDoer:                   doer,
+		WithdrawQuestionDoer:            doer,
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
@@ -1333,25 +1343,20 @@ func (c *Client) SendTeamMessage() goa.Endpoint {
 	}
 }
 
-// DismissTeamMessage returns an endpoint that makes HTTP requests to the
-// highbay service dismiss_team_message server.
-func (c *Client) DismissTeamMessage() goa.Endpoint {
+// DismissPersonQuestion returns an endpoint that makes HTTP requests to the
+// highbay service dismiss_person_question server.
+func (c *Client) DismissPersonQuestion() goa.Endpoint {
 	var (
-		encodeRequest  = EncodeDismissTeamMessageRequest(c.encoder)
-		decodeResponse = DecodeDismissTeamMessageResponse(c.decoder, c.RestoreResponseBody)
+		decodeResponse = DecodeDismissPersonQuestionResponse(c.decoder, c.RestoreResponseBody)
 	)
 	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildDismissTeamMessageRequest(ctx, v)
+		req, err := c.BuildDismissPersonQuestionRequest(ctx, v)
 		if err != nil {
 			return nil, err
 		}
-		err = encodeRequest(req, v)
+		resp, err := c.DismissPersonQuestionDoer.Do(req)
 		if err != nil {
-			return nil, err
-		}
-		resp, err := c.DismissTeamMessageDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "dismiss_team_message", err)
+			return nil, goahttp.ErrRequestError("highbay", "dismiss_person_question", err)
 		}
 		return decodeResponse(resp)
 	}
@@ -1618,6 +1623,54 @@ func (c *Client) ReportProgress() goa.Endpoint {
 		resp, err := c.ReportProgressDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "report_progress", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AskPerson returns an endpoint that makes HTTP requests to the highbay
+// service ask_person server.
+func (c *Client) AskPerson() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAskPersonRequest(c.encoder)
+		decodeResponse = DecodeAskPersonResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAskPersonRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AskPersonDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "ask_person", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// WithdrawQuestion returns an endpoint that makes HTTP requests to the highbay
+// service withdraw_question server.
+func (c *Client) WithdrawQuestion() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeWithdrawQuestionRequest(c.encoder)
+		decodeResponse = DecodeWithdrawQuestionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildWithdrawQuestionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.WithdrawQuestionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "withdraw_question", err)
 		}
 		return decodeResponse(resp)
 	}

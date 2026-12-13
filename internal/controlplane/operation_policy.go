@@ -51,6 +51,8 @@ var operationRoles = map[string][]CallerKind{
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 	"report_progress":          {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
+	"ask_person":               {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
+	"withdraw_question":        {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
@@ -99,7 +101,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_team":                      {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
-	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_team_message": {CallerUser},
+	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_person_question": {CallerUser},
 	"start_team_role":            {CallerUser},
 	"set_parallel_builder_limit": {CallerUser},
 	"set_team_agent_choice":      {CallerUser},
@@ -243,7 +245,9 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)
-	e.DismissTeamMessage = wrap("dismiss_team_message", e.DismissTeamMessage)
+	e.DismissPersonQuestion = wrap("dismiss_person_question", e.DismissPersonQuestion)
+	e.AskPerson = wrap("ask_person", e.AskPerson)
+	e.WithdrawQuestion = wrap("withdraw_question", e.WithdrawQuestion)
 	e.RestartTeamRole = wrap("restart_team_role", e.RestartTeamRole)
 	e.StartTeamRole = wrap("start_team_role", e.StartTeamRole)
 	e.SetParallelBuilderLimit = wrap("set_parallel_builder_limit", e.SetParallelBuilderLimit)

@@ -308,6 +308,8 @@ func requiredHighbayTools(role string) []string {
 			"propose_change",
 			"revise_change",
 			"report_progress",
+			"ask_person",
+			"withdraw_question",
 		}
 	case "skeptic":
 		return []string{
@@ -316,6 +318,8 @@ func requiredHighbayTools(role string) []string {
 			"get_studio_snapshot",
 			"submit_design_review",
 			"report_progress",
+			"ask_person",
+			"withdraw_question",
 		}
 	case "test_writer":
 		return []string{
@@ -323,6 +327,8 @@ func requiredHighbayTools(role string) []string {
 			"get_test_writer_assignment",
 			"report_tests_finished",
 			"report_progress",
+			"ask_person",
+			"withdraw_question",
 		}
 	default:
 		return []string{
@@ -332,6 +338,8 @@ func requiredHighbayTools(role string) []string {
 			"check_project",
 			"verify_change",
 			"report_progress",
+			"ask_person",
+			"withdraw_question",
 		}
 	}
 }

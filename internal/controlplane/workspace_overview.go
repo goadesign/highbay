@@ -125,15 +125,15 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	slices.SortFunc(overview.Designing, func(a, b *genhighbay.WorkspaceChange) int {
 		return state.briefSubmissions.compare(a.ChangeID, b.ChangeID)
 	})
-	for _, requests := range [][]*genhighbay.WorkspaceAgentRequest{state.terminalRequests, state.workspaceTeam.ChannelRequests} {
-		for _, request := range requests {
-			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-				Request: genhighbay.NewWorkspaceRequestAgent(request),
-			})
-		}
+	for _, request := range state.terminalRequests {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestAgent(request),
+		})
 	}
-	if state.workspaceTeam.ChannelHistoryIncomplete {
-		overview.ChannelHistoryIncomplete = new(true)
+	for _, request := range state.workspaceTeam.PersonQuestions {
+		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+			Request: genhighbay.NewWorkspaceRequestPersonQuestion(request),
+		})
 	}
 	return overview
 }

@@ -4696,6 +4696,161 @@ func (u *QuestionEdit) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// QuestionSubject holds exactly one of its branch values.
+type QuestionSubject struct {
+	kind     QuestionSubjectKind
+	changeID QuestionSubjectChangeID
+	project  *ProjectSubject
+}
+
+// QuestionSubjectKind records which QuestionSubject branch is selected.
+type QuestionSubjectKind string
+
+const (
+	// QuestionSubjectKindChangeID identifies the change_id branch.
+	QuestionSubjectKindChangeID QuestionSubjectKind = "change_id"
+	// QuestionSubjectKindProject identifies the project branch.
+	QuestionSubjectKindProject QuestionSubjectKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubject) Kind() QuestionSubjectKind {
+	return u.kind
+}
+
+// NewQuestionSubjectChangeID constructs QuestionSubject with the change_id branch set.
+func NewQuestionSubjectChangeID(v QuestionSubjectChangeID) QuestionSubject {
+	return QuestionSubject{
+		kind:     QuestionSubjectKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubject) AsChangeID() (_ QuestionSubjectChangeID, ok bool) {
+	if u.kind != QuestionSubjectKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubject) SetChangeID(v QuestionSubjectChangeID) {
+	*u = QuestionSubject{
+		kind:     QuestionSubjectKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectProject constructs QuestionSubject with the project branch set.
+func NewQuestionSubjectProject(v *ProjectSubject) QuestionSubject {
+	return QuestionSubject{
+		kind:    QuestionSubjectKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubject) AsProject() (_ *ProjectSubject, ok bool) {
+	if u.kind != QuestionSubjectKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubject) SetProject(v *ProjectSubject) {
+	*u = QuestionSubject{
+		kind:    QuestionSubjectKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubject) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubject) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	case QuestionSubjectKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubject")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubject) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubject) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubject")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectKindChangeID):
+		var v QuestionSubjectChangeID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectKindProject):
+		var v *ProjectSubject
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubject")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind

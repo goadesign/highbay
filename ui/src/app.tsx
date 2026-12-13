@@ -726,11 +726,7 @@ export function bootstrapViewsPage() {
       buildDetails, showBuild && !(refusedStart && refusedAgreement), disconnected, verdictError === null ? verdict : null);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, buildWork?.working ?? new Set());
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
-    const agentsAttention = !disconnected && hasAgentAttentionWaiting(
-      waiting,
-      settledWorkers,
-      (ref) => agents.isMessageReplied(team, ref),
-    );
+    const agentsAttention = !disconnected && hasAgentAttentionWaiting(waiting, settledWorkers);
     const mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id;
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
     document.title = document.hidden && agentsAttention

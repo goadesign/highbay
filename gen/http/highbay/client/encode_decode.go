@@ -4603,17 +4603,30 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
-// BuildDismissTeamMessageRequest instantiates a HTTP request object with
-// method and path set to call the "highbay" service "dismiss_team_message"
+// BuildDismissPersonQuestionRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "dismiss_person_question"
 // endpoint
-func (c *Client) BuildDismissTeamMessageRequest(ctx context.Context, v any) (*http.Request, error) {
-	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissTeamMessageHighbayPath()}
+func (c *Client) BuildDismissPersonQuestionRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		questionID string
+	)
+	{
+		p, ok := v.(*highbay.DismissPersonQuestionPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "dismiss_person_question", "*highbay.DismissPersonQuestionPayload", v)
+		}
+		questionID = p.QuestionID
+	}
+
+	rawPath := fmt.Sprintf("/team/questions/%v/dismiss", url.PathEscape(fmt.Sprint(questionID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissPersonQuestionHighbayPath(questionID), RawPath: rawPath}
 	if prefix := path.Join("/", c.BasePath); prefix != "/" {
 		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
 	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
-		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_team_message", u.String(), err)
+		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_person_question", u.String(), err)
 	}
 	if ctx != nil {
 		req = req.WithContext(ctx)
@@ -4622,39 +4635,23 @@ func (c *Client) BuildDismissTeamMessageRequest(ctx context.Context, v any) (*ht
 	return req, nil
 }
 
-// EncodeDismissTeamMessageRequest returns an encoder for requests sent to the
-// highbay dismiss_team_message server.
-func EncodeDismissTeamMessageRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
-	return func(req *http.Request, v any) error {
-		p, ok := v.(*highbay.TeamMessageRef)
-		if !ok {
-			return goahttp.ErrInvalidType("highbay", "dismiss_team_message", "*highbay.TeamMessageRef", v)
-		}
-		body := NewDismissTeamMessageRequestBody(p)
-		if err := encoder(req).Encode(&body); err != nil {
-			return goahttp.ErrEncodingError("highbay", "dismiss_team_message", err)
-		}
-		return nil
-	}
-}
-
-// DecodeDismissTeamMessageResponse returns a decoder for responses returned by
-// the highbay dismiss_team_message endpoint. restoreBody controls whether the
-// response body should be restored after having been read.
-// DecodeDismissTeamMessageResponse may return the following errors:
+// DecodeDismissPersonQuestionResponse returns a decoder for responses returned
+// by the highbay dismiss_person_question endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeDismissPersonQuestionResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
-//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
-func DecodeDismissTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+func DecodeDismissPersonQuestionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
 	return func(resp *http.Response) (result any, decodeErr error) {
 		responseBody := resp.Body
 		if restoreBody {
 			b, readErr := io.ReadAll(responseBody)
 			closeErr := responseBody.Close()
 			if err := errors.Join(readErr, closeErr); err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
 			}
 			resp.Body = io.NopCloser(bytes.NewBuffer(b))
 			defer func() {
@@ -4663,75 +4660,75 @@ func DecodeDismissTeamMessageResponse(decoder func(*http.Response) goahttp.Decod
 		} else {
 			defer func() {
 				if err := responseBody.Close(); err != nil {
-					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err))
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err))
 				}
 			}()
 		}
 		switch resp.StatusCode {
 		case http.StatusNoContent:
 			return nil, nil
+		case http.StatusNotFound:
+			var (
+				body DismissPersonQuestionNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
+			}
+			err = ValidateDismissPersonQuestionNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_person_question", err)
+			}
+			return nil, NewDismissPersonQuestionNotFound(&body)
 		case http.StatusConflict:
 			var (
-				body DismissTeamMessageConflictResponseBody
+				body DismissPersonQuestionConflictResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
 			}
-			err = ValidateDismissTeamMessageConflictResponseBody(&body)
+			err = ValidateDismissPersonQuestionConflictResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_person_question", err)
 			}
-			return nil, NewDismissTeamMessageConflict(&body)
-		case http.StatusUnprocessableEntity:
-			var (
-				body DismissTeamMessageUnprocessableResponseBody
-				err  error
-			)
-			err = decoder(resp).Decode(&body)
-			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
-			}
-			err = ValidateDismissTeamMessageUnprocessableResponseBody(&body)
-			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
-			}
-			return nil, NewDismissTeamMessageUnprocessable(&body)
+			return nil, NewDismissPersonQuestionConflict(&body)
 		case http.StatusServiceUnavailable:
 			var (
-				body DismissTeamMessageTeamUnavailableResponseBody
+				body DismissPersonQuestionTeamUnavailableResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
 			}
-			err = ValidateDismissTeamMessageTeamUnavailableResponseBody(&body)
+			err = ValidateDismissPersonQuestionTeamUnavailableResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_person_question", err)
 			}
-			return nil, NewDismissTeamMessageTeamUnavailable(&body)
+			return nil, NewDismissPersonQuestionTeamUnavailable(&body)
 		case http.StatusForbidden:
 			var (
-				body DismissTeamMessageForbiddenResponseBody
+				body DismissPersonQuestionForbiddenResponseBody
 				err  error
 			)
 			err = decoder(resp).Decode(&body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
 			}
-			err = ValidateDismissTeamMessageForbiddenResponseBody(&body)
+			err = ValidateDismissPersonQuestionForbiddenResponseBody(&body)
 			if err != nil {
-				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_person_question", err)
 			}
-			return nil, NewDismissTeamMessageForbidden(&body)
+			return nil, NewDismissPersonQuestionForbidden(&body)
 		default:
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
-				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_person_question", err)
 			}
-			return nil, goahttp.ErrInvalidResponse("highbay", "dismiss_team_message", resp.StatusCode, string(body))
+			return nil, goahttp.ErrInvalidResponse("highbay", "dismiss_person_question", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -6174,6 +6171,309 @@ func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, 
 				return nil, goahttp.ErrDecodingError("highbay", "report_progress", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("highbay", "report_progress", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildAskPersonRequest instantiates a HTTP request object with method and
+// path set to call the "highbay" service "ask_person" endpoint
+func (c *Client) BuildAskPersonRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AskPersonHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "ask_person", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAskPersonRequest returns an encoder for requests sent to the highbay
+// ask_person server.
+func EncodeAskPersonRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.AskPersonPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "ask_person", "*highbay.AskPersonPayload", v)
+		}
+		body := NewAskPersonRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "ask_person", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAskPersonResponse returns a decoder for responses returned by the
+// highbay ask_person endpoint. restoreBody controls whether the response body
+// should be restored after having been read.
+// DecodeAskPersonResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeAskPersonResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "ask_person", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body AskPersonResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			err = ValidateAskPersonResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "ask_person", err)
+			}
+			res := NewAskPersonResultCreated(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body AskPersonNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			err = ValidateAskPersonNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "ask_person", err)
+			}
+			return nil, NewAskPersonNotFound(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body AskPersonUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			err = ValidateAskPersonUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "ask_person", err)
+			}
+			return nil, NewAskPersonUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body AskPersonTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			err = ValidateAskPersonTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "ask_person", err)
+			}
+			return nil, NewAskPersonTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body AskPersonForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			err = ValidateAskPersonForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "ask_person", err)
+			}
+			return nil, NewAskPersonForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "ask_person", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "ask_person", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildWithdrawQuestionRequest instantiates a HTTP request object with method
+// and path set to call the "highbay" service "withdraw_question" endpoint
+func (c *Client) BuildWithdrawQuestionRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		questionID string
+	)
+	{
+		p, ok := v.(*highbay.WithdrawQuestionPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "withdraw_question", "*highbay.WithdrawQuestionPayload", v)
+		}
+		questionID = p.QuestionID
+	}
+
+	rawPath := fmt.Sprintf("/team/questions/%v/withdraw", url.PathEscape(fmt.Sprint(questionID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WithdrawQuestionHighbayPath(questionID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "withdraw_question", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeWithdrawQuestionRequest returns an encoder for requests sent to the
+// highbay withdraw_question server.
+func EncodeWithdrawQuestionRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.WithdrawQuestionPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "withdraw_question", "*highbay.WithdrawQuestionPayload", v)
+		}
+		body := NewWithdrawQuestionRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "withdraw_question", err)
+		}
+		return nil
+	}
+}
+
+// DecodeWithdrawQuestionResponse returns a decoder for responses returned by
+// the highbay withdraw_question endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeWithdrawQuestionResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeWithdrawQuestionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "withdraw_question", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body WithdrawQuestionResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			err = ValidateWithdrawQuestionResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "withdraw_question", err)
+			}
+			res := NewWithdrawQuestionResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body WithdrawQuestionNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			err = ValidateWithdrawQuestionNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "withdraw_question", err)
+			}
+			return nil, NewWithdrawQuestionNotFound(&body)
+		case http.StatusConflict:
+			var (
+				body WithdrawQuestionConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			err = ValidateWithdrawQuestionConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "withdraw_question", err)
+			}
+			return nil, NewWithdrawQuestionConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body WithdrawQuestionTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			err = ValidateWithdrawQuestionTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "withdraw_question", err)
+			}
+			return nil, NewWithdrawQuestionTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body WithdrawQuestionForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			err = ValidateWithdrawQuestionForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "withdraw_question", err)
+			}
+			return nil, NewWithdrawQuestionForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "withdraw_question", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "withdraw_question", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -19033,17 +19333,15 @@ func unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(v *Progres
 // *highbay.TeamMessage from a value of type *TeamMessageResponseBody.
 func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponseBody) *highbay.TeamMessage {
 	res := &highbay.TeamMessage{
-		ID:             *v.ID,
-		Target:         *v.Target,
-		Seq:            *v.Seq,
-		Sender:         *v.Sender,
-		SenderRole:     *v.SenderRole,
-		Model:          v.Model,
-		Text:           *v.Text,
-		AddressesOwner: *v.AddressesOwner,
-		ReplyTo:        v.ReplyTo,
-		SentAtMs:       *v.SentAtMs,
-		Dismissed:      *v.Dismissed,
+		ID:         *v.ID,
+		Target:     *v.Target,
+		Seq:        *v.Seq,
+		Sender:     *v.Sender,
+		SenderRole: *v.SenderRole,
+		Model:      v.Model,
+		Text:       *v.Text,
+		ReplyTo:    v.ReplyTo,
+		SentAtMs:   *v.SentAtMs,
 	}
 	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
 	for i, val := range v.Mentions {
@@ -19472,6 +19770,143 @@ func marshalProgressStepRequestBodyToHighbayProgressStep(v *ProgressStepRequestB
 		Title:  v.Title,
 		Status: v.Status,
 		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// marshalHighbayPersonQuestionSubjectToPersonQuestionSubjectRequestBody builds
+// a value of type *PersonQuestionSubjectRequestBody from a value of type
+// *highbay.PersonQuestionSubject.
+func marshalHighbayPersonQuestionSubjectToPersonQuestionSubjectRequestBody(v *highbay.PersonQuestionSubject) *PersonQuestionSubjectRequestBody {
+	res := &PersonQuestionSubjectRequestBody{}
+	if v.Subject.Kind() != "" {
+		switch string(v.Subject.Kind()) {
+		case "change_id":
+			actual, _ := v.Subject.AsChangeID()
+			obj := string(actual)
+
+			u := res.Subject
+			u.SetChangeID((string)(obj))
+			res.Subject = u
+		case "project":
+			actual, _ := v.Subject.AsProject()
+			var obj *ProjectSubjectRequestBody
+			if actual != nil {
+				obj = marshalHighbayProjectSubjectToProjectSubjectRequestBody(actual)
+			}
+			u := res.Subject
+			u.SetProject((*ProjectSubjectRequestBody)(obj))
+			res.Subject = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayProjectSubjectToProjectSubjectRequestBody builds a value of
+// type *ProjectSubjectRequestBody from a value of type *highbay.ProjectSubject.
+func marshalHighbayProjectSubjectToProjectSubjectRequestBody(v *highbay.ProjectSubject) *ProjectSubjectRequestBody {
+	res := &ProjectSubjectRequestBody{}
+
+	return res
+}
+
+// marshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject builds
+// a value of type *highbay.PersonQuestionSubject from a value of type
+// *PersonQuestionSubjectRequestBody.
+func marshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(v *PersonQuestionSubjectRequestBody) *highbay.PersonQuestionSubject {
+	res := &highbay.PersonQuestionSubject{}
+	if v.Subject.Kind() != "" {
+		switch string(v.Subject.Kind()) {
+		case "change_id":
+			actual, _ := v.Subject.AsChangeID()
+			obj := highbay.QuestionSubjectBranchChangeID(actual)
+
+			u := res.Subject
+			u.SetChangeID((highbay.QuestionSubjectBranchChangeID)(obj))
+			res.Subject = u
+		case "project":
+			actual, _ := v.Subject.AsProject()
+			var obj *highbay.ProjectSubject
+			if actual != nil {
+				obj = marshalProjectSubjectRequestBodyToHighbayProjectSubject(actual)
+			}
+			u := res.Subject
+			u.SetProject((*highbay.ProjectSubject)(obj))
+			res.Subject = u
+		}
+	}
+
+	return res
+}
+
+// marshalProjectSubjectRequestBodyToHighbayProjectSubject builds a value of
+// type *highbay.ProjectSubject from a value of type *ProjectSubjectRequestBody.
+func marshalProjectSubjectRequestBodyToHighbayProjectSubject(v *ProjectSubjectRequestBody) *highbay.ProjectSubject {
+	res := &highbay.ProjectSubject{}
+
+	return res
+}
+
+// unmarshalPersonQuestionSubjectResponseBodyToHighbayPersonQuestionSubject
+// builds a value of type *highbay.PersonQuestionSubject from a value of type
+// *PersonQuestionSubjectResponseBody.
+func unmarshalPersonQuestionSubjectResponseBodyToHighbayPersonQuestionSubject(v *PersonQuestionSubjectResponseBody) *highbay.PersonQuestionSubject {
+	res := &highbay.PersonQuestionSubject{}
+	switch string(v.Subject.Kind()) {
+	case "change_id":
+		actual, _ := v.Subject.AsChangeID()
+		obj := highbay.QuestionSubjectBranchChangeID(actual)
+
+		u := res.Subject
+		u.SetChangeID((highbay.QuestionSubjectBranchChangeID)(obj))
+		res.Subject = u
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *highbay.ProjectSubject
+		if actual != nil {
+			obj = unmarshalProjectSubjectResponseBodyToHighbayProjectSubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*highbay.ProjectSubject)(obj))
+		res.Subject = u
+	}
+
+	return res
+}
+
+// unmarshalProjectSubjectResponseBodyToHighbayProjectSubject builds a value of
+// type *highbay.ProjectSubject from a value of type
+// *ProjectSubjectResponseBody.
+func unmarshalProjectSubjectResponseBodyToHighbayProjectSubject(v *ProjectSubjectResponseBody) *highbay.ProjectSubject {
+	res := &highbay.ProjectSubject{}
+
+	return res
+}
+
+// unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef builds a value of
+// type *highbay.TeamMessageRef from a value of type
+// *TeamMessageRefResponseBody.
+func unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v *TeamMessageRefResponseBody) *highbay.TeamMessageRef {
+	res := &highbay.TeamMessageRef{
+		Channel:  *v.Channel,
+		Seq:      *v.Seq,
+		SentAtMs: *v.SentAtMs,
+	}
+
+	return res
+}
+
+// unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer
+// builds a value of type *highbay.PersonQuestionAnswer from a value of type
+// *PersonQuestionAnswerResponseBody.
+func unmarshalPersonQuestionAnswerResponseBodyToHighbayPersonQuestionAnswer(v *PersonQuestionAnswerResponseBody) *highbay.PersonQuestionAnswer {
+	res := &highbay.PersonQuestionAnswer{
+		QuestionID: *v.QuestionID,
+		Question:   *v.Question,
+		Answer:     *v.Answer,
+		AnsweredAt: *v.AnsweredAt,
 	}
 
 	return res
@@ -20000,6 +20435,15 @@ func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *Works
 		u := res.Request
 		u.SetWorkingCopyReview((*highbay.WorkspaceWorkingCopyReview)(obj))
 		res.Request = u
+	case "person_question":
+		actual, _ := v.Request.AsPersonQuestion()
+		var obj *highbay.PersonQuestionRequest
+		if actual != nil {
+			obj = unmarshalPersonQuestionRequestResponseBodyToHighbayPersonQuestionRequest(actual)
+		}
+		u := res.Request
+		u.SetPersonQuestion((*highbay.PersonQuestionRequest)(obj))
+		res.Request = u
 	case "verdict":
 		actual, _ := v.Request.AsVerdict()
 		var obj *highbay.WorkspaceVerdict
@@ -20054,22 +20498,6 @@ func unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest(v 
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
 	}
-	if v.Message != nil {
-		res.Message = unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v.Message)
-	}
-
-	return res
-}
-
-// unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef builds a value of
-// type *highbay.TeamMessageRef from a value of type
-// *TeamMessageRefResponseBody.
-func unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v *TeamMessageRefResponseBody) *highbay.TeamMessageRef {
-	res := &highbay.TeamMessageRef{
-		Channel:  *v.Channel,
-		Seq:      *v.Seq,
-		SentAtMs: *v.SentAtMs,
-	}
 
 	return res
 }
@@ -20082,6 +20510,24 @@ func unmarshalWorkspaceWorkingCopyReviewResponseBodyToHighbayWorkspaceWorkingCop
 		TargetID: highbay.BuildTargetID(*v.TargetID),
 		ReviewID: highbay.WorkingCopyReviewID(*v.ReviewID),
 	}
+
+	return res
+}
+
+// unmarshalPersonQuestionRequestResponseBodyToHighbayPersonQuestionRequest
+// builds a value of type *highbay.PersonQuestionRequest from a value of type
+// *PersonQuestionRequestResponseBody.
+func unmarshalPersonQuestionRequestResponseBodyToHighbayPersonQuestionRequest(v *PersonQuestionRequestResponseBody) *highbay.PersonQuestionRequest {
+	res := &highbay.PersonQuestionRequest{
+		QuestionID: *v.QuestionID,
+		Role:       *v.Role,
+		Handle:     *v.Handle,
+		ServiceKey: v.ServiceKey,
+		Question:   *v.Question,
+		AskedAt:    *v.AskedAt,
+	}
+	res.Subject = unmarshalPersonQuestionSubjectResponseBodyToHighbayPersonQuestionSubject(v.Subject)
+	res.Message = unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v.Message)
 
 	return res
 }

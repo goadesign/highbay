@@ -1,5 +1,5 @@
 // Docked Agents room controller: Project channel draft/messages, anchored Needs you
-// tray and arrival toast state, silent server-owned message dismissal, role
+// tray and arrival toast state, silent server-owned question dismissal, role
 // terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
 import {
@@ -13,9 +13,9 @@ import {
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
-  ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
+  ListTeamAgentOptionsResponseBody, Operations, PersonQuestionRequest, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
-  WorkspaceAgentRequest, WorkspaceAttention,
+  WorkspaceAttention,
 } from "./types";
 import {
   channelDraftKey, channelRecipientKey, channelReplyKey,
@@ -72,8 +72,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     needsYouOpen: false,
     activityFocusHandle: null as string | null,
     arrivalToastKey: null as string | null,
-    dismissingMessageKeys: new Set<string>(),
-    dismissMessageError: null as string | null,
+    dismissingQuestionIDs: new Set<string>(),
+    dismissQuestionError: null as string | null,
+    // Message keys of every person question Needs you has shown this
+    // session, so Project channel keeps their service posts visible after
+    // the question settles.
+    personQuestionMessageKeys: new Set<string>(),
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
@@ -139,9 +143,11 @@ export function createAgentsController(host: AgentsControllerHost) {
 
     const activeMessages = new Map<string, number>();
     for (const { request } of waiting) {
-      if (request.type === "agent" && request.value.kind === "message" && request.value.message !== undefined) {
+      if (request.type === "person_question") {
         const message = request.value.message;
-        activeMessages.set(teamMessageRefKey(message), message.sent_at_ms);
+        const key = teamMessageRefKey(message);
+        activeMessages.set(key, message.sent_at_ms);
+        state.personQuestionMessageKeys.add(key);
       }
     }
     if (!hasInitializedWaiting) {
@@ -165,7 +171,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     const channelVisible = state.open && state.tab === "channel";
     if (latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = latestArrival.key;
-      state.dismissMessageError = null;
+      state.dismissQuestionError = null;
     }
   }
 
@@ -179,8 +185,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.needsYouOpen = false;
     state.activityFocusHandle = null;
     state.arrivalToastKey = null;
-    state.dismissingMessageKeys = new Set<string>();
-    state.dismissMessageError = null;
+    state.dismissingQuestionIDs = new Set<string>();
+    state.dismissQuestionError = null;
+    state.personQuestionMessageKeys = new Set<string>();
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
     cancelQuickMessageRestore();
@@ -243,11 +250,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     };
   }
 
-  function isMessageReplied(_team: TeamSnapshot, ref: TeamMessageRef): boolean {
-    return state.acceptedMessages.some((item) =>
-      item.target === ref.channel && item.sender_role === "you" && item.reply_to === ref.seq);
-  }
-
   function deliveryTracker(
     team: TeamSnapshot | undefined,
     roleAttention: RoleAttentionMap = new Map(),
@@ -262,7 +264,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.needsYouOpen = open;
     if (open) {
       state.arrivalToastKey = null;
-      state.dismissMessageError = null;
+      state.dismissQuestionError = null;
       void host.refresh();
     }
     host.render();
@@ -274,29 +276,28 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  async function dismissMessage(ref: TeamMessageRef): Promise<boolean> {
-    const key = teamMessageRefKey(ref);
-    if (state.dismissingMessageKeys.has(key) || !host.canAct()) return false;
-    const next = new Set(state.dismissingMessageKeys);
-    next.add(key);
-    state.dismissingMessageKeys = next;
-    state.dismissMessageError = null;
+  async function dismissQuestion(questionID: string, messageKey?: string): Promise<boolean> {
+    if (state.dismissingQuestionIDs.has(questionID) || !host.canAct()) return false;
+    const next = new Set(state.dismissingQuestionIDs);
+    next.add(questionID);
+    state.dismissingQuestionIDs = next;
+    state.dismissQuestionError = null;
     host.render();
     try {
-      const result = await host.request("dismiss_team_message", ref);
+      const result = await host.request("dismiss_person_question", { question_id: questionID });
       if (result.ok || result.status === 409) {
-        if (state.arrivalToastKey === key) state.arrivalToastKey = null;
+        if (messageKey !== undefined && state.arrivalToastKey === messageKey) state.arrivalToastKey = null;
         state.readConversationVersion = undefined;
         await host.refresh();
         return true;
       }
-      state.dismissMessageError = result.message;
+      state.dismissQuestionError = result.message;
       return false;
     } finally {
-      if (state.dismissingMessageKeys.has(key)) {
-        const remaining = new Set(state.dismissingMessageKeys);
-        remaining.delete(key);
-        state.dismissingMessageKeys = remaining;
+      if (state.dismissingQuestionIDs.has(questionID)) {
+        const remaining = new Set(state.dismissingQuestionIDs);
+        remaining.delete(questionID);
+        state.dismissingQuestionIDs = remaining;
       }
       host.render();
     }
@@ -412,45 +413,18 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function recipientForAgentRequest(
-    request: WorkspaceAgentRequest,
-    team: TeamSnapshot,
-  ): ChannelRecipientTarget {
-    if (request.message !== undefined) {
-      const ref = request.message;
-      // Project channel replies always thread via { to: "team" } + reply_to so
-      // replying to an older or departed worker message never sends a rejected
-      // role-targeted send_team_message payload.
-      if (!ref.channel.startsWith("@")) return { to: "team" };
-      const loaded = mergedMessages(team).find((item) => teamMessageRefMatches(item, ref));
-      if (loaded !== undefined) {
-        const resolved = replyRecipientForMessage(loaded, team.roles);
-        if (resolved !== undefined) return resolved;
-      }
-    }
-    switch (request.role) {
-      case "guide":
-      case "skeptic":
-      case "test_writer":
-        return { to: request.role };
-      case "builder":
-        return { to: "builder", serviceKey: request.service_key };
-      default:
-        return emptyChannelDraft.recipient;
-    }
-  }
-
-  function replyToMessageRequest(request: WorkspaceAgentRequest, team: TeamSnapshot) {
+  function replyToPersonQuestion(request: PersonQuestionRequest) {
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
-    state.dismissMessageError = null;
+    state.dismissQuestionError = null;
     const ref = request.message;
-    const recipient = recipientForAgentRequest(request, team);
-    const channelMessage = ref !== undefined && !ref.channel.startsWith("@");
+    // A person question's post lives in Project channel, so the reply
+    // threads via { to: "team" } + reply_to; the server resolves the
+    // asker from the saved question and records the answer.
     updateChannelDraft({
       ...state.channelDraft,
-      recipient,
-      replyTo: channelMessage ? ref.seq : undefined,
+      recipient: { to: "team" },
+      replyTo: ref !== undefined && !ref.channel.startsWith("@") ? ref.seq : undefined,
     });
     state.focusComposerSeq++;
     focusChannelMessage(ref === undefined ? null : teamMessageRefID(ref), "reply");
@@ -553,7 +527,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   ): Promise<boolean> {
     const observed = team.conversation_version;
     const needsMessage = waiting.some(({ request }) => {
-      if (request.type !== "agent" || request.value.kind !== "message" || request.value.message === undefined) {
+      if (request.type !== "person_question" || request.value.message === undefined) {
         return false;
       }
       const ref = request.value.message;
@@ -800,18 +774,17 @@ export function createAgentsController(host: AgentsControllerHost) {
     discardDrafts,
     hasUnsavedDraft,
     mergedMessages,
-    isMessageReplied,
     deliveryTracker,
     setNeedsYouOpen,
     hideArrivalToast,
-    dismissMessage,
+    dismissQuestion,
     openQuickMessage,
     closeQuickMessage,
     toggleQuickMessage,
     focusAgentInChannel,
     focusChannelMessage,
     mentionAgentInChannel,
-    replyToMessageRequest,
+    replyToPersonQuestion,
     openChannel,
     openModels,
     toggleChannel,

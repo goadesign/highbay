@@ -51,7 +51,7 @@ type Server struct {
 	GetTeam                     http.Handler
 	GetTeamConversation         http.Handler
 	SendTeamMessage             http.Handler
-	DismissTeamMessage          http.Handler
+	DismissPersonQuestion       http.Handler
 	StartTeamAgents             http.Handler
 	StartTeamRole               http.Handler
 	SetParallelBuilderLimit     http.Handler
@@ -63,6 +63,8 @@ type Server struct {
 	ListTeamAgentOptions        http.Handler
 	DismissTeamNotice           http.Handler
 	ReportProgress              http.Handler
+	AskPerson                   http.Handler
+	WithdrawQuestion            http.Handler
 	OpenViews                   http.Handler
 	MergeChange                 http.Handler
 	ApproveAndMerge             http.Handler
@@ -200,7 +202,7 @@ func New(
 			{"GetTeam", "GET", "/team"},
 			{"GetTeamConversation", "GET", "/team/conversation"},
 			{"SendTeamMessage", "POST", "/team/messages"},
-			{"DismissTeamMessage", "POST", "/team/messages/dismiss"},
+			{"DismissPersonQuestion", "POST", "/team/questions/{question_id}/dismiss"},
 			{"StartTeamAgents", "POST", "/team/agents"},
 			{"StartTeamRole", "POST", "/team/roles/{role}/start"},
 			{"SetParallelBuilderLimit", "PUT", "/team/parallel-builders"},
@@ -212,6 +214,8 @@ func New(
 			{"ListTeamAgentOptions", "GET", "/team/agent-options"},
 			{"DismissTeamNotice", "POST", "/team/notices/dismiss"},
 			{"ReportProgress", "POST", "/team/progress"},
+			{"AskPerson", "POST", "/team/questions"},
+			{"WithdrawQuestion", "POST", "/team/questions/{question_id}/withdraw"},
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
@@ -316,7 +320,7 @@ func New(
 		GetTeam:                     NewGetTeamHandler(e.GetTeam, mux, decoder, encoder, errhandler, formatter),
 		GetTeamConversation:         NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
 		SendTeamMessage:             NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
-		DismissTeamMessage:          NewDismissTeamMessageHandler(e.DismissTeamMessage, mux, decoder, encoder, errhandler, formatter),
+		DismissPersonQuestion:       NewDismissPersonQuestionHandler(e.DismissPersonQuestion, mux, decoder, encoder, errhandler, formatter),
 		StartTeamAgents:             NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
 		StartTeamRole:               NewStartTeamRoleHandler(e.StartTeamRole, mux, decoder, encoder, errhandler, formatter),
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
@@ -328,6 +332,8 @@ func New(
 		ListTeamAgentOptions:        NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
 		DismissTeamNotice:           NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
 		ReportProgress:              NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
+		AskPerson:                   NewAskPersonHandler(e.AskPerson, mux, decoder, encoder, errhandler, formatter),
+		WithdrawQuestion:            NewWithdrawQuestionHandler(e.WithdrawQuestion, mux, decoder, encoder, errhandler, formatter),
 		OpenViews:                   NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
@@ -439,7 +445,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetTeam = m(s.GetTeam)
 	s.GetTeamConversation = m(s.GetTeamConversation)
 	s.SendTeamMessage = m(s.SendTeamMessage)
-	s.DismissTeamMessage = m(s.DismissTeamMessage)
+	s.DismissPersonQuestion = m(s.DismissPersonQuestion)
 	s.StartTeamAgents = m(s.StartTeamAgents)
 	s.StartTeamRole = m(s.StartTeamRole)
 	s.SetParallelBuilderLimit = m(s.SetParallelBuilderLimit)
@@ -451,6 +457,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListTeamAgentOptions = m(s.ListTeamAgentOptions)
 	s.DismissTeamNotice = m(s.DismissTeamNotice)
 	s.ReportProgress = m(s.ReportProgress)
+	s.AskPerson = m(s.AskPerson)
+	s.WithdrawQuestion = m(s.WithdrawQuestion)
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
@@ -561,7 +569,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetTeamHandler(mux, h.GetTeam)
 	MountGetTeamConversationHandler(mux, h.GetTeamConversation)
 	MountSendTeamMessageHandler(mux, h.SendTeamMessage)
-	MountDismissTeamMessageHandler(mux, h.DismissTeamMessage)
+	MountDismissPersonQuestionHandler(mux, h.DismissPersonQuestion)
 	MountStartTeamAgentsHandler(mux, h.StartTeamAgents)
 	MountStartTeamRoleHandler(mux, h.StartTeamRole)
 	MountSetParallelBuilderLimitHandler(mux, h.SetParallelBuilderLimit)
@@ -573,6 +581,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListTeamAgentOptionsHandler(mux, h.ListTeamAgentOptions)
 	MountDismissTeamNoticeHandler(mux, h.DismissTeamNotice)
 	MountReportProgressHandler(mux, h.ReportProgress)
+	MountAskPersonHandler(mux, h.AskPerson)
+	MountWithdrawQuestionHandler(mux, h.WithdrawQuestion)
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
@@ -2270,21 +2280,21 @@ func NewSendTeamMessageHandler(
 	})
 }
 
-// MountDismissTeamMessageHandler configures the mux to serve the "highbay"
-// service "dismiss_team_message" endpoint.
-func MountDismissTeamMessageHandler(mux goahttp.Muxer, h http.Handler) {
+// MountDismissPersonQuestionHandler configures the mux to serve the "highbay"
+// service "dismiss_person_question" endpoint.
+func MountDismissPersonQuestionHandler(mux goahttp.Muxer, h http.Handler) {
 	f, ok := h.(http.HandlerFunc)
 	if !ok {
 		f = func(w http.ResponseWriter, r *http.Request) {
 			h.ServeHTTP(w, r)
 		}
 	}
-	mux.Handle("POST", "/team/messages/dismiss", f)
+	mux.Handle("POST", "/team/questions/{question_id}/dismiss", f)
 }
 
-// NewDismissTeamMessageHandler creates a HTTP handler which loads the HTTP
-// request and calls the "highbay" service "dismiss_team_message" endpoint.
-func NewDismissTeamMessageHandler(
+// NewDismissPersonQuestionHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "dismiss_person_question" endpoint.
+func NewDismissPersonQuestionHandler(
 	endpoint goa.Endpoint,
 	mux goahttp.Muxer,
 	decoder func(*http.Request) goahttp.Decoder,
@@ -2293,13 +2303,13 @@ func NewDismissTeamMessageHandler(
 	formatter func(ctx context.Context, err error) goahttp.Statuser,
 ) http.Handler {
 	var (
-		decodeRequest  = DecodeDismissTeamMessageRequest(mux, decoder)
-		encodeResponse = EncodeDismissTeamMessageResponse(encoder)
-		encodeError    = EncodeDismissTeamMessageError(encoder, formatter)
+		decodeRequest  = DecodeDismissPersonQuestionRequest(mux, decoder)
+		encodeResponse = EncodeDismissPersonQuestionResponse(encoder)
+		encodeError    = EncodeDismissPersonQuestionError(encoder, formatter)
 	)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
-		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_team_message")
+		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_person_question")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {
@@ -2898,6 +2908,112 @@ func NewReportProgressHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "report_progress")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountAskPersonHandler configures the mux to serve the "highbay" service
+// "ask_person" endpoint.
+func MountAskPersonHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/team/questions", f)
+}
+
+// NewAskPersonHandler creates a HTTP handler which loads the HTTP request and
+// calls the "highbay" service "ask_person" endpoint.
+func NewAskPersonHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeAskPersonRequest(mux, decoder)
+		encodeResponse = EncodeAskPersonResponse(encoder)
+		encodeError    = EncodeAskPersonError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "ask_person")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountWithdrawQuestionHandler configures the mux to serve the "highbay"
+// service "withdraw_question" endpoint.
+func MountWithdrawQuestionHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/team/questions/{question_id}/withdraw", f)
+}
+
+// NewWithdrawQuestionHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "withdraw_question" endpoint.
+func NewWithdrawQuestionHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeWithdrawQuestionRequest(mux, decoder)
+		encodeResponse = EncodeWithdrawQuestionResponse(encoder)
+		encodeError    = EncodeWithdrawQuestionError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "withdraw_question")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

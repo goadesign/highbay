@@ -615,9 +615,45 @@ func (a *MCPAdapter) invokeMCPMethod25(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod26 sends validated input to the configured OpenViews endpoint
+// invokeMCPMethod26 sends validated input to the configured AskPerson endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context) (*highbay.OpenViewsResult, error) {
+func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context, payload *highbay.AskPersonPayload) (*highbay.AskPersonResult, error) {
+	// The original endpoint middleware observes its authored service and method.
+	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+	ctx = context.WithValue(ctx, goa.MethodKey, "ask_person")
+	raw, err := a.endpoints.AskPerson(ctx, payload)
+	var zero *highbay.AskPersonResult
+	if err != nil {
+		return zero, err
+	}
+	result, ok := raw.(*highbay.AskPersonResult)
+	if !ok {
+		return zero, &endpointResultError{method: "AskPerson"}
+	}
+	return result, nil
+}
+
+// invokeMCPMethod27 sends validated input to the configured WithdrawQuestion endpoint
+// and returns its declared result. An unexpected Go type is an internal error.
+func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context, payload *highbay.WithdrawQuestionPayload) (*highbay.WithdrawQuestionResult, error) {
+	// The original endpoint middleware observes its authored service and method.
+	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+	ctx = context.WithValue(ctx, goa.MethodKey, "withdraw_question")
+	raw, err := a.endpoints.WithdrawQuestion(ctx, payload)
+	var zero *highbay.WithdrawQuestionResult
+	if err != nil {
+		return zero, err
+	}
+	result, ok := raw.(*highbay.WithdrawQuestionResult)
+	if !ok {
+		return zero, &endpointResultError{method: "WithdrawQuestion"}
+	}
+	return result, nil
+}
+
+// invokeMCPMethod28 sends validated input to the configured OpenViews endpoint
+// and returns its declared result. An unexpected Go type is an internal error.
+func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context) (*highbay.OpenViewsResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "open_views")
@@ -633,9 +669,9 @@ func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context) (*highbay.OpenViewsR
 	return result, nil
 }
 
-// invokeMCPMethod27 sends validated input to the configured ListChanges endpoint
+// invokeMCPMethod29 sends validated input to the configured ListChanges endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context) (*highbay.ChangeList, error) {
+func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context) (*highbay.ChangeList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_changes")
@@ -651,9 +687,9 @@ func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context) (*highbay.ChangeList
 	return result, nil
 }
 
-// invokeMCPMethod28 sends validated input to the configured BeginChange endpoint
+// invokeMCPMethod30 sends validated input to the configured BeginChange endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.BeginChangePayload) (*highbay.BegunChange, error) {
+func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.BeginChangePayload) (*highbay.BegunChange, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "begin_change")
@@ -669,9 +705,9 @@ func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.Beg
 	return result, nil
 }
 
-// invokeMCPMethod29 sends validated input to the configured GetBrief endpoint
+// invokeMCPMethod31 sends validated input to the configured GetBrief endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.GetBriefPayload) (*highbay.ArchitectBrief, error) {
+func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.GetBriefPayload) (*highbay.ArchitectBrief, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_brief")
@@ -687,9 +723,9 @@ func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod30 sends validated input to the configured RecordBriefOutcomes endpoint
+// invokeMCPMethod32 sends validated input to the configured RecordBriefOutcomes endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.RecordBriefOutcomesPayload) (*highbay.BriefOutcomes, error) {
+func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context, payload *highbay.RecordBriefOutcomesPayload) (*highbay.BriefOutcomes, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_outcomes")
@@ -705,9 +741,9 @@ func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.Rec
 	return result, nil
 }
 
-// invokeMCPMethod31 sends validated input to the configured BeginMigrationChange endpoint
+// invokeMCPMethod33 sends validated input to the configured BeginMigrationChange endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.BeginMigrationChangePayload) (*highbay.BegunChange, error) {
+func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context, payload *highbay.BeginMigrationChangePayload) (*highbay.BegunChange, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "begin_migration_change")
@@ -723,9 +759,9 @@ func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.Beg
 	return result, nil
 }
 
-// invokeMCPMethod32 sends validated input to the configured GetLegacyCleanupAssignment endpoint
+// invokeMCPMethod34 sends validated input to the configured GetLegacyCleanupAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_legacy_cleanup_assignment")
@@ -741,9 +777,9 @@ func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context) (*highbay.LegacyClea
 	return result, nil
 }
 
-// invokeMCPMethod33 sends validated input to the configured CheckLegacyCleanup endpoint
+// invokeMCPMethod35 sends validated input to the configured CheckLegacyCleanup endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "check_legacy_cleanup")
@@ -759,9 +795,9 @@ func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.LegacyClea
 	return result, nil
 }
 
-// invokeMCPMethod34 sends validated input to the configured GetTestRepairAssignment endpoint
+// invokeMCPMethod36 sends validated input to the configured GetTestRepairAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestRepairAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context) (*highbay.TestRepairAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_assignment")
@@ -777,9 +813,9 @@ func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestRepair
 	return result, nil
 }
 
-// invokeMCPMethod35 sends validated input to the configured CheckTestRepair endpoint
+// invokeMCPMethod37 sends validated input to the configured CheckTestRepair endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context) (*highbay.TestRepairProgress, error) {
+func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context) (*highbay.TestRepairProgress, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "check_test_repair")
@@ -795,9 +831,9 @@ func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context) (*highbay.TestRepair
 	return result, nil
 }
 
-// invokeMCPMethod36 sends validated input to the configured GetBuild endpoint
+// invokeMCPMethod38 sends validated input to the configured GetBuild endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
+func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_build")
@@ -813,9 +849,9 @@ func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod37 sends validated input to the configured ListBuilderAssignments endpoint
+// invokeMCPMethod39 sends validated input to the configured ListBuilderAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_builder_assignments")
@@ -831,9 +867,9 @@ func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context) (*highbay.BuilderAss
 	return result, nil
 }
 
-// invokeMCPMethod38 sends validated input to the configured WaitForBuilderAssignment endpoint
+// invokeMCPMethod40 sends validated input to the configured WaitForBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_builder_assignment")
@@ -849,9 +885,9 @@ func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod39 sends validated input to the configured GetBuilderAssignment endpoint
+// invokeMCPMethod41 sends validated input to the configured GetBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_builder_assignment")
@@ -867,9 +903,9 @@ func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod40 sends validated input to the configured ListTestWriterAssignments endpoint
+// invokeMCPMethod42 sends validated input to the configured ListTestWriterAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_test_writer_assignments")
@@ -885,9 +921,9 @@ func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context) (*highbay.TestWriter
 	return result, nil
 }
 
-// invokeMCPMethod41 sends validated input to the configured WaitForTestWriterAssignment endpoint
+// invokeMCPMethod43 sends validated input to the configured WaitForTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_test_writer_assignment")
@@ -903,9 +939,9 @@ func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod42 sends validated input to the configured GetTestWriterAssignment endpoint
+// invokeMCPMethod44 sends validated input to the configured GetTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_test_writer_assignment")
@@ -921,9 +957,9 @@ func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod43 sends validated input to the configured ReportTestsFinished endpoint
+// invokeMCPMethod45 sends validated input to the configured ReportTestsFinished endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentSummary, error) {
+func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentSummary, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "report_tests_finished")
@@ -939,9 +975,9 @@ func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod44 sends validated input to the configured ReviewVerification endpoint
+// invokeMCPMethod46 sends validated input to the configured ReviewVerification endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.ReviewVerificationPayload) (*highbay.VerificationReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.ReviewVerificationPayload) (*highbay.VerificationReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "review_verification")
@@ -957,9 +993,9 @@ func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.Rev
 	return result, nil
 }
 
-// invokeMCPMethod45 sends validated input to the configured GetStudioSnapshot endpoint
+// invokeMCPMethod47 sends validated input to the configured GetStudioSnapshot endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshot, error) {
+func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshot, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_studio_snapshot")
@@ -975,9 +1011,9 @@ func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod46 sends validated input to the configured SubmitDesignReview endpoint
+// invokeMCPMethod48 sends validated input to the configured SubmitDesignReview endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_review")
@@ -993,9 +1029,9 @@ func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.Sub
 	return result, nil
 }
 
-// invokeMCPMethod47 sends validated input to the configured RecordDissentResponse endpoint
+// invokeMCPMethod49 sends validated input to the configured RecordDissentResponse endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFinding, error) {
+func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFinding, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "record_dissent_response")
@@ -1011,9 +1047,9 @@ func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.Rec
 	return result, nil
 }
 
-// invokeMCPMethod48 sends validated input to the configured TakeDesignUpdate endpoint
+// invokeMCPMethod50 sends validated input to the configured TakeDesignUpdate endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.TakeDesignUpdatePayload) (*highbay.DesignUpdateAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod50(ctx context.Context, payload *highbay.TakeDesignUpdatePayload) (*highbay.DesignUpdateAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "take_design_update")
@@ -1029,9 +1065,9 @@ func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.Tak
 	return result, nil
 }
 
-// invokeMCPMethod49 sends validated input to the configured ReportDesignUpdateAttention endpoint
+// invokeMCPMethod51 sends validated input to the configured ReportDesignUpdateAttention endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context, payload *highbay.ReportDesignUpdateAttentionPayload) (*highbay.DesignUpdateAcknowledged, error) {
+func (a *MCPAdapter) invokeMCPMethod51(ctx context.Context, payload *highbay.ReportDesignUpdateAttentionPayload) (*highbay.DesignUpdateAcknowledged, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "report_design_update_attention")
@@ -1047,9 +1083,9 @@ func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod50 sends validated input to the configured GoldenPath endpoint
+// invokeMCPMethod52 sends validated input to the configured GoldenPath endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod50(ctx context.Context) (string, error) {
+func (a *MCPAdapter) invokeMCPMethod52(ctx context.Context) (string, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "golden_path")
@@ -1065,9 +1101,9 @@ func (a *MCPAdapter) invokeMCPMethod50(ctx context.Context) (string, error) {
 	return result, nil
 }
 
-// invokeMCPMethod51 sends validated input to the configured ModelDiagramWriting endpoint
+// invokeMCPMethod53 sends validated input to the configured ModelDiagramWriting endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod51(ctx context.Context) (string, error) {
+func (a *MCPAdapter) invokeMCPMethod53(ctx context.Context) (string, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "model_diagram_writing")
@@ -1111,6 +1147,12 @@ func (a *MCPAdapter) ToolsList(ctx context.Context, p *ToolsListPayload) (*Tools
 			Description:  stringPtr("Approve the passed run_id for the exact target_id, agreement, candidate and verification report the owner reviewed. With promotion settings, also checks that the staged release binaries match the report."),
 			InputSchema:  json.RawMessage("{\"$defs\":{\"ApproveMergePayload\":{\"description\":\"Identifies the confirmed Change Card revision, the candidate commit being promoted, and the verification report to check. Which tests' commit the report must have run comes from the project's stored verification settings or the tests Highbay accepted for the revision's build, and the report itself and the measured candidate binary digests come from the control plane's promotion target, never from the caller.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID of the candidate being promoted (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Confirmed Change Card identifier.\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the CP4 verification report written by highbay verify (64 lowercase hex characters).\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Exact agreed revision the selected run checked.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact completed run the owner selected for approval.\",\"minLength\":1,\"type\":\"string\"},\"target_id\":{\"description\":\"Exact build target the owner saw and selected.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"candidate_commit\",\"report_digest\",\"target_id\",\"run_id\"],\"title\":\"ApproveMergePayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Identifies the confirmed Change Card revision, the candidate commit being promoted, and the verification report to check. Which tests' commit the report must have run comes from the project's stored verification settings or the tests Highbay accepted for the revision's build, and the report itself and the measured candidate binary digests come from the control plane's promotion target, never from the caller.\",\"properties\":{\"candidate_commit\":{\"description\":\"Full commit ID of the candidate being promoted (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"change_id\":{\"description\":\"Confirmed Change Card identifier.\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the CP4 verification report written by highbay verify (64 lowercase hex characters).\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"request_revision\":{\"description\":\"Exact agreed revision the selected run checked.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact completed run the owner selected for approval.\",\"minLength\":1,\"type\":\"string\"},\"target_id\":{\"description\":\"Exact build target the owner saw and selected.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"target_id\",\"run_id\",\"candidate_commit\",\"report_digest\"],\"title\":\"ApproveMergePayload\",\"type\":\"object\"}"),
 			OutputSchema: json.RawMessage("{\"$defs\":{\"AcceptanceExample\":{\"additionalProperties\":false,\"description\":\"Concrete input and expected outcome confirmed at Checkpoint 1.\",\"properties\":{\"expected_outcome\":{\"description\":\"Expected side effect and response behavior.\",\"type\":\"string\"},\"id\":{\"description\":\"Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.\",\"type\":\"string\"},\"input_summary\":{\"description\":\"Representative user request and domain fixture state.\",\"type\":\"string\"},\"scenario\":{\"description\":\"Plain-English scenario description.\",\"type\":\"string\"},\"verification_kind\":{\"description\":\"Evaluator check classification (deterministic or model_judged).\",\"enum\":[\"deterministic\",\"model_judged\"],\"type\":\"string\"}},\"required\":[\"id\",\"scenario\",\"input_summary\",\"expected_outcome\",\"verification_kind\"],\"title\":\"AcceptanceExample\",\"type\":\"object\"},\"AgreedChangeSummary\":{\"additionalProperties\":false,\"description\":\"The summary of an agreement shown in the workspace, taken from the revision named by the reference.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"summary\":{\"description\":\"Summary the owner saw at Agreement.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"summary\",\"change_id\",\"request_revision\"],\"title\":\"AgreedChangeSummary\",\"type\":\"object\"},\"AmbiguityQuestion\":{\"additionalProperties\":false,\"description\":\"Domain ambiguity surfaced with concrete examples at Checkpoint 1.\",\"properties\":{\"draft_option\":{\"description\":\"The option that this revision's draft design, Story, examples and preserved behaviors already implement. confirm_intent accepts only this answer for the question; the user asks the coding agent to revise the change before confirming any other. Absent when every option works with the draft as it stands.\",\"type\":\"string\"},\"explanation\":{\"description\":\"What this decision controls and the tradeoffs between its options, for a user who asks for more information than the question and options give. Absent when the guide sent none.\",\"type\":\"string\"},\"id\":{\"description\":\"Stable question identifier.\",\"type\":\"string\"},\"options\":{\"description\":\"Concrete resolution choices.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"question\":{\"description\":\"Plain-English question for the user.\",\"type\":\"string\"}},\"required\":[\"id\",\"question\",\"options\"],\"title\":\"AmbiguityQuestion\",\"type\":\"object\"},\"BranchCommit\":{\"additionalProperties\":false,\"description\":\"A local project branch and the exact commit Highbay observed on it.\",\"properties\":{\"branch\":{\"description\":\"Local Git branch name.\",\"minLength\":1,\"type\":\"string\"},\"head_commit\":{\"description\":\"Full commit ID on that branch.\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"}},\"required\":[\"branch\",\"head_commit\"],\"title\":\"BranchCommit\",\"type\":\"object\"},\"ChangeCard\":{\"description\":\"Checkpoint 1 Change Card containing examples, preserved behaviors, optional adopted domain Stories, and audit metadata.\",\"properties\":{\"ambiguities\":{\"description\":\"Domain questions surfaced at CP1, retained for audit after confirmation.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityQuestion\"},\"type\":\"array\"},\"answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.\",\"type\":\"object\"},\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.\"},\"based_on\":{\"description\":\"Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.\",\"items\":{\"$ref\":\"#/$defs/ChangeRevision\"},\"type\":\"array\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"confirmed_by\":{\"description\":\"User who confirmed the Change Card.\",\"type\":\"string\"},\"design_updates\":{\"$ref\":\"#/$defs/DesignUpdates\",\"description\":\"The change owner's current Design updates history, available when the user reads this change with get_change.\"},\"draft_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.\",\"type\":\"object\"},\"earlier_answer_reviews\":{\"description\":\"Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.\",\"items\":{\"$ref\":\"#/$defs/EarlierAnswerReview\"},\"type\":\"array\"},\"early_agreement_review\":{\"$ref\":\"#/$defs/EarlyAgreementReview\",\"description\":\"The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.\"},\"examples\":{\"description\":\"Concrete examples mapped to evaluator checks.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"landed_approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.\"},\"last_merge\":{\"$ref\":\"#/$defs/MergedChange\",\"description\":\"The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.\"},\"pending_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.\",\"type\":\"object\"},\"preserved_behaviors\":{\"description\":\"Existing contract invariants preserved by this change.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"The change's complete feature request as this revision states it.\",\"type\":\"string\"},\"proposed_revision\":{\"$ref\":\"#/$defs/ProposedRevision\",\"description\":\"The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.\"},\"question_carries\":{\"description\":\"Earlier Change Card answers shown beside the Story options that carry them, in question order.\",\"items\":{\"$ref\":\"#/$defs/QuestionCarry\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"SHA-256 digest of the canonical versioned Change Card.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.\",\"type\":\"string\"},\"skeptic_findings\":{\"description\":\"Findings submitted by the Skeptic for this revision or carried forward by target key.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"skeptic_status\":{\"description\":\"Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"},\"status\":{\"description\":\"Checkpoint status (needs_confirmation or confirmed).\",\"enum\":[\"needs_confirmation\",\"confirmed\"],\"type\":\"string\"},\"stories\":{\"description\":\"Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"summary\":{\"description\":\"Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities.\",\"type\":\"string\"},\"unverified_approval\":{\"$ref\":\"#/$defs/UnverifiedApproval\",\"description\":\"Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.\"}},\"required\":[\"change_id\",\"status\",\"prompt\",\"summary\",\"question_carries\",\"earlier_answer_reviews\",\"examples\",\"preserved_behaviors\",\"based_on\",\"request_revision\"],\"title\":\"ChangeCard\",\"type\":\"object\"},\"ChangeRevision\":{\"additionalProperties\":false,\"description\":\"The Change Card and the exact saved revision to read.\",\"properties\":{\"change_id\":{\"description\":\"Identifier of the Change Card.\",\"maxLength\":128,\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Identifier of the exact saved revision.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\"],\"title\":\"ChangeRevision\",\"type\":\"object\"},\"DesignAnswer\":{\"additionalProperties\":false,\"description\":\"The Decision and option label or custom words the person asked the Architect to use.\",\"properties\":{\"answer\":{\"description\":\"The person's exact answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"decision_key\":{\"description\":\"Decision whose answer will change.\",\"minLength\":1,\"type\":\"string\"},\"seen_revision\":{\"description\":\"Exact proposal that defined the question and choices when the person answered.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"selection\":{\"description\":\"Whether the person selected an option or entered words.\",\"enum\":[\"selected_option\",\"custom_answer\"],\"type\":\"string\"}},\"required\":[\"decision_key\",\"answer\",\"selection\",\"seen_revision\"],\"title\":\"DesignAnswer\",\"type\":\"object\"},\"DesignTextOrigin\":{\"additionalProperties\":false,\"description\":\"The saved revision or previously accepted edit that supplied the document's text.\",\"properties\":{\"from\":{\"description\":\"Select the recorded source of the original text.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The evaluated revision from which the document was opened.\",\"properties\":{\"kind\":{\"enum\":[\"revision\"],\"type\":\"string\"},\"request_revision\":{\"description\":\"Exact Change Card revision.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"request_revision\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The accepted words of an earlier edit to the same document.\",\"properties\":{\"kind\":{\"enum\":[\"update\"],\"type\":\"string\"},\"update_id\":{\"description\":\"Identifier of the accepted edit.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"update_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"from\"],\"title\":\"DesignTextOrigin\",\"type\":\"object\"},\"DesignUpdate\":{\"additionalProperties\":false,\"description\":\"One saved input in a change's ordered Design updates history.\",\"properties\":{\"accepted_at\":{\"description\":\"Time Highbay saved the input.\",\"format\":\"date-time\",\"type\":\"string\"},\"base\":{\"$ref\":\"#/$defs/DesignTextOrigin\",\"description\":\"Saved text or revision which the input started from.\"},\"input\":{\"description\":\"The exact request Highbay accepted from the person.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The text the person saved to a document.\",\"properties\":{\"kind\":{\"enum\":[\"document_edit\"],\"type\":\"string\"},\"markdown\":{\"description\":\"Full accepted Markdown, including an outside edit to a generated block.\",\"type\":\"string\"},\"path\":{\"description\":\"Repository-relative path of the authored Markdown document.\",\"type\":\"string\"}},\"required\":[\"path\",\"markdown\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The ordered choices the person asked the Architect to implement together.\",\"properties\":{\"choices\":{\"description\":\"Accepted choices in order, each for a distinct Decision.\",\"items\":{\"$ref\":\"#/$defs/DesignAnswer\"},\"minItems\":1,\"type\":\"array\"},\"kind\":{\"enum\":[\"answer\"],\"type\":\"string\"}},\"required\":[\"choices\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person's response to a draft that changes or drops an accepted Story commitment.\",\"properties\":{\"action\":{\"description\":\"Whether the person allows removal or wants the earlier commitment restored.\",\"enum\":[\"remove\",\"keep\"],\"type\":\"string\"},\"decision_key\":{\"description\":\"Decision the person wants to keep or remove.\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"enum\":[\"resolve_removal\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedCommitment\",\"description\":\"Exact earlier choice the person wants to remove or restore.\"}},\"required\":[\"decision_key\",\"action\",\"previous\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The response to a proposal that changes or drops an earlier Change Card answer.\",\"properties\":{\"kind\":{\"enum\":[\"resolve_question_answer\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The exact earlier answer the person reviewed.\"},\"response\":{\"description\":\"The answer the revised plan must implement, or the person's approval to remove the question.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Restore the earlier answer on its saved question ID.\",\"properties\":{\"kind\":{\"enum\":[\"keep\"],\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Keep the question out of the proposal.\",\"properties\":{\"kind\":{\"enum\":[\"remove\"],\"type\":\"string\"}},\"required\":[\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Implement the person's new answer on the same question.\",\"properties\":{\"answer\":{\"description\":\"The exact words of the new answer.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"kind\":{\"enum\":[\"choose\"],\"type\":\"string\"}},\"required\":[\"answer\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"previous\",\"response\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An earlier design the person wants to restore as a new proposal.\",\"properties\":{\"kind\":{\"enum\":[\"restore\"],\"type\":\"string\"},\"target_revision\":{\"description\":\"Revision with the design to restore.\",\"type\":\"string\"}},\"required\":[\"target_revision\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An applied update the person wants to reverse while preserving later changes.\",\"properties\":{\"kind\":{\"enum\":[\"undo\"],\"type\":\"string\"},\"target_update_id\":{\"description\":\"Applied update to reverse.\",\"type\":\"string\"}},\"required\":[\"target_update_id\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"},\"reply\":{\"$ref\":\"#/$defs/DesignAnswer\",\"description\":\"Reply to an Architect question on this update, when the person has answered one.\"},\"source\":{\"description\":\"Where the accepted input came from.\",\"enum\":[\"document\",\"outside_file\",\"answer\",\"restore\",\"undo\"],\"type\":\"string\"},\"status\":{\"description\":\"The current outcome of the input.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The edit is saved and waiting for its turn.\",\"properties\":{\"state\":{\"enum\":[\"pending\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Architect is applying the edit in an isolated draft.\",\"properties\":{\"state\":{\"enum\":[\"applying\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"An edit the Architect could not apply without the person's input.\",\"properties\":{\"attention\":{\"description\":\"The reason the queue is waiting for a specific response.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The person and the Architect changed overlapping parts of a document.\",\"properties\":{\"architect_text\":{\"description\":\"The replacement lines in the newer proposal.\",\"type\":\"string\"},\"base_text\":{\"description\":\"Original lines from which the edits began.\",\"type\":\"string\"},\"kind\":{\"enum\":[\"conflict\"],\"type\":\"string\"},\"path\":{\"description\":\"Path of the authored document.\",\"type\":\"string\"},\"section_id\":{\"description\":\"Affected heading anchor when the overlap is inside one section.\",\"type\":\"string\"},\"user_text\":{\"description\":\"The person's accepted replacement lines.\",\"type\":\"string\"}},\"required\":[\"path\",\"base_text\",\"user_text\",\"architect_text\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The Architect opened a question the person must answer before the edit can proceed.\",\"properties\":{\"kind\":{\"enum\":[\"opened_question\"],\"type\":\"string\"},\"prompt\":{\"description\":\"Plain-English question the person needs to answer.\",\"minLength\":1,\"type\":\"string\"},\"question_id\":{\"description\":\"Identifier of the question on this change.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"prompt\",\"kind\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.\",\"properties\":{\"kind\":{\"enum\":[\"cannot_apply\"],\"type\":\"string\"},\"reason\":{\"description\":\"Plain-English reason and the step that can make progress.\",\"type\":\"string\"}},\"required\":[\"reason\",\"kind\"],\"type\":\"object\"}],\"type\":\"object\"},\"state\":{\"enum\":[\"needs_attention\"],\"type\":\"string\"}},\"required\":[\"attention\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The update produced an evaluated revision the person can reopen.\",\"properties\":{\"changes\":{\"description\":\"Changed design targets beyond the person's edited words. Empty for wording-only changes.\",\"items\":{\"$ref\":\"#/$defs/StudioChange\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"New proposal produced by this update.\",\"type\":\"string\"},\"reworded\":{\"description\":\"Whether the resulting authored document differs from the prepared merge of the person's edit.\",\"type\":\"boolean\"},\"state\":{\"enum\":[\"applied\"],\"type\":\"string\"}},\"required\":[\"request_revision\",\"changes\",\"reworded\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person kept the Architect's version and ended the update.\",\"properties\":{\"state\":{\"enum\":[\"not_applied\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The person cancelled the pending update before the Architect took it.\",\"properties\":{\"state\":{\"enum\":[\"cancelled\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"}],\"type\":\"object\"},\"update_id\":{\"description\":\"Identifier issued when Highbay saved the input.\",\"type\":\"string\"}},\"required\":[\"update_id\",\"accepted_at\",\"source\",\"base\",\"input\",\"status\"],\"title\":\"DesignUpdate\",\"type\":\"object\"},\"DesignUpdates\":{\"additionalProperties\":false,\"description\":\"The Design updates saved for one change, ordered by acceptance.\",\"properties\":{\"attention_count\":{\"description\":\"Number of updates waiting for input from the person.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"items\":{\"description\":\"Saved edits and their current outcomes.\",\"items\":{\"$ref\":\"#/$defs/DesignUpdate\"},\"type\":\"array\"},\"pending_count\":{\"description\":\"Number of pending and applying updates.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"}},\"required\":[\"items\",\"pending_count\",\"attention_count\"],\"title\":\"DesignUpdates\",\"type\":\"object\"},\"EarlierAnswerReview\":{\"additionalProperties\":false,\"description\":\"An earlier choice that the current proposal can no longer carry forward without the person's response.\",\"properties\":{\"change\":{\"description\":\"Whether the proposal drops the question, stops accepting the answer, or offers new options.\",\"enum\":[\"removed\",\"changed_answer\",\"new_options\"],\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The question and the exact earlier answer the person can keep.\"}},\"required\":[\"previous\",\"change\"],\"title\":\"EarlierAnswerReview\",\"type\":\"object\"},\"EarlyAgreementReview\":{\"additionalProperties\":false,\"description\":\"Review evidence for an agreement made before the Skeptic finished. The findings describe design risks and checks observed after agreement. The verification result still describes the built candidate.\",\"properties\":{\"late_findings\":{\"description\":\"Observations on that proposal received after agreement. An empty array with reported=true means the Skeptic submitted no findings.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"proposal_revision\":{\"description\":\"Exact proposal revision the person accepted before its review finished.\",\"pattern\":\"^[0-9a-f]{64}$\",\"type\":\"string\"},\"reported\":{\"description\":\"True after the Skeptic submitted the waived review, including a review with no findings.\",\"type\":\"boolean\"}},\"required\":[\"proposal_revision\",\"reported\",\"late_findings\"],\"title\":\"EarlyAgreementReview\",\"type\":\"object\"},\"MergedChange\":{\"additionalProperties\":false,\"description\":\"A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.\",\"properties\":{\"change_id\":{\"description\":\"Change Card identifier.\",\"minLength\":1,\"type\":\"string\"},\"landing\":{\"$ref\":\"#/$defs/BranchCommit\",\"description\":\"Exact branch and resulting commit when Highbay recorded the integration.\"},\"request_revision\":{\"description\":\"Exact agreed revision included in the landed target.\",\"minLength\":1,\"type\":\"string\"},\"run_id\":{\"description\":\"Passed verification run of the landed result.\",\"minLength\":1,\"type\":\"string\"},\"summary\":{\"description\":\"Summary of the agreed change that landed.\",\"minLength\":1,\"type\":\"string\"},\"target_id\":{\"description\":\"The target that landed.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"summary\",\"target_id\",\"run_id\"],\"title\":\"MergedChange\",\"type\":\"object\"},\"PromotionApproval\":{\"additionalProperties\":false,\"description\":\"Checkpoint 5 approval recorded by approve_merge after the verification report passed and matched the change being promoted: the exact candidate commit, the tests' commit chosen for the revision, and (when promotion settings are configured) the binary digests the promotion target measured. suite_id and environment record what the tests at suite_commit declared in the report and are shown, not compared against separate promotion settings. test_source is derived on each read from how the server chooses tests. The approval is saved with the card in the control plane's cards directory, merges and deploys nothing, is replaced by the next successful approve_merge for the same revision, and is dropped when the user refines the confirmed revision or adopts a proposed one with confirm_intent. A revise_change on a confirmed card leaves it on the confirmed revision, which stays in force until the user adopts the proposal. get_change and confirm_intent return it in approval while the tests' commit chosen for the revision still equals suite_commit and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts, or in unverified_approval when the tests' commit still matches but a configured promotion target cannot verify the candidate's binaries on that read.\",\"properties\":{\"agreements\":{\"description\":\"Agreements included in the approved run, in design order.\",\"items\":{\"$ref\":\"#/$defs/AgreedChangeSummary\"},\"minItems\":1,\"type\":\"array\"},\"approved_by\":{\"description\":\"User who approved the result.\",\"type\":\"string\"},\"artifacts\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.\",\"type\":\"object\"},\"candidate_commit\":{\"description\":\"Candidate commit the report was checked against.\",\"type\":\"string\"},\"environment\":{\"description\":\"Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).\",\"type\":\"string\"},\"report_digest\":{\"description\":\"SHA-256 digest of the approved CP4 verification report.\",\"type\":\"string\"},\"run_id\":{\"description\":\"Exact verification run the owner approved.\",\"minLength\":1,\"type\":\"string\"},\"scenario_count\":{\"description\":\"Number of declared scenarios in the report, every one of which passed.\",\"format\":\"int64\",\"type\":\"integer\"},\"suite_commit\":{\"description\":\"Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.\",\"type\":\"string\"},\"suite_id\":{\"description\":\"Suite identifier the tests at suite_commit declared in the report (shown, not compared).\",\"type\":\"string\"},\"target_id\":{\"description\":\"Target whose verification run the owner approved.\",\"pattern\":\"^[0-9a-f]{32}$\",\"type\":\"string\"},\"test_source\":{\"description\":\"Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.\",\"properties\":{\"source\":{\"enum\":[\"evaluator\"],\"type\":\"string\"}},\"required\":[\"source\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.\",\"properties\":{\"commit\":{\"description\":\"Commit Highbay recorded the accepted tests at; the same as suite_commit.\",\"type\":\"string\"},\"notice\":{\"description\":\"Always: These tests were written by a separate agent on this machine and are not isolated from the builder.\",\"type\":\"string\"},\"source\":{\"enum\":[\"written_tests\"],\"type\":\"string\"}},\"required\":[\"commit\",\"notice\",\"source\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"approved_by\",\"run_id\",\"target_id\",\"agreements\",\"report_digest\",\"candidate_commit\",\"suite_id\",\"suite_commit\",\"environment\",\"artifacts\",\"scenario_count\",\"test_source\"],\"title\":\"PromotionApproval\",\"type\":\"object\"},\"ProposedRevision\":{\"additionalProperties\":false,\"description\":\"A revision the guide proposed with revise_change beside the confirmed revision in force. It waits until the user adopts it, by answering its questions and confirming its request_revision with confirm_intent, or declines it with decline_revision. Until then the confirmed revision stays in force with its answers, confirmation, approval, Stories and design source, and architecture preview, verification and approval keep working on it. A later revise_change naming this request_revision replaces it.\",\"properties\":{\"ambiguities\":{\"description\":\"Domain questions the user answers when adopting this revision.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityQuestion\"},\"type\":\"array\"},\"based_on\":{\"description\":\"Earlier design revisions Highbay recorded with this proposal, in design order. Reconcile their commitments when reviewing the combination.\",\"items\":{\"$ref\":\"#/$defs/ChangeRevision\"},\"type\":\"array\"},\"changed_design_files\":{\"description\":\"Paths of the authored design files (design/, services/*/design/, diagram/, and docs/design/) that differ between the design source the confirmed revision was made from and the one this revision was made from (added, removed or changed), in path order; empty when both were made from the same design files. Adopting the revision binds it to its own design source.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"draft_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Present only while this proposal is the change's latest revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.\",\"type\":\"object\"},\"earlier_answer_reviews\":{\"description\":\"Earlier answers this proposal changes or drops, in the order of the questions. Empty when they all carry forward.\",\"items\":{\"$ref\":\"#/$defs/EarlierAnswerReview\"},\"type\":\"array\"},\"examples\":{\"description\":\"Concrete examples mapped to evaluator checks.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"pending_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Present only while this proposal is the change's latest revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.\",\"type\":\"object\"},\"preserved_behaviors\":{\"description\":\"Existing contract invariants preserved by this change.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"The change's complete feature request as this revision states it.\",\"type\":\"string\"},\"question_carries\":{\"description\":\"Earlier Change Card answers shown beside the Story options that carry them, in question order.\",\"items\":{\"$ref\":\"#/$defs/QuestionCarry\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"SHA-256 digest of this proposed revision: confirm_intent adopts it, decline_revision declines it, and revise_change replaces it when given this value.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, as revise_change recorded it; absent on a revision saved before notes were recorded. It is not part of request_revision.\",\"type\":\"string\"},\"skeptic_findings\":{\"description\":\"Findings submitted by the Skeptic for this revision or carried forward by target key.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"skeptic_status\":{\"description\":\"Skeptic review state for this proposed revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"},\"stories\":{\"description\":\"Evaluated domain Stories of this revision in declaration order; omitted when it has none. Included in its request_revision.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"summary\":{\"description\":\"Plain-English summary of the proposed change.\",\"type\":\"string\"}},\"required\":[\"prompt\",\"summary\",\"question_carries\",\"earlier_answer_reviews\",\"examples\",\"preserved_behaviors\",\"based_on\",\"request_revision\",\"changed_design_files\"],\"title\":\"ProposedRevision\",\"type\":\"object\"},\"QuestionCarry\":{\"additionalProperties\":false,\"description\":\"The earlier answer and the Story option an Architect proposed to carry it. The user authorizes the Story commitment by agreeing to the proposal.\",\"properties\":{\"decision_key\":{\"description\":\"Evaluated Story Decision that now carries the answer.\",\"minLength\":1,\"type\":\"string\"},\"option\":{\"description\":\"Exact evaluated Story option label.\",\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"previous\":{\"$ref\":\"#/$defs/RecordedQuestionAnswer\",\"description\":\"The earlier question and the person's exact answer.\"}},\"required\":[\"previous\",\"decision_key\",\"option\"],\"title\":\"QuestionCarry\",\"type\":\"object\"},\"RecordedCommitment\":{\"additionalProperties\":false,\"description\":\"A saved Decision choice, with the design revision that records its authorization.\",\"properties\":{\"commitment\":{\"description\":\"Exact promise the person authorized.\",\"minLength\":1,\"type\":\"string\"},\"option\":{\"description\":\"Label of the option the person chose.\",\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/ChangeRevision\",\"description\":\"Saved change and revision that recorded the choice.\"},\"summary\":{\"description\":\"Name of the change where this Decision belongs.\",\"type\":\"string\"}},\"required\":[\"option\",\"commitment\",\"source\",\"summary\"],\"title\":\"RecordedCommitment\",\"type\":\"object\"},\"RecordedQuestionAnswer\":{\"additionalProperties\":false,\"description\":\"The exact answer the person gave to a saved Change Card question and the revision where they gave it.\",\"properties\":{\"answer\":{\"description\":\"The option the person chose, exactly as saved.\",\"minLength\":1,\"type\":\"string\"},\"question\":{\"description\":\"The question the person read before answering.\",\"type\":\"string\"},\"question_id\":{\"description\":\"Stable ID of the answered question.\",\"minLength\":1,\"type\":\"string\"},\"source\":{\"$ref\":\"#/$defs/ChangeRevision\",\"description\":\"Saved change and revision that recorded the choice.\"},\"summary\":{\"description\":\"Name of the change where this Decision belongs.\",\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"answer\",\"source\",\"summary\"],\"title\":\"RecordedQuestionAnswer\",\"type\":\"object\"},\"SkepticDissentResponse\":{\"additionalProperties\":false,\"description\":\"The Architect's reason for keeping the design as proposed in response to a dissent.\",\"properties\":{\"reason\":{\"description\":\"Why the Architect kept the proposal.\",\"minLength\":1,\"type\":\"string\"},\"request_revision\":{\"description\":\"Proposal revision the Architect decided to keep.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"request_revision\",\"reason\"],\"title\":\"SkepticDissentResponse\",\"type\":\"object\"},\"SkepticFinding\":{\"additionalProperties\":false,\"description\":\"Saved Skeptic review note for a revision, shown with linked Decisions and other review notes.\",\"properties\":{\"addressed_by_decision_key\":{\"description\":\"Decision key whose AddressesFinding(id) links to this finding, when present.\",\"type\":\"string\"},\"id\":{\"description\":\"Server-assigned identifier that follows the finding across proposal revisions.\",\"minLength\":1,\"type\":\"string\"},\"kept_as_designed\":{\"$ref\":\"#/$defs/SkepticDissentResponse\",\"description\":\"The Architect's recorded reason for keeping the design in response to this dissent.\"},\"kind\":{\"description\":\"What the Skeptic first observed and who acts on it.\",\"enum\":[\"reviewed\",\"defect\",\"dissent\",\"needs_decision\"],\"type\":\"string\"},\"rechecks\":{\"description\":\"Results checked against the original defect, in the order the server saved them.\",\"items\":{\"$ref\":\"#/$defs/SkepticRecheck\"},\"type\":\"array\"},\"reviewed_revision\":{\"description\":\"request_revision the Skeptic originally inspected.\",\"minLength\":1,\"type\":\"string\"},\"skeptic_view\":{\"description\":\"Plain-English failure scenario or review note.\",\"minLength\":1,\"type\":\"string\"},\"stale_target\":{\"description\":\"True when carry-forward detected that target_key was modified or removed after reviewed_revision.\",\"type\":\"boolean\"},\"target_key\":{\"description\":\"Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.\",\"minLength\":1,\"type\":\"string\"},\"title\":{\"description\":\"A short title that names the consequence in everyday product language.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"id\",\"target_key\",\"kind\",\"title\",\"skeptic_view\",\"reviewed_revision\",\"rechecks\",\"stale_target\"],\"title\":\"SkepticFinding\",\"type\":\"object\"},\"SkepticRecheck\":{\"additionalProperties\":false,\"description\":\"A saved result of a Skeptic recheck of this finding on one exact proposal.\",\"properties\":{\"observation\":{\"description\":\"What the Skeptic verified or what still failed.\",\"minLength\":1,\"type\":\"string\"},\"outcome\":{\"description\":\"Whether the repair addressed the defect.\",\"enum\":[\"passed\",\"failed\"],\"type\":\"string\"},\"reviewed_revision\":{\"description\":\"Proposal revision inspected by the Skeptic.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reviewed_revision\",\"outcome\",\"observation\"],\"title\":\"SkepticRecheck\",\"type\":\"object\"},\"StoryActor\":{\"additionalProperties\":false,\"description\":\"Domain role declared in a Story in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer explanation of the actor role.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped actor key.\",\"type\":\"string\"},\"title\":{\"description\":\"Human-facing actor label.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\"],\"title\":\"StoryActor\",\"type\":\"object\"},\"StoryFlow\":{\"additionalProperties\":false,\"description\":\"Ordered timeline path through a domain Story in declaration order.\",\"properties\":{\"complete\":{\"description\":\"True when the flow has a start, at least one outcome, and no open questions on the flow or any of its steps.\",\"type\":\"boolean\"},\"description\":{\"description\":\"Optional longer explanation of the flow.\",\"type\":\"string\"},\"key\":{\"description\":\"Story-scoped flow key.\",\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved flow-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"steps\":{\"description\":\"Starting, intermediate, and outcome steps in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryStep\"},\"type\":\"array\"},\"title\":{\"description\":\"Human-facing flow title.\",\"type\":\"string\"}},\"required\":[\"key\",\"title\",\"complete\",\"steps\",\"questions\"],\"title\":\"StoryFlow\",\"type\":\"object\"},\"StoryQuestion\":{\"additionalProperties\":false,\"description\":\"Unresolved decision attached to a Story flow or step in declaration order.\",\"properties\":{\"description\":{\"description\":\"Optional longer context for the question.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped question key.\",\"type\":\"string\"},\"options\":{\"description\":\"Suggested choices in declaration order.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"Human-facing question text.\",\"type\":\"string\"}},\"required\":[\"key\",\"prompt\",\"options\"],\"title\":\"StoryQuestion\",\"type\":\"object\"},\"StoryStep\":{\"additionalProperties\":false,\"description\":\"Starting event, intermediate action, or outcome in a Story flow in declaration order.\",\"properties\":{\"actor_key\":{\"description\":\"Story-scoped key of the actor performing or observing the step.\",\"type\":\"string\"},\"description\":{\"description\":\"Optional longer explanation of the step.\",\"type\":\"string\"},\"key\":{\"description\":\"Flow-scoped step key.\",\"type\":\"string\"},\"kind\":{\"description\":\"Step position in the flow: start, step, or outcome.\",\"enum\":[\"start\",\"step\",\"outcome\"],\"type\":\"string\"},\"questions\":{\"description\":\"Unresolved step-level decisions in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryQuestion\"},\"type\":\"array\"},\"summary\":{\"description\":\"Timeline sticky-note sentence for the step.\",\"type\":\"string\"}},\"required\":[\"key\",\"actor_key\",\"summary\",\"kind\",\"questions\"],\"title\":\"StoryStep\",\"type\":\"object\"},\"StorySummary\":{\"additionalProperties\":false,\"description\":\"Evaluated domain Story extracted from the bound workspace design in declaration order.\",\"properties\":{\"actors\":{\"description\":\"Domain roles declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryActor\"},\"type\":\"array\"},\"description\":{\"description\":\"Optional longer explanation of the Story.\",\"type\":\"string\"},\"flows\":{\"description\":\"Timeline paths declared in the Story in declaration order.\",\"items\":{\"$ref\":\"#/$defs/StoryFlow\"},\"type\":\"array\"},\"name\":{\"description\":\"Human-facing Story title.\",\"type\":\"string\"}},\"required\":[\"name\",\"actors\",\"flows\"],\"title\":\"StorySummary\",\"type\":\"object\"},\"StudioChange\":{\"additionalProperties\":false,\"description\":\"One added, changed, or removed element, relationship, flow, step, decision, contract, or design document relative to the snapshot's comparison baseline.\",\"properties\":{\"after\":{\"description\":\"Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.\",\"maxLength\":2000,\"minLength\":1,\"type\":\"string\"},\"before\":{\"description\":\"Concise plain-English summary or removed Markdown excerpt from the comparison baseline when change is changed or removed.\",\"maxLength\":2000,\"minLength\":1,\"type\":\"string\"},\"change\":{\"description\":\"Diff classification against the comparison baseline.\",\"enum\":[\"added\",\"changed\",\"removed\"],\"type\":\"string\"},\"key\":{\"description\":\"Item key within its kind (or parent_key scope).\",\"minLength\":1,\"type\":\"string\"},\"kind\":{\"description\":\"Domain item category.\",\"enum\":[\"person\",\"software_system\",\"container\",\"component\",\"relationship\",\"area\",\"flow\",\"step\",\"branch\",\"decision\",\"example\",\"service\",\"method\",\"agent\",\"tool\",\"client\",\"stream\",\"pool\",\"doc\"],\"type\":\"string\"},\"parent_key\":{\"description\":\"Enclosing Flow key for step, branch, decision, or example; Service key for method, agent, tool, or client; SoftwareSystem key for container; or Container key for component.\",\"minLength\":1,\"type\":\"string\"},\"title\":{\"description\":\"Display title or summary (baseline title when change is removed, current title otherwise).\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"kind\",\"key\",\"change\",\"title\"],\"title\":\"StudioChange\",\"type\":\"object\"},\"UnverifiedApproval\":{\"additionalProperties\":false,\"description\":\"Saved Checkpoint 5 promotion approval recorded on the Change Card whose current release binaries could not be verified on this read.\",\"properties\":{\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Recorded promotion approval from the Change Card.\"},\"reason\":{\"description\":\"Explanation of why the recorded approval could not be verified against current release binaries and how to recover.\",\"type\":\"string\"}},\"required\":[\"approval\",\"reason\"],\"title\":\"UnverifiedApproval\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Checkpoint 1 Change Card containing examples, preserved behaviors, optional adopted domain Stories, and audit metadata.\",\"properties\":{\"ambiguities\":{\"description\":\"Domain questions surfaced at CP1, retained for audit after confirmation.\",\"items\":{\"$ref\":\"#/$defs/AmbiguityQuestion\"},\"type\":\"array\"},\"answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Owner-confirmed answers keyed by ambiguity question ID when status is confirmed and ambiguities is non-empty (empty when a confirmed card has no ambiguity questions). Each answer equals one of its question's declared options and takes precedence over open phrasing in summary.\",\"type\":\"object\"},\"approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"Checkpoint 5 approval of this revision, present while suite_commit is still the tests' commit chosen for this revision and (when a promotion target is configured) the promotion target's current binary digests still equal artifacts on this read. It is absent before approve_merge succeeds, whenever the chosen tests' commit or the staged binary digests have changed since, and whenever a configured promotion target's staged binaries cannot be verified (see unverified_approval). It is never hashed into request_revision.\"},\"based_on\":{\"description\":\"Earlier design revisions Highbay recorded with this change, in design order. Empty for a standalone change. Highbay checks that their agreed commitments still match before adding this design to a build.\",\"items\":{\"$ref\":\"#/$defs/ChangeRevision\"},\"type\":\"array\"},\"change_id\":{\"description\":\"Change identifier.\",\"type\":\"string\"},\"confirmed_by\":{\"description\":\"User who confirmed the Change Card.\",\"type\":\"string\"},\"design_updates\":{\"$ref\":\"#/$defs/DesignUpdates\",\"description\":\"The change owner's current Design updates history, available when the user reads this change with get_change.\"},\"draft_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.\",\"type\":\"object\"},\"earlier_answer_reviews\":{\"description\":\"Earlier answers the unconfirmed revision changes or drops. A pending proposal reports its reviews inside proposed_revision.\",\"items\":{\"$ref\":\"#/$defs/EarlierAnswerReview\"},\"type\":\"array\"},\"early_agreement_review\":{\"$ref\":\"#/$defs/EarlyAgreementReview\",\"description\":\"The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.\"},\"examples\":{\"description\":\"Concrete examples mapped to evaluator checks.\",\"items\":{\"$ref\":\"#/$defs/AcceptanceExample\"},\"type\":\"array\"},\"landed_approval\":{\"$ref\":\"#/$defs/PromotionApproval\",\"description\":\"The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.\"},\"last_merge\":{\"$ref\":\"#/$defs/MergedChange\",\"description\":\"The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.\"},\"pending_answers\":{\"additionalProperties\":{\"type\":\"string\"},\"description\":\"Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user's own text, or an option other than the question's draft_option. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision's draft_answers. Never part of request_revision.\",\"type\":\"object\"},\"preserved_behaviors\":{\"description\":\"Existing contract invariants preserved by this change.\",\"items\":{\"type\":\"string\"},\"type\":\"array\"},\"prompt\":{\"description\":\"The change's complete feature request as this revision states it.\",\"type\":\"string\"},\"proposed_revision\":{\"$ref\":\"#/$defs/ProposedRevision\",\"description\":\"The revision the guide proposed beside this confirmed revision, while it waits for the user to adopt or decline it; absent otherwise. This card's own fields describe the revision in force.\"},\"question_carries\":{\"description\":\"Earlier Change Card answers shown beside the Story options that carry them, in question order.\",\"items\":{\"$ref\":\"#/$defs/QuestionCarry\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"SHA-256 digest of the canonical versioned Change Card.\",\"type\":\"string\"},\"revision_note\":{\"description\":\"What this revision changes and why, as revise_change recorded it. Absent on a card propose_change made and on revisions saved before notes were recorded. Confirming or adopting keeps it. It is saved with the revision but is not part of request_revision, which covers prompt and the rest of the card's content.\",\"type\":\"string\"},\"skeptic_findings\":{\"description\":\"Findings submitted by the Skeptic for this revision or carried forward by target key.\",\"items\":{\"$ref\":\"#/$defs/SkepticFinding\"},\"type\":\"array\"},\"skeptic_status\":{\"description\":\"Skeptic review state for this revision: pending, running, reviewed, same_model_family, waived_while_running, or did_not_run.\",\"enum\":[\"pending\",\"running\",\"reviewed\",\"same_model_family\",\"waived_while_running\",\"did_not_run\"],\"type\":\"string\"},\"status\":{\"description\":\"Checkpoint status (needs_confirmation or confirmed).\",\"enum\":[\"needs_confirmation\",\"confirmed\"],\"type\":\"string\"},\"stories\":{\"description\":\"Evaluated domain Stories adopted from refresh_story for this Change Card revision in declaration order; omitted when the card has no Stories. Included in request_revision.\",\"items\":{\"$ref\":\"#/$defs/StorySummary\"},\"type\":\"array\"},\"summary\":{\"description\":\"Plain-English summary of the proposed change from propose_change or revise_change. confirm_intent does not rewrite this text; when status is confirmed, answers records the owner's resolutions for ambiguities.\",\"type\":\"string\"},\"unverified_approval\":{\"$ref\":\"#/$defs/UnverifiedApproval\",\"description\":\"Saved Checkpoint 5 approval of this revision when suite_commit still matches the chosen tests' commit and promotion settings are configured, but the staged binaries could not be verified on this read. At most one of approval or unverified_approval is set. It is never saved to disk or hashed into request_revision.\"}},\"required\":[\"change_id\",\"status\",\"prompt\",\"summary\",\"question_carries\",\"earlier_answer_reviews\",\"examples\",\"preserved_behaviors\",\"based_on\",\"request_revision\"],\"title\":\"ChangeCard\",\"type\":\"object\"}"),
+		},
+		{
+			Name:         "ask_person",
+			Description:  stringPtr("Ask the person one question you cannot decide yourself. Highbay posts it in Project channel and shows it in Needs you, and returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next ask_person or withdraw_question result. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal."),
+			InputSchema:  json.RawMessage("{\"$defs\":{\"AskPersonPayload\":{\"description\":\"One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.\",\"properties\":{\"question\":{\"description\":\"The exact question to ask the person, in Markdown.\",\"maxLength\":3500,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"subject\":{\"$ref\":\"#/$defs/PersonQuestionSubject\",\"description\":\"What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.\"}},\"required\":[\"question\"],\"title\":\"AskPersonPayload\",\"type\":\"object\"},\"PersonQuestionSubject\":{\"additionalProperties\":false,\"description\":\"What a person question is about: one saved change named by its change_id, or the whole project.\",\"properties\":{\"subject\":{\"description\":\"Exactly one subject: a saved change, or the whole project.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Saved change the question is about.\",\"properties\":{\"type\":{\"enum\":[\"change_id\"],\"type\":\"string\"},\"value\":{\"description\":\"Saved change the question is about.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"project\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/ProjectSubject\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"subject\"],\"title\":\"PersonQuestionSubject\",\"type\":\"object\"},\"ProjectSubject\":{\"additionalProperties\":false,\"description\":\"The whole project, used as the subject of a person question that is not about one saved change.\",\"properties\":{},\"title\":\"ProjectSubject\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.\",\"properties\":{\"question\":{\"description\":\"The exact question to ask the person, in Markdown.\",\"maxLength\":3500,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"subject\":{\"$ref\":\"#/$defs/PersonQuestionSubject\",\"description\":\"What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.\"}},\"required\":[\"question\"],\"title\":\"AskPersonPayload\",\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"$defs\":{\"AskPersonResult\":{\"description\":\"The saved person question ask_person just posted, plus every answer to this asking agent's earlier questions that no earlier result delivered.\",\"properties\":{\"answers\":{\"description\":\"Answers to this agent's earlier questions, each delivered once; empty when none await delivery.\",\"items\":{\"$ref\":\"#/$defs/PersonQuestionAnswer\"},\"type\":\"array\"},\"message\":{\"$ref\":\"#/$defs/TeamMessageRef\",\"description\":\"Exact Project channel service post carrying the question.\"},\"question_id\":{\"description\":\"Saved person question identifier; withdraw_question takes it.\",\"type\":\"string\"},\"subject\":{\"$ref\":\"#/$defs/PersonQuestionSubject\",\"description\":\"Saved change or whole project the question is about, as Highbay recorded it.\"}},\"required\":[\"question_id\",\"subject\",\"message\",\"answers\"],\"title\":\"AskPersonResult\",\"type\":\"object\"},\"PersonQuestionAnswer\":{\"additionalProperties\":false,\"description\":\"The person's answer to one agent question, carried in the asking agent's next ask_person or withdraw_question result.\",\"properties\":{\"answer\":{\"description\":\"The person's exact answer text.\",\"type\":\"string\"},\"answered_at\":{\"description\":\"When the person sent the answer.\",\"format\":\"date-time\",\"type\":\"string\"},\"question\":{\"description\":\"The exact question the agent asked.\",\"type\":\"string\"},\"question_id\":{\"description\":\"Saved person question this answer settles.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"answer\",\"answered_at\"],\"title\":\"PersonQuestionAnswer\",\"type\":\"object\"},\"PersonQuestionSubject\":{\"additionalProperties\":false,\"description\":\"What a person question is about: one saved change named by its change_id, or the whole project.\",\"properties\":{\"subject\":{\"description\":\"Exactly one subject: a saved change, or the whole project.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"Saved change the question is about.\",\"properties\":{\"type\":{\"enum\":[\"change_id\"],\"type\":\"string\"},\"value\":{\"description\":\"Saved change the question is about.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"},{\"additionalProperties\":false,\"properties\":{\"type\":{\"enum\":[\"project\"],\"type\":\"string\"},\"value\":{\"$ref\":\"#/$defs/ProjectSubject\"}},\"required\":[\"type\",\"value\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"subject\"],\"title\":\"PersonQuestionSubject\",\"type\":\"object\"},\"ProjectSubject\":{\"additionalProperties\":false,\"description\":\"The whole project, used as the subject of a person question that is not about one saved change.\",\"properties\":{},\"title\":\"ProjectSubject\",\"type\":\"object\"},\"TeamMessageRef\":{\"additionalProperties\":false,\"description\":\"Identity of one observed Project channel message. Highbay compares channel, seq, and sent_at_ms (Chorus's millisecond send timestamp) so channel recreations posted in any later millisecond are rejected rather than matched by sequence number alone.\",\"properties\":{\"channel\":{\"description\":\"Chorus target (#channel or @handle) carrying the message.\",\"pattern\":\"^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$\",\"type\":\"string\"},\"sent_at_ms\":{\"description\":\"Unix timestamp in milliseconds recorded by Chorus when the message was posted.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"seq\":{\"description\":\"Monotonic sequence number of the message within channel.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"}},\"required\":[\"channel\",\"seq\",\"sent_at_ms\"],\"title\":\"TeamMessageRef\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The saved person question ask_person just posted, plus every answer to this asking agent's earlier questions that no earlier result delivered.\",\"properties\":{\"answers\":{\"description\":\"Answers to this agent's earlier questions, each delivered once; empty when none await delivery.\",\"items\":{\"$ref\":\"#/$defs/PersonQuestionAnswer\"},\"type\":\"array\"},\"message\":{\"$ref\":\"#/$defs/TeamMessageRef\",\"description\":\"Exact Project channel service post carrying the question.\"},\"question_id\":{\"description\":\"Saved person question identifier; withdraw_question takes it.\",\"type\":\"string\"},\"subject\":{\"$ref\":\"#/$defs/PersonQuestionSubject\",\"description\":\"Saved change or whole project the question is about, as Highbay recorded it.\"}},\"required\":[\"question_id\",\"subject\",\"message\",\"answers\"],\"title\":\"AskPersonResult\",\"type\":\"object\"}"),
 		},
 		{
 			Name:         "begin_change",
@@ -1406,6 +1448,12 @@ func (a *MCPAdapter) ToolsList(ctx context.Context, p *ToolsListPayload) (*Tools
 			InputSchema:  json.RawMessage("{\"$defs\":{\"WaitForTestWriterAssignmentPayload\":{\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"title\":\"WaitForTestWriterAssignmentPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"since_version\":{\"description\":\"version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.\",\"maxLength\":128,\"type\":\"string\"}},\"title\":\"WaitForTestWriterAssignmentPayload\",\"type\":\"object\"}"),
 			OutputSchema: json.RawMessage("{\"$defs\":{\"TestWriterAssignmentSummary\":{\"additionalProperties\":false,\"description\":\"One of the test writer's assignments as list_test_writer_assignments reports it.\",\"properties\":{\"change_id\":{\"description\":\"Change Card the tests are for; get_test_writer_assignment takes it.\",\"type\":\"string\"},\"in_force\":{\"description\":\"True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.\",\"type\":\"boolean\"},\"progress\":{\"$ref\":\"#/$defs/TestWriterProgress\",\"description\":\"Where this assignment stands.\"},\"request_revision\":{\"description\":\"Change Card revision the tests are for.\",\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"in_force\",\"progress\"],\"title\":\"TestWriterAssignmentSummary\",\"type\":\"object\"},\"TestWriterAssignmentWait\":{\"description\":\"The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it.\",\"properties\":{\"assignments\":{\"description\":\"The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.\",\"items\":{\"$ref\":\"#/$defs/TestWriterAssignmentSummary\"},\"type\":\"array\"},\"version\":{\"description\":\"Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.\",\"type\":\"string\"}},\"required\":[\"assignments\",\"version\"],\"title\":\"TestWriterAssignmentWait\",\"type\":\"object\"},\"TestWriterProgress\":{\"additionalProperties\":false,\"description\":\"Where the test writer's assignment for one build stands.\",\"properties\":{\"read\":{\"description\":\"True once the test writer read this assignment in full with get_test_writer_assignment.\",\"type\":\"boolean\"},\"report\":{\"description\":\"Number of the test writer's latest report of this build: 0 until its first report, and one more with each report_tests_finished.\",\"format\":\"int64\",\"minimum\":0,\"type\":\"integer\"},\"tests\":{\"description\":\"The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.\",\"oneOf\":[{\"additionalProperties\":false,\"description\":\"No test writer is used: the project verifies with the evaluator stored with highbay verification set. Every read of a build in such a project shows this, whatever the build recorded.\",\"properties\":{\"state\":{\"enum\":[\"not_used\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay assigned the tests for this build; the test writer has not reported them finished.\",\"properties\":{\"state\":{\"enum\":[\"assigned\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"The test writer reported its tests finished at this build's revision. Highbay checks them right after each report; its verdict replaces this state.\",\"properties\":{\"state\":{\"enum\":[\"reported\"],\"type\":\"string\"}},\"required\":[\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and found problems the test writer must fix before reporting again, including a working copy that is off its build's branch or holds another build's work. Their text is in get_test_writer_assignment and, for the user, in get_test_findings.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"finding_count\":{\"description\":\"Number of problems Highbay found.\",\"format\":\"int64\",\"minimum\":1,\"type\":\"integer\"},\"state\":{\"enum\":[\"needs_changes\"],\"type\":\"string\"}},\"required\":[\"finding_count\",\"checked_at\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay checked the reported tests and recorded them as a commit.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check reached this verdict.\",\"format\":\"date-time\",\"type\":\"string\"},\"commit\":{\"description\":\"Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).\",\"pattern\":\"^([0-9a-f]{40}|[0-9a-f]{64})$\",\"type\":\"string\"},\"not_judged\":{\"description\":\"What Highbay's check did not judge, always the same sentence.\",\"enum\":[\"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.\"],\"type\":\"string\"},\"state\":{\"enum\":[\"accepted\"],\"type\":\"string\"}},\"required\":[\"commit\",\"checked_at\",\"not_judged\",\"state\"],\"type\":\"object\"},{\"additionalProperties\":false,\"description\":\"Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible.\",\"properties\":{\"checked_at\":{\"description\":\"When Highbay's check stopped.\",\"format\":\"date-time\",\"type\":\"string\"},\"reason\":{\"description\":\"Why the check could not run.\",\"maxLength\":1024,\"minLength\":1,\"type\":\"string\"},\"state\":{\"enum\":[\"could_not_run\"],\"type\":\"string\"},\"step\":{\"description\":\"What the user does so the check can run.\",\"maxLength\":512,\"minLength\":1,\"type\":\"string\"}},\"required\":[\"reason\",\"step\",\"checked_at\",\"state\"],\"type\":\"object\"}],\"type\":\"object\"}},\"required\":[\"tests\",\"read\",\"report\"],\"title\":\"TestWriterProgress\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it.\",\"properties\":{\"assignments\":{\"description\":\"The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.\",\"items\":{\"$ref\":\"#/$defs/TestWriterAssignmentSummary\"},\"type\":\"array\"},\"version\":{\"description\":\"Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.\",\"type\":\"string\"}},\"required\":[\"assignments\",\"version\"],\"title\":\"TestWriterAssignmentWait\",\"type\":\"object\"}"),
 		},
+		{
+			Name:         "withdraw_question",
+			Description:  stringPtr("Withdraw your own earlier question by its question_id when you have learned the answer elsewhere or it no longer needs asking, with a short reason. The question leaves Needs you."),
+			InputSchema:  json.RawMessage("{\"$defs\":{\"WithdrawQuestionPayload\":{\"description\":\"Withdraw one of the calling agent's own open person questions because the answer is no longer needed.\",\"properties\":{\"question_id\":{\"description\":\"Saved person question to withdraw.\",\"minLength\":1,\"type\":\"string\"},\"reason\":{\"description\":\"Short reason the question no longer needs the person's answer.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"question_id\",\"reason\"],\"title\":\"WithdrawQuestionPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Withdraw one of the calling agent's own open person questions because the answer is no longer needed.\",\"properties\":{\"question_id\":{\"description\":\"Saved person question to withdraw.\",\"minLength\":1,\"type\":\"string\"},\"reason\":{\"description\":\"Short reason the question no longer needs the person's answer.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"question_id\",\"reason\"],\"title\":\"WithdrawQuestionPayload\",\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"$defs\":{\"PersonQuestionAnswer\":{\"additionalProperties\":false,\"description\":\"The person's answer to one agent question, carried in the asking agent's next ask_person or withdraw_question result.\",\"properties\":{\"answer\":{\"description\":\"The person's exact answer text.\",\"type\":\"string\"},\"answered_at\":{\"description\":\"When the person sent the answer.\",\"format\":\"date-time\",\"type\":\"string\"},\"question\":{\"description\":\"The exact question the agent asked.\",\"type\":\"string\"},\"question_id\":{\"description\":\"Saved person question this answer settles.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"question_id\",\"question\",\"answer\",\"answered_at\"],\"title\":\"PersonQuestionAnswer\",\"type\":\"object\"},\"WithdrawQuestionResult\":{\"description\":\"The withdrawn person question, plus every answer to this asking agent's earlier questions that no earlier result delivered.\",\"properties\":{\"answers\":{\"description\":\"Answers to this agent's questions, each delivered once; empty when none await delivery.\",\"items\":{\"$ref\":\"#/$defs/PersonQuestionAnswer\"},\"type\":\"array\"},\"question_id\":{\"description\":\"Saved person question identifier that was withdrawn.\",\"type\":\"string\"}},\"required\":[\"question_id\",\"answers\"],\"title\":\"WithdrawQuestionResult\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The withdrawn person question, plus every answer to this asking agent's earlier questions that no earlier result delivered.\",\"properties\":{\"answers\":{\"description\":\"Answers to this agent's questions, each delivered once; empty when none await delivery.\",\"items\":{\"$ref\":\"#/$defs/PersonQuestionAnswer\"},\"type\":\"array\"},\"question_id\":{\"description\":\"Saved person question identifier that was withdrawn.\",\"type\":\"string\"}},\"required\":[\"question_id\",\"answers\"],\"title\":\"WithdrawQuestionResult\",\"type\":\"object\"}"),
+		},
 	}
 	return &ToolsListResult{
 		ResultType: "complete", Meta: resultMeta(), TTLMs: 0, CacheScope: "private", Tools: tools,
@@ -1460,6 +1508,36 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 			Content:           []*ContentItem{},
 			StructuredContent: json.RawMessage(encoded),
 		})}, nil
+	case "ask_person":
+		arguments := p.Arguments
+		if len(arguments) == 0 {
+			arguments = json.RawMessage("{}")
+		}
+		payload, err := mcpcodec.DecodeAskPersonPayload(arguments)
+		if err != nil {
+			return toolCallError("invalid arguments: " + err.Error()), nil
+		}
+		result, err := a.invokeMCPMethod26(ctx, payload)
+		if err != nil {
+			failure := a.mapError(err, isEndpointFault(err))
+			span.RecordError(failure.err)
+			span.SetStatus(codes.Error, failure.err.Error())
+			if failure.internal {
+				return nil, failure.err
+			}
+			return toolCallError(failure.err.Error()), nil
+		}
+		encoded, err := mcpcodec.EncodeAskPersonResult(result)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, goa.PermanentError("internal_error", "%s", err.Error())
+		}
+		return &ToolsCallResult{Outcome: NewToolsCallOutcomeComplete(&ToolsCallCompleteResult{
+			Meta:              resultMeta(),
+			Content:           []*ContentItem{},
+			StructuredContent: json.RawMessage(encoded),
+		})}, nil
 	case "begin_change":
 		arguments := p.Arguments
 		if len(arguments) == 0 {
@@ -1469,7 +1547,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod28(ctx, payload)
+		result, err := a.invokeMCPMethod30(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1499,7 +1577,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod31(ctx, payload)
+		result, err := a.invokeMCPMethod33(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1524,7 +1602,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod33(ctx)
+		result, err := a.invokeMCPMethod35(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1574,7 +1652,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod35(ctx)
+		result, err := a.invokeMCPMethod37(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1784,7 +1862,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod29(ctx, payload)
+		result, err := a.invokeMCPMethod31(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1814,7 +1892,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod36(ctx, payload)
+		result, err := a.invokeMCPMethod38(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1844,7 +1922,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod39(ctx, payload)
+		result, err := a.invokeMCPMethod41(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1899,7 +1977,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod32(ctx)
+		result, err := a.invokeMCPMethod34(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1979,7 +2057,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod45(ctx, payload)
+		result, err := a.invokeMCPMethod47(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2004,7 +2082,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod34(ctx)
+		result, err := a.invokeMCPMethod36(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2034,7 +2112,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod42(ctx, payload)
+		result, err := a.invokeMCPMethod44(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2119,7 +2197,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod37(ctx)
+		result, err := a.invokeMCPMethod39(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2144,7 +2222,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod27(ctx)
+		result, err := a.invokeMCPMethod29(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2169,7 +2247,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod40(ctx)
+		result, err := a.invokeMCPMethod42(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2254,7 +2332,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod26(ctx)
+		result, err := a.invokeMCPMethod28(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2374,7 +2452,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod30(ctx, payload)
+		result, err := a.invokeMCPMethod32(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2404,7 +2482,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod47(ctx, payload)
+		result, err := a.invokeMCPMethod49(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2459,7 +2537,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod49(ctx, payload)
+		result, err := a.invokeMCPMethod51(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2519,7 +2597,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod43(ctx, payload)
+		result, err := a.invokeMCPMethod45(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2549,7 +2627,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod44(ctx, payload)
+		result, err := a.invokeMCPMethod46(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2669,7 +2747,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod46(ctx, payload)
+		result, err := a.invokeMCPMethod48(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2699,7 +2777,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod48(ctx, payload)
+		result, err := a.invokeMCPMethod50(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2809,7 +2887,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod38(ctx, payload)
+		result, err := a.invokeMCPMethod40(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2839,7 +2917,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod41(ctx, payload)
+		result, err := a.invokeMCPMethod43(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2850,6 +2928,36 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 			return toolCallError(failure.err.Error()), nil
 		}
 		encoded, err := mcpcodec.EncodeWaitForTestWriterAssignmentResult(result)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, goa.PermanentError("internal_error", "%s", err.Error())
+		}
+		return &ToolsCallResult{Outcome: NewToolsCallOutcomeComplete(&ToolsCallCompleteResult{
+			Meta:              resultMeta(),
+			Content:           []*ContentItem{},
+			StructuredContent: json.RawMessage(encoded),
+		})}, nil
+	case "withdraw_question":
+		arguments := p.Arguments
+		if len(arguments) == 0 {
+			arguments = json.RawMessage("{}")
+		}
+		payload, err := mcpcodec.DecodeWithdrawQuestionPayload(arguments)
+		if err != nil {
+			return toolCallError("invalid arguments: " + err.Error()), nil
+		}
+		result, err := a.invokeMCPMethod27(ctx, payload)
+		if err != nil {
+			failure := a.mapError(err, isEndpointFault(err))
+			span.RecordError(failure.err)
+			span.SetStatus(codes.Error, failure.err.Error())
+			if failure.internal {
+				return nil, failure.err
+			}
+			return toolCallError(failure.err.Error()), nil
+		}
+		encoded, err := mcpcodec.EncodeWithdrawQuestionResult(result)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -2892,7 +3000,7 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 
 	switch p.URI {
 	case "highbay://golden-path":
-		result, err := a.invokeMCPMethod50(ctx)
+		result, err := a.invokeMCPMethod52(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -2908,7 +3016,7 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 
 		return &ResourcesReadResult{Outcome: NewResourcesReadOutcomeComplete(res)}, nil
 	case "highbay://model-diagram-writing":
-		result, err := a.invokeMCPMethod51(ctx)
+		result, err := a.invokeMCPMethod53(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

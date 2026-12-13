@@ -112,7 +112,7 @@ happening, whether they need to do anything, and what they can do if they want t
      stays in Project channel. Other places link to it.
 8. **Honest agency & zero synthetic speech.** `Dismiss`, `Hide`, and close
    controls never post chat text to Chorus or wake an agent; silent dismissal
-   uses the server-owned `dismiss_team_message` contract and persists across
+   uses the server-owned `dismiss_person_question` contract and persists across
    reloads. Only an explicit human `Send` posts a message or wakes an agent.
    Never use ambiguous conversational labels such as `"Got it"` for dismissals.
 9. **Failure-state & Day-2 honesty.** When design evaluation fails without a

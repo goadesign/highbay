@@ -622,6 +622,21 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface PersonQuestionRequest {
+  asked_at: string;
+  handle: string;
+  message: TeamMessageRef;
+  question: string;
+  question_id: string;
+  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
+  service_key?: string;
+  subject: PersonQuestionSubject;
+}
+
+export interface PersonQuestionSubject {
+  subject: ({ "type": "change_id"; "value": string } | { "type": "project"; "value": ProjectSubject });
+}
+
 export interface ProgressMilestone {
   detail?: string;
   kind: "tests_accepted" | "slice_check_passed" | "verification" | "review_submitted" | "design_update_taken";
@@ -636,6 +651,8 @@ export interface ProgressStep {
 }
 
 export type ProjectActivitySubject = Record<string, never>;
+
+export type ProjectSubject = Record<string, never>;
 
 export interface PromotionApproval {
   agreements: AgreedChangeSummary[];
@@ -1389,8 +1406,6 @@ export interface TeamConversation {
 }
 
 export interface TeamMessage {
-  addresses_owner: boolean;
-  dismissed: boolean;
   id: string;
   mentions: TeamMessageMention[];
   model?: string;
@@ -1738,15 +1753,14 @@ export interface WorkspaceAgentActivity {
 
 export interface WorkspaceAgentRequest {
   handle: string;
-  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "message";
-  message?: TeamMessageRef;
+  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error";
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
 }
 
 export interface WorkspaceAttention {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "verdict"; "value": WorkspaceVerdict });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "person_question"; "value": PersonQuestionRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
 export interface WorkspaceChange {
@@ -1787,7 +1801,6 @@ export interface WorkspaceOverview {
   activity: WorkspaceActivity[];
   adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
-  channel_history_incomplete?: boolean;
   checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
   has_current_design: boolean;
@@ -2032,7 +2045,9 @@ export type GetTeamConversationRequest = Record<string, never>;
 
 export type SendTeamMessageRequest = SendTeamMessagePayload;
 
-export type DismissTeamMessageRequest = TeamMessageRef;
+export interface DismissPersonQuestionRequest {
+  "question_id": string;
+}
 
 export type RestartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
@@ -2134,7 +2149,7 @@ export interface Operations {
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
-  dismiss_team_message: { request: DismissTeamMessageRequest; result: undefined; failure: ServerError };
+  dismiss_person_question: { request: DismissPersonQuestionRequest; result: undefined; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
   start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
@@ -2485,8 +2500,8 @@ function encodeSendTeamMessage(request: SendTeamMessageRequest): EncodedRequest 
   return { path: "/team/messages", body: JSON.stringify(request) };
 }
 
-function encodeDismissTeamMessage(request: DismissTeamMessageRequest): EncodedRequest {
-  return { path: "/team/messages/dismiss", body: JSON.stringify(request) };
+function encodeDismissPersonQuestion(request: DismissPersonQuestionRequest): EncodedRequest {
+  return { path: "/team/questions/" + encodeURIComponent(String(request.question_id)) + "/dismiss", body: undefined };
 }
 
 function encodeRestartTeamRole(request: RestartTeamRoleRequest): EncodedRequest {
@@ -2836,7 +2851,7 @@ function decodeSendTeamMessageFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
-function decodeDismissTeamMessageFailure(_status: number, value: unknown): value is Operations["dismiss_team_message"]["failure"] {
+function decodeDismissPersonQuestionFailure(_status: number, value: unknown): value is Operations["dismiss_person_question"]["failure"] {
   return isServerError(value);
 }
 
@@ -2942,7 +2957,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
-  dismiss_team_message: { method: "POST", success: 204, encode: encodeDismissTeamMessage, decode: isNoContent, decodeFailure: decodeDismissTeamMessageFailure },
+  dismiss_person_question: { method: "POST", success: 204, encode: encodeDismissPersonQuestion, decode: isNoContent, decodeFailure: decodeDismissPersonQuestionFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
   start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
@@ -7017,6 +7032,106 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "PersonQuestionRequest": {
+    "type": "object",
+    "required": [
+      "question_id",
+      "role",
+      "handle",
+      "subject",
+      "question",
+      "message",
+      "asked_at"
+    ],
+    "properties": {
+      "asked_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "handle": {
+        "type": "string"
+      },
+      "message": {
+        "$ref": "#/$defs/TeamMessageRef"
+      },
+      "question": {
+        "type": "string"
+      },
+      "question_id": {
+        "type": "string"
+      },
+      "role": {
+        "type": "string",
+        "enum": [
+          "guide",
+          "skeptic",
+          "builder",
+          "test_writer",
+          "test_repair",
+          "legacy_cleanup"
+        ]
+      },
+      "service_key": {
+        "type": "string"
+      },
+      "subject": {
+        "$ref": "#/$defs/PersonQuestionSubject"
+      }
+    },
+    "additionalProperties": false
+  },
+  "PersonQuestionSubject": {
+    "type": "object",
+    "required": [
+      "subject"
+    ],
+    "properties": {
+      "subject": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "change_id"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ProjectSubject"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "ProgressMilestone": {
     "type": "object",
     "required": [
@@ -7077,6 +7192,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "additionalProperties": false
   },
   "ProjectActivitySubject": {
+    "type": "object",
+    "additionalProperties": false
+  },
+  "ProjectSubject": {
     "type": "object",
     "additionalProperties": false
   },
@@ -10553,17 +10672,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "sender_role",
       "text",
       "mentions",
-      "addresses_owner",
-      "sent_at_ms",
-      "dismissed"
+      "sent_at_ms"
     ],
     "properties": {
-      "addresses_owner": {
-        "type": "boolean"
-      },
-      "dismissed": {
-        "type": "boolean"
-      },
       "id": {
         "type": "string"
       },
@@ -13124,12 +13235,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "unknown",
-          "error",
-          "message"
+          "error"
         ]
-      },
-      "message": {
-        "$ref": "#/$defs/TeamMessageRef"
       },
       "role": {
         "type": "string",
@@ -13251,6 +13358,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/WorkspaceWorkingCopyReview"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "person_question"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/PersonQuestionRequest"
               }
             },
             "additionalProperties": false
@@ -13451,9 +13577,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/AgreedChangeSummary"
         }
-      },
-      "channel_history_incomplete": {
-        "type": "boolean"
       },
       "checkable_merges": {
         "type": "array",

@@ -156,6 +156,18 @@ func (s *Server) SendMessage(
 			removeSavedAttachments(planned)
 		}
 	}()
+	// A reply to a person question's post records the answer before
+	// posting, so the question settles only when the reply lands.
+	answeredID, answeredPriorState, answeredOK, err := s.recordPersonAnswer(ctx, p.ReplyTo, strings.TrimSpace(p.Text))
+	if err != nil {
+		return nil, err
+	}
+	answerCommitted := false
+	defer func() {
+		if !answerCommitted && answeredOK {
+			s.clearPersonAnswer(answeredID, answeredPriorState)
+		}
+	}()
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
@@ -169,6 +181,7 @@ func (s *Server) SendMessage(
 		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
 	}
 	committed = true
+	answerCommitted = true
 	return teamMessage(posted.Target, posted.Message, record, s.rolesWithLiveSlices(ctx, roles)), nil
 }
 
@@ -469,7 +482,6 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 // A Chorus departure is a system notice, independent of the named member.
 func teamMessage(target string, message *genchorus.Message, record Record, roles []teamRole) *genhighbay.TeamMessage {
 	role := "peer"
-	addressesOwner := false
 	owner := userHandle(record)
 	var kind string
 	if message.Model != nil {
@@ -479,8 +491,12 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 	case message.Gone != nil:
 		role = "service"
 	case message.Human != nil && !*message.Human || kind == "service":
-		if message.Sender == highbayHandle(record) {
-			role = "service"
+		// Highbay service posts show the role their sender belongs to: the
+		// plain Highbay sender is "service", and each role's own service
+		// sender (person questions) shows that role as the post's author.
+		// Only the server can post from these senders.
+		if senderRole, ok := serviceSenderRole(record, message.Sender); ok {
+			role = senderRole
 		}
 	case message.Human != nil || kind == "human":
 		if message.Sender == owner {
@@ -496,27 +512,18 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 				break
 			}
 		}
-		if role != "peer" {
-			if target == "@"+owner {
-				addressesOwner = true
-			} else {
-				_, addressesOwner = channelOwnerAddress(message.Text, owner)
-			}
-		}
 	}
 	return &genhighbay.TeamMessage{
-		ID:             target + ":" + strconv.Itoa(message.Seq),
-		Target:         target,
-		Seq:            message.Seq,
-		Sender:         message.Sender,
-		SenderRole:     role,
-		Model:          message.Model,
-		Text:           message.Text,
-		Mentions:       resolveMessageMentions(message.Text, record, roles),
-		AddressesOwner: addressesOwner,
-		ReplyTo:        message.ReplyTo,
-		SentAtMs:       message.SentAtMs,
-		Dismissed:      messageDismissed(record, target, message),
+		ID:         target + ":" + strconv.Itoa(message.Seq),
+		Target:     target,
+		Seq:        message.Seq,
+		Sender:     message.Sender,
+		SenderRole: role,
+		Model:      message.Model,
+		Text:       message.Text,
+		Mentions:   resolveMessageMentions(message.Text, record, roles),
+		ReplyTo:    message.ReplyTo,
+		SentAtMs:   message.SentAtMs,
 	}
 }
 
@@ -861,31 +868,36 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 	return o.view
 }
 
-// replyAgent returns the subscribed agent whom Chorus wakes from reply_to,
-// or an agent who directly requested the owner's response before departing.
-// A reply to that request stays addressed to its author.
+// replyAgent returns the agent a reply to the given channel post addresses:
+// the asking agent when the post carries a person question, otherwise the
+// subscribed agent Chorus wakes from reply_to.
 func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int) string {
 	if replyTo == nil {
 		return ""
+	}
+	for _, question := range record.PersonQuestions {
+		if question.Seq == *replyTo {
+			return question.Handle
+		}
 	}
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.chorusConnected || o.view == nil {
 		return ""
 	}
-	var author, text string
+	var author string
 	var model *string
 	for _, conversation := range o.view.Channels {
 		if conversation.Name != channel {
 			continue
 		}
 		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
-			author, text, model = pin.Sender, pin.Text, pin.Model
+			author, model = pin.Sender, pin.Model
 			break
 		}
 		for _, message := range conversation.Messages {
 			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
-				author, text, model = message.Sender, message.Text, message.Model
+				author, model = message.Sender, message.Model
 				break
 			}
 		}
@@ -898,11 +910,6 @@ func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int
 		if strings.EqualFold(agent.Handle, author) && slices.Contains(agent.Channels, channel) &&
 			(agent.Model == nil || *agent.Model != "human" && *agent.Model != "service") {
 			return agent.Handle
-		}
-	}
-	if _, registered := record.Agents[author]; registered || record.RetiredAgentRoles[author] != "" {
-		if _, addressed := channelOwnerAddress(text, userHandle(record)); addressed {
-			return author
 		}
 	}
 	return ""

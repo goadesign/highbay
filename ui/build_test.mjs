@@ -651,18 +651,18 @@ test("TeamMessageRef helpers identify exact message refs", () => {
     teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   } = module.exports;
 
-  const askYou = {
-    id: "#proj:2", seq: 2, target: "#proj", sender: "guide-1", sender_role: "guide",
-    text: "@You should canary rollback require approval?", mentions: [], addresses_owner: true,
-    sent_at_ms: 2000, dismissed: false,
+  const questionPost = {
+    id: "#proj:2", seq: 2, target: "#proj", sender: "highbay", sender_role: "service",
+    text: "Should canary rollback require approval?", mentions: [],
+    sent_at_ms: 2000,
   };
-  const ref = teamMessageToRef(askYou);
+  const ref = teamMessageToRef(questionPost);
 
   assert.deepEqual({ ...ref }, { channel: "#proj", seq: 2, sent_at_ms: 2000 });
   assert.equal(teamMessageRefID(ref), "#proj:2");
   assert.equal(teamMessageRefKey(ref), "#proj:2:2000");
-  assert.equal(teamMessageRefMatches(askYou, ref), true);
-  assert.equal(teamMessageRefMatches({ ...askYou, sent_at_ms: 9999 }, ref), false,
+  assert.equal(teamMessageRefMatches(questionPost, ref), true);
+  assert.equal(teamMessageRefMatches({ ...questionPost, sent_at_ms: 9999 }, ref), false,
     "recreated channel message at same seq with different sent_at_ms must not match old ref");
 });
 
@@ -3054,7 +3054,7 @@ function bundleChannelModule(entry) {
   return module.exports;
 }
 
-test("silent dismissal calls dismiss_team_message without posting to Chorus and reloads missing request context", async () => {
+test("silent dismissal calls dismiss_person_question without posting to Chorus and reloads missing request context", async () => {
   const { createAgentsController } = bundleChannelModule("src/workspace-agents-controller.ts");
   const target = "#team";
   const role = {
@@ -3062,23 +3062,25 @@ test("silent dismissal calls dismiss_team_message without posting to Chorus and 
     assignment: "no_work", has_terminal: true, terminal_managed: true, availability: "running",
   };
   const first = {
-    id: target + ":1", seq: 1, target, sender: role.handle, sender_role: role.role,
-    text: "@You Which amount is allowed?", mentions: [], addresses_owner: true, sent_at_ms: 1000, dismissed: false,
+    id: target + ":1", seq: 1, target, sender: "highbay-1", sender_role: "service",
+    text: "Which amount is allowed?", mentions: [], sent_at_ms: 1000,
   };
-  const second = { ...first, id: target + ":2", seq: 2, text: "@You May I reuse the endpoint?", sent_at_ms: 1500 };
+  const second = { ...first, id: target + ":2", seq: 2, text: "May I reuse the endpoint?", sent_at_ms: 1500 };
   const update = {
     id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
-    text: "@all The demo moved.", mentions: [], addresses_owner: false, sent_at_ms: 2000, dismissed: false,
+    text: "@all The demo moved.", mentions: [], sent_at_ms: 2000,
   };
   const team = { team: "team", channel: target, roles: [role], recent_messages: [first, second, update] };
   const waiting = [second, first].map((message) => ({
     request: {
-      type: "agent",
+      type: "person_question",
       value: {
-        kind: "message",
+        question_id: "q-" + message.seq,
         role: role.role,
         handle: role.handle,
-        summary: message.text,
+        subject: { subject: { type: "project", value: {} } },
+        question: message.text,
+        asked_at: "2026-01-01T00:00:00Z",
         message: { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms },
       },
     },
@@ -3095,11 +3097,11 @@ test("silent dismissal calls dismiss_team_message without posting to Chorus and 
     canAct: () => true,
     isSessionActive: () => true,
   });
-  const ok = await agents.dismissMessage({ channel: second.target, seq: second.seq, sent_at_ms: second.sent_at_ms });
+  const ok = await agents.dismissQuestion("q-2");
   assert.equal(ok, true);
   assert.equal(called.length, 1);
-  assert.equal(called[0].method, "dismiss_team_message", "Dismiss must call silent server dismiss_team_message");
-  assert.deepEqual(called[0].payload, { channel: "#team", seq: 2, sent_at_ms: 1500 });
+  assert.equal(called[0].method, "dismiss_person_question", "Dismiss must call silent server dismiss_person_question");
+  assert.deepEqual({ ...called[0].payload }, { question_id: "q-2" });
   assert.equal(called.some((c) => c.method === "send_team_message"), false,
     "Silent dismiss must NEVER post a synthetic reply to Chorus");
   assert.equal(refreshed, 1, "Dismiss triggers workspace refresh");
@@ -8468,11 +8470,12 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       { request: { type: "agent", value: { role: "test_writer", handle: "tester-1", kind: "question", summary: "Question for you" } } },
       {
         request: {
-          type: "agent",
+          type: "person_question",
           value: {
-            role: "guide", handle: "guide-1", kind: "message",
+            question_id: "q-guide-9", role: "guide", handle: "guide-1",
+            subject: { subject: { type: "project", value: {} } },
+            question: "Ready for review?", asked_at: "2026-01-01T00:00:00Z",
             message: { channel: "#shop", seq: 9, sent_at_ms: 1700000009000 },
-            summary: "Ready for review?",
           },
         },
       },
@@ -8615,8 +8618,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         onFocusAgent: (role) => clicks.push(`channel:${role.handle}`),
         onOpenRecovery: (handle) => clicks.push(`activity:${handle}`),
         onOpenChannel: (id) => clicks.push(`open-channel:${id ?? ""}`),
-        onReplyMessageRequest: (req) => clicks.push(`reply:${req.message?.channel}:${req.message?.seq}`),
-        onDismissMessage: (ref) => clicks.push(`dismiss:${ref.channel}:${ref.seq}:${ref.sent_at_ms}`),
+        onReplyPersonQuestion: (req) => clicks.push(`reply:${req.message?.channel}:${req.message?.seq}`),
+        onDismissQuestion: (questionID) => clicks.push(`dismiss:${questionID}`),
         onRetry: () => {},
       }));
     });
@@ -8645,7 +8648,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       "activity:repair-1",
       "terminal:tester-1",
       "reply:#shop:9",
-      "dismiss:#shop:9:1700000009000",
+      "dismiss:q-guide-9",
     ]);
 
     // 6c. Mounted WorkspaceBuildStage invokes verify_build_target when clicking "Run verification now".
@@ -9203,22 +9206,18 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const msgWaiting = [
     {
       request: {
-        type: "agent",
+        type: "person_question",
         value: {
-          kind: "message", role: "guide", handle: "guide-1",
+          question_id: "q-1", role: "guide", handle: "guide-1",
+          subject: { subject: { type: "project", value: {} } },
+          question: "Question?", asked_at: "2026-01-01T00:00:00Z",
           message: { channel: "#proj", seq: 1, sent_at_ms: now },
-          summary: "Question",
         },
       },
     },
   ];
   assert.equal(rolesMod.hasAgentAttentionWaiting(msgWaiting), true,
-    "server agent message request lights up Agents attention dot");
-  assert.equal(
-    rolesMod.hasAgentAttentionWaiting(msgWaiting, undefined, (ref) => ref.channel === "#proj" && ref.seq === 1),
-    false,
-    "already-replied server message clears Agents attention dot optimistically",
-  );
+    "an open person question lights up the Agents attention dot (answered questions leave Waiting server-side)");
   const errWaiting = [
     { request: { type: "agent", value: { kind: "error", role: "builder", handle: "builder-1", summary: "Failed" } } },
   ];
@@ -9235,21 +9234,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.ok(openBarHtml.includes('id="highbay-agents-toggle"') && openBarHtml.includes('data-open="true"'),
     "open Agents toggle exposes data-open=true so the caret rotates upward");
 
-  // 5. stripLeadingYouMention removes leading addressing prefixes without altering mid-sentence text.
-  assert.equal(
-    convMod.stripLeadingYouMention("@You Should reservations expire at closing time?"),
-    "Should reservations expire at closing time?",
-  );
-  assert.equal(convMod.stripLeadingYouMention("@you, confirm timeout."), "confirm timeout.");
-  assert.equal(convMod.stripLeadingYouMention("@You: check logs"), "check logs");
-  assert.equal(
-    convMod.stripLeadingYouMention("Please confirm with @You before merging."),
-    "Please confirm with @You before merging.",
-  );
-  assert.equal(convMod.stripLeadingYouMention("@YourTeam check this"), "@YourTeam check this");
-  assert.equal(convMod.stripLeadingYouMention("@You"), "@You");
-
-  // 6. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
+  // 5. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true, availability: "running",
@@ -9257,10 +9242,12 @@ test("Project channel and live workspace rows preserve reading and focus", async
   const attentionMod = bundleModule("src/ui/attention.tsx");
   const toastHtml = renderToStaticMarkup(React.createElement(attentionMod.ArrivalToast, {
     request: {
-      kind: "message",
+      question_id: "q-1",
       role: "guide",
       handle: "guide-1",
-      summary: "Should reservations expire at closing time or after 24 hours?",
+      subject: { subject: { type: "project", value: {} } },
+      question: "Should reservations expire at closing time or after 24 hours?",
+      asked_at: "2026-01-01T00:00:00Z",
       message: { channel: "#proj", seq: 1, sent_at_ms: now },
     },
     extraCount: 2,
@@ -9295,7 +9282,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
   assert.match(buildCardHtml, /class="build-detail-model">in your session</,
     "Build identifies a worker attached from the user's own session");
 
-  // 8. Real mounted JSDOM ProjectChannel: explicit recipient, stripped @You quote,
+  // 6. Real mounted JSDOM ProjectChannel: explicit recipient, person-question quote,
   //    no bogus Jump to latest on short feed, floating Jump to latest when scrolled up,
   //    and re-anchoring auto-follow + scrolling new reply into view on send.
   const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
@@ -9378,15 +9365,16 @@ test("Project channel and live workspace rows preserve reading and focus", async
       id: `#proj:${i + 1}`, seq: i + 1, target: "#proj",
       sender: i === 0 ? "guide-1" : "you",
       sender_role: i === 0 ? "guide" : "you",
-      text: i === 0 ? "@You Should reservations expire at closing time?" : `Update ${i + 1}`,
-      mentions: i === 0 ? [{ handle: "you", role: "you" }] : [],
+      text: i === 0 ? "Should reservations expire at closing time?" : `Update ${i + 1}`,
+      mentions: [],
       reply_to: i === 23 ? 1 : undefined,
       sent_at_ms: now + i * 1000,
     }));
-    // Quote test message: message 24 replies to message 5 which has leading @You.
+    // Quote test message: message 24 replies to message 5, a person question's
+    // service post (visible in the channel through its question key).
     longMessages[4] = {
-      id: "#proj:5", seq: 5, target: "#proj", sender: "guide-1", sender_role: "guide",
-      text: "@You Confirm the retention window?", mentions: [{ handle: "you", role: "you" }],
+      id: "#proj:5", seq: 5, target: "#proj", sender: "highbay-1", sender_role: "service",
+      text: "Confirm the retention window?", mentions: [],
       sent_at_ms: now + 5000,
     };
     longMessages[23] = {
@@ -9414,6 +9402,7 @@ test("Project channel and live workspace rows preserve reading and focus", async
       message: null,
       readError: null,
       replyTo: undefined,
+      personQuestionMessageKeys: new Set([`#proj:5:${now + 5000}`]),
       onReply: () => {},
       onRecipient: () => {},
       onRefresh: () => {},
@@ -9447,11 +9436,11 @@ test("Project channel and live workspace rows preserve reading and focus", async
     React.act(() => {
       root.render(React.createElement(ProjectChannel, makeProps()));
     });
-    // Quote of #proj:5 strips leading @You prefix.
+    // Quote of #proj:5 renders the person question's service post.
     const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
-    assert.ok(quoteText.includes("Architect") && quoteText.includes("Confirm the retention window?"),
-      `quoted reply renders sender and prose: ${quoteText}`);
-    assert.equal(quoteText.includes("@You"), false, "quoted reply strips leading @You prefix");
+    assert.ok(quoteText.includes("Confirm the retention window?"),
+      `quoted reply renders the question post: ${quoteText}`);
+    assert.equal(quoteText.includes("@You"), false, "person question posts carry no @You addressing");
 
     React.act(() => {
       pane.scrollTop = 80;
@@ -11099,21 +11088,22 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
 
-  // 4. ProjectChannel treats a leading @You as addressing metadata on a full message.
+  // 4. ProjectChannel renders a person question's service post in place, with
+  // no addressed-to-you cue: the post itself is the question thread.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
     active: true,
+    personQuestionMessageKeys: new Set(["#shop:1:1733800000000"]),
     conversation: {
       channel: "#shop",
       messages: [{
         id: "#shop:1",
         seq: 1,
         target: "#shop",
-        sender: "guide-1",
-        sender_role: "guide",
-        text: "@You Should reservations expire at closing time?",
-        mentions: [{ handle: "you", role: "you" }],
-        addresses_owner: true,
+        sender: "highbay-1",
+        sender_role: "service",
+        text: "Should reservations expire at closing time?",
+        mentions: [],
         sent_at_ms: 1733800000000,
       }],
     },
@@ -11138,8 +11128,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onSend: () => {},
   }));
   assert.ok(channelHtml.includes("Should reservations expire at closing time?") &&
-    channelHtml.includes("channel-addressed-you") && !channelHtml.includes("@You"),
-    "ProjectChannel moves leading @You addressing into a subtle header cue and keeps message prose clean");
+    !channelHtml.includes("channel-addressed-you") && !channelHtml.includes("@You"),
+    "ProjectChannel shows the person question post itself with no addressed-to-you cue");
 
   // 5. Decorative dock avatars hide on narrow screens so dock tabs stay single-row at 320px.
   const dockCss = fs.readFileSync(path.join(dirname, "src/styles/dock.css"), "utf8");
@@ -11736,7 +11726,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const ctrl = ctrlMod.createAgentsController({
       request: async (op, payload) => {
         calls.push({ op, payload });
-        if (op === "dismiss_team_message") {
+        if (op === "dismiss_person_question") {
           if (holdDismiss) {
             await new Promise((resolve) => pendingDismissResolvers.push(resolve));
           }
@@ -11753,14 +11743,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
               chorus_status: "connected",
               messages: [
                 {
-                  id: "#shop:1", seq: 1, target: "#shop", sender: "builder-old", sender_role: "builder",
-                  text: "@You Older builder question?", mentions: [{ handle: "you", role: "you" }], addresses_owner: true,
-                  sent_at_ms: 1700000001000, dismissed: false,
+                  id: "#shop:1", seq: 1, target: "#shop", sender: "highbay-1", sender_role: "service",
+                  text: "Older builder question?", mentions: [],
+                  sent_at_ms: 1700000001000,
                 },
                 {
-                  id: "#shop:7", seq: 7, target: "#shop", sender: "guide-1", sender_role: "guide",
-                  text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }], addresses_owner: true,
-                  sent_at_ms: 1700000007000, dismissed: false,
+                  id: "#shop:7", seq: 7, target: "#shop", sender: "highbay-1", sender_role: "service",
+                  text: "Newest question?", mentions: [],
+                  sent_at_ms: 1700000007000,
                 },
               ],
             },
@@ -11780,9 +11770,19 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const msg1Ref = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const msg2Ref = { channel: "#shop", seq: 2, sent_at_ms: 1700000002000 };
     const msg3Ref = { channel: "#shop", seq: 3, sent_at_ms: 1700000003000 };
-    const w1 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "First question?", message: msg1Ref } } };
-    const w2 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Second question?", message: msg2Ref } } };
-    const w3 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Third newest question?", message: msg3Ref } } };
+    const personQuestion = (questionID, question, message, extra = {}) => ({
+      request: {
+        type: "person_question",
+        value: {
+          question_id: questionID, role: "guide", handle: "guide-1", ...extra,
+          subject: { subject: { type: "project", value: {} } },
+          question, asked_at: "2026-01-01T00:00:00Z", message,
+        },
+      },
+    });
+    const w1 = personQuestion("q-1", "First question?", msg1Ref);
+    const w2 = personQuestion("q-2", "Second question?", msg2Ref);
+    const w3 = personQuestion("q-3", "Third newest question?", msg3Ref);
 
     const sameTimeAsThird = { request: { ...w2.request, value: {
       ...w2.request.value, message: { ...msg2Ref, sent_at_ms: msg3Ref.sent_at_ms },
@@ -11808,25 +11808,14 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     // 2) Reply selects { to: "team" } + reply_to: 1 (never { to: "builder" } which triggers 422 on departed workers).
     const departedBuilderRef = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const recentGuideRef = { channel: "#shop", seq: 7, sent_at_ms: 1700000007000 };
-    const departedBuilderReq = {
-      request: {
-        type: "agent",
-        value: {
-          kind: "message", role: "builder", handle: "builder-old", service_key: "billing",
-          summary: "Older builder question?", message: departedBuilderRef,
-        },
-      },
-    };
-    const recentGuideReq = {
-      request: {
-        type: "agent",
-        value: { kind: "message", role: "guide", handle: "guide-1", summary: "Newest question?", message: recentGuideRef },
-      },
-    };
+    const departedBuilderReq = personQuestion("q-old", "Older builder question?", departedBuilderRef, {
+      role: "builder", handle: "builder-old", service_key: "billing",
+    });
+    const recentGuideReq = personQuestion("q-7", "Newest question?", recentGuideRef);
     const recentGuideMsg = {
-      id: "#shop:7", seq: 7, target: "#shop", sender: "guide-1", sender_role: "guide",
-      text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }],
-      sent_at_ms: 1700000007000, dismissed: false,
+      id: "#shop:7", seq: 7, target: "#shop", sender: "highbay-1", sender_role: "service",
+      text: "Newest question?", mentions: [],
+      sent_at_ms: 1700000007000,
     };
     const teamWithRolledOutBuilder = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
@@ -11835,7 +11824,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     // Before full conversation loads, clicking Reply on the rolled-out departed Builder
     // channel message must still select { to: "team" } + reply_to: 1 (never { to: "builder" }).
-    ctrl.replyToMessageRequest(departedBuilderReq.request.value, { ...teamWithRolledOutBuilder, recent_messages: [] });
+    ctrl.replyToPersonQuestion(departedBuilderReq.request.value);
     assert.equal(ctrl.state.channelDraft.replyTo, 1, "Reply pre-binds reply_to for older channel message");
     assert.deepEqual(
       { ...ctrl.state.channelDraft.recipient },
@@ -11861,7 +11850,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [],
     };
-    ctrl.replyToMessageRequest(w2.request.value, team);
+    ctrl.replyToPersonQuestion(w2.request.value);
     assert.equal(ctrl.state.open, true);
     assert.equal(ctrl.state.tab, "channel");
     assert.equal(ctrl.state.channelDraft.replyTo, 2, "Reply pre-binds reply_to to exact channel seq");
@@ -11869,26 +11858,26 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.focusMessageID, "#shop:2");
     assert.equal(ctrl.state.focusMessageMode, "reply");
 
-    // Concurrent dismissMessage tracks all in-flight message keys simultaneously in dismissingMessageKeys.
+    // Concurrent dismissQuestion tracks all in-flight question IDs simultaneously in dismissingQuestionIDs.
     holdDismiss = true;
     dismissStatus = 204;
-    const pA = ctrl.dismissMessage(msg1Ref);
-    const pB = ctrl.dismissMessage(msg2Ref);
-    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:1:1700000001000"), true);
-    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:2:1700000002000"), true);
+    const pA = ctrl.dismissQuestion("q-1");
+    const pB = ctrl.dismissQuestion("q-2");
+    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), true);
+    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true);
     pendingDismissResolvers.shift()?.();
     await pA;
-    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:1:1700000001000"), false);
-    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:2:1700000002000"), true,
+    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-1"), false);
+    assert.equal(ctrl.state.dismissingQuestionIDs.has("q-2"), true,
       "resolving first dismiss keeps second concurrent dismiss tracked until it finishes");
     pendingDismissResolvers.shift()?.();
     await pB;
-    assert.equal(ctrl.state.dismissingMessageKeys.size, 0);
+    assert.equal(ctrl.state.dismissingQuestionIDs.size, 0);
     holdDismiss = false;
 
     // Silent 409 conflict on dismiss refreshes cleanly without posting to Chorus.
     dismissStatus = 409;
-    const ok409 = await ctrl.dismissMessage(msg2Ref);
+    const ok409 = await ctrl.dismissQuestion("q-2");
     assert.equal(ok409, true);
     assert.equal(calls.some((c) => c.op === "send_team_message"), false);
     assert.ok(refreshCount >= 1);
@@ -11947,10 +11936,12 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     ].join("\n\n");
     assert.ok(longBody.length > 450);
     const longReq = {
-      kind: "message",
+      question_id: "q-1",
       role: "guide",
       handle: "guide-1",
-      summary: longBody,
+      subject: { subject: { type: "project", value: {} } },
+      question: longBody,
+      asked_at: "2026-01-01T00:00:00Z",
       message: msg1Ref,
     };
     const renderToast = (overrides = {}) => {
@@ -12028,7 +12019,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       "focusing an editable input outside ArrivalToast on phone (<= 680px) hides the open toast immediately");
 
     const msg4Ref = { channel: "#shop", seq: 4, sent_at_ms: 1700000004000 };
-    const w4 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Holiday notice?", message: msg4Ref } } };
+    const w4 = personQuestion("q-4", "Holiday notice?", msg4Ref);
     ctrl.close();
     flushRAF();
     phoneDraft.focus();
@@ -12046,7 +12037,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       root.render(React.createElement(attentionMod.NeedsYouTray, {
         open: true,
         onOpenChange: (next) => trayOpenChanges.push(next),
-        waiting: [{ request: { type: "agent", value: longReq } }],
+        waiting: [{ request: { type: "person_question", value: longReq } }],
         unreadable: [],
         roles: [guideRole],
         messages: [],
@@ -12056,8 +12047,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         onOpenAgent: () => {},
         onFocusAgent: () => {},
         onOpenChannel: (id) => openedChannelIDs.push(id),
-        onReplyMessageRequest: () => {},
-        onDismissMessage: () => {},
+        onReplyPersonQuestion: () => {},
+        onDismissQuestion: () => {},
         onRetry: () => {},
       }));
     });
@@ -12068,9 +12059,9 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(trayEl.textContent.includes("**"), false, "NeedsYouTray never leaks raw Markdown asterisks");
     assert.equal(trayEl.textContent.includes("Show full message"), false,
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
-    assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="message"] .ui-badge'), null,
-      "NeedsYouTray message rows omit redundant Message badges");
-    const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="message"] button[data-variant="secondary"]');
+    assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] .ui-badge'), null,
+      "NeedsYouTray question rows omit redundant badges");
+    const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="person_question"] button[data-variant="secondary"]');
     assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
       "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");
     const readMsgBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Read message");
@@ -12093,8 +12084,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         onOpenAgent: () => {},
         onFocusAgent: () => {},
         onOpenChannel: () => {},
-        onReplyMessageRequest: () => {},
-        onDismissMessage: () => {},
+        onReplyPersonQuestion: () => {},
+        onDismissQuestion: () => {},
         onRetry: () => {},
       }));
     });
@@ -12118,32 +12109,34 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         onOpenAgent: () => {},
         onFocusAgent: () => {},
         onOpenChannel: () => {},
-        onReplyMessageRequest: () => {},
-        onDismissMessage: () => {},
+        onReplyPersonQuestion: () => {},
+        onDismissQuestion: () => {},
         onRetry: () => {},
       }));
     });
     assert.ok(dom.window.document.getElementById("highbay-needs-you-tray")?.textContent.includes("Reconnect to check for new requests."),
       "disconnected empty NeedsYouTray keeps actionable reconnect guidance");
 
-    // 5. Mounted ProjectChannel: inline Dismiss button + focusMessageMode="reply" keeps composer focused.
-    const dismissedRefs = [];
+    // 5. Mounted ProjectChannel: inline Dismiss on the open question's post + focusMessageMode="reply" keeps composer focused.
+    const dismissedIDs = [];
     const chanMsg = {
-      id: "#shop:1", seq: 1, target: "#shop", sender: "guide-1", sender_role: "guide",
-      text: "The checkout flow is drafted.\n\n@You Confirm checkout hold window?", mentions: [{ handle: "you", role: "you" }],
-      addresses_owner: true,
-      sent_at_ms: 1700000001000, dismissed: false,
+      id: "#shop:1", seq: 1, target: "#shop", sender: "highbay-1", sender_role: "service",
+      text: "Confirm checkout hold window?", mentions: [],
+      sent_at_ms: 1700000001000,
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
         active: true,
+        personQuestionMessageKeys: new Set(["#shop:1:1700000001000"]),
+        personQuestionByRefKey: new Map([["#shop:1:1700000001000", { questionID: "q-1", askerName: "Architect" }]]),
         conversation: {
           team: "shop", channel: "#shop", chorus_status: "connected",
           messages: [
             chanMsg,
             {
-              ...chanMsg, id: "#shop:2", seq: 2, sent_at_ms: 1700000002000,
-              text: "> @You Confirm checkout hold window?", addresses_owner: false,
+              id: "#shop:2", seq: 2, target: "#shop", sender: "you", sender_role: "you",
+              text: "Confirmed — the window stays.", mentions: [], reply_to: 1,
+              sent_at_ms: 1700000002000,
             },
           ],
         },
@@ -12156,7 +12149,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         focusMessageMode: "reply",
         focusMessageSeq: 1,
         waitingMessageKeys: new Set(["#shop:1:1700000001000"]),
-        onDismissMessage: (ref) => dismissedRefs.push(ref),
+        onDismissQuestion: (questionID) => dismissedIDs.push(questionID),
         readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true },
         onRememberReading: () => {},
         busy: false,
@@ -12178,12 +12171,12 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.ok(composerEl !== null, "ProjectChannel composer rendered");
     assert.equal(dom.window.document.activeElement, composerEl,
       "Reply mode scrolls/highlights message without stealing focus from composer");
-    assert.equal(host.querySelectorAll(".channel-addressed-you").length, 1,
-      "Project channel marks the addressed paragraph and leaves the quote unmarked");
+    assert.equal(host.querySelectorAll(".channel-addressed-you").length, 0,
+      "Project channel shows no addressed-to-you cue on a person question post");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
-    assert.ok(inlineDismiss !== null, "ProjectChannel renders quiet inline Dismiss on unanswered @You message");
+    assert.ok(inlineDismiss !== null, "ProjectChannel renders quiet inline Dismiss on an open person question post");
     await React.act(async () => inlineDismiss.click());
-    assert.deepEqual(dismissedRefs.map((r) => ({ ...r })), [msg1Ref]);
+    assert.deepEqual(dismissedIDs, ["q-1"]);
 
     // 7. InspectView failed evaluation suppresses FLOWS 0 / filter chrome across All flows, Architecture, and Contracts
     //    while keeping Goa source and Design doc readable.

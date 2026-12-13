@@ -196,9 +196,9 @@ func projectStatusRoleAttention(role *genhighbay.TeamRoleState, ctx roleAttentio
 	return ""
 }
 
-// projectStatusChannelAttention summarizes the first unanswered Project channel
-// request for ProjectStatus so GetWorkspace and ProjectStatus share one owner.
-func projectStatusChannelAttention(requests []*genhighbay.WorkspaceAgentRequest) string {
+// projectStatusPersonQuestionAttention summarizes the first open person
+// question for ProjectStatus so GetWorkspace and ProjectStatus share one owner.
+func projectStatusPersonQuestionAttention(requests []*genhighbay.PersonQuestionRequest) string {
 	for _, request := range requests {
 		if request == nil {
 			continue

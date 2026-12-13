@@ -47,7 +47,7 @@ type Endpoints struct {
 	GetTeam                     goa.Endpoint
 	GetTeamConversation         goa.Endpoint
 	SendTeamMessage             goa.Endpoint
-	DismissTeamMessage          goa.Endpoint
+	DismissPersonQuestion       goa.Endpoint
 	StartTeamAgents             goa.Endpoint
 	StartTeamRole               goa.Endpoint
 	SetParallelBuilderLimit     goa.Endpoint
@@ -59,6 +59,8 @@ type Endpoints struct {
 	ListTeamAgentOptions        goa.Endpoint
 	DismissTeamNotice           goa.Endpoint
 	ReportProgress              goa.Endpoint
+	AskPerson                   goa.Endpoint
+	WithdrawQuestion            goa.Endpoint
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
@@ -177,7 +179,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTeam:                     NewGetTeamEndpoint(s),
 		GetTeamConversation:         NewGetTeamConversationEndpoint(s),
 		SendTeamMessage:             NewSendTeamMessageEndpoint(s),
-		DismissTeamMessage:          NewDismissTeamMessageEndpoint(s),
+		DismissPersonQuestion:       NewDismissPersonQuestionEndpoint(s),
 		StartTeamAgents:             NewStartTeamAgentsEndpoint(s),
 		StartTeamRole:               NewStartTeamRoleEndpoint(s),
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitEndpoint(s),
@@ -189,6 +191,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ListTeamAgentOptions:        NewListTeamAgentOptionsEndpoint(s),
 		DismissTeamNotice:           NewDismissTeamNoticeEndpoint(s),
 		ReportProgress:              NewReportProgressEndpoint(s),
+		AskPerson:                   NewAskPersonEndpoint(s),
+		WithdrawQuestion:            NewWithdrawQuestionEndpoint(s),
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
@@ -297,7 +301,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTeam = m(e.GetTeam)
 	e.GetTeamConversation = m(e.GetTeamConversation)
 	e.SendTeamMessage = m(e.SendTeamMessage)
-	e.DismissTeamMessage = m(e.DismissTeamMessage)
+	e.DismissPersonQuestion = m(e.DismissPersonQuestion)
 	e.StartTeamAgents = m(e.StartTeamAgents)
 	e.StartTeamRole = m(e.StartTeamRole)
 	e.SetParallelBuilderLimit = m(e.SetParallelBuilderLimit)
@@ -309,6 +313,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
 	e.DismissTeamNotice = m(e.DismissTeamNotice)
 	e.ReportProgress = m(e.ReportProgress)
+	e.AskPerson = m(e.AskPerson)
+	e.WithdrawQuestion = m(e.WithdrawQuestion)
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
@@ -659,12 +665,12 @@ func NewSendTeamMessageEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewDismissTeamMessageEndpoint returns an endpoint function that calls the
-// method "dismiss_team_message" of service "highbay".
-func NewDismissTeamMessageEndpoint(s Service) goa.Endpoint {
+// NewDismissPersonQuestionEndpoint returns an endpoint function that calls the
+// method "dismiss_person_question" of service "highbay".
+func NewDismissPersonQuestionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*TeamMessageRef)
-		return nil, s.DismissTeamMessage(ctx, p)
+		p := req.(*DismissPersonQuestionPayload)
+		return nil, s.DismissPersonQuestion(ctx, p)
 	}
 }
 
@@ -763,6 +769,24 @@ func NewReportProgressEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ReportProgressPayload)
 		return s.ReportProgress(ctx, p)
+	}
+}
+
+// NewAskPersonEndpoint returns an endpoint function that calls the method
+// "ask_person" of service "highbay".
+func NewAskPersonEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AskPersonPayload)
+		return s.AskPerson(ctx, p)
+	}
+}
+
+// NewWithdrawQuestionEndpoint returns an endpoint function that calls the
+// method "withdraw_question" of service "highbay".
+func NewWithdrawQuestionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*WithdrawQuestionPayload)
+		return s.WithdrawQuestion(ctx, p)
 	}
 }
 

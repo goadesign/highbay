@@ -8,7 +8,7 @@ import {
 import { attachmentError } from "../../domain/attachments";
 import {
   channelMessageContent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
-  rewriteTeamMentions, stripLeadingYouMention, teamMessageRefKey, teamMessageToRef,
+  rewriteTeamMentions, teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import {
@@ -41,8 +41,10 @@ interface ProjectChannelProps {
   focusMessageMode?: "read" | "reply";
   focusMessageSeq?: number;
   waitingMessageKeys?: ReadonlySet<string>;
-  dismissingMessageKeys?: ReadonlySet<string>;
-  onDismissMessage?: (ref: TeamMessageRef) => void;
+  personQuestionMessageKeys?: ReadonlySet<string>;
+  personQuestionByRefKey?: ReadonlyMap<string, { questionID: string; askerName: string }>;
+  dismissingQuestionIDs?: ReadonlySet<string>;
+  onDismissQuestion?: (questionID: string) => void;
   deliveryTracker?: MessageDeliveryTracker;
   offline?: boolean;
   readingPosition: ChannelReadingPosition;
@@ -77,7 +79,8 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 export function ProjectChannel({
   active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
   focusMessageID, focusMessageMode = "read", focusMessageSeq = 0,
-  waitingMessageKeys, dismissingMessageKeys, onDismissMessage,
+  waitingMessageKeys, personQuestionMessageKeys, personQuestionByRefKey,
+  dismissingQuestionIDs, onDismissQuestion,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
@@ -85,7 +88,11 @@ export function ProjectChannel({
 }: ProjectChannelProps) {
   const mentionListID = useId();
   const roles = team?.roles ?? [];
-  const allMessages = conversation?.messages.filter((item) => item.sender_role !== "service") ?? [];
+  // Service posts stay out of the channel except person questions, whose
+  // posts are the question thread the person reads and replies in.
+  const allMessages = conversation?.messages.filter((item) =>
+    item.sender_role !== "service" ||
+    personQuestionMessageKeys?.has(teamMessageRefKey(teamMessageToRef(item))) === true) ?? [];
   const showAudience = conversation !== null && allMessages.length === 0 && readError === null;
   const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
   const [seenID, setSeenID] = useState(readingPosition.seenID);
@@ -113,6 +120,10 @@ export function ProjectChannel({
   const seenIndex = seenID === undefined ? -1 : allMessages.findIndex((item) => item.id === seenID);
   const unseen = seenIndex === -1 ? 0 : allMessages.length - seenIndex - 1;
   const reply = allMessages.find((item) => item.target === conversation?.channel && item.seq === replyTo);
+  // A reply to a person question names its asker, not the service post carrying it.
+  const replyAskerName = (message: TeamMessage): string =>
+    personQuestionByRefKey?.get(teamMessageRefKey(teamMessageToRef(message)))?.askerName ??
+    formatMessageSender(message);
   const messagesByID = new Map(allMessages.map((item) => [item.id, item]));
   const roleBySender = new Map(roles.map((role) => [role.handle, role]));
   const builders = roles.filter((role) => role.role === "builder");
@@ -133,14 +144,13 @@ export function ProjectChannel({
       focusedMsgSeq.current = focusMessageSeq;
       return;
     }
-    const loaded = conversation.messages.filter((item) => item.sender_role !== "service");
-    const index = loaded.findIndex((item) => item.id === focusMessageID);
+    const index = allMessages.findIndex((item) => item.id === focusMessageID);
     if (index < 0) return;
     setFollowing(false);
     remembered.current.following = false;
     const currentStart = firstVisibleID === null
-      ? Math.max(0, loaded.length - 20)
-      : Math.max(0, loaded.findIndex((item) => item.id === firstVisibleID));
+      ? Math.max(0, allMessages.length - 20)
+      : Math.max(0, allMessages.findIndex((item) => item.id === firstVisibleID));
     if (index < currentStart) {
       setFirstVisibleID(focusMessageID);
       return;
@@ -462,26 +472,24 @@ export function ProjectChannel({
               const sender = formatMessageSender(entry);
               const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
               const content = channelMessageContent(entry.text);
-              const addressedToYou = entry.addresses_owner;
-              const rewritten = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
-              const prose = addressedToYou ? stripLeadingYouMention(rewritten) : rewritten;
+              const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
               const canChannelReply = entry.target === conversation?.channel;
               const canDirectReply = !canChannelReply && onReplyMessage !== undefined &&
                 replyRecipientForMessage(entry, roles) !== undefined;
               const entryRef = teamMessageToRef(entry);
               const entryRefKey = teamMessageRefKey(entryRef);
-              const needsYouDismiss = onDismissMessage !== undefined && !entry.dismissed &&
+              const entryQuestionID = personQuestionByRefKey?.get(entryRefKey)?.questionID;
+              const needsYouDismiss = onDismissQuestion !== undefined && entryQuestionID !== undefined &&
                 waitingMessageKeys?.has(entryRefKey) === true;
-              const dismissingEntry = dismissingMessageKeys?.has(entryRefKey) === true;
+              const dismissingEntry = entryQuestionID !== undefined &&
+                dismissingQuestionIDs?.has(entryQuestionID) === true;
               const parentPreview = parent === undefined
                 ? ""
-                : stripLeadingYouMention(
-                    rewriteTeamMentions(
-                      channelMessageContent(parent.text).prose,
-                      parent.mentions,
-                      serviceTitles,
-                      singleServiceKey,
-                    ),
+                : rewriteTeamMentions(
+                    channelMessageContent(parent.text).prose,
+                    parent.mentions,
+                    serviceTitles,
+                    singleServiceKey,
                   ).replace(/\s*\n+\s*/g, " ").trim() || "Attachment";
               return (
                 <li
@@ -520,7 +528,6 @@ export function ProjectChannel({
                           </DropdownMenu>
                         ) : <strong>{sender}</strong>}
                       </div>
-                      {addressedToYou ? <span className="channel-addressed-you">to you</span> : null}
                       {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
                         {formatRelativeTime(entry.sent_at_ms)}
                       </time> : null}
@@ -531,7 +538,7 @@ export function ProjectChannel({
                               variant="ghost"
                               aria-label="Dismiss from Needs you"
                               disabled={disabled || dismissingEntry}
-                              onClick={() => onDismissMessage(entryRef)}
+                              onClick={() => entryQuestionID !== undefined && onDismissQuestion(entryQuestionID)}
                             >
                               {dismissingEntry ? "Dismissing…" : "Dismiss"}
                             </Button>
@@ -592,7 +599,7 @@ export function ProjectChannel({
       <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); submitMessage(); }}>
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">
-            <span>Replying to {reply === undefined ? "an earlier message" : formatMessageSender(reply)}</span>
+            <span>Replying to {reply === undefined ? "an earlier message" : replyAskerName(reply)}</span>
             <Button variant="ghost" onClick={() => onReply(undefined)} disabled={busy}>Cancel reply</Button>
           </div>
         )}

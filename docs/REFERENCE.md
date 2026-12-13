@@ -1095,7 +1095,7 @@ all act for that owner.
 | [`get_team`](#get_team) | ✓ | | | | | | HTTP |
 | [`get_team_conversation`](#get_team_conversation) | ✓ | | | | | | HTTP |
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
-| [`dismiss_team_message`](#dismiss_team_message) | ✓ | | | | | | HTTP |
+| [`dismiss_person_question`](#dismiss_person_question) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
 | [`get_agent_terminal_output`](#get_agent_terminal_output) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
@@ -1104,6 +1104,8 @@ all act for that owner.
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
+| [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
+| [`withdraw_question`](#withdraw_question) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | `get_browser_session` (`GET /project/browser-session`) | ✓ | | | | | | HTTP |
 | [`get_update_status`](#get_update_status-and-apply_update) (`GET /project/update`) | ✓ | | | | | | HTTP |
 | [`apply_update`](#get_update_status-and-apply_update) (`POST /project/update`) | ✓ | | | | | ✓ | HTTP |
@@ -1536,7 +1538,7 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
-`test_repair`, `migration`, and `channel_history_incomplete`.
+`test_repair`, and `migration`.
 
 - `activity` groups observed agent work and Highbay operations by project,
   change, exact build target, or verification run, in that order. Subjects of
@@ -1613,17 +1615,19 @@ and for Builders, Testers, and Skeptics while their assignment is `unread` or
 `nothing_owed`), `silent` (an agent that has not reported status after startup
 while owing work — an active assignment (`unread` or `nothing_owed`) for a
 Builder, Tester, or Skeptic, pending design work for the Architect, or an
-active repair/cleanup), `error` (a failed session that still owes active work),
-and `message` (an unanswered Project channel post from a project agent with
-`@You` or the owner's handle at the start of a top-level paragraph,
-identifying the exact Chorus post via `message` (`TeamMessageRef`: `channel`,
-`seq`, `sent_at_ms`), cleared when the owner replies or silently dismisses it
-with **Dismiss** via [`dismiss_team_message`](#dismiss_team_message)). Automatically restarting
-workers and paused build workers stay quiet across `get_workspace`,
-`BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
-full history, `channel_history_incomplete` indicates that older requests may be
-unavailable. `TeamMessage.addresses_owner` identifies the same channel address
-and direct messages a project agent sends to the owner.
+active repair/cleanup), and `error` (a failed session that still owes active
+work). A `person_question` request is an open question an agent saved with
+[`ask_person`](#ask_person): it carries `question_id`, the asking agent's
+`role`, `handle`, and optional `service_key`, the `subject` (the change the
+question is about, or the project), the `question` text, the Project channel
+post saved with it via `message` (`TeamMessageRef`: `channel`, `seq`,
+`sent_at_ms`), and `asked_at`. It leaves **Needs you** when you reply to its
+post in Project channel — the reply is recorded as the answer and wakes the
+asker — when you dismiss it with **Dismiss** via
+[`dismiss_person_question`](#dismiss_person_question), or when the asker
+withdraws it with [`withdraw_question`](#withdraw_question). Automatically
+restarting workers and paused build workers stay quiet across `get_workspace`,
+`BuildTargetProgress`, and `ProjectStatus`.
 If a card or pending brief cannot be read, the response includes a warning in
 `unreadable` alongside readable changes and requests. The warning identifies
 the change when a readable matching brief proves it belongs to the project
@@ -3835,12 +3839,10 @@ read.
 `GET /team/conversation` reads the project's Chorus team, channel,
 connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
-sequence within the target, text, timestamp in Unix milliseconds, and
-required boolean `dismissed` (`true` when the project owner silently
-dismissed that message's attention request via
-[`dismiss_team_message`](#dismiss_team_message), `false` otherwise).
+sequence within the target, text, and timestamp in Unix milliseconds.
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages and silent dismissals advance `wait_for_changes`.
+target. New messages, answers to person questions, and silent question
+dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 
@@ -4014,27 +4016,24 @@ aliases, or `unavailable` when the catalog could not be read.
 of the catalog. An optional `login_command` gives the user the command to run
 in their terminal. The client resolves model access and effort at launch.
 
-### `dismiss_team_message`
+### `dismiss_person_question`
 
-`POST /team/messages/dismiss` silently removes one unanswered Project channel
-`@You` message from the owner's **Needs you** queue without posting to Chorus
-or waking any coding agent. Send a `TeamMessageRef` identifying the exact
-observed message: `channel` (matching this project's `#<team>` channel), `seq`
-(positive Chorus sequence number), and `sent_at_ms` (Chorus's millisecond Unix
-send timestamp). Because Chorus identifies each message by sequence and
-millisecond timestamp, Highbay rejects mismatches across channel recreations
-posted in any later millisecond rather than matching on sequence number alone.
+`POST /team/questions/{question_id}/dismiss` silently removes one open
+question an agent saved with [`ask_person`](#ask_person) from the owner's
+**Needs you** queue without posting to Chorus or waking any coding agent.
+Only the project owner's browser session may call it.
 
-A successful dismissal persists the reference in project state, bumps
-`conversation_version` and `wait_for_changes`, sets `TeamMessage.dismissed` to
-`true`, and returns `204` (idempotent when already dismissed or when `seq` is
-strictly older than Chorus's retained history floor).
+A successful dismissal marks the saved question dismissed, bumps
+`conversation_version` and `wait_for_changes`, and returns `204`. The record
+stays saved (hidden from **Needs you**) until the asker withdraws it.
+Dismissing an already-dismissed question is an idempotent no-op success.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The referenced message does not exist yet, is unavailable in retained history, or the live message at `seq` carries a different `sent_at_ms` (for example after channel recreation). |
-| `unprocessable` (`422`) | `channel` does not match this project's Project channel, or a required `TeamMessageRef` field fails validation. |
-| `team_unavailable` (`503`) | Project channel history has not been observed yet, or project state could not be saved. |
+| `not_found` (`404`) | No saved question has this `question_id` (including one already answered, delivered, or withdrawn). |
+| `conflict` (`409`) | The person already answered this question; the answer is delivered to the asker instead. |
+| `unprocessable` (`422`) | `question_id` is empty. |
+| `team_unavailable` (`503`) | Project state could not be saved. |
 
 ### `dismiss_team_notice`
 
@@ -4064,6 +4063,60 @@ report remains available.
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
+
+### `ask_person`
+
+`POST /team/questions` or MCP tool `ask_person`, callable by registered
+project agents (`guide`, `skeptic`, `builder`, `test_writer`, `test_repair`,
+and `legacy_cleanup`). **Input:** `question` (1–3,500 non-blank characters)
+and optional `subject`. The Architect (`guide`) must supply `subject`: the
+`change_id` the question is about, or the project. Every other role must
+omit `subject`; Highbay derives it from the caller's assignment — the open
+build's change for Builder and Tester, the oldest owed review's change for
+the Skeptic, and the project when no change is open. **Output:** the saved
+`question_id`, the recorded `subject`, the Project channel post saved with
+the question (`message`: `TeamMessageRef`), and `answers`: every answer to
+this agent's earlier questions that no earlier result delivered, each with
+`question_id`, `question`, `answer`, and `answered_at`.
+
+Highbay posts the question to Project channel as a service message whose
+author is the asking role — the channel shows that role as the post's
+author and the body is the question itself — without mentioning the asking
+agent. It then saves the question record with that post's identity. If the
+post fails, nothing is saved.
+The person answers by replying to that post in Project channel; replying
+through Highbay records the answer on the saved question and wakes the
+asker. A reply posted outside Highbay (for example from the Chorus
+dashboard) does not record an answer. Including an answer in a result
+marks it delivered and deletes its record in the same save, in
+`ask_person` and [`withdraw_question`](#withdraw_question) alike; if the
+caller loses that result, the answer is not delivered again.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The Architect named a `change_id` that is not a saved Change Card or brief this caller owns. |
+| `unprocessable` (`422`) | The Architect omitted `subject`, another role supplied one, or the caller is not a registered project agent under the role it claims. |
+| `team_unavailable` (`503`) | Project channel could not be reached or project state could not be saved; no question is saved. |
+
+### `withdraw_question`
+
+`POST /team/questions/{question_id}/withdraw` or MCP tool
+`withdraw_question`, callable by the same registered project agents as
+[`ask_person`](#ask_person). **Input:** `question_id` and `reason`
+(1–3,500 non-blank characters). **Output:** the withdrawn `question_id`
+and `answers`, the caller's undelivered answers in the same shape as
+`ask_person`.
+
+Withdrawing deletes the saved question, whether it is still open or was
+dismissed from **Needs you**. An answered question cannot be withdrawn;
+its answer is delivered in an `ask_person` or `withdraw_question` result
+instead.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | No saved question has this `question_id` for this agent (unknown, another agent's, or already delivered or withdrawn). |
+| `conflict` (`409`) | The person already answered this question. |
+| `team_unavailable` (`503`) | Project state could not be saved. |
 
 ### `ensure_team` (management)
 

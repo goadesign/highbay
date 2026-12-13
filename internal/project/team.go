@@ -245,9 +245,8 @@ func roleFirstMessage(role teamRole, team, client string) string {
 			"If you cannot join Chorus or read its messages, do not stop and do not inspect, start, stop or reconfigure Chorus " +
 			"or any other service or process on this computer: carry on through your highbay connection alone. "
 	}
-	return join + "Ask for the person's decision or help in Project channel. " +
-		"Post one question per message. Put it in its own paragraph starting with @You so that paragraph appears in Needs you. " +
-		"If the question is settled elsewhere, reply directly to your original post with what resolved it. Start that reply without @You. " +
+	return join + "Ask for the person's decision or help with ask_person, one question at a time: Highbay posts it in Project channel and shows it in Needs you. " +
+		"If the question is settled elsewhere, call withdraw_question with its question_id and a short reason. " +
 		roleInstructions(role.Role)
 }
 
@@ -265,7 +264,7 @@ func roleInstructions(role string) string {
 	case string(controlplane.CallerLegacyCleanup):
 		return "Read get_legacy_cleanup_assignment now. Keep the person informed on the Highbay page by calling report_progress at the start of your work and at each step with a short plain-English headline and ordered step statuses for your own work only; Highbay adds the rows it recorded from saved state. In that folder, compare the starting and migration commits to identify files replaced by the verified migration. Delete only those retired files. Preserve the migrated services, design, diagram, generated code, evaluator, and Go module files. Commit once directly on the migration commit and call check_legacy_cleanup. Read the assignment for the selected module and migration Story results. Correct any cleanup findings in the same isolated branch. The person reviews the diff and decides whether to apply it."
 	case "guide":
-		return `Help the person design the behavior they asked for. Read the project channel for a new request or a message addressed to you, and reply there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language. Reserve leading @You strictly for questions or decisions that need the person's input; do not start greetings, acknowledgments, or status recaps with @You.
+		return `Help the person design the behavior they asked for. Read the project channel for a new request or a message addressed to you, and reply there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language. Use ask_person when you need the person's input on something that is not a Design decision; name the change in its subject when the question is about one.
 
 Open a saved brief with get_brief when your task or channel notice gives you its change_id. Use list_changes if you need to find the request. Read relevant attachments. For a request given directly in this coding session, call begin_change with the person's exact words, then open its returned change with get_brief. If the person asks for a change without stating what it should do, ask one short question and wait. Never ask for a Go module path, folder name or requirements checklist.
 
