@@ -417,17 +417,24 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 			if test.model != nil {
 				author = userHandle(record)
 			}
+			seq := 4
 			if test.wake == "skeptic" {
 				author = teamName("skeptic", record.ID)
-				note = "@You Should approval expire?"
 				_, err = registerTestAgent(server, author, "skeptic", server.state.SkepticDir())
 				require.NoError(t, err)
+				// The stopped Skeptic's question is a saved person question;
+				// replying to its post resolves the Skeptic as the asker.
+				asked, err := server.AskPersonQuestion(t.Context(), "skeptic", author,
+					"Should approval expire?", projectSubject())
+				require.NoError(t, err)
+				seq = asked.Message.Seq
 			}
-			seq := 4
 			fakes.chorus.set(func(view *genchorus.SwarmView) {
 				conversation := &genchorus.Channel{Name: channel}
 				if test.pinned {
 					conversation.Pin = &genchorus.Pin{Seq: seq, Sender: author, Text: "A note"}
+				} else if test.wake == "skeptic" {
+					conversation.Messages = view.Channels[0].Messages
 				} else {
 					conversation.Messages = []*genchorus.Message{
 						{Seq: seq, Sender: author, Model: test.model, Text: note},
@@ -616,7 +623,6 @@ func TestReadConversation(t *testing.T) {
 	guideMention := []*genhighbay.TeamMessageMention{{Handle: "guide-1", Role: "guide"}}
 	builderMention := []*genhighbay.TeamMessageMention{{Handle: "builder-1", Role: "builder"}}
 	direct := message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30)
-	direct.AddressesOwner = true
 	assert.Equal(t, &genhighbay.TeamConversation{
 		Team: record.Team, Channel: channel, ChorusStatus: "connected",
 		Pin: message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),

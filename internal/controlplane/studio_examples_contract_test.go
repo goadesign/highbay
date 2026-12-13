@@ -129,13 +129,46 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	cp.mu.RUnlock()
 	require.NoError(t, cardErr)
 	require.True(t, cardFound)
-	required, err := requiredStoryTests(reloadedCard.stories)
+	required, err := requiredStoryTests(reloadedCard.stories, []*genhighbay.ConfirmedAnswer{}, confirmed.Examples, true)
 	require.NoError(t, err)
 	require.Len(t, required, 2)
 	assert.Equal(t, "auto_triage", required[0].Scenario)
 	assert.Equal(t, []string{"happy_path", "triage_escalates"}, required[0].ExampleIds)
 	assert.Equal(t, "canary_rollback", required[1].Scenario)
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, required[1].ExampleIds)
+
+	// Studio question candidates are the flow's Decision answers that were
+	// actually confirmed, in answer order: a confirmed answer to another
+	// flow's Decision, or to no Decision, is not a candidate here.
+	questionStories := []designeval.StorySummary{{
+		Name:   "Triage",
+		Actors: []designeval.StoryActor{{Key: "operator", Title: "Operator"}},
+		Flows: []designeval.StoryFlow{
+			{Key: "triage-flow", Title: "Triage", Complete: true,
+				DecisionKeys: []string{"triage_mode", "triage_limit"},
+				Steps: []designeval.StoryStep{
+					{Key: "start", ActorKey: "operator", Summary: "Operator starts triage", Kind: "start"},
+					{Key: "done", ActorKey: "operator", Summary: "Triage finishes", Kind: "outcome"},
+				}},
+			{Key: "canary-flow", Title: "Canary", Complete: true,
+				DecisionKeys: []string{"canary_mode"},
+				Steps: []designeval.StoryStep{
+					{Key: "start", ActorKey: "operator", Summary: "Operator starts canary", Kind: "start"},
+					{Key: "done", ActorKey: "operator", Summary: "Canary finishes", Kind: "outcome"},
+				}},
+		},
+	}}
+	questionAnswers := []*genhighbay.ConfirmedAnswer{
+		{ID: "not_a_decision"},
+		{ID: "triage_limit"},
+		{ID: "canary_mode"},
+		{ID: "triage_mode"},
+	}
+	requiredQuestions, err := requiredStoryTests(questionStories, questionAnswers, confirmed.Examples, true)
+	require.NoError(t, err)
+	require.Len(t, requiredQuestions, 2)
+	assert.Equal(t, []string{"triage_limit", "triage_mode"}, requiredQuestions[0].QuestionIds)
+	assert.Equal(t, []string{"canary_mode"}, requiredQuestions[1].QuestionIds)
 
 	// 5. Open build (from cloned card stories) + report_tests_finished validate
 	// flow-scoped ExampleIDs, accept shared local keys across distinct flows,
@@ -178,7 +211,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, startedBuild.RequiredTests[1].ExampleIds)
 
 	twCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "tests", Kind: CallerTestWriter})
-	twAssign, err := cp.GetTestWriterAssignment(twCtx, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: confirmed.ChangeID})
+	twAssign, err := getTestWriterMaterial(cp, twCtx)
 	require.NoError(t, err)
 	assert.Empty(t, twAssign.Examples)
 	require.Len(t, twAssign.RequiredTests, 2)
@@ -234,6 +267,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 		BuildNumber:    reloaded.Number,
 		BuildStartedAt: reloaded.StartedAt,
 		Stories:        reloaded.Stories,
+		StudioBuild:    true,
 		TestCoverage:   snap,
 	}
 	rawCtx, err := json.Marshal(storyCtx)

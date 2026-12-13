@@ -68,7 +68,7 @@ func TestTestWriterAssignmentHoldsTheAgreedTerms(t *testing.T) {
 	for _, s := range steps {
 		t.Run(s.name, func(t *testing.T) {
 			s.step(t)
-			assignment, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			assignment, err := getTestWriterMaterial(cp, agreedTestWriter)
 			require.NoError(t, err)
 			assert.Equal(t, agreed.RequestRevision, assignment.RequestRevision)
 			assert.Equal(t, s.inForce, assignment.InForce)
@@ -138,7 +138,7 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 	for _, kind := range []CallerKind{CallerUser, CallerGuide, CallerBuilder, CallerManagement, CallerTestWriter} {
 		t.Run(string(kind), func(t *testing.T) {
 			before := readBuildFile(t, cp, "chg")
-			result, err := endpoints.GetTestWriterAssignment(asCaller(agreedOwner, kind), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			result, err := endpoints.GetTestWriterAssignment(asCaller(agreedOwner, kind), nil)
 			if kind != CallerTestWriter {
 				assertRefused(t, err, "forbidden")
 				assert.Nil(t, result)
@@ -146,16 +146,18 @@ func TestOnlyTheTestWriterReadsTheAgreedTerms(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assignment, ok := result.(*genhighbay.TestWriterAssignment)
-			require.True(t, ok)
-			assert.Equal(t, agreed.Examples, assignment.Examples)
+			outcome, ok := result.(*genhighbay.TestWriterAssignmentOutcome)
+			require.True(t, ok, "the read returns an outcome, got %T", result)
+			assignedWork, ok := outcome.Work.AsAssigned()
+			require.True(t, ok, "the test writer's read returns assigned work, got %q", outcome.Work.Kind())
+			assert.Equal(t, agreed.Examples, assignedWork.Assignment.Examples)
 		})
 	}
 }
 
 // TestBuildWithoutAgreedTermsAsksToBuildAgain writes a test-writer build file
 // without the agreed terms, as Highbay saved builds before it kept them. The
-// file still decodes, so the build reads and lists, but the test writer's assignment is refused with the step to
+// file still decodes, so the build reads, but the test writer's work read is refused with the step to
 // build again, recording no read; building again gives the terms.
 func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
 	t.Parallel()
@@ -178,17 +180,14 @@ func TestBuildWithoutAgreedTermsAsksToBuildAgain(t *testing.T) {
 
 	build := mustStartedBuild(t, cp, agreedUser, "chg")
 	assert.True(t, build.InForce)
-	listed, err := cp.ListTestWriterAssignments(agreedTestWriter)
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
 	before := readBuildFile(t, cp, "chg")
-	_, err = cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	_, err = getTestWriterOutcome(cp, agreedTestWriter)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "the user builds this change again on the views page")
 	assert.Equal(t, before, readBuildFile(t, cp, "chg"), "a refused read records nothing")
 
 	saveAssignedBuildFixture(t, cp, agreed)
-	assignment, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err := getTestWriterMaterial(cp, agreedTestWriter)
 	require.NoError(t, err)
 	assert.Equal(t, agreed.Examples, assignment.Examples)
 }

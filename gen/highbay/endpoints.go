@@ -47,7 +47,7 @@ type Endpoints struct {
 	GetTeam                     goa.Endpoint
 	GetTeamConversation         goa.Endpoint
 	SendTeamMessage             goa.Endpoint
-	DismissTeamMessage          goa.Endpoint
+	DismissPersonQuestion       goa.Endpoint
 	StartTeamAgents             goa.Endpoint
 	StartTeamRole               goa.Endpoint
 	SetParallelBuilderLimit     goa.Endpoint
@@ -59,6 +59,8 @@ type Endpoints struct {
 	ListTeamAgentOptions        goa.Endpoint
 	DismissTeamNotice           goa.Endpoint
 	ReportProgress              goa.Endpoint
+	AskPerson                   goa.Endpoint
+	WithdrawQuestion            goa.Endpoint
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
@@ -95,8 +97,6 @@ type Endpoints struct {
 	ListBuilderAssignments      goa.Endpoint
 	WaitForBuilderAssignment    goa.Endpoint
 	GetBuilderAssignment        goa.Endpoint
-	ListTestWriterAssignments   goa.Endpoint
-	WaitForTestWriterAssignment goa.Endpoint
 	GetTestWriterAssignment     goa.Endpoint
 	ReportTestsFinished         goa.Endpoint
 	DeferProposal               goa.Endpoint
@@ -177,7 +177,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTeam:                     NewGetTeamEndpoint(s),
 		GetTeamConversation:         NewGetTeamConversationEndpoint(s),
 		SendTeamMessage:             NewSendTeamMessageEndpoint(s),
-		DismissTeamMessage:          NewDismissTeamMessageEndpoint(s),
+		DismissPersonQuestion:       NewDismissPersonQuestionEndpoint(s),
 		StartTeamAgents:             NewStartTeamAgentsEndpoint(s),
 		StartTeamRole:               NewStartTeamRoleEndpoint(s),
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitEndpoint(s),
@@ -189,6 +189,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ListTeamAgentOptions:        NewListTeamAgentOptionsEndpoint(s),
 		DismissTeamNotice:           NewDismissTeamNoticeEndpoint(s),
 		ReportProgress:              NewReportProgressEndpoint(s),
+		AskPerson:                   NewAskPersonEndpoint(s),
+		WithdrawQuestion:            NewWithdrawQuestionEndpoint(s),
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
@@ -225,8 +227,6 @@ func NewEndpoints(s Service) *Endpoints {
 		ListBuilderAssignments:      NewListBuilderAssignmentsEndpoint(s),
 		WaitForBuilderAssignment:    NewWaitForBuilderAssignmentEndpoint(s),
 		GetBuilderAssignment:        NewGetBuilderAssignmentEndpoint(s),
-		ListTestWriterAssignments:   NewListTestWriterAssignmentsEndpoint(s),
-		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentEndpoint(s),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentEndpoint(s),
 		ReportTestsFinished:         NewReportTestsFinishedEndpoint(s),
 		DeferProposal:               NewDeferProposalEndpoint(s),
@@ -297,7 +297,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTeam = m(e.GetTeam)
 	e.GetTeamConversation = m(e.GetTeamConversation)
 	e.SendTeamMessage = m(e.SendTeamMessage)
-	e.DismissTeamMessage = m(e.DismissTeamMessage)
+	e.DismissPersonQuestion = m(e.DismissPersonQuestion)
 	e.StartTeamAgents = m(e.StartTeamAgents)
 	e.StartTeamRole = m(e.StartTeamRole)
 	e.SetParallelBuilderLimit = m(e.SetParallelBuilderLimit)
@@ -309,6 +309,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
 	e.DismissTeamNotice = m(e.DismissTeamNotice)
 	e.ReportProgress = m(e.ReportProgress)
+	e.AskPerson = m(e.AskPerson)
+	e.WithdrawQuestion = m(e.WithdrawQuestion)
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
@@ -345,8 +347,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListBuilderAssignments = m(e.ListBuilderAssignments)
 	e.WaitForBuilderAssignment = m(e.WaitForBuilderAssignment)
 	e.GetBuilderAssignment = m(e.GetBuilderAssignment)
-	e.ListTestWriterAssignments = m(e.ListTestWriterAssignments)
-	e.WaitForTestWriterAssignment = m(e.WaitForTestWriterAssignment)
 	e.GetTestWriterAssignment = m(e.GetTestWriterAssignment)
 	e.ReportTestsFinished = m(e.ReportTestsFinished)
 	e.DeferProposal = m(e.DeferProposal)
@@ -659,12 +659,12 @@ func NewSendTeamMessageEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewDismissTeamMessageEndpoint returns an endpoint function that calls the
-// method "dismiss_team_message" of service "highbay".
-func NewDismissTeamMessageEndpoint(s Service) goa.Endpoint {
+// NewDismissPersonQuestionEndpoint returns an endpoint function that calls the
+// method "dismiss_person_question" of service "highbay".
+func NewDismissPersonQuestionEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*TeamMessageRef)
-		return nil, s.DismissTeamMessage(ctx, p)
+		p := req.(*DismissPersonQuestionPayload)
+		return nil, s.DismissPersonQuestion(ctx, p)
 	}
 }
 
@@ -763,6 +763,24 @@ func NewReportProgressEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*ReportProgressPayload)
 		return s.ReportProgress(ctx, p)
+	}
+}
+
+// NewAskPersonEndpoint returns an endpoint function that calls the method
+// "ask_person" of service "highbay".
+func NewAskPersonEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AskPersonPayload)
+		return s.AskPerson(ctx, p)
+	}
+}
+
+// NewWithdrawQuestionEndpoint returns an endpoint function that calls the
+// method "withdraw_question" of service "highbay".
+func NewWithdrawQuestionEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*WithdrawQuestionPayload)
+		return s.WithdrawQuestion(ctx, p)
 	}
 }
 
@@ -1082,29 +1100,11 @@ func NewGetBuilderAssignmentEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewListTestWriterAssignmentsEndpoint returns an endpoint function that calls
-// the method "list_test_writer_assignments" of service "highbay".
-func NewListTestWriterAssignmentsEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		return s.ListTestWriterAssignments(ctx)
-	}
-}
-
-// NewWaitForTestWriterAssignmentEndpoint returns an endpoint function that
-// calls the method "wait_for_test_writer_assignment" of service "highbay".
-func NewWaitForTestWriterAssignmentEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*WaitForTestWriterAssignmentPayload)
-		return s.WaitForTestWriterAssignment(ctx, p)
-	}
-}
-
 // NewGetTestWriterAssignmentEndpoint returns an endpoint function that calls
 // the method "get_test_writer_assignment" of service "highbay".
 func NewGetTestWriterAssignmentEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetTestWriterAssignmentPayload)
-		return s.GetTestWriterAssignment(ctx, p)
+		return s.GetTestWriterAssignment(ctx)
 	}
 }
 

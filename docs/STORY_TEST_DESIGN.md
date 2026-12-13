@@ -555,11 +555,12 @@ Tester's turn.
 
 The Tester calls `report_tests_finished` with the change, the
 build's revision and `coverage_statements`: its stated links from declared
-scenarios to agreed question and example IDs, including the `example_ids` of
-the required tests, with an explanation per scenario. An empty list records
+scenarios to question and example IDs it chose from that scenario's
+candidate IDs in the assignment's `required_tests`, with an explanation per
+scenario. An empty list records
 no coverage statements. The
-owner validates supplied requirement
-references before changing the report; the checker validates scenario
+owner validates each named ID against that scenario's candidates before
+changing the report; the checker validates scenario
 references against the listing it already produced. These statements do not
 prove what the tests assert or add a semantic acceptance requirement.
 A report is refused when the user dropped the build
@@ -871,9 +872,11 @@ After a merge, compatible waiting agreements can enter the next build from the
 new project commit. A rebuild from scratch names the exact target and starts
 fresh working copies while preserving the earlier branches.
 
-**Who has work.** `list_builder_assignments` and
-`list_test_writer_assignments` return the open build's assignments only while
-the build needs that role, and an empty list otherwise:
+**Who has work.** `list_builder_assignments` returns the open build's
+Builder assignments only while the build needs a Builder, and an empty list
+otherwise. The Tester has no list: `get_test_writer_assignment` derives its
+outcome from its session and reports `no_work` when the open build needs no
+Tester. Whether each role has work on the open build:
 
 | Role | Has work on the open build |
 | --- | --- |

@@ -38,6 +38,15 @@ const (
 	CallerManagement CallerKind = "management"
 )
 
+// NativeWakeClient reports whether the named coding client is verified to
+// end its turn and be woken by the next assignment notice, so a waiting work
+// read tells it to finish its turn instead of reading again. This is the one
+// owner of that client list: the project server's Chorus wake choice and
+// the work reads' waiting instruction both use it.
+func NativeWakeClient(client string) bool {
+	return client == "codex" || client == "claude"
+}
+
 // operationRoles is the only role-to-operation table. Missing operations are refused.
 var operationRoles = map[string][]CallerKind{
 	"ensure_team": {CallerManagement}, "identity": {CallerManagement}, "stop": {CallerManagement}, "browser_link": {CallerManagement},
@@ -51,6 +60,8 @@ var operationRoles = map[string][]CallerKind{
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
 	"report_progress":          {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
+	"ask_person":               {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
+	"withdraw_question":        {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
@@ -99,7 +110,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_team":                      {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
-	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_team_message": {CallerUser},
+	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_person_question": {CallerUser},
 	"start_team_role":            {CallerUser},
 	"set_parallel_builder_limit": {CallerUser},
 	"set_team_agent_choice":      {CallerUser},
@@ -117,19 +128,19 @@ var operationRoles = map[string][]CallerKind{
 	// allowing either to CallerUser requires changing that rule with it;
 	// TestUserGETRoutesOnlyRead fails until then.
 	"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
-	"list_test_writer_assignments": {CallerTestWriter}, "get_test_writer_assignment": {CallerTestWriter},
-	"wait_for_builder_assignment": {CallerBuilder}, "wait_for_test_writer_assignment": {CallerTestWriter},
-	"report_tests_finished":   {CallerTestWriter},
-	"decline_revision":        {CallerUser},
-	"get_studio_snapshot":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"get_studio_source_index": {CallerUser},
-	"submit_design_update":    {CallerUser},
-	"open_design_document":    {CallerUser},
-	"cancel_design_update":    {CallerUser},
-	"resolve_design_update":   {CallerUser},
-	"undo_design_update":      {CallerUser},
-	"restore_design_revision": {CallerUser},
-	"take_design_update":      {CallerGuide}, "report_design_update_attention": {CallerGuide},
+	"get_test_writer_assignment":  {CallerTestWriter},
+	"wait_for_builder_assignment": {CallerBuilder},
+	"report_tests_finished":       {CallerTestWriter},
+	"decline_revision":            {CallerUser},
+	"get_studio_snapshot":         {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_studio_source_index":     {CallerUser},
+	"submit_design_update":        {CallerUser},
+	"open_design_document":        {CallerUser},
+	"cancel_design_update":        {CallerUser},
+	"resolve_design_update":       {CallerUser},
+	"undo_design_update":          {CallerUser},
+	"restore_design_revision":     {CallerUser},
+	"take_design_update":          {CallerGuide}, "report_design_update_attention": {CallerGuide},
 	"answer_decisions":          {CallerUser},
 	"change_design_answer":      {CallerUser},
 	"export_agreed_design_view": {CallerUser},
@@ -243,7 +254,9 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetTeam = wrap("get_team", e.GetTeam)
 	e.GetTeamConversation = wrap("get_team_conversation", e.GetTeamConversation)
 	e.SendTeamMessage = wrap("send_team_message", e.SendTeamMessage)
-	e.DismissTeamMessage = wrap("dismiss_team_message", e.DismissTeamMessage)
+	e.DismissPersonQuestion = wrap("dismiss_person_question", e.DismissPersonQuestion)
+	e.AskPerson = wrap("ask_person", e.AskPerson)
+	e.WithdrawQuestion = wrap("withdraw_question", e.WithdrawQuestion)
 	e.RestartTeamRole = wrap("restart_team_role", e.RestartTeamRole)
 	e.StartTeamRole = wrap("start_team_role", e.StartTeamRole)
 	e.SetParallelBuilderLimit = wrap("set_parallel_builder_limit", e.SetParallelBuilderLimit)
@@ -280,9 +293,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.GetTestFindings = wrap("get_test_findings", e.GetTestFindings)
 	e.ListBuilderAssignments = wrap("list_builder_assignments", e.ListBuilderAssignments)
 	e.GetBuilderAssignment = wrap("get_builder_assignment", e.GetBuilderAssignment)
-	e.ListTestWriterAssignments = wrap("list_test_writer_assignments", e.ListTestWriterAssignments)
 	e.WaitForBuilderAssignment = wrap("wait_for_builder_assignment", e.WaitForBuilderAssignment)
-	e.WaitForTestWriterAssignment = wrap("wait_for_test_writer_assignment", e.WaitForTestWriterAssignment)
 	e.GetTestWriterAssignment = wrap("get_test_writer_assignment", e.GetTestWriterAssignment)
 	e.ReportTestsFinished = wrap("report_tests_finished", e.ReportTestsFinished)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)

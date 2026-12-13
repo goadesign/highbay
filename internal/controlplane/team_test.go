@@ -28,16 +28,24 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
 
+// fixtureAskedQuestion records one ask_person call crossing the
+// control-plane to team-owner boundary.
+type fixtureAskedQuestion struct {
+	role     string
+	handle   string
+	question string
+	subject  *genhighbay.PersonQuestionSubject
+}
+
 // teamServiceFixture stands in for the project's team owner. It records each
 // call in order and reaches no terminal, Chorus server or other process.
 type teamServiceFixture struct {
-	mu                       sync.Mutex
-	snapshot                 genhighbay.TeamSnapshot
-	pendingActivities        map[string]bool
-	observedWork             map[string]ObservedWorkspaceWork
-	restartingWorkers        map[string]genhighbay.BuildTargetID
-	channelRequests          []*genhighbay.WorkspaceAgentRequest
-	channelHistoryIncomplete bool
+	mu                sync.Mutex
+	snapshot          genhighbay.TeamSnapshot
+	pendingActivities map[string]bool
+	observedWork      map[string]ObservedWorkspaceWork
+	restartingWorkers map[string]genhighbay.BuildTargetID
+	personQuestions   []*genhighbay.PersonQuestionRequest
 	// conversation is what ReadConversation returns; an empty team, channel or
 	// Chorus status is filled in like the snapshot's.
 	conversation genhighbay.TeamConversation
@@ -45,14 +53,17 @@ type teamServiceFixture struct {
 	bound        AssignmentReader
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
-	register       func(context.Context, BuildFolders) error
-	start          func(context.Context) (*genhighbay.ProjectTeam, error)
-	ensureSkeptic  func(context.Context) error
-	options        func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss        func(context.Context, string) error
-	dismissMessage func(context.Context, *genhighbay.TeamMessageRef) error
-	dismissedRefs  []*genhighbay.TeamMessageRef
-	send           func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
+	register         func(context.Context, BuildFolders) error
+	start            func(context.Context) (*genhighbay.ProjectTeam, error)
+	ensureSkeptic    func(context.Context) error
+	options          func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	dismiss          func(context.Context, string) error
+	askPerson        func(context.Context, string, string, string, *genhighbay.PersonQuestionSubject) (*genhighbay.AskPersonResult, error)
+	withdrawQuestion func(context.Context, string, string, string, string) (*genhighbay.WithdrawQuestionResult, error)
+	dismissQuestion  func(context.Context, string) error
+	asked            []fixtureAskedQuestion
+	dismissedIDs     []string
+	send             func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
 	// sent is the last message SendMessage received.
@@ -141,23 +152,21 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	return &copy, nil
 }
 
-// ReadWorkspaceTeam reads the same team, pending activities, and channel requests.
+// ReadWorkspaceTeam reads the same team, pending activities, and person questions.
 func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTeam, error) {
 	snapshot, err := f.ReadTeam(ctx)
 	f.mu.Lock()
 	pending := maps.Clone(f.pendingActivities)
 	work := maps.Clone(f.observedWork)
 	restarting := maps.Clone(f.restartingWorkers)
-	requests := f.channelRequests
-	incomplete := f.channelHistoryIncomplete
+	questions := f.personQuestions
 	f.mu.Unlock()
 	return WorkspaceTeam{
-		Snapshot:                 snapshot,
-		PendingActivities:        pending,
-		ObservedWork:             work,
-		RestartingWorkers:        restarting,
-		ChannelRequests:          requests,
-		ChannelHistoryIncomplete: incomplete,
+		Snapshot:          snapshot,
+		PendingActivities: pending,
+		ObservedWork:      work,
+		RestartingWorkers: restarting,
+		PersonQuestions:   questions,
 	}, err
 }
 
@@ -503,41 +512,68 @@ func (f *teamServiceFixture) DismissNotice(ctx context.Context, notice string) e
 	return nil
 }
 
-// DismissMessage records the silent message dismissal and removes any matching
-// pending channel request from the fixture's observed state.
-func (f *teamServiceFixture) DismissMessage(ctx context.Context, ref *genhighbay.TeamMessageRef) error {
+// AskPersonQuestion records the ask and returns one saved open question.
+func (f *teamServiceFixture) AskPersonQuestion(
+	ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+) (*genhighbay.AskPersonResult, error) {
 	f.mu.Lock()
-	hook := f.dismissMessage
+	hook := f.askPerson
 	f.mu.Unlock()
 	if hook != nil {
-		if err := hook(ctx, ref); err != nil {
+		return hook(ctx, role, handle, question, subject)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked = append(f.asked, fixtureAskedQuestion{role: role, handle: handle, question: question, subject: subject})
+	id := fmt.Sprintf("q-fixture-%d", len(f.asked))
+	ref := &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: len(f.asked), SentAtMs: int64(len(f.asked))}
+	f.personQuestions = append(f.personQuestions, &genhighbay.PersonQuestionRequest{
+		QuestionID: id, Role: role, Handle: handle, Subject: subject, Question: question,
+		Message: ref, AskedAt: "2026-01-01T00:00:00Z",
+	})
+	return &genhighbay.AskPersonResult{
+		QuestionID: id, Subject: subject, Message: ref,
+		Answers: []*genhighbay.PersonQuestionAnswer{},
+	}, nil
+}
+
+// WithdrawPersonQuestion records the withdrawal and removes the question.
+func (f *teamServiceFixture) WithdrawPersonQuestion(
+	ctx context.Context, role, handle, questionID, reason string,
+) (*genhighbay.WithdrawQuestionResult, error) {
+	f.mu.Lock()
+	hook := f.withdrawQuestion
+	f.mu.Unlock()
+	if hook != nil {
+		return hook(ctx, role, handle, questionID, reason)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.personQuestions = slices.DeleteFunc(f.personQuestions, func(q *genhighbay.PersonQuestionRequest) bool {
+		return q.QuestionID == questionID
+	})
+	return &genhighbay.WithdrawQuestionResult{
+		QuestionID: questionID, Answers: []*genhighbay.PersonQuestionAnswer{},
+	}, nil
+}
+
+// DismissPersonQuestion records the silent dismissal and removes the
+// matching open question from the fixture's observed state.
+func (f *teamServiceFixture) DismissPersonQuestion(ctx context.Context, questionID string) error {
+	f.mu.Lock()
+	hook := f.dismissQuestion
+	f.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, questionID); err != nil {
 			return err
 		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.dismissedRefs = append(f.dismissedRefs, ref)
-	kept := make([]*genhighbay.WorkspaceAgentRequest, 0, len(f.channelRequests))
-	for _, req := range f.channelRequests {
-		if req != nil && req.Message != nil &&
-			req.Message.Channel == ref.Channel &&
-			req.Message.Seq == ref.Seq &&
-			req.Message.SentAtMs == ref.SentAtMs {
-			continue
-		}
-		kept = append(kept, req)
-	}
-	f.channelRequests = kept
-	for _, msg := range f.snapshot.RecentMessages {
-		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
-			msg.Dismissed = true
-		}
-	}
-	for _, msg := range f.conversation.Messages {
-		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
-			msg.Dismissed = true
-		}
-	}
+	f.dismissedIDs = append(f.dismissedIDs, questionID)
+	f.personQuestions = slices.DeleteFunc(f.personQuestions, func(q *genhighbay.PersonQuestionRequest) bool {
+		return q.QuestionID == questionID
+	})
 	return nil
 }
 
@@ -1172,6 +1208,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 			Timeout:   time.Hour,
 		},
 	})
+	// The no-work and repeated dropped reads in this test wait out the
+	// bound; keep it short, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	commit := productionBuildGit(t, cp.activeWorkspaceDir, "rev-parse", "HEAD")
 	suiteCommit := commit
 	user := asCaller("alice@example.com", CallerUser)
@@ -1191,12 +1230,12 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	bList, err := cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	assert.Empty(t, bList.Assignments)
-	wList, err := cp.ListTestWriterAssignments(writer)
+	wList, err := getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
-	// 2. Starting a build gives both roles work; dropping it clears both and
-	// refuses single reads with not_found.
+	// 2. Starting a build gives both roles work; dropping it clears both, and
+	// the test writer's work read reports the drop once.
 	dropCard := buildableChange(t, cp, "dropped-chg")
 	droppedStart := saveAssignedBuildFixture(t, cp, dropCard)
 	active, err := cp.assignmentGenerations(t.Context())
@@ -1218,17 +1257,21 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterDrop.TestWriterHasWork)
 	assert.Equal(t, active.BuildIdentity, afterDrop.BuildIdentity)
 	assert.True(t, afterDrop.Dropped)
-	assert.Empty(t, afterDrop.Unread)
+	// The drop itself is unread news for the test writer: it owes the
+	// dropped outcome once, even though the build gives it no work.
+	require.Len(t, afterDrop.Unread, 1)
+	assert.Equal(t, "test_writer", afterDrop.Unread[0].Role)
 	bList, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	assert.Empty(t, bList.Assignments)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, wList.Work.Kind(), "the work read reports the drop the test writer has not read")
 	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: dropCard.ChangeID})
 	assertRefused(t, err, "no_build")
-	_, err = cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: dropCard.ChangeID})
-	assertRefused(t, err, "no_build")
+	consumed, err := getTestWriterOutcome(cp, writer)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, consumed.Work.Kind(), "the drop stays this cycle's outcome until a newer build supersedes it")
 
 	// 3. Start a new build after the drop and check every test-writer state:
 	// assigned, reported, needs_changes, and could_not_run all count as work;
@@ -1239,17 +1282,17 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	startedAt := started.StartedAt
 
 	// Reading the test writer's assignment clears Unread for test_writer while
-	// keeping TestWriterHasWork and ListTestWriterAssignments non-empty.
-	_, err = cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	// keeping TestWriterHasWork true and its work outcome assigned.
+	_, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	afterWriterRead, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterWriterRead.TestWriterHasWork)
 	require.Len(t, afterWriterRead.Unread, 1)
 	assert.Equal(t, "builder", afterWriterRead.Unread[0].Role)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	require.Len(t, wList.Assignments, 1)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, wList.Work.Kind())
 
 	checkedAt := startedAt.Add(time.Second).UTC()
 	for _, tc := range []struct {
@@ -1294,22 +1337,28 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 			for _, item := range got.Unread {
 				unreadRoles = append(unreadRoles, item.Role)
 			}
-			if tc.work && !tc.tw.Read {
+			// An accepted verdict is not test work, but it is still unread
+			// news the test writer must read, so it owes a generation too.
+			if !tc.tw.Read && (tc.work || tc.name == "accepted") {
 				assert.Contains(t, unreadRoles, "test_writer")
 			} else {
 				assert.NotContains(t, unreadRoles, "test_writer")
 			}
-			listed, err := cp.ListTestWriterAssignments(writer)
+			listed, err := getTestWriterOutcome(cp, writer)
 			require.NoError(t, err)
-			if tc.work {
-				require.Len(t, listed.Assignments, 1)
-				assert.Equal(t, "chg", listed.Assignments[0].ChangeID)
-			} else {
-				assert.Empty(t, listed.Assignments)
+			wantKind := map[string]genhighbay.TestWriterWorkKind{
+				"assigned":      genhighbay.TestWriterWorkKindAssigned,
+				"reported":      genhighbay.TestWriterWorkKindReported,
+				"needs_changes": genhighbay.TestWriterWorkKindFindings,
+				"could_not_run": genhighbay.TestWriterWorkKindCouldNotRun,
+				"accepted":      genhighbay.TestWriterWorkKindAccepted,
+			}[tc.name]
+			assert.Equal(t, wantKind, listed.Work.Kind(), "the work read in state %s", tc.name)
+			if tc.name == "assigned" || tc.name == "needs_changes" {
+				full, err := getTestWriterMaterial(cp, writer)
+				require.NoError(t, err, "the %s outcome carries the assignment material", tc.name)
+				assert.Equal(t, "chg", full.ChangeID)
 			}
-			full, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
-			require.NoError(t, err, "single read by change_id stays readable in %s", tc.name)
-			assert.Equal(t, "chg", full.ChangeID)
 		})
 	}
 
@@ -1487,13 +1536,13 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	bList, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	require.Len(t, bList.Assignments, 1)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	require.Len(t, wList.Assignments, 1)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, wList.Work.Kind())
 
 	// Reading that written-tests build while stored verification settings are
 	// configured never gives the test writer work in either the team read or
-	// list_test_writer_assignments.
+	// its work outcome.
 	cardsDir := cp.cards.dir
 	workspaceDir := cp.activeWorkspaceDir
 	require.NoError(t, cp.Close())
@@ -1504,6 +1553,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 		Verification: &VerificationConfig{RunsDir: runsDir},
 		Team:         &TeamBinding{Owner: "alice@example.com", Service: &teamServiceFixture{}},
 	})
+	// The configured read below returns the waiting no-work outcome;
+	// keep its bound short, above any plausible first-derivation time.
+	configured.assignmentWait, configured.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	configuredTeam, err := configured.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, configuredTeam.BuilderHasWork)
@@ -1516,9 +1568,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, bList.Assignments, 1)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, bList.Assignments[0].WrittenTests.Kind())
-	wList, err = configured.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(configured, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
 	// An unreadable run record makes both ListBuilderAssignments and
 	// assignmentGenerations fail rather than reporting no work.

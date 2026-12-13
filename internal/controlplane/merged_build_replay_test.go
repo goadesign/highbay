@@ -49,8 +49,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			require.NoError(t, err)
 			assert.True(t, builder.Read)
 			if !configured {
-				writer, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
-					&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+				writer, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
 				assert.True(t, writer.Progress.Read)
 			}
@@ -145,8 +144,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			assert.Equal(t, saved.BaseCommits[0], productionBuildGit(t, builder.WorkingFolder, "rev-parse", "HEAD"))
 			assert.Equal(t, current, productionBuildGit(t, repo, "rev-parse", saved.BaseCommits[0]+"^"))
 			if !configured {
-				writer, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
-					&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+				writer, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
 				assert.Equal(t, testwriter.TestsRole.Branch(saved.Number), productionBuildGit(t, writer.WorkingFolder, "branch", "--show-current"))
 				assert.Equal(t, saved.BaseCommits[0], productionBuildGit(t, writer.WorkingFolder, "rev-parse", "HEAD"))

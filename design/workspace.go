@@ -79,10 +79,9 @@ var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
-		Enum("auth", "permission", "question", "silent", "unknown", "error", "message")
+		Enum("auth", "permission", "question", "silent", "unknown", "error")
 	})
 	Attribute("summary", String, "A short description of what the agent is waiting for.")
-	Attribute("message", TeamMessageRef, "Exact Project channel message identity (channel, sequence number, and millisecond send timestamp) for a message request.")
 	Required("role", "handle", "kind", "summary")
 })
 
@@ -118,13 +117,14 @@ var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal, design question, Design update, agent request, working copy review, or passing verdict.", func() {
+	OneOf("request", "The proposal, design question, Design update, agent request, person question, working copy review, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)
 		Attribute("design_update", WorkspaceDesignUpdate)
 		Attribute("agent", WorkspaceAgentRequest)
 		Attribute("working_copy_review", WorkspaceWorkingCopyReview)
+		Attribute("person_question", PersonQuestionRequest)
 		Attribute("verdict", WorkspaceVerdict)
 	})
 	Required("request")
@@ -146,8 +146,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.")
 	Attribute("has_current_design", Boolean, "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.")
-	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.")
-	Attribute("channel_history_incomplete", Boolean, "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.")
+	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state. Open person questions appear in the order they were asked.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
 	Attribute("open_build", WorkspaceOpenBuild, "The build that currently accepts work, including its newest target.")
 	Attribute("target_branch", String, "The checked-out local branch for the open build, absent when unavailable.")

@@ -549,7 +549,7 @@ func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 				assert.Empty(t, listed.Assignments, "Builder must owe no polling work while waiting on Tester")
 			}
 
-			_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
 			reportTests(t, cp, revision)
 			waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)

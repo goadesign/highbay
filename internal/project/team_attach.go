@@ -59,7 +59,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	if err := s.saveTeamName(ctx, record.Team); err != nil {
 		return nil, err
 	}
-	if err := s.state.bindAgentSession(handle, managedTerminal); err != nil {
+	if err := s.state.bindAgentSession(handle, managedTerminal, ""); err != nil {
 		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
 	}
 	if !attached {

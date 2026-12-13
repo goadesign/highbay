@@ -666,10 +666,11 @@ var _ = Service("orders", func() {
 		"get_legacy_cleanup_assignment", "check_legacy_cleanup",
 		"list_traces", "refresh_story", "get_story_refresh", "update_draft", "list_changes", "decline_revision",
 		"get_build", "list_builder_assignments", "get_builder_assignment",
-		"list_test_writer_assignments", "get_test_writer_assignment", "report_tests_finished",
-		"wait_for_builder_assignment", "wait_for_test_writer_assignment",
+		"get_test_writer_assignment", "report_tests_finished",
+		"wait_for_builder_assignment",
 		"get_studio_snapshot", "submit_design_review", "record_dissent_response",
 		"take_design_update", "report_design_update_attention", "report_progress",
+		"ask_person", "withdraw_question",
 	}, toolNames)
 	// The views page reads the server directly; no tool asks a client to
 	// embed a page for its result.
@@ -944,6 +945,11 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	}
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
+	// No global assignment wait bound: the bounded wait's deadline also
+	// covers the first derivation, so a short global bound makes ordinary
+	// non-waiting reads fail whenever deriving the outcome takes longer
+	// than the bound. Tests that deliberately read a waiting outcome set
+	// their own short bound and assert the wait.
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return cp
 }

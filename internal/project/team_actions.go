@@ -36,9 +36,9 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 	return observed.Snapshot, err
 }
 
-// ReadWorkspaceTeam pairs the role read with pending in-flight operation keys
-// and requests from the exact same retained channel snapshot. No channel reads
-// run on the workspace request.
+// ReadWorkspaceTeam pairs the role read with pending in-flight operation
+// keys and the saved open person questions. No channel reads run on the
+// workspace request.
 func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceTeam, error) {
 	record, roles := s.currentTeam()
 	view := s.team.observed.chorusView()
@@ -46,15 +46,7 @@ func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceT
 	if err != nil {
 		return controlplane.WorkspaceTeam{}, err
 	}
-	snapshot := result.Snapshot
-	if view != nil {
-		for _, channel := range view.Channels {
-			if channel.Name == snapshot.Channel {
-				result.ChannelRequests, result.ChannelHistoryIncomplete = channelRequests(channel, record, snapshot.Roles)
-				break
-			}
-		}
-	}
+	result.PersonQuestions = s.openPersonQuestions()
 	return result, nil
 }
 
@@ -78,7 +70,10 @@ func (s *Server) readTeam(
 	}
 	var readSeqByHandle map[string]int
 	if view != nil {
-		result.ConversationVersion = conversationVersion(view.Etag, record.DismissedMessages)
+		s.state.mu.Lock()
+		questions := slices.Clone(s.state.Record.PersonQuestions)
+		s.state.mu.Unlock()
+		result.ConversationVersion = conversationVersion(view.Etag, questions)
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
 				if len(channel.Positions) > 0 {
@@ -559,35 +554,31 @@ func (o *teamObservation) chorusStatus() string {
 	return "unavailable"
 }
 
-// conversationVersion combines Chorus's view Etag with the project's active
-// silent dismissals so dismissing a message prompts open browser tabs to
-// refresh ReadConversation even when no Chorus post occurred.
-func conversationVersion(etag string, dismissed []dismissedMessage) *string {
-	if etag == "" && len(dismissed) == 0 {
+// conversationVersion combines Chorus's view Etag with the project's saved
+// person questions so asking, answering, dismissing, or withdrawing one
+// prompts open browser tabs to refresh even when no Chorus post occurred.
+// The caller passes a private copy cloned under the state lock; this
+// function sorts it in place.
+func conversationVersion(etag string, questions []personQuestion) *string {
+	if etag == "" && len(questions) == 0 {
 		return nil
 	}
-	if len(dismissed) == 0 {
+	if len(questions) == 0 {
 		return new(etag)
 	}
-	sorted := slices.Clone(dismissed)
-	slices.SortFunc(sorted, func(a, b dismissedMessage) int {
-		if byChannel := cmp.Compare(a.Channel, b.Channel); byChannel != 0 {
-			return byChannel
-		}
-		if bySeq := cmp.Compare(a.Seq, b.Seq); bySeq != 0 {
-			return bySeq
-		}
-		return cmp.Compare(a.SentAtMs, b.SentAtMs)
+	sorted := questions
+	slices.SortFunc(sorted, func(a, b personQuestion) int {
+		return cmp.Compare(a.ID, b.ID)
 	})
-	buf := make([]byte, 0, len(etag)+len(sorted)*32)
+	buf := make([]byte, 0, len(etag)+len(sorted)*48)
 	buf = append(buf, etag...)
 	buf = append(buf, 0)
 	for _, item := range sorted {
-		buf = append(buf, item.Channel...)
+		buf = append(buf, item.ID...)
+		buf = append(buf, 0)
+		buf = append(buf, item.State...)
 		buf = append(buf, 0)
 		buf = strconv.AppendInt(buf, int64(item.Seq), 10)
-		buf = append(buf, 0)
-		buf = strconv.AppendInt(buf, item.SentAtMs, 10)
 		buf = append(buf, '\n')
 	}
 	sum := sha256.Sum256(buf)

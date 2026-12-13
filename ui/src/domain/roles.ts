@@ -42,7 +42,7 @@ export function canRestartErroredRole(
 
 // ServerRoleAttentionKind names every non-message role attention decision
 // produced by the server in GetWorkspace.Waiting.
-export type ServerRoleAttentionKind = Exclude<WorkspaceAgentRequest["kind"], "message">;
+export type ServerRoleAttentionKind = WorkspaceAgentRequest["kind"];
 
 // RoleAttentionMap indexes GetWorkspace.Waiting's per-handle decisions so every
 // UI surface shares one server-owned rule without client-side re-derivation.
@@ -56,7 +56,7 @@ export function serverRoleAttentionByHandle(
 ): RoleAttentionMap {
   const map = new Map<string, ServerRoleAttentionKind>();
   for (const { request } of waiting) {
-    if (request.type !== "agent" || request.value.kind === "message") continue;
+    if (request.type !== "agent") continue;
     if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) continue;
     if (!map.has(request.value.handle)) {
       map.set(request.value.handle, request.value.kind);
@@ -144,24 +144,17 @@ export function workingAgentHandles(activity: readonly WorkspaceActivity[]): Rea
 
 // hasAgentAttentionWaiting reports whether server GetWorkspace.Waiting holds
 // an active agent request (permission/auth/question prompt, active role error
-// not already settled, or unanswered agent message). Driving the top-bar
+// not already settled, or an open person question). Driving the top-bar
 // Agents attention dot from server waiting guarantees it never contradicts
 // "Nothing needs you."
 export function hasAgentAttentionWaiting(
   waiting: readonly WorkspaceAttention[],
   settledWorkerHandles?: ReadonlySet<string>,
-  isMessageAnswered?: (ref: TeamMessageRef) => boolean,
 ): boolean {
   return waiting.some(({ request }) => {
+    if (request.type === "person_question") return true;
     if (request.type !== "agent") return false;
     if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) {
-      return false;
-    }
-    if (
-      request.value.kind === "message" &&
-      request.value.message !== undefined &&
-      isMessageAnswered?.(request.value.message) === true
-    ) {
       return false;
     }
     return true;

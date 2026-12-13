@@ -257,18 +257,6 @@ type SendTeamMessageRequestBody struct {
 	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
-// DismissTeamMessageRequestBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP request body.
-type DismissTeamMessageRequestBody struct {
-	// Chorus target (#channel or @handle) carrying the message.
-	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
-	// Monotonic sequence number of the message within channel.
-	Seq *int `form:"seq,omitempty" json:"seq,omitempty" xml:"seq,omitempty"`
-	// Unix timestamp in milliseconds recorded by Chorus when the message was
-	// posted.
-	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
-}
-
 // StartTeamAgentsRequestBody is the type of the "highbay" service
 // "start_team_agents" endpoint HTTP request body.
 type StartTeamAgentsRequestBody struct {
@@ -340,6 +328,23 @@ type ReportProgressRequestBody struct {
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
 	// Full ordered checklist of up to eight steps for this turn.
 	Steps []*ProgressStepRequestBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
+// AskPersonRequestBody is the type of the "highbay" service "ask_person"
+// endpoint HTTP request body.
+type AskPersonRequestBody struct {
+	// The exact question to ask the person, in Markdown.
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// What the question is about. Required from the Architect; refused from every
+	// other role, whose subject Highbay derives.
+	Subject *PersonQuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// WithdrawQuestionRequestBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP request body.
+type WithdrawQuestionRequestBody struct {
+	// Short reason the question no longer needs the person's answer.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
 // MergeChangeRequestBody is the type of the "highbay" service "merge_change"
@@ -1769,16 +1774,10 @@ type SendTeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -1848,6 +1847,30 @@ type ReportProgressResponseBody struct {
 	Milestones []*ProgressMilestoneResponseBody `form:"milestones,omitempty" json:"milestones,omitempty" xml:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
+}
+
+// AskPersonResponseBody is the type of the "highbay" service "ask_person"
+// endpoint HTTP response body.
+type AskPersonResponseBody struct {
+	// Saved person question identifier; withdraw_question takes it.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Saved change or whole project the question is about, as Highbay recorded it.
+	Subject *PersonQuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
+	// Answers to this agent's earlier questions, each delivered once; empty when
+	// none await delivery.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+}
+
+// WithdrawQuestionResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body.
+type WithdrawQuestionResponseBody struct {
+	// Saved person question identifier that was withdrawn.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Answers to this agent's questions, each delivered once; empty when none
+	// await delivery.
+	Answers []*PersonQuestionAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
 }
 
 // OpenViewsResponseBody is the type of the "highbay" service "open_views"
@@ -1961,12 +1984,8 @@ type GetWorkspaceResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2555,94 +2574,30 @@ type GetBuilderAssignmentResponseBody struct {
 	Findings []string `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
 }
 
-// ListTestWriterAssignmentsResponseBody is the type of the "highbay" service
-// "list_test_writer_assignments" endpoint HTTP response body.
-type ListTestWriterAssignmentsResponseBody struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*TestWriterAssignmentSummaryResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
-}
-
-// WaitForTestWriterAssignmentResponseBody is the type of the "highbay" service
-// "wait_for_test_writer_assignment" endpoint HTTP response body.
-type WaitForTestWriterAssignmentResponseBody struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_test_writer_assignments returns it; empty otherwise.
-	Assignments []*TestWriterAssignmentSummaryResponseBody `form:"assignments" json:"assignments" xml:"assignments"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version string `form:"version" json:"version" xml:"version"`
-}
-
 // GetTestWriterAssignmentResponseBody is the type of the "highbay" service
 // "get_test_writer_assignment" endpoint HTTP response body.
 type GetTestWriterAssignmentResponseBody struct {
-	// Change Card the tests are for.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision the tests are for; report_tests_finished takes it.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce bool `form:"in_force" json:"in_force" xml:"in_force"`
-	// Where this assignment stands.
-	Progress *TestWriterProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
-	// Highbay's findings, one problem per item, with no absolute path: as many as
-	// progress gives in finding_count when its state is needs_changes, and none in
-	// any other state. Fix them in working_folder, then report again.
-	Findings []string `form:"findings" json:"findings" xml:"findings"`
-	// Folder to write the tests in: your own working copy of the project,
-	// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
-	// there: Highbay commits what it accepts.
-	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
-	// The canonical design source as agreed at request_revision, copied when this
-	// build started; later revisions do not change it.
-	DesignSource string `form:"design_source" json:"design_source" xml:"design_source"`
-	// The Story as agreed at request_revision, in declaration order. It does not
-	// change when the change is revised later.
-	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
-	// One test per finished flow of stories, in declaration order; unfinished
-	// flows require none.
-	RequiredTests []*RequiredTestResponseBody `form:"required_tests" json:"required_tests" xml:"required_tests"`
-	// Each question of the change as agreed at request_revision with the answer
-	// the user confirmed, in question order, copied when this build started; empty
-	// when the agreed revision asked none. The tests must hold the service to
-	// every answer.
-	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
-	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started; may be empty on Studio
-	// builds whose concrete examples live on Story flows (see
-	// required_tests[].example_ids). The tests must hold the service to each
-	// expected outcome.
-	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
-	// The existing behaviors the change as agreed at request_revision keeps,
-	// copied when this build started; empty when it names none. The tests must
-	// hold the service to each.
-	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
-	// Statements submitted with the latest report, retained for correction after
-	// findings or a check that could not run; empty before any report or when none
-	// were stated.
-	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work TestWriterWorkResponseBody `form:"work" json:"work" xml:"work"`
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // ReportTestsFinishedResponseBody is the type of the "highbay" service
 // "report_tests_finished" endpoint HTTP response body.
 type ReportTestsFinishedResponseBody struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision the tests are for.
-	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce bool `form:"in_force" json:"in_force" xml:"in_force"`
-	// Where this assignment stands.
-	Progress *TestWriterProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work TestWriterWorkResponseBody `form:"work" json:"work" xml:"work"`
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []string `form:"next_actions" json:"next_actions" xml:"next_actions"`
 }
 
 // DeferProposalResponseBody is the type of the "highbay" service
@@ -2685,12 +2640,8 @@ type DeferProposalResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -2933,12 +2884,8 @@ type SetAsideChangeResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -3001,12 +2948,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state. Unanswered Project channel requests appear in channel
-	// sequence, oldest first.
+	// project state. Open person questions appear in the order they were asked.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
-	// True when Chorus no longer supplies all older Project channel posts, so
-	// unanswered messages may be missing.
-	ChannelHistoryIncomplete *bool `form:"channel_history_incomplete,omitempty" json:"channel_history_incomplete,omitempty" xml:"channel_history_incomplete,omitempty"`
 	// Saved Change Cards and pending briefs that could not be read.
 	Unreadable []*UnreadableWorkspaceChangeResponseBody `form:"unreadable" json:"unreadable" xml:"unreadable"`
 	// The build that currently accepts work, including its newest target.
@@ -5901,9 +5844,10 @@ type SendTeamMessageForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageConflictResponseBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP response body for the "conflict" error.
-type DismissTeamMessageConflictResponseBody struct {
+// DismissPersonQuestionNotFoundResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "not_found" error.
+type DismissPersonQuestionNotFoundResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5919,10 +5863,10 @@ type DismissTeamMessageConflictResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageUnprocessableResponseBody is the type of the "highbay"
-// service "dismiss_team_message" endpoint HTTP response body for the
-// "unprocessable" error.
-type DismissTeamMessageUnprocessableResponseBody struct {
+// DismissPersonQuestionConflictResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "conflict" error.
+type DismissPersonQuestionConflictResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5938,10 +5882,10 @@ type DismissTeamMessageUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageTeamUnavailableResponseBody is the type of the "highbay"
-// service "dismiss_team_message" endpoint HTTP response body for the
-// "team_unavailable" error.
-type DismissTeamMessageTeamUnavailableResponseBody struct {
+// DismissPersonQuestionTeamUnavailableResponseBody is the type of the
+// "highbay" service "dismiss_person_question" endpoint HTTP response body for
+// the "team_unavailable" error.
+type DismissPersonQuestionTeamUnavailableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -5957,9 +5901,10 @@ type DismissTeamMessageTeamUnavailableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// DismissTeamMessageForbiddenResponseBody is the type of the "highbay" service
-// "dismiss_team_message" endpoint HTTP response body for the "forbidden" error.
-type DismissTeamMessageForbiddenResponseBody struct {
+// DismissPersonQuestionForbiddenResponseBody is the type of the "highbay"
+// service "dismiss_person_question" endpoint HTTP response body for the
+// "forbidden" error.
+type DismissPersonQuestionForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -6558,6 +6503,151 @@ type ReportProgressTeamUnavailableResponseBody struct {
 // ReportProgressForbiddenResponseBody is the type of the "highbay" service
 // "report_progress" endpoint HTTP response body for the "forbidden" error.
 type ReportProgressForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonNotFoundResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "not_found" error.
+type AskPersonNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonUnprocessableResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "unprocessable" error.
+type AskPersonUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonTeamUnavailableResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "team_unavailable" error.
+type AskPersonTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// AskPersonForbiddenResponseBody is the type of the "highbay" service
+// "ask_person" endpoint HTTP response body for the "forbidden" error.
+type AskPersonForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionNotFoundResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "not_found" error.
+type WithdrawQuestionNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionConflictResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "conflict" error.
+type WithdrawQuestionConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionTeamUnavailableResponseBody is the type of the "highbay"
+// service "withdraw_question" endpoint HTTP response body for the
+// "team_unavailable" error.
+type WithdrawQuestionTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// WithdrawQuestionForbiddenResponseBody is the type of the "highbay" service
+// "withdraw_question" endpoint HTTP response body for the "forbidden" error.
+type WithdrawQuestionForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -8983,63 +9073,6 @@ type GetBuilderAssignmentForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
-// ListTestWriterAssignmentsForbiddenResponseBody is the type of the "highbay"
-// service "list_test_writer_assignments" endpoint HTTP response body for the
-// "forbidden" error.
-type ListTestWriterAssignmentsForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// WaitForTestWriterAssignmentForbiddenResponseBody is the type of the
-// "highbay" service "wait_for_test_writer_assignment" endpoint HTTP response
-// body for the "forbidden" error.
-type WaitForTestWriterAssignmentForbiddenResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
-// GetTestWriterAssignmentNoBuildResponseBody is the type of the "highbay"
-// service "get_test_writer_assignment" endpoint HTTP response body for the
-// "no_build" error.
-type GetTestWriterAssignmentNoBuildResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
-}
-
 // GetTestWriterAssignmentWorkingCopyBusyResponseBody is the type of the
 // "highbay" service "get_test_writer_assignment" endpoint HTTP response body
 // for the "working_copy_busy" error.
@@ -9102,25 +9135,6 @@ type GetTestWriterAssignmentCopyOffBranchResponseBody struct {
 	Uncommitted []string `form:"uncommitted" json:"uncommitted" xml:"uncommitted"`
 	// How many paths of the copy are uncommitted in all.
 	UncommittedCount int `form:"uncommitted_count" json:"uncommitted_count" xml:"uncommitted_count"`
-}
-
-// GetTestWriterAssignmentNotFoundResponseBody is the type of the "highbay"
-// service "get_test_writer_assignment" endpoint HTTP response body for the
-// "not_found" error.
-type GetTestWriterAssignmentNotFoundResponseBody struct {
-	// Name is the name of this class of errors.
-	Name string `form:"name" json:"name" xml:"name"`
-	// ID is a unique identifier for this particular occurrence of the problem.
-	ID string `form:"id" json:"id" xml:"id"`
-	// Message is a human-readable explanation specific to this occurrence of the
-	// problem.
-	Message string `form:"message" json:"message" xml:"message"`
-	// Is the error temporary?
-	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
-	// Is the error a timeout?
-	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
-	// Is the error a server-side fault?
-	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
 // GetTestWriterAssignmentForbiddenResponseBody is the type of the "highbay"
@@ -12954,16 +12968,10 @@ type TeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
-	// True when a project agent sent the owner a direct message or addressed them
-	// at the start of a Project channel paragraph.
-	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
-	// True when the project owner silently dismissed this message from Needs you
-	// without posting a reply.
-	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -13072,6 +13080,41 @@ type InstalledAgentModelResponseBody struct {
 	Efforts []string `form:"efforts" json:"efforts" xml:"efforts"`
 	// Default reasoning effort reported by the client for this model.
 	DefaultEffort *string `form:"default_effort,omitempty" json:"default_effort,omitempty" xml:"default_effort,omitempty"`
+}
+
+// PersonQuestionSubjectResponseBody is used to define fields on response body
+// types.
+type PersonQuestionSubjectResponseBody struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject QuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+}
+
+// ProjectSubjectResponseBody is used to define fields on response body types.
+type ProjectSubjectResponseBody struct {
+}
+
+// TeamMessageRefResponseBody is used to define fields on response body types.
+type TeamMessageRefResponseBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel string `form:"channel" json:"channel" xml:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq int `form:"seq" json:"seq" xml:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+}
+
+// PersonQuestionAnswerResponseBody is used to define fields on response body
+// types.
+type PersonQuestionAnswerResponseBody struct {
+	// Saved person question this answer settles.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// The exact question the agent asked.
+	Question string `form:"question" json:"question" xml:"question"`
+	// The person's exact answer text.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// When the person sent the answer.
+	AnsweredAt string `form:"answered_at" json:"answered_at" xml:"answered_at"`
 }
 
 // TeamSnapshotResponseBody is used to define fields on response body types.
@@ -13293,8 +13336,8 @@ type BuildTargetResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal, design question, Design update, agent request, working copy
-	// review, or passing verdict.
+	// The proposal, design question, Design update, agent request, person
+	// question, working copy review, or passing verdict.
 	Request WorkspaceRequestResponseBody `form:"request" json:"request" xml:"request"`
 }
 
@@ -13339,20 +13382,6 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Exact Project channel message identity (channel, sequence number, and
-	// millisecond send timestamp) for a message request.
-	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
-}
-
-// TeamMessageRefResponseBody is used to define fields on response body types.
-type TeamMessageRefResponseBody struct {
-	// Chorus target (#channel or @handle) carrying the message.
-	Channel string `form:"channel" json:"channel" xml:"channel"`
-	// Monotonic sequence number of the message within channel.
-	Seq int `form:"seq" json:"seq" xml:"seq"`
-	// Unix timestamp in milliseconds recorded by Chorus when the message was
-	// posted.
-	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
 }
 
 // WorkspaceWorkingCopyReviewResponseBody is used to define fields on response
@@ -13362,6 +13391,28 @@ type WorkspaceWorkingCopyReviewResponseBody struct {
 	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
 	// Identity of that review within the displayed target.
 	ReviewID string `form:"review_id" json:"review_id" xml:"review_id"`
+}
+
+// PersonQuestionRequestResponseBody is used to define fields on response body
+// types.
+type PersonQuestionRequestResponseBody struct {
+	// Saved person question identifier; dismiss_person_question and
+	// withdraw_question take it.
+	QuestionID string `form:"question_id" json:"question_id" xml:"question_id"`
+	// Project role that asked the question.
+	Role string `form:"role" json:"role" xml:"role"`
+	// Chorus handle that asked the question.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// The agent's assigned service when a Builder asked from a service slice.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+	// Saved change or whole project the question is about.
+	Subject *PersonQuestionSubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+	// The exact question the agent asked.
+	Question string `form:"question" json:"question" xml:"question"`
+	// Exact Project channel service post carrying the question.
+	Message *TeamMessageRefResponseBody `form:"message" json:"message" xml:"message"`
+	// When the agent asked the question.
+	AskedAt string `form:"asked_at" json:"asked_at" xml:"asked_at"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -14211,9 +14262,16 @@ type RequiredTestResponseBody struct {
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook string `form:"hook" json:"hook" xml:"hook"`
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []string `form:"question_ids,omitempty" json:"question_ids,omitempty" xml:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*BuildAgreementResponseBody `form:"touching_agreements" json:"touching_agreements" xml:"touching_agreements"`
 }
@@ -14233,12 +14291,13 @@ type ConfirmedAnswerResponseBody struct {
 type TestCoverageStatementResponseBody struct {
 	// Exact declared scenario identifier.
 	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []string `form:"question_ids" json:"question_ids" xml:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []string `form:"example_ids" json:"example_ids" xml:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -14342,12 +14401,19 @@ type BuilderAssignmentResponseBody struct {
 type TestsNotYetAcceptedResponseBody struct {
 }
 
-// TestWriterAssignmentSummaryResponseBody is used to define fields on response
-// body types.
-type TestWriterAssignmentSummaryResponseBody struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
+// TestWriterAssignedResponseBody is used to define fields on response body
+// types.
+type TestWriterAssignedResponseBody struct {
+	// The test writer's assignment for this build in full.
+	Assignment *TestWriterAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
+// TestWriterAssignmentResponseBody is used to define fields on response body
+// types.
+type TestWriterAssignmentResponseBody struct {
+	// Change Card the tests are for.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Change Card revision the tests are for.
+	// Change Card revision the tests are for; report_tests_finished takes it.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// True when request_revision is the change's agreed revision, the one in
 	// force, as get_build reports it. It stays true while a proposed revision
@@ -14358,6 +14424,141 @@ type TestWriterAssignmentSummaryResponseBody struct {
 	InForce bool `form:"in_force" json:"in_force" xml:"in_force"`
 	// Where this assignment stands.
 	Progress *TestWriterProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+	// Highbay's findings, one problem per item, with no absolute path: as many as
+	// progress gives in finding_count when its state is needs_changes, and none in
+	// any other state. Fix them in working_folder, then report again.
+	Findings []string `form:"findings" json:"findings" xml:"findings"`
+	// Folder to write the tests in: your own working copy of the project,
+	// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
+	// there: Highbay commits what it accepts.
+	WorkingFolder string `form:"working_folder" json:"working_folder" xml:"working_folder"`
+	// The canonical design source as agreed at request_revision, copied when this
+	// build started; later revisions do not change it.
+	DesignSource string `form:"design_source" json:"design_source" xml:"design_source"`
+	// The Story as agreed at request_revision, in declaration order. It does not
+	// change when the change is revised later.
+	Stories []*StorySummaryResponseBody `form:"stories" json:"stories" xml:"stories"`
+	// One test per finished flow of stories, in declaration order; unfinished
+	// flows require none.
+	RequiredTests []*RequiredTestResponseBody `form:"required_tests" json:"required_tests" xml:"required_tests"`
+	// Each question of the change as agreed at request_revision with the answer
+	// the user confirmed, in question order, copied when this build started; empty
+	// when the agreed revision asked none. The tests must hold the service to
+	// every answer.
+	Answers []*ConfirmedAnswerResponseBody `form:"answers" json:"answers" xml:"answers"`
+	// The confirmation examples as agreed at request_revision, exactly as the user
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
+	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
+	// The existing behaviors the change as agreed at request_revision keeps,
+	// copied when this build started; empty when it names none. The tests must
+	// hold the service to each.
+	PreservedBehaviors []string `form:"preserved_behaviors" json:"preserved_behaviors" xml:"preserved_behaviors"`
+	// Statements submitted with the latest report, retained for correction after
+	// findings or a check that could not run; empty before any report or when none
+	// were stated.
+	CoverageStatements []*TestCoverageStatementResponseBody `form:"coverage_statements" json:"coverage_statements" xml:"coverage_statements"`
+}
+
+// TestWriterReportedResponseBody is used to define fields on response body
+// types.
+type TestWriterReportedResponseBody struct {
+	// Change Card the tests are for.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Number of the test writer's latest report of this build.
+	Report int `form:"report" json:"report" xml:"report"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
+}
+
+// TestWriterFindingsResponseBody is used to define fields on response body
+// types.
+type TestWriterFindingsResponseBody struct {
+	// The test writer's assignment for this build in full, including its findings.
+	Assignment *TestWriterAssignmentResponseBody `form:"assignment" json:"assignment" xml:"assignment"`
+}
+
+// TestWriterAcceptedResponseBody is used to define fields on response body
+// types.
+type TestWriterAcceptedResponseBody struct {
+	// Change Card the tests are for.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Number of the report Highbay accepted.
+	Report int `form:"report" json:"report" xml:"report"`
+	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+	// hex characters).
+	Commit string `form:"commit" json:"commit" xml:"commit"`
+	// When Highbay's check reached this verdict.
+	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
+}
+
+// TestWriterCouldNotRunResponseBody is used to define fields on response body
+// types.
+type TestWriterCouldNotRunResponseBody struct {
+	// Change Card the tests are for.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Number of the report whose check could not run.
+	Report int `form:"report" json:"report" xml:"report"`
+	// Why the check could not run.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// What the user does so the check can run.
+	Step string `form:"step" json:"step" xml:"step"`
+	// When Highbay's check stopped.
+	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
+}
+
+// TestWriterDroppedResponseBody is used to define fields on response body
+// types.
+type TestWriterDroppedResponseBody struct {
+	// Change Card the dropped build was for.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Change Card revision the dropped build was for.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Number of the test writer's latest report of the dropped build: 0 when it
+	// never reported.
+	Report int `form:"report" json:"report" xml:"report"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
+}
+
+// TestWriterReplacedResponseBody is used to define fields on response body
+// types.
+type TestWriterReplacedResponseBody struct {
+	// Change Card the replaced attempt was for.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Change Card revision the replaced attempt was for.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Number of the test writer's latest report of the replaced attempt: 0 when it
+	// never reported.
+	Report int `form:"report" json:"report" xml:"report"`
+	// Change Card of the build that replaced this attempt.
+	ReplacementChangeID string `form:"replacement_change_id" json:"replacement_change_id" xml:"replacement_change_id"`
+	// Change Card revision of the build that replaced this attempt.
+	ReplacementRequestRevision string `form:"replacement_request_revision" json:"replacement_request_revision" xml:"replacement_request_revision"`
+}
+
+// TestWriterNoWorkResponseBody is used to define fields on response body types.
+type TestWriterNoWorkResponseBody struct {
+	// Why there is no work.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -15617,6 +15818,17 @@ type ProgressStepRequestBody struct {
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
+// PersonQuestionSubjectRequestBody is used to define fields on request body
+// types.
+type PersonQuestionSubjectRequestBody struct {
+	// Exactly one subject: a saved change, or the whole project.
+	Subject *QuestionSubjectRequestBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+}
+
+// ProjectSubjectRequestBody is used to define fields on request body types.
+type ProjectSubjectRequestBody struct {
+}
+
 // ExistingServiceRequestBody is used to define fields on request body types.
 type ExistingServiceRequestBody struct {
 	// Module-relative directory of the main package from the repository inspection.
@@ -15656,12 +15868,13 @@ type BriefSourceReadRequestBody struct {
 type TestCoverageStatementRequestBody struct {
 	// Exact declared scenario identifier.
 	Scenario *string `form:"scenario,omitempty" json:"scenario,omitempty" xml:"scenario,omitempty"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*string `form:"question_ids,omitempty" json:"question_ids,omitempty" xml:"question_ids,omitempty"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*string `form:"example_ids,omitempty" json:"example_ids,omitempty" xml:"example_ids,omitempty"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -22765,6 +22978,316 @@ func (u *QuestionEditRequestBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// QuestionSubjectRequestBody holds exactly one of its branch values.
+type QuestionSubjectRequestBody struct {
+	kind     QuestionSubjectRequestBodyKind
+	changeID string
+	project  *ProjectSubjectRequestBody
+}
+
+// QuestionSubjectRequestBodyKind records which QuestionSubjectRequestBody branch is selected.
+type QuestionSubjectRequestBodyKind string
+
+const (
+	// QuestionSubjectRequestBodyKindChangeID identifies the change_id branch.
+	QuestionSubjectRequestBodyKindChangeID QuestionSubjectRequestBodyKind = "change_id"
+	// QuestionSubjectRequestBodyKindProject identifies the project branch.
+	QuestionSubjectRequestBodyKindProject QuestionSubjectRequestBodyKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubjectRequestBody) Kind() QuestionSubjectRequestBodyKind {
+	return u.kind
+}
+
+// NewQuestionSubjectRequestBodyChangeID constructs QuestionSubjectRequestBody with the change_id branch set.
+func NewQuestionSubjectRequestBodyChangeID(v string) QuestionSubjectRequestBody {
+	return QuestionSubjectRequestBody{
+		kind:     QuestionSubjectRequestBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubjectRequestBody) AsChangeID() (_ string, ok bool) {
+	if u.kind != QuestionSubjectRequestBodyKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubjectRequestBody) SetChangeID(v string) {
+	*u = QuestionSubjectRequestBody{
+		kind:     QuestionSubjectRequestBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectRequestBodyProject constructs QuestionSubjectRequestBody with the project branch set.
+func NewQuestionSubjectRequestBodyProject(v *ProjectSubjectRequestBody) QuestionSubjectRequestBody {
+	return QuestionSubjectRequestBody{
+		kind:    QuestionSubjectRequestBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubjectRequestBody) AsProject() (_ *ProjectSubjectRequestBody, ok bool) {
+	if u.kind != QuestionSubjectRequestBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubjectRequestBody) SetProject(v *ProjectSubjectRequestBody) {
+	*u = QuestionSubjectRequestBody{
+		kind:    QuestionSubjectRequestBodyKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubjectRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubjectRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	case QuestionSubjectRequestBodyKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectRequestBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubjectRequestBody")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubjectRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubjectRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubjectRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectRequestBodyKindChangeID):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectRequestBodyKindProject):
+		var v *ProjectSubjectRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubjectRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectRequestBodyKindChangeID),
+			string(QuestionSubjectRequestBodyKindProject),
+		})
+	}
+	return nil
+}
+
+// QuestionSubjectResponseBody holds exactly one of its branch values.
+type QuestionSubjectResponseBody struct {
+	kind     QuestionSubjectResponseBodyKind
+	changeID string
+	project  *ProjectSubjectResponseBody
+}
+
+// QuestionSubjectResponseBodyKind records which QuestionSubjectResponseBody branch is selected.
+type QuestionSubjectResponseBodyKind string
+
+const (
+	// QuestionSubjectResponseBodyKindChangeID identifies the change_id branch.
+	QuestionSubjectResponseBodyKindChangeID QuestionSubjectResponseBodyKind = "change_id"
+	// QuestionSubjectResponseBodyKindProject identifies the project branch.
+	QuestionSubjectResponseBodyKindProject QuestionSubjectResponseBodyKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubjectResponseBody) Kind() QuestionSubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewQuestionSubjectResponseBodyChangeID constructs QuestionSubjectResponseBody with the change_id branch set.
+func NewQuestionSubjectResponseBodyChangeID(v string) QuestionSubjectResponseBody {
+	return QuestionSubjectResponseBody{
+		kind:     QuestionSubjectResponseBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubjectResponseBody) AsChangeID() (_ string, ok bool) {
+	if u.kind != QuestionSubjectResponseBodyKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubjectResponseBody) SetChangeID(v string) {
+	*u = QuestionSubjectResponseBody{
+		kind:     QuestionSubjectResponseBodyKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectResponseBodyProject constructs QuestionSubjectResponseBody with the project branch set.
+func NewQuestionSubjectResponseBodyProject(v *ProjectSubjectResponseBody) QuestionSubjectResponseBody {
+	return QuestionSubjectResponseBody{
+		kind:    QuestionSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubjectResponseBody) AsProject() (_ *ProjectSubjectResponseBody, ok bool) {
+	if u.kind != QuestionSubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubjectResponseBody) SetProject(v *ProjectSubjectResponseBody) {
+	*u = QuestionSubjectResponseBody{
+		kind:    QuestionSubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	case QuestionSubjectResponseBodyKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubjectResponseBody")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectResponseBodyKindChangeID):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectResponseBodyKindProject):
+		var v *ProjectSubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectResponseBodyKindChangeID),
+			string(QuestionSubjectResponseBodyKindProject),
+		})
+	}
+	return nil
+}
+
 // RepairApprovalResponseBody holds exactly one of its branch values.
 type RepairApprovalResponseBody struct {
 	kind        RepairApprovalResponseBodyKind
@@ -24993,6 +25516,434 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// TestWriterWorkResponseBody holds exactly one of its branch values.
+type TestWriterWorkResponseBody struct {
+	kind        TestWriterWorkResponseBodyKind
+	assigned    *TestWriterAssignedResponseBody
+	reported    *TestWriterReportedResponseBody
+	findings    *TestWriterFindingsResponseBody
+	accepted    *TestWriterAcceptedResponseBody
+	couldNotRun *TestWriterCouldNotRunResponseBody
+	dropped     *TestWriterDroppedResponseBody
+	replaced    *TestWriterReplacedResponseBody
+	noWork      *TestWriterNoWorkResponseBody
+}
+
+// TestWriterWorkResponseBodyKind records which TestWriterWorkResponseBody branch is selected.
+type TestWriterWorkResponseBodyKind string
+
+const (
+	// TestWriterWorkResponseBodyKindAssigned identifies the assigned branch.
+	TestWriterWorkResponseBodyKindAssigned TestWriterWorkResponseBodyKind = "assigned"
+	// TestWriterWorkResponseBodyKindReported identifies the reported branch.
+	TestWriterWorkResponseBodyKindReported TestWriterWorkResponseBodyKind = "reported"
+	// TestWriterWorkResponseBodyKindFindings identifies the findings branch.
+	TestWriterWorkResponseBodyKindFindings TestWriterWorkResponseBodyKind = "findings"
+	// TestWriterWorkResponseBodyKindAccepted identifies the accepted branch.
+	TestWriterWorkResponseBodyKindAccepted TestWriterWorkResponseBodyKind = "accepted"
+	// TestWriterWorkResponseBodyKindCouldNotRun identifies the could_not_run branch.
+	TestWriterWorkResponseBodyKindCouldNotRun TestWriterWorkResponseBodyKind = "could_not_run"
+	// TestWriterWorkResponseBodyKindDropped identifies the dropped branch.
+	TestWriterWorkResponseBodyKindDropped TestWriterWorkResponseBodyKind = "dropped"
+	// TestWriterWorkResponseBodyKindReplaced identifies the replaced branch.
+	TestWriterWorkResponseBodyKindReplaced TestWriterWorkResponseBodyKind = "replaced"
+	// TestWriterWorkResponseBodyKindNoWork identifies the no_work branch.
+	TestWriterWorkResponseBodyKindNoWork TestWriterWorkResponseBodyKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u TestWriterWorkResponseBody) Kind() TestWriterWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewTestWriterWorkResponseBodyAssigned constructs TestWriterWorkResponseBody with the assigned branch set.
+func NewTestWriterWorkResponseBodyAssigned(v *TestWriterAssignedResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// AsAssigned returns the value when the assigned branch is selected.
+func (u TestWriterWorkResponseBody) AsAssigned() (_ *TestWriterAssignedResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindAssigned {
+		return
+	}
+	return u.assigned, true
+}
+
+// SetAssigned selects the assigned branch and stores v.
+func (u *TestWriterWorkResponseBody) SetAssigned(v *TestWriterAssignedResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindAssigned,
+		assigned: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyReported constructs TestWriterWorkResponseBody with the reported branch set.
+func NewTestWriterWorkResponseBodyReported(v *TestWriterReportedResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u TestWriterWorkResponseBody) AsReported() (_ *TestWriterReportedResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *TestWriterWorkResponseBody) SetReported(v *TestWriterReportedResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindReported,
+		reported: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyFindings constructs TestWriterWorkResponseBody with the findings branch set.
+func NewTestWriterWorkResponseBodyFindings(v *TestWriterFindingsResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindFindings,
+		findings: v,
+	}
+}
+
+// AsFindings returns the value when the findings branch is selected.
+func (u TestWriterWorkResponseBody) AsFindings() (_ *TestWriterFindingsResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindFindings {
+		return
+	}
+	return u.findings, true
+}
+
+// SetFindings selects the findings branch and stores v.
+func (u *TestWriterWorkResponseBody) SetFindings(v *TestWriterFindingsResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindFindings,
+		findings: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyAccepted constructs TestWriterWorkResponseBody with the accepted branch set.
+func NewTestWriterWorkResponseBodyAccepted(v *TestWriterAcceptedResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindAccepted,
+		accepted: v,
+	}
+}
+
+// AsAccepted returns the value when the accepted branch is selected.
+func (u TestWriterWorkResponseBody) AsAccepted() (_ *TestWriterAcceptedResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindAccepted {
+		return
+	}
+	return u.accepted, true
+}
+
+// SetAccepted selects the accepted branch and stores v.
+func (u *TestWriterWorkResponseBody) SetAccepted(v *TestWriterAcceptedResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindAccepted,
+		accepted: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyCouldNotRun constructs TestWriterWorkResponseBody with the could_not_run branch set.
+func NewTestWriterWorkResponseBodyCouldNotRun(v *TestWriterCouldNotRunResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:        TestWriterWorkResponseBodyKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
+// AsCouldNotRun returns the value when the could_not_run branch is selected.
+func (u TestWriterWorkResponseBody) AsCouldNotRun() (_ *TestWriterCouldNotRunResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindCouldNotRun {
+		return
+	}
+	return u.couldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch and stores v.
+func (u *TestWriterWorkResponseBody) SetCouldNotRun(v *TestWriterCouldNotRunResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:        TestWriterWorkResponseBodyKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyDropped constructs TestWriterWorkResponseBody with the dropped branch set.
+func NewTestWriterWorkResponseBodyDropped(v *TestWriterDroppedResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// AsDropped returns the value when the dropped branch is selected.
+func (u TestWriterWorkResponseBody) AsDropped() (_ *TestWriterDroppedResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindDropped {
+		return
+	}
+	return u.dropped, true
+}
+
+// SetDropped selects the dropped branch and stores v.
+func (u *TestWriterWorkResponseBody) SetDropped(v *TestWriterDroppedResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindDropped,
+		dropped: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyReplaced constructs TestWriterWorkResponseBody with the replaced branch set.
+func NewTestWriterWorkResponseBodyReplaced(v *TestWriterReplacedResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u TestWriterWorkResponseBody) AsReplaced() (_ *TestWriterReplacedResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *TestWriterWorkResponseBody) SetReplaced(v *TestWriterReplacedResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:     TestWriterWorkResponseBodyKindReplaced,
+		replaced: v,
+	}
+}
+
+// NewTestWriterWorkResponseBodyNoWork constructs TestWriterWorkResponseBody with the no_work branch set.
+func NewTestWriterWorkResponseBodyNoWork(v *TestWriterNoWorkResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:   TestWriterWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u TestWriterWorkResponseBody) AsNoWork() (_ *TestWriterNoWorkResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *TestWriterWorkResponseBody) SetNoWork(v *TestWriterNoWorkResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:   TestWriterWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestWriterWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestWriterWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(TestWriterWorkResponseBodyKindAssigned),
+			string(TestWriterWorkResponseBodyKindReported),
+			string(TestWriterWorkResponseBodyKindFindings),
+			string(TestWriterWorkResponseBodyKindAccepted),
+			string(TestWriterWorkResponseBodyKindCouldNotRun),
+			string(TestWriterWorkResponseBodyKindDropped),
+			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindNoWork),
+		})
+	case TestWriterWorkResponseBodyKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.assigned, nil
+	case TestWriterWorkResponseBodyKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.reported, nil
+	case TestWriterWorkResponseBodyKindFindings:
+		if u.findings == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.findings, nil
+	case TestWriterWorkResponseBodyKindAccepted:
+		if u.accepted == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.accepted, nil
+	case TestWriterWorkResponseBodyKindCouldNotRun:
+		if u.couldNotRun == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.couldNotRun, nil
+	case TestWriterWorkResponseBodyKindDropped:
+		if u.dropped == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.dropped, nil
+	case TestWriterWorkResponseBodyKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.replaced, nil
+	case TestWriterWorkResponseBodyKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(TestWriterWorkResponseBodyKindAssigned),
+			string(TestWriterWorkResponseBodyKindReported),
+			string(TestWriterWorkResponseBodyKindFindings),
+			string(TestWriterWorkResponseBodyKindAccepted),
+			string(TestWriterWorkResponseBodyKindCouldNotRun),
+			string(TestWriterWorkResponseBodyKindDropped),
+			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestWriterWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("TestWriterWorkResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "TestWriterWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestWriterWorkResponseBodyKindAssigned):
+		var v *TestWriterAssignedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAssigned(v)
+	case string(TestWriterWorkResponseBodyKindReported):
+		var v *TestWriterReportedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
+	case string(TestWriterWorkResponseBodyKindFindings):
+		var v *TestWriterFindingsResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFindings(v)
+	case string(TestWriterWorkResponseBodyKindAccepted):
+		var v *TestWriterAcceptedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccepted(v)
+	case string(TestWriterWorkResponseBodyKindCouldNotRun):
+		var v *TestWriterCouldNotRunResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCouldNotRun(v)
+	case string(TestWriterWorkResponseBodyKindDropped):
+		var v *TestWriterDroppedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDropped(v)
+	case string(TestWriterWorkResponseBodyKindReplaced):
+		var v *TestWriterReplacedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	case string(TestWriterWorkResponseBodyKindNoWork):
+		var v *TestWriterNoWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "TestWriterWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(TestWriterWorkResponseBodyKindAssigned),
+			string(TestWriterWorkResponseBodyKindReported),
+			string(TestWriterWorkResponseBodyKindFindings),
+			string(TestWriterWorkResponseBodyKindAccepted),
+			string(TestWriterWorkResponseBodyKindCouldNotRun),
+			string(TestWriterWorkResponseBodyKindDropped),
+			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindNoWork),
+		})
+	}
+	return nil
+}
+
 // VerificationProgressResponseBody holds exactly one of its branch values.
 type VerificationProgressResponseBody struct {
 	kind             VerificationProgressResponseBodyKind
@@ -26152,6 +27103,7 @@ type WorkspaceRequestResponseBody struct {
 	designUpdate      *WorkspaceDesignUpdateResponseBody
 	agent             *WorkspaceAgentRequestResponseBody
 	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
+	personQuestion    *PersonQuestionRequestResponseBody
 	verdict           *WorkspaceVerdictResponseBody
 }
 
@@ -26169,6 +27121,8 @@ const (
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
 	// WorkspaceRequestResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
 	WorkspaceRequestResponseBodyKindWorkingCopyReview WorkspaceRequestResponseBodyKind = "working_copy_review"
+	// WorkspaceRequestResponseBodyKindPersonQuestion identifies the person_question branch.
+	WorkspaceRequestResponseBodyKindPersonQuestion WorkspaceRequestResponseBodyKind = "person_question"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
 )
@@ -26298,6 +27252,30 @@ func (u *WorkspaceRequestResponseBody) SetWorkingCopyReview(v *WorkspaceWorkingC
 	}
 }
 
+// NewWorkspaceRequestResponseBodyPersonQuestion constructs WorkspaceRequestResponseBody with the person_question branch set.
+func NewWorkspaceRequestResponseBodyPersonQuestion(v *PersonQuestionRequestResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindPersonQuestion,
+		personQuestion: v,
+	}
+}
+
+// AsPersonQuestion returns the value when the person_question branch is selected.
+func (u WorkspaceRequestResponseBody) AsPersonQuestion() (_ *PersonQuestionRequestResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindPersonQuestion {
+		return
+	}
+	return u.personQuestion, true
+}
+
+// SetPersonQuestion selects the person_question branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetPersonQuestion(v *PersonQuestionRequestResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:           WorkspaceRequestResponseBodyKindPersonQuestion,
+		personQuestion: v,
+	}
+}
+
 // NewWorkspaceRequestResponseBodyVerdict constructs WorkspaceRequestResponseBody with the verdict branch set.
 func NewWorkspaceRequestResponseBodyVerdict(v *WorkspaceVerdictResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
@@ -26339,6 +27317,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
@@ -26366,6 +27345,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.workingCopyReview, nil
+	case WorkspaceRequestResponseBodyKindPersonQuestion:
+		if u.personQuestion == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.personQuestion, nil
 	case WorkspaceRequestResponseBodyKindVerdict:
 		if u.verdict == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -26378,6 +27362,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -26444,6 +27429,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetWorkingCopyReview(v)
+	case string(WorkspaceRequestResponseBodyKindPersonQuestion):
+		var v *PersonQuestionRequestResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPersonQuestion(v)
 	case string(WorkspaceRequestResponseBodyKindVerdict):
 		var v *WorkspaceVerdictResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26460,6 +27451,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
 			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
+			string(WorkspaceRequestResponseBodyKindPersonQuestion),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -28538,17 +29530,15 @@ func NewGetTeamConversationResponseBody(res *highbay.TeamConversation) *GetTeamC
 // of the "send_team_message" endpoint of the "highbay" service.
 func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageResponseBody {
 	body := &SendTeamMessageResponseBody{
-		ID:             res.ID,
-		Target:         res.Target,
-		Seq:            res.Seq,
-		Sender:         res.Sender,
-		SenderRole:     res.SenderRole,
-		Model:          res.Model,
-		Text:           res.Text,
-		AddressesOwner: res.AddressesOwner,
-		ReplyTo:        res.ReplyTo,
-		SentAtMs:       res.SentAtMs,
-		Dismissed:      res.Dismissed,
+		ID:         res.ID,
+		Target:     res.Target,
+		Seq:        res.Seq,
+		Sender:     res.Sender,
+		SenderRole: res.SenderRole,
+		Model:      res.Model,
+		Text:       res.Text,
+		ReplyTo:    res.ReplyTo,
+		SentAtMs:   res.SentAtMs,
 	}
 	if res.Mentions != nil {
 		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))
@@ -28733,6 +29723,54 @@ func NewReportProgressResponseBody(res *highbay.TeamRoleProgress) *ReportProgres
 	return body
 }
 
+// NewAskPersonResponseBody builds the HTTP response body from the result of
+// the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonResponseBody(res *highbay.AskPersonResult) *AskPersonResponseBody {
+	body := &AskPersonResponseBody{
+		QuestionID: res.QuestionID,
+	}
+	if res.Subject != nil {
+		body.Subject = marshalHighbayPersonQuestionSubjectToPersonQuestionSubjectResponseBody(res.Subject)
+	}
+	if res.Message != nil {
+		body.Message = marshalHighbayTeamMessageRefToTeamMessageRefResponseBody(res.Message)
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
+	return body
+}
+
+// NewWithdrawQuestionResponseBody builds the HTTP response body from the
+// result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionResponseBody(res *highbay.WithdrawQuestionResult) *WithdrawQuestionResponseBody {
+	body := &WithdrawQuestionResponseBody{
+		QuestionID: res.QuestionID,
+	}
+	if res.Answers != nil {
+		body.Answers = make([]*PersonQuestionAnswerResponseBody, len(res.Answers))
+		for i, val := range res.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayPersonQuestionAnswerToPersonQuestionAnswerResponseBody(val)
+		}
+	} else {
+		body.Answers = []*PersonQuestionAnswerResponseBody{}
+	}
+	return body
+}
+
 // NewOpenViewsResponseBody builds the HTTP response body from the result of
 // the "open_views" endpoint of the "highbay" service.
 func NewOpenViewsResponseBody(res *highbay.OpenViewsResult) *OpenViewsResponseBody {
@@ -28813,12 +29851,11 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 // the "get_workspace" endpoint of the "highbay" service.
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
 	body := &GetWorkspaceResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -29805,151 +30842,185 @@ func NewGetBuilderAssignmentResponseBody(res *highbay.BuilderAssignment) *GetBui
 	return body
 }
 
-// NewListTestWriterAssignmentsResponseBody builds the HTTP response body from
-// the result of the "list_test_writer_assignments" endpoint of the "highbay"
-// service.
-func NewListTestWriterAssignmentsResponseBody(res *highbay.TestWriterAssignmentList) *ListTestWriterAssignmentsResponseBody {
-	body := &ListTestWriterAssignmentsResponseBody{}
-	if res.Assignments != nil {
-		body.Assignments = make([]*TestWriterAssignmentSummaryResponseBody, len(res.Assignments))
-		for i, val := range res.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody(val)
-		}
-	} else {
-		body.Assignments = []*TestWriterAssignmentSummaryResponseBody{}
-	}
-	return body
-}
-
-// NewWaitForTestWriterAssignmentResponseBody builds the HTTP response body
-// from the result of the "wait_for_test_writer_assignment" endpoint of the
-// "highbay" service.
-func NewWaitForTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignmentWait) *WaitForTestWriterAssignmentResponseBody {
-	body := &WaitForTestWriterAssignmentResponseBody{
-		Version: res.Version,
-	}
-	if res.Assignments != nil {
-		body.Assignments = make([]*TestWriterAssignmentSummaryResponseBody, len(res.Assignments))
-		for i, val := range res.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody(val)
-		}
-	} else {
-		body.Assignments = []*TestWriterAssignmentSummaryResponseBody{}
-	}
-	return body
-}
-
 // NewGetTestWriterAssignmentResponseBody builds the HTTP response body from
 // the result of the "get_test_writer_assignment" endpoint of the "highbay"
 // service.
-func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignment) *GetTestWriterAssignmentResponseBody {
-	body := &GetTestWriterAssignmentResponseBody{
-		ChangeID:        res.ChangeID,
-		RequestRevision: res.RequestRevision,
-		InForce:         res.InForce,
-		WorkingFolder:   res.WorkingFolder,
-		DesignSource:    res.DesignSource,
-	}
-	if res.Progress != nil {
-		body.Progress = marshalHighbayTestWriterProgressToTestWriterProgressResponseBody(res.Progress)
-	}
-	if res.Findings != nil {
-		body.Findings = make([]string, len(res.Findings))
-		for i, val := range res.Findings {
-			body.Findings[i] = val
-		}
-	} else {
-		body.Findings = []string{}
-	}
-	if res.Stories != nil {
-		body.Stories = make([]*StorySummaryResponseBody, len(res.Stories))
-		for i, val := range res.Stories {
-			if val == nil {
-				body.Stories[i] = nil
-				continue
+func NewGetTestWriterAssignmentResponseBody(res *highbay.TestWriterAssignmentOutcome) *GetTestWriterAssignmentResponseBody {
+	body := &GetTestWriterAssignmentResponseBody{}
+	if res.Work.Kind() != "" {
+		switch string(res.Work.Kind()) {
+		case "assigned":
+			actual, _ := res.Work.AsAssigned()
+			var obj *TestWriterAssignedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterAssignedToTestWriterAssignedResponseBody(actual)
 			}
-			body.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
-		}
-	} else {
-		body.Stories = []*StorySummaryResponseBody{}
-	}
-	if res.RequiredTests != nil {
-		body.RequiredTests = make([]*RequiredTestResponseBody, len(res.RequiredTests))
-		for i, val := range res.RequiredTests {
-			if val == nil {
-				body.RequiredTests[i] = nil
-				continue
+			u := body.Work
+			u.SetAssigned((*TestWriterAssignedResponseBody)(obj))
+			body.Work = u
+		case "reported":
+			actual, _ := res.Work.AsReported()
+			var obj *TestWriterReportedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterReportedToTestWriterReportedResponseBody(actual)
 			}
-			body.RequiredTests[i] = marshalHighbayRequiredTestToRequiredTestResponseBody(val)
-		}
-	} else {
-		body.RequiredTests = []*RequiredTestResponseBody{}
-	}
-	if res.Answers != nil {
-		body.Answers = make([]*ConfirmedAnswerResponseBody, len(res.Answers))
-		for i, val := range res.Answers {
-			if val == nil {
-				body.Answers[i] = nil
-				continue
+			u := body.Work
+			u.SetReported((*TestWriterReportedResponseBody)(obj))
+			body.Work = u
+		case "findings":
+			actual, _ := res.Work.AsFindings()
+			var obj *TestWriterFindingsResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterFindingsToTestWriterFindingsResponseBody(actual)
 			}
-			body.Answers[i] = marshalHighbayConfirmedAnswerToConfirmedAnswerResponseBody(val)
-		}
-	} else {
-		body.Answers = []*ConfirmedAnswerResponseBody{}
-	}
-	if res.Examples != nil {
-		body.Examples = make([]*AcceptanceExampleResponseBody, len(res.Examples))
-		for i, val := range res.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
+			u := body.Work
+			u.SetFindings((*TestWriterFindingsResponseBody)(obj))
+			body.Work = u
+		case "accepted":
+			actual, _ := res.Work.AsAccepted()
+			var obj *TestWriterAcceptedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterAcceptedToTestWriterAcceptedResponseBody(actual)
 			}
-			body.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
-		}
-	} else {
-		body.Examples = []*AcceptanceExampleResponseBody{}
-	}
-	if res.PreservedBehaviors != nil {
-		body.PreservedBehaviors = make([]string, len(res.PreservedBehaviors))
-		for i, val := range res.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-	} else {
-		body.PreservedBehaviors = []string{}
-	}
-	if res.CoverageStatements != nil {
-		body.CoverageStatements = make([]*TestCoverageStatementResponseBody, len(res.CoverageStatements))
-		for i, val := range res.CoverageStatements {
-			if val == nil {
-				body.CoverageStatements[i] = nil
-				continue
+			u := body.Work
+			u.SetAccepted((*TestWriterAcceptedResponseBody)(obj))
+			body.Work = u
+		case "could_not_run":
+			actual, _ := res.Work.AsCouldNotRun()
+			var obj *TestWriterCouldNotRunResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(actual)
 			}
-			body.CoverageStatements[i] = marshalHighbayTestCoverageStatementToTestCoverageStatementResponseBody(val)
+			u := body.Work
+			u.SetCouldNotRun((*TestWriterCouldNotRunResponseBody)(obj))
+			body.Work = u
+		case "dropped":
+			actual, _ := res.Work.AsDropped()
+			var obj *TestWriterDroppedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetDropped((*TestWriterDroppedResponseBody)(obj))
+			body.Work = u
+		case "replaced":
+			actual, _ := res.Work.AsReplaced()
+			var obj *TestWriterReplacedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetReplaced((*TestWriterReplacedResponseBody)(obj))
+			body.Work = u
+		case "no_work":
+			actual, _ := res.Work.AsNoWork()
+			var obj *TestWriterNoWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody(actual)
+			}
+			u := body.Work
+			u.SetNoWork((*TestWriterNoWorkResponseBody)(obj))
+			body.Work = u
+		}
+	}
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
 		}
 	} else {
-		body.CoverageStatements = []*TestCoverageStatementResponseBody{}
+		body.NextActions = []string{}
 	}
 	return body
 }
 
 // NewReportTestsFinishedResponseBody builds the HTTP response body from the
 // result of the "report_tests_finished" endpoint of the "highbay" service.
-func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary) *ReportTestsFinishedResponseBody {
-	body := &ReportTestsFinishedResponseBody{
-		ChangeID:        res.ChangeID,
-		RequestRevision: res.RequestRevision,
-		InForce:         res.InForce,
+func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentOutcome) *ReportTestsFinishedResponseBody {
+	body := &ReportTestsFinishedResponseBody{}
+	if res.Work.Kind() != "" {
+		switch string(res.Work.Kind()) {
+		case "assigned":
+			actual, _ := res.Work.AsAssigned()
+			var obj *TestWriterAssignedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterAssignedToTestWriterAssignedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetAssigned((*TestWriterAssignedResponseBody)(obj))
+			body.Work = u
+		case "reported":
+			actual, _ := res.Work.AsReported()
+			var obj *TestWriterReportedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterReportedToTestWriterReportedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetReported((*TestWriterReportedResponseBody)(obj))
+			body.Work = u
+		case "findings":
+			actual, _ := res.Work.AsFindings()
+			var obj *TestWriterFindingsResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterFindingsToTestWriterFindingsResponseBody(actual)
+			}
+			u := body.Work
+			u.SetFindings((*TestWriterFindingsResponseBody)(obj))
+			body.Work = u
+		case "accepted":
+			actual, _ := res.Work.AsAccepted()
+			var obj *TestWriterAcceptedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterAcceptedToTestWriterAcceptedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetAccepted((*TestWriterAcceptedResponseBody)(obj))
+			body.Work = u
+		case "could_not_run":
+			actual, _ := res.Work.AsCouldNotRun()
+			var obj *TestWriterCouldNotRunResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(actual)
+			}
+			u := body.Work
+			u.SetCouldNotRun((*TestWriterCouldNotRunResponseBody)(obj))
+			body.Work = u
+		case "dropped":
+			actual, _ := res.Work.AsDropped()
+			var obj *TestWriterDroppedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetDropped((*TestWriterDroppedResponseBody)(obj))
+			body.Work = u
+		case "replaced":
+			actual, _ := res.Work.AsReplaced()
+			var obj *TestWriterReplacedResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody(actual)
+			}
+			u := body.Work
+			u.SetReplaced((*TestWriterReplacedResponseBody)(obj))
+			body.Work = u
+		case "no_work":
+			actual, _ := res.Work.AsNoWork()
+			var obj *TestWriterNoWorkResponseBody
+			if actual != nil {
+				obj = marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody(actual)
+			}
+			u := body.Work
+			u.SetNoWork((*TestWriterNoWorkResponseBody)(obj))
+			body.Work = u
+		}
 	}
-	if res.Progress != nil {
-		body.Progress = marshalHighbayTestWriterProgressToTestWriterProgressResponseBody(res.Progress)
+	if res.NextActions != nil {
+		body.NextActions = make([]string, len(res.NextActions))
+		for i, val := range res.NextActions {
+			body.NextActions[i] = string(val)
+		}
+	} else {
+		body.NextActions = []string{}
 	}
 	return body
 }
@@ -29958,12 +31029,11 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary
 // of the "defer_proposal" endpoint of the "highbay" service.
 func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposalResponseBody {
 	body := &DeferProposalResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -30431,12 +31501,11 @@ func NewCheckBuildWorkingCopyResponseBody(res *highbay.BuildTargetProgress) *Che
 // of the "set_aside_change" endpoint of the "highbay" service.
 func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChangeResponseBody {
 	body := &SetAsideChangeResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -30604,12 +31673,11 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 // result of the "restore_set_aside_change" endpoint of the "highbay" service.
 func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *RestoreSetAsideChangeResponseBody {
 	body := &RestoreSetAsideChangeResponseBody{
-		Version:                  res.Version,
-		HasCurrentDesign:         res.HasCurrentDesign,
-		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
-		TargetBranch:             res.TargetBranch,
-		TargetBranchCommit:       res.TargetBranchCommit,
-		InitializingPhase:        res.InitializingPhase,
+		Version:            res.Version,
+		HasCurrentDesign:   res.HasCurrentDesign,
+		TargetBranch:       res.TargetBranch,
+		TargetBranchCommit: res.TargetBranchCommit,
+		InitializingPhase:  res.InitializingPhase,
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
@@ -34204,10 +35272,11 @@ func NewSendTeamMessageForbiddenResponseBody(res *goa.ServiceError) *SendTeamMes
 	return body
 }
 
-// NewDismissTeamMessageConflictResponseBody builds the HTTP response body from
-// the result of the "dismiss_team_message" endpoint of the "highbay" service.
-func NewDismissTeamMessageConflictResponseBody(res *goa.ServiceError) *DismissTeamMessageConflictResponseBody {
-	body := &DismissTeamMessageConflictResponseBody{
+// NewDismissPersonQuestionNotFoundResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
+// service.
+func NewDismissPersonQuestionNotFoundResponseBody(res *goa.ServiceError) *DismissPersonQuestionNotFoundResponseBody {
+	body := &DismissPersonQuestionNotFoundResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34218,11 +35287,11 @@ func NewDismissTeamMessageConflictResponseBody(res *goa.ServiceError) *DismissTe
 	return body
 }
 
-// NewDismissTeamMessageUnprocessableResponseBody builds the HTTP response body
-// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// NewDismissPersonQuestionConflictResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
 // service.
-func NewDismissTeamMessageUnprocessableResponseBody(res *goa.ServiceError) *DismissTeamMessageUnprocessableResponseBody {
-	body := &DismissTeamMessageUnprocessableResponseBody{
+func NewDismissPersonQuestionConflictResponseBody(res *goa.ServiceError) *DismissPersonQuestionConflictResponseBody {
+	body := &DismissPersonQuestionConflictResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34233,11 +35302,11 @@ func NewDismissTeamMessageUnprocessableResponseBody(res *goa.ServiceError) *Dism
 	return body
 }
 
-// NewDismissTeamMessageTeamUnavailableResponseBody builds the HTTP response
-// body from the result of the "dismiss_team_message" endpoint of the "highbay"
-// service.
-func NewDismissTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *DismissTeamMessageTeamUnavailableResponseBody {
-	body := &DismissTeamMessageTeamUnavailableResponseBody{
+// NewDismissPersonQuestionTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "dismiss_person_question" endpoint of the
+// "highbay" service.
+func NewDismissPersonQuestionTeamUnavailableResponseBody(res *goa.ServiceError) *DismissPersonQuestionTeamUnavailableResponseBody {
+	body := &DismissPersonQuestionTeamUnavailableResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34248,11 +35317,11 @@ func NewDismissTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *Di
 	return body
 }
 
-// NewDismissTeamMessageForbiddenResponseBody builds the HTTP response body
-// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// NewDismissPersonQuestionForbiddenResponseBody builds the HTTP response body
+// from the result of the "dismiss_person_question" endpoint of the "highbay"
 // service.
-func NewDismissTeamMessageForbiddenResponseBody(res *goa.ServiceError) *DismissTeamMessageForbiddenResponseBody {
-	body := &DismissTeamMessageForbiddenResponseBody{
+func NewDismissPersonQuestionForbiddenResponseBody(res *goa.ServiceError) *DismissPersonQuestionForbiddenResponseBody {
+	body := &DismissPersonQuestionForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -34717,6 +35786,118 @@ func NewReportProgressTeamUnavailableResponseBody(res *goa.ServiceError) *Report
 // the result of the "report_progress" endpoint of the "highbay" service.
 func NewReportProgressForbiddenResponseBody(res *goa.ServiceError) *ReportProgressForbiddenResponseBody {
 	body := &ReportProgressForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonNotFoundResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonNotFoundResponseBody(res *goa.ServiceError) *AskPersonNotFoundResponseBody {
+	body := &AskPersonNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonUnprocessableResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonUnprocessableResponseBody(res *goa.ServiceError) *AskPersonUnprocessableResponseBody {
+	body := &AskPersonUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonTeamUnavailableResponseBody builds the HTTP response body from
+// the result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonTeamUnavailableResponseBody(res *goa.ServiceError) *AskPersonTeamUnavailableResponseBody {
+	body := &AskPersonTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAskPersonForbiddenResponseBody builds the HTTP response body from the
+// result of the "ask_person" endpoint of the "highbay" service.
+func NewAskPersonForbiddenResponseBody(res *goa.ServiceError) *AskPersonForbiddenResponseBody {
+	body := &AskPersonForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionNotFoundResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionNotFoundResponseBody(res *goa.ServiceError) *WithdrawQuestionNotFoundResponseBody {
+	body := &WithdrawQuestionNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionConflictResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionConflictResponseBody(res *goa.ServiceError) *WithdrawQuestionConflictResponseBody {
+	body := &WithdrawQuestionConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionTeamUnavailableResponseBody builds the HTTP response body
+// from the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionTeamUnavailableResponseBody(res *goa.ServiceError) *WithdrawQuestionTeamUnavailableResponseBody {
+	body := &WithdrawQuestionTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewWithdrawQuestionForbiddenResponseBody builds the HTTP response body from
+// the result of the "withdraw_question" endpoint of the "highbay" service.
+func NewWithdrawQuestionForbiddenResponseBody(res *goa.ServiceError) *WithdrawQuestionForbiddenResponseBody {
+	body := &WithdrawQuestionForbiddenResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,
@@ -36616,51 +37797,6 @@ func NewGetBuilderAssignmentForbiddenResponseBody(res *goa.ServiceError) *GetBui
 	return body
 }
 
-// NewListTestWriterAssignmentsForbiddenResponseBody builds the HTTP response
-// body from the result of the "list_test_writer_assignments" endpoint of the
-// "highbay" service.
-func NewListTestWriterAssignmentsForbiddenResponseBody(res *goa.ServiceError) *ListTestWriterAssignmentsForbiddenResponseBody {
-	body := &ListTestWriterAssignmentsForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewWaitForTestWriterAssignmentForbiddenResponseBody builds the HTTP response
-// body from the result of the "wait_for_test_writer_assignment" endpoint of
-// the "highbay" service.
-func NewWaitForTestWriterAssignmentForbiddenResponseBody(res *goa.ServiceError) *WaitForTestWriterAssignmentForbiddenResponseBody {
-	body := &WaitForTestWriterAssignmentForbiddenResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
-// NewGetTestWriterAssignmentNoBuildResponseBody builds the HTTP response body
-// from the result of the "get_test_writer_assignment" endpoint of the
-// "highbay" service.
-func NewGetTestWriterAssignmentNoBuildResponseBody(res *goa.ServiceError) *GetTestWriterAssignmentNoBuildResponseBody {
-	body := &GetTestWriterAssignmentNoBuildResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
-	}
-	return body
-}
-
 // NewGetTestWriterAssignmentWorkingCopyBusyResponseBody builds the HTTP
 // response body from the result of the "get_test_writer_assignment" endpoint
 // of the "highbay" service.
@@ -36710,21 +37846,6 @@ func NewGetTestWriterAssignmentCopyOffBranchResponseBody(res *highbay.CopyOffBra
 		}
 	} else {
 		body.Uncommitted = []string{}
-	}
-	return body
-}
-
-// NewGetTestWriterAssignmentNotFoundResponseBody builds the HTTP response body
-// from the result of the "get_test_writer_assignment" endpoint of the
-// "highbay" service.
-func NewGetTestWriterAssignmentNotFoundResponseBody(res *goa.ServiceError) *GetTestWriterAssignmentNotFoundResponseBody {
-	body := &GetTestWriterAssignmentNotFoundResponseBody{
-		Name:      res.Name,
-		ID:        res.ID,
-		Message:   res.Message,
-		Temporary: res.Temporary,
-		Timeout:   res.Timeout,
-		Fault:     res.Fault,
 	}
 	return body
 }
@@ -39134,14 +40255,11 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 	return v
 }
 
-// NewDismissTeamMessageTeamMessageRef builds a highbay service
-// dismiss_team_message endpoint payload.
-func NewDismissTeamMessageTeamMessageRef(body *DismissTeamMessageRequestBody) *highbay.TeamMessageRef {
-	v := &highbay.TeamMessageRef{
-		Channel:  *body.Channel,
-		Seq:      *body.Seq,
-		SentAtMs: *body.SentAtMs,
-	}
+// NewDismissPersonQuestionPayload builds a highbay service
+// dismiss_person_question endpoint payload.
+func NewDismissPersonQuestionPayload(questionID string) *highbay.DismissPersonQuestionPayload {
+	v := &highbay.DismissPersonQuestionPayload{}
+	v.QuestionID = questionID
 
 	return v
 }
@@ -39345,6 +40463,29 @@ func NewReportProgressPayload(body *ReportProgressRequestBody) *highbay.ReportPr
 			v.Steps[i] = unmarshalProgressStepRequestBodyToHighbayProgressStep(val)
 		}
 	}
+
+	return v
+}
+
+// NewAskPersonPayload builds a highbay service ask_person endpoint payload.
+func NewAskPersonPayload(body *AskPersonRequestBody) *highbay.AskPersonPayload {
+	v := &highbay.AskPersonPayload{
+		Question: *body.Question,
+	}
+	if body.Subject != nil {
+		v.Subject = unmarshalPersonQuestionSubjectRequestBodyToHighbayPersonQuestionSubject(body.Subject)
+	}
+
+	return v
+}
+
+// NewWithdrawQuestionPayload builds a highbay service withdraw_question
+// endpoint payload.
+func NewWithdrawQuestionPayload(body *WithdrawQuestionRequestBody, questionID string) *highbay.WithdrawQuestionPayload {
+	v := &highbay.WithdrawQuestionPayload{
+		Reason: *body.Reason,
+	}
+	v.QuestionID = questionID
 
 	return v
 }
@@ -39708,24 +40849,6 @@ func NewWaitForBuilderAssignmentPayload(sinceVersion *string) *highbay.WaitForBu
 // get_builder_assignment endpoint payload.
 func NewGetBuilderAssignmentPayload(changeID string) *highbay.GetBuilderAssignmentPayload {
 	v := &highbay.GetBuilderAssignmentPayload{}
-	v.ChangeID = changeID
-
-	return v
-}
-
-// NewWaitForTestWriterAssignmentPayload builds a highbay service
-// wait_for_test_writer_assignment endpoint payload.
-func NewWaitForTestWriterAssignmentPayload(sinceVersion *string) *highbay.WaitForTestWriterAssignmentPayload {
-	v := &highbay.WaitForTestWriterAssignmentPayload{}
-	v.SinceVersion = sinceVersion
-
-	return v
-}
-
-// NewGetTestWriterAssignmentPayload builds a highbay service
-// get_test_writer_assignment endpoint payload.
-func NewGetTestWriterAssignmentPayload(changeID string) *highbay.GetTestWriterAssignmentPayload {
-	v := &highbay.GetTestWriterAssignmentPayload{}
 	v.ChangeID = changeID
 
 	return v
@@ -40544,34 +41667,6 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 	return
 }
 
-// ValidateDismissTeamMessageRequestBody runs the validations defined on
-// DismissTeamMessageRequestBody
-func ValidateDismissTeamMessageRequestBody(body *DismissTeamMessageRequestBody) (err error) {
-	if body.Channel == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
-	}
-	if body.Seq == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
-	}
-	if body.SentAtMs == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
-	}
-	if body.Channel != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	if body.Seq != nil {
-		if *body.Seq < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
-		}
-	}
-	if body.SentAtMs != nil {
-		if *body.SentAtMs < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
-		}
-	}
-	return
-}
-
 // ValidateStartTeamAgentsRequestBody runs the validations defined on
 // StartTeamAgentsRequestBody
 func ValidateStartTeamAgentsRequestBody(body *StartTeamAgentsRequestBody) (err error) {
@@ -40784,6 +41879,47 @@ func ValidateReportProgressRequestBody(body *ReportProgressRequestBody) (err err
 			if err2 := validateProgressStepRequestBody(e, "body.steps[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateAskPersonRequestBody runs the validations defined on
+// AskPersonRequestBody
+func ValidateAskPersonRequestBody(body *AskPersonRequestBody) (err error) {
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.Question != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Question) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Question) > 3500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
+		}
+	}
+	if body.Subject != nil {
+		if err2 := validatePersonQuestionSubjectRequestBody(body.Subject, "body.subject"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateWithdrawQuestionRequestBody runs the validations defined on
+// WithdrawQuestionRequestBody
+func ValidateWithdrawQuestionRequestBody(body *WithdrawQuestionRequestBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 160, false))
 		}
 	}
 	return
@@ -43094,6 +44230,54 @@ func validateProgressStepRequestBody(body *ProgressStepRequestBody, path string)
 		if utf8.RuneCountInString(*body.Detail) > 160 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
 		}
+	}
+	return
+}
+
+// ValidatePersonQuestionSubjectRequestBody runs the validations defined on
+// PersonQuestionSubject
+func ValidatePersonQuestionSubjectRequestBody(body *PersonQuestionSubjectRequestBody) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change_id":
+				actual, _ := body.Subject.AsChangeID()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validatePersonQuestionSubjectRequestBody checks PersonQuestionSubject and
+// reports errors using the path supplied by its caller
+func validatePersonQuestionSubjectRequestBody(body *PersonQuestionSubjectRequestBody, path string) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change_id":
+				actual, _ := body.Subject.AsChangeID()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			}
+		}
+
 	}
 	return
 }

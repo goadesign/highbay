@@ -4696,6 +4696,161 @@ func (u *QuestionEdit) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// QuestionSubject holds exactly one of its branch values.
+type QuestionSubject struct {
+	kind     QuestionSubjectKind
+	changeID QuestionSubjectChangeID
+	project  *ProjectSubject
+}
+
+// QuestionSubjectKind records which QuestionSubject branch is selected.
+type QuestionSubjectKind string
+
+const (
+	// QuestionSubjectKindChangeID identifies the change_id branch.
+	QuestionSubjectKindChangeID QuestionSubjectKind = "change_id"
+	// QuestionSubjectKindProject identifies the project branch.
+	QuestionSubjectKindProject QuestionSubjectKind = "project"
+)
+
+// Kind returns the selected branch.
+func (u QuestionSubject) Kind() QuestionSubjectKind {
+	return u.kind
+}
+
+// NewQuestionSubjectChangeID constructs QuestionSubject with the change_id branch set.
+func NewQuestionSubjectChangeID(v QuestionSubjectChangeID) QuestionSubject {
+	return QuestionSubject{
+		kind:     QuestionSubjectKindChangeID,
+		changeID: v,
+	}
+}
+
+// AsChangeID returns the value when the change_id branch is selected.
+func (u QuestionSubject) AsChangeID() (_ QuestionSubjectChangeID, ok bool) {
+	if u.kind != QuestionSubjectKindChangeID {
+		return
+	}
+	return u.changeID, true
+}
+
+// SetChangeID selects the change_id branch and stores v.
+func (u *QuestionSubject) SetChangeID(v QuestionSubjectChangeID) {
+	*u = QuestionSubject{
+		kind:     QuestionSubjectKindChangeID,
+		changeID: v,
+	}
+}
+
+// NewQuestionSubjectProject constructs QuestionSubject with the project branch set.
+func NewQuestionSubjectProject(v *ProjectSubject) QuestionSubject {
+	return QuestionSubject{
+		kind:    QuestionSubjectKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u QuestionSubject) AsProject() (_ *ProjectSubject, ok bool) {
+	if u.kind != QuestionSubjectKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *QuestionSubject) SetProject(v *ProjectSubject) {
+	*u = QuestionSubject{
+		kind:    QuestionSubjectKindProject,
+		project: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u QuestionSubject) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u QuestionSubject) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	case QuestionSubjectKindChangeID:
+		return u.changeID, nil
+	case QuestionSubjectKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "QuestionSubject")
+		}
+		return u.project, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u QuestionSubject) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *QuestionSubject) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "QuestionSubject")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(QuestionSubjectKindChangeID):
+		var v QuestionSubjectChangeID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChangeID(v)
+	case string(QuestionSubjectKindProject):
+		var v *ProjectSubject
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "QuestionSubject")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(QuestionSubjectKindChangeID),
+			string(QuestionSubjectKindProject),
+		})
+	}
+	return nil
+}
+
 // ReportedDesignUpdateObstacle holds exactly one of its branch values.
 type ReportedDesignUpdateObstacle struct {
 	kind           ReportedDesignUpdateObstacleKind
@@ -5683,6 +5838,434 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceKindRecorded),
 			string(RunTestCoverageEvidenceKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// TestWriterWork holds exactly one of its branch values.
+type TestWriterWork struct {
+	kind        TestWriterWorkKind
+	assigned    *TestWriterAssigned
+	reported    *TestWriterReported
+	findings    *TestWriterFindings
+	accepted    *TestWriterAccepted
+	couldNotRun *TestWriterCouldNotRun
+	dropped     *TestWriterDropped
+	replaced    *TestWriterReplaced
+	noWork      *TestWriterNoWork
+}
+
+// TestWriterWorkKind records which TestWriterWork branch is selected.
+type TestWriterWorkKind string
+
+const (
+	// TestWriterWorkKindAssigned identifies the assigned branch.
+	TestWriterWorkKindAssigned TestWriterWorkKind = "assigned"
+	// TestWriterWorkKindReported identifies the reported branch.
+	TestWriterWorkKindReported TestWriterWorkKind = "reported"
+	// TestWriterWorkKindFindings identifies the findings branch.
+	TestWriterWorkKindFindings TestWriterWorkKind = "findings"
+	// TestWriterWorkKindAccepted identifies the accepted branch.
+	TestWriterWorkKindAccepted TestWriterWorkKind = "accepted"
+	// TestWriterWorkKindCouldNotRun identifies the could_not_run branch.
+	TestWriterWorkKindCouldNotRun TestWriterWorkKind = "could_not_run"
+	// TestWriterWorkKindDropped identifies the dropped branch.
+	TestWriterWorkKindDropped TestWriterWorkKind = "dropped"
+	// TestWriterWorkKindReplaced identifies the replaced branch.
+	TestWriterWorkKindReplaced TestWriterWorkKind = "replaced"
+	// TestWriterWorkKindNoWork identifies the no_work branch.
+	TestWriterWorkKindNoWork TestWriterWorkKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u TestWriterWork) Kind() TestWriterWorkKind {
+	return u.kind
+}
+
+// NewTestWriterWorkAssigned constructs TestWriterWork with the assigned branch set.
+func NewTestWriterWorkAssigned(v *TestWriterAssigned) TestWriterWork {
+	return TestWriterWork{
+		kind:     TestWriterWorkKindAssigned,
+		assigned: v,
+	}
+}
+
+// AsAssigned returns the value when the assigned branch is selected.
+func (u TestWriterWork) AsAssigned() (_ *TestWriterAssigned, ok bool) {
+	if u.kind != TestWriterWorkKindAssigned {
+		return
+	}
+	return u.assigned, true
+}
+
+// SetAssigned selects the assigned branch and stores v.
+func (u *TestWriterWork) SetAssigned(v *TestWriterAssigned) {
+	*u = TestWriterWork{
+		kind:     TestWriterWorkKindAssigned,
+		assigned: v,
+	}
+}
+
+// NewTestWriterWorkReported constructs TestWriterWork with the reported branch set.
+func NewTestWriterWorkReported(v *TestWriterReported) TestWriterWork {
+	return TestWriterWork{
+		kind:     TestWriterWorkKindReported,
+		reported: v,
+	}
+}
+
+// AsReported returns the value when the reported branch is selected.
+func (u TestWriterWork) AsReported() (_ *TestWriterReported, ok bool) {
+	if u.kind != TestWriterWorkKindReported {
+		return
+	}
+	return u.reported, true
+}
+
+// SetReported selects the reported branch and stores v.
+func (u *TestWriterWork) SetReported(v *TestWriterReported) {
+	*u = TestWriterWork{
+		kind:     TestWriterWorkKindReported,
+		reported: v,
+	}
+}
+
+// NewTestWriterWorkFindings constructs TestWriterWork with the findings branch set.
+func NewTestWriterWorkFindings(v *TestWriterFindings) TestWriterWork {
+	return TestWriterWork{
+		kind:     TestWriterWorkKindFindings,
+		findings: v,
+	}
+}
+
+// AsFindings returns the value when the findings branch is selected.
+func (u TestWriterWork) AsFindings() (_ *TestWriterFindings, ok bool) {
+	if u.kind != TestWriterWorkKindFindings {
+		return
+	}
+	return u.findings, true
+}
+
+// SetFindings selects the findings branch and stores v.
+func (u *TestWriterWork) SetFindings(v *TestWriterFindings) {
+	*u = TestWriterWork{
+		kind:     TestWriterWorkKindFindings,
+		findings: v,
+	}
+}
+
+// NewTestWriterWorkAccepted constructs TestWriterWork with the accepted branch set.
+func NewTestWriterWorkAccepted(v *TestWriterAccepted) TestWriterWork {
+	return TestWriterWork{
+		kind:     TestWriterWorkKindAccepted,
+		accepted: v,
+	}
+}
+
+// AsAccepted returns the value when the accepted branch is selected.
+func (u TestWriterWork) AsAccepted() (_ *TestWriterAccepted, ok bool) {
+	if u.kind != TestWriterWorkKindAccepted {
+		return
+	}
+	return u.accepted, true
+}
+
+// SetAccepted selects the accepted branch and stores v.
+func (u *TestWriterWork) SetAccepted(v *TestWriterAccepted) {
+	*u = TestWriterWork{
+		kind:     TestWriterWorkKindAccepted,
+		accepted: v,
+	}
+}
+
+// NewTestWriterWorkCouldNotRun constructs TestWriterWork with the could_not_run branch set.
+func NewTestWriterWorkCouldNotRun(v *TestWriterCouldNotRun) TestWriterWork {
+	return TestWriterWork{
+		kind:        TestWriterWorkKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
+// AsCouldNotRun returns the value when the could_not_run branch is selected.
+func (u TestWriterWork) AsCouldNotRun() (_ *TestWriterCouldNotRun, ok bool) {
+	if u.kind != TestWriterWorkKindCouldNotRun {
+		return
+	}
+	return u.couldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch and stores v.
+func (u *TestWriterWork) SetCouldNotRun(v *TestWriterCouldNotRun) {
+	*u = TestWriterWork{
+		kind:        TestWriterWorkKindCouldNotRun,
+		couldNotRun: v,
+	}
+}
+
+// NewTestWriterWorkDropped constructs TestWriterWork with the dropped branch set.
+func NewTestWriterWorkDropped(v *TestWriterDropped) TestWriterWork {
+	return TestWriterWork{
+		kind:    TestWriterWorkKindDropped,
+		dropped: v,
+	}
+}
+
+// AsDropped returns the value when the dropped branch is selected.
+func (u TestWriterWork) AsDropped() (_ *TestWriterDropped, ok bool) {
+	if u.kind != TestWriterWorkKindDropped {
+		return
+	}
+	return u.dropped, true
+}
+
+// SetDropped selects the dropped branch and stores v.
+func (u *TestWriterWork) SetDropped(v *TestWriterDropped) {
+	*u = TestWriterWork{
+		kind:    TestWriterWorkKindDropped,
+		dropped: v,
+	}
+}
+
+// NewTestWriterWorkReplaced constructs TestWriterWork with the replaced branch set.
+func NewTestWriterWorkReplaced(v *TestWriterReplaced) TestWriterWork {
+	return TestWriterWork{
+		kind:     TestWriterWorkKindReplaced,
+		replaced: v,
+	}
+}
+
+// AsReplaced returns the value when the replaced branch is selected.
+func (u TestWriterWork) AsReplaced() (_ *TestWriterReplaced, ok bool) {
+	if u.kind != TestWriterWorkKindReplaced {
+		return
+	}
+	return u.replaced, true
+}
+
+// SetReplaced selects the replaced branch and stores v.
+func (u *TestWriterWork) SetReplaced(v *TestWriterReplaced) {
+	*u = TestWriterWork{
+		kind:     TestWriterWorkKindReplaced,
+		replaced: v,
+	}
+}
+
+// NewTestWriterWorkNoWork constructs TestWriterWork with the no_work branch set.
+func NewTestWriterWorkNoWork(v *TestWriterNoWork) TestWriterWork {
+	return TestWriterWork{
+		kind:   TestWriterWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u TestWriterWork) AsNoWork() (_ *TestWriterNoWork, ok bool) {
+	if u.kind != TestWriterWorkKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *TestWriterWork) SetNoWork(v *TestWriterNoWork) {
+	*u = TestWriterWork{
+		kind:   TestWriterWorkKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u TestWriterWork) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u TestWriterWork) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(TestWriterWorkKindAssigned),
+			string(TestWriterWorkKindReported),
+			string(TestWriterWorkKindFindings),
+			string(TestWriterWorkKindAccepted),
+			string(TestWriterWorkKindCouldNotRun),
+			string(TestWriterWorkKindDropped),
+			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindNoWork),
+		})
+	case TestWriterWorkKindAssigned:
+		if u.assigned == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.assigned, nil
+	case TestWriterWorkKindReported:
+		if u.reported == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.reported, nil
+	case TestWriterWorkKindFindings:
+		if u.findings == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.findings, nil
+	case TestWriterWorkKindAccepted:
+		if u.accepted == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.accepted, nil
+	case TestWriterWorkKindCouldNotRun:
+		if u.couldNotRun == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.couldNotRun, nil
+	case TestWriterWorkKindDropped:
+		if u.dropped == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.dropped, nil
+	case TestWriterWorkKindReplaced:
+		if u.replaced == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.replaced, nil
+	case TestWriterWorkKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWork")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(TestWriterWorkKindAssigned),
+			string(TestWriterWorkKindReported),
+			string(TestWriterWorkKindFindings),
+			string(TestWriterWorkKindAccepted),
+			string(TestWriterWorkKindCouldNotRun),
+			string(TestWriterWorkKindDropped),
+			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u TestWriterWork) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("TestWriterWork branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *TestWriterWork) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "TestWriterWork")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(TestWriterWorkKindAssigned):
+		var v *TestWriterAssigned
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAssigned(v)
+	case string(TestWriterWorkKindReported):
+		var v *TestWriterReported
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReported(v)
+	case string(TestWriterWorkKindFindings):
+		var v *TestWriterFindings
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetFindings(v)
+	case string(TestWriterWorkKindAccepted):
+		var v *TestWriterAccepted
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccepted(v)
+	case string(TestWriterWorkKindCouldNotRun):
+		var v *TestWriterCouldNotRun
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetCouldNotRun(v)
+	case string(TestWriterWorkKindDropped):
+		var v *TestWriterDropped
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDropped(v)
+	case string(TestWriterWorkKindReplaced):
+		var v *TestWriterReplaced
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReplaced(v)
+	case string(TestWriterWorkKindNoWork):
+		var v *TestWriterNoWork
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "TestWriterWork")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(TestWriterWorkKindAssigned),
+			string(TestWriterWorkKindReported),
+			string(TestWriterWorkKindFindings),
+			string(TestWriterWorkKindAccepted),
+			string(TestWriterWorkKindCouldNotRun),
+			string(TestWriterWorkKindDropped),
+			string(TestWriterWorkKindReplaced),
+			string(TestWriterWorkKindNoWork),
 		})
 	}
 	return nil

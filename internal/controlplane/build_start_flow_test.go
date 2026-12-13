@@ -45,7 +45,7 @@ func TestMarkingReadPreparesTheAgreedStory(t *testing.T) {
 		assert.Equal(t, saved.Stories, stories)
 		return nil
 	}
-	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	assert.True(t, prepared)
 	expectedDesign, err := encodeDesignSource(authoredDesignFixture(t, cp, saved.DesignCommit))
@@ -76,7 +76,7 @@ func TestStartBuildKeepsPostSaveOutcomes(t *testing.T) {
 				return &testwriter.AuthorError{Finding: testwriter.Finding{Kind: testwriter.FindingGeneration, Message: "The test design does not compile."}}
 			}
 
-			assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a preparation failure on the marking read never refuses the read")
 			saved := mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg")
 			assert.Equal(t, assignment.Progress, saved.TestWriter)
@@ -163,7 +163,7 @@ func TestAPreparationThatCouldNotRunSaysWhatFailed(t *testing.T) {
 			cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 			copy.prepare = func(context.Context, []designeval.StorySummary) error { return tc.prepareErr }
 
-			assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err, "a failed preparation never refuses the marking read")
 			failure, ok := assignment.Progress.Tests.AsCouldNotRun()
 			require.True(t, ok)
@@ -365,7 +365,7 @@ func TestStartBuildOwnsItsAcceptedLifetime(t *testing.T) {
 			}
 			finished := make(chan outcome, 1)
 			go func() {
-				result, err := cp.GetTestWriterAssignment(request, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+				result, err := getTestWriterMaterial(cp, request)
 				finished <- outcome{result: result, err: err}
 			}()
 			var accepted context.Context
@@ -426,7 +426,7 @@ func TestStartBuildDeadlineBoundaries(t *testing.T) {
 					return nil
 				}
 
-				assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+				assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 				require.NoError(t, err)
 				want := genhighbay.WrittenTestProgressKindCouldNotRun
 				if elapsed < defaultBuildStartTimeout {

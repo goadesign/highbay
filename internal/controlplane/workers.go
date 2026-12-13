@@ -18,7 +18,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/shquote"
 	"github.com/goadesign/highbay/internal/testwriter"
 )
@@ -161,21 +160,21 @@ func (c *ControlPlane) GetBuilderAssignment(
 	return builderAssignmentResult(held, folder), nil
 }
 
-// GetTestWriterAssignment returns the test writer's assignment for the
-// caller's change in full, joins the test writer's working copy (.highbay-tests)
+// readTestWriterAssignment returns the test writer's assignment for one
+// change in full: it joins the test writer's working copy (.highbay-tests)
 // to the build's branch under the working-copy turn, records that the test
-// writer read it, and on a marking read prepares the required tests' generated
-// folder for the build's Story.
-func (c *ControlPlane) GetTestWriterAssignment(
-	ctx context.Context,
-	p *genhighbay.GetTestWriterAssignmentPayload,
+// writer read it, and on a marking read prepares the required tests'
+// generated folder for the build's Story. The work read calls it only for
+// the assigned and findings outcomes, which carry the assignment.
+func (c *ControlPlane) readTestWriterAssignment(
+	ctx context.Context, changeID string,
 ) (*genhighbay.TestWriterAssignment, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
 	c.mu.RLock()
-	owned, err := c.workerOwnedBuild(principal, p.ChangeID)
+	owned, err := c.workerOwnedBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
@@ -194,8 +193,8 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 	defer finish()
 
-	accepted, span := c.tracer("highbay/controlplane").Start(accepted, "highbay.controlplane.get_test_writer_assignment", trace.WithAttributes(
-		attribute.String("highbay.change_id", p.ChangeID),
+	accepted, span := c.tracer("highbay/controlplane").Start(accepted, getTestWriterAssignmentSpan, trace.WithAttributes(
+		attribute.String("highbay.change_id", changeID),
 	))
 	defer span.End()
 
@@ -212,7 +211,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	defer cancel()
 
 	c.mu.RLock()
-	owned, err = c.workerOwnedBuild(principal, p.ChangeID)
+	owned, err = c.workerOwnedBuild(principal, changeID)
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
@@ -294,7 +293,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 	}
 
 	c.mu.Lock()
-	held, err := c.workerOwnedBuild(principal, p.ChangeID)
+	held, err := c.workerOwnedBuild(principal, changeID)
 	if err != nil {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "load build")
@@ -359,20 +358,20 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		}
 	}
 
-	required, err := requiredStoryTests(held.file.Stories)
+	required, err := requiredStoryTests(held.file.Stories, held.file.Answers, held.file.Examples, held.file.StudioBuild)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
-	item := testWriterAssignmentItem(held)
+	progress := testWriterProgress(held)
 	findings := []string{}
-	if item.Progress.Tests.Kind() == genhighbay.WrittenTestProgressKindNeedsChanges {
+	if progress.Tests.Kind() == genhighbay.WrittenTestProgressKindNeedsChanges {
 		findings = slices.Clone(held.file.TestWriter.Findings)
 	}
 	return &genhighbay.TestWriterAssignment{
-		ChangeID:           item.ChangeID,
-		RequestRevision:    item.RequestRevision,
-		InForce:            item.InForce,
-		Progress:           item.Progress,
+		ChangeID:           held.file.ChangeID,
+		RequestRevision:    held.file.RequestRevision,
+		InForce:            held.inForce,
+		Progress:           progress,
 		Findings:           findings,
 		WorkingFolder:      folder,
 		DesignSource:       source,
@@ -388,11 +387,12 @@ func (c *ControlPlane) GetTestWriterAssignment(
 // ReportTestsFinished records that the test writer finished its tests for the
 // caller's change at the build's revision: the build's report number rises by
 // one, the test writer's state becomes reported and any earlier verdict is
-// cleared. It then wakes the report checker without waiting for it.
+// cleared. It returns the reported work outcome (never assignment material)
+// and wakes the report checker without waiting for it.
 func (c *ControlPlane) ReportTestsFinished(
 	ctx context.Context,
 	p *genhighbay.ReportTestsFinishedPayload,
-) (*genhighbay.TestWriterAssignmentSummary, error) {
+) (*genhighbay.TestWriterAssignmentOutcome, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
@@ -508,11 +508,11 @@ func (c *ControlPlane) ReportTestsFinished(
 			held.file.ChangeID, held.file.ChangeID,
 		)), "check assignment read")
 	}
-	storyScenarios, _, err := designeval.StoryScenarios(held.file.Stories)
+	candidates, err := coverageCandidates(held.file)
 	if err != nil {
-		return nil, recordBuildError(span, err, "resolve story scenarios")
+		return nil, recordBuildError(span, err, "derive coverage candidates")
 	}
-	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, held.file.Answers, held.file.Examples, storyScenarios); err != nil {
+	if err := testwriter.ValidateCoverageReferences(p.CoverageStatements, candidates); err != nil {
 		return nil, genhighbay.MakeInvalidCoverage(err)
 	}
 	held.file.ReportNumber++
@@ -529,7 +529,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	default: // A wake is already waiting; the checker reads every reported build.
 	}
 	span.SetAttributes(attribute.String("highbay.tests_state", held.file.TestWriter.State), attribute.Int("highbay.report_number", held.file.ReportNumber))
-	return testWriterAssignmentItem(held), nil
+	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
+	return c.testWriterOutcome(principal, snap, nil), nil
 }
 
 // workerOwnedBuild loads the build of the caller's change changeID for worker

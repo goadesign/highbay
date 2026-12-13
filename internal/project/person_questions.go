@@ -1,0 +1,419 @@
+// This file owns the questions agents ask the project owner: it saves each
+// question, posts it to Project channel as a service message, records the
+// person's answer when the person replies through Highbay, and delivers
+// each answer exactly once in the asking agent's next ask_person or
+// withdraw_question result. A record is deleted once its answer is
+// delivered or the asker withdraws it.
+package project
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	genchorus "github.com/goadesign/chorus/gen/view"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel"
+)
+
+const (
+	// personQuestionOpen is the state of a question Needs you shows.
+	personQuestionOpen = "open"
+	// personQuestionAnswered is the state of a question whose answer
+	// awaits delivery to the asking agent.
+	personQuestionAnswered = "answered"
+	// personQuestionDismissed is the state of a question the owner
+	// silently dismissed; the asker can still withdraw it.
+	personQuestionDismissed = "dismissed"
+)
+
+// AskPersonQuestion posts one registered agent's question to Project
+// channel as a service message attributed to the asking role, saves its
+// record, and returns the saved question with every answer to this agent's
+// earlier questions that no earlier result delivered. The caller identity
+// (role and handle) is established by authentication in the control plane;
+// the subject arrives already derived or validated. A failed post saves
+// nothing. If the save after a successful post fails, the caller gets the
+// error and the post stands in the channel without a record; the agent
+// never learned the question_id, so nothing references the missing record.
+func (s *Server) AskPersonQuestion(
+	ctx context.Context, role, handle, question string, subject *genhighbay.PersonQuestionSubject,
+) (*genhighbay.AskPersonResult, error) {
+	ctx, cancel := s.acceptedTeamContext(ctx)
+	defer cancel()
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
+	record, _ := s.currentTeam()
+	agent, registered := record.Agents[handle]
+	if !registered || agent.Role != role {
+		return nil, genhighbay.MakeUnprocessable(errors.New("the calling agent is not a registered project role"))
+	}
+	now := s.now().UTC()
+	entry := personQuestion{
+		ID:         newPersonQuestionID(now),
+		Role:       role,
+		Handle:     handle,
+		ServiceKey: agent.ServiceKey,
+		ChangeID:   personQuestionChangeOf(subject),
+		Question:   question,
+		State:      personQuestionOpen,
+		AskedAt:    now,
+	}
+	// Post before saving: SendMessage holds s.team.Lock() just as this
+	// call does, so no reply can land between the post and the save below.
+	// Saving first would strand a record with no post identity if the
+	// process died before the identity was recorded — a record nobody
+	// could list, answer, or delete.
+	posted, err := s.postPersonQuestion(ctx, record, role, question)
+	if err != nil {
+		return nil, err
+	}
+	entry.Seq = posted.Message.Seq
+	entry.SentAtMs = posted.Message.SentAtMs
+	answers, err := s.saveAskedPersonQuestion(ctx, entry)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.AskPersonResult{
+		QuestionID: entry.ID,
+		Subject:    subject,
+		Message: &genhighbay.TeamMessageRef{
+			Channel:  posted.Target,
+			Seq:      posted.Message.Seq,
+			SentAtMs: posted.Message.SentAtMs,
+		},
+		Answers: answers,
+	}, nil
+}
+
+// WithdrawPersonQuestion deletes the calling agent's own open or dismissed
+// question and returns every answer to this agent's questions that no
+// earlier result delivered. An unknown or foreign question_id is not_found;
+// an already-answered question is conflict.
+func (s *Server) WithdrawPersonQuestion(
+	ctx context.Context, role, handle, questionID, _ string,
+) (*genhighbay.WithdrawQuestionResult, error) {
+	s.team.Lock()
+	defer s.team.Unlock()
+	if s.team.closed || ctx.Err() != nil {
+		return nil, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+	}
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool { return q.ID == questionID })
+	if index < 0 || record.PersonQuestions[index].Handle != handle || record.PersonQuestions[index].Role != role {
+		return nil, genhighbay.MakeNotFound(errors.New("unknown question_id for this agent"))
+	}
+	if record.PersonQuestions[index].State == personQuestionAnswered {
+		return nil, genhighbay.MakeConflict(errors.New("the person already answered this question"))
+	}
+	before := record.PersonQuestions
+	remaining := slices.Delete(slices.Clone(before), index, index+1)
+	remaining, answers := takePersonAnswers(remaining, handle)
+	record.PersonQuestions = remaining
+	if err := s.state.save(); err != nil {
+		record.PersonQuestions = before
+		return nil, userTeamError(stateUnavailable(ctx, "withdraw_question", s.recordWriteFailure(err)))
+	}
+	return &genhighbay.WithdrawQuestionResult{QuestionID: questionID, Answers: answers}, nil
+}
+
+// DismissPersonQuestion silently dismisses one open person question without
+// posting to Chorus or waking any agent. Dismissing an already-dismissed
+// question is a no-op success; an answered question is conflict, and an
+// unknown or settled-and-deleted ID is not_found.
+func (s *Server) DismissPersonQuestion(ctx context.Context, questionID string) error {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool { return q.ID == questionID })
+	if index < 0 {
+		return genhighbay.MakeNotFound(errors.New("unknown question_id"))
+	}
+	switch record.PersonQuestions[index].State {
+	case personQuestionDismissed:
+		return nil
+	case personQuestionAnswered:
+		return genhighbay.MakeConflict(errors.New("the person already answered this question"))
+	}
+	before := record.PersonQuestions[index].State
+	record.PersonQuestions[index].State = personQuestionDismissed
+	if err := s.state.save(); err != nil {
+		record.PersonQuestions[index].State = before
+		return userTeamError(stateUnavailable(ctx, "dismiss_person_question", s.recordWriteFailure(err)))
+	}
+	return nil
+}
+
+// appendPersonQuestion saves one new question record before its Project
+// channel post exists, so a failed post rolls the record back instead of
+// leaving a question Needs you cannot open.
+// saveAskedPersonQuestion saves one just-posted question and deletes this
+// agent's answered questions whose answers the ask_person result carrying
+// this question delivers, in one save. If the save fails nothing is kept
+// and no answer is marked delivered by a result nobody saved.
+func (s *Server) saveAskedPersonQuestion(
+	ctx context.Context, entry personQuestion,
+) ([]*genhighbay.PersonQuestionAnswer, error) {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	before := record.PersonQuestions
+	remaining, answers := takePersonAnswers(append(slices.Clone(before), entry), entry.Handle)
+	record.PersonQuestions = remaining
+	if err := s.state.save(); err != nil {
+		record.PersonQuestions = before
+		return nil, userTeamError(stateUnavailable(ctx, "ask_person", s.recordWriteFailure(err)))
+	}
+	return answers, nil
+}
+
+// postPersonQuestion posts one question to Project channel from the asking
+// role's own Highbay service sender, with that role as the post's author
+// role and the bare question as its body. The asking agent is not
+// mentioned, so it is not woken by its own question. Only the server can
+// post from a service sender, so no agent can appear under another role's
+// name this way.
+func (s *Server) postPersonQuestion(
+	ctx context.Context, record Record, role, question string,
+) (*genchorus.PostMessageResult, error) {
+	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
+	if err != nil {
+		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
+	}
+	title := roleTitle(role)
+	posted, err := chorus.PostMessage(ctx, &genchorus.PostMessagePayload{
+		Swarm: record.Team, Sender: roleServiceHandle(record, role), Kind: "service", Role: &title,
+		To: "#" + record.Team, Text: question,
+	})
+	if err != nil {
+		s.team.chorus.forget(chorus)
+		return nil, userTeamError(teamUnavailable(ctx, "post_message", "chorus"))
+	}
+	return posted, nil
+}
+
+// roleServiceHandle returns the Highbay-owned Chorus sender one role's
+// person questions post from, derived per project the same way the plain
+// Highbay handle is (teamName("highbay", id)): for example
+// teamName("highbay-architect", id) for the Architect. One fixed sender
+// per role per project, so a question post's author lives in the post
+// itself for exactly as long as the post does, with no stored state.
+// teamName bounds every handle to Chorus's 32-character limit by
+// construction. Agent handles never carry the highbay- prefix, so these
+// cannot collide with them.
+func roleServiceHandle(record Record, role string) string {
+	slug := strings.ReplaceAll(strings.ToLower(roleTitle(role)), " ", "-")
+	return teamName("highbay-"+slug, record.ID)
+}
+
+// serviceSenderRole maps a Highbay service sender handle back to the role
+// it posts as: the plain Highbay handle is "service" (ordinary notices),
+// a per-role handle is that role. The second result is false for every
+// other sender.
+func serviceSenderRole(record Record, sender string) (string, bool) {
+	if sender == highbayHandle(record) {
+		return "service", true
+	}
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"} {
+		if roleServiceHandle(record, role) == sender {
+			return role, true
+		}
+	}
+	return "", false
+}
+
+// takePersonAnswers splits one agent's answered questions out of a record
+// list, oldest answer first, and returns the remaining questions.
+func takePersonAnswers(questions []personQuestion, handle string) ([]personQuestion, []*genhighbay.PersonQuestionAnswer) {
+	var answered []personQuestion
+	remaining := make([]personQuestion, 0, len(questions))
+	for _, question := range questions {
+		if question.Handle == handle && question.State == personQuestionAnswered {
+			answered = append(answered, question)
+			continue
+		}
+		remaining = append(remaining, question)
+	}
+	slices.SortFunc(answered, func(a, b personQuestion) int {
+		if a.AnsweredAt == nil || b.AnsweredAt == nil {
+			return a.Seq - b.Seq
+		}
+		return a.AnsweredAt.Compare(*b.AnsweredAt)
+	})
+	answers := make([]*genhighbay.PersonQuestionAnswer, 0, len(answered))
+	for _, question := range answered {
+		answers = append(answers, &genhighbay.PersonQuestionAnswer{
+			QuestionID: question.ID,
+			Question:   question.Question,
+			Answer:     question.Answer,
+			AnsweredAt: question.AnsweredAt.Format(time.RFC3339),
+		})
+	}
+	return remaining, answers
+}
+
+// recordPersonAnswer marks the open or dismissed question whose Project
+// channel post seq a person reply addresses as answered, at the moment the
+// reply is sent through Highbay. Dismissing a question hides it from Needs
+// you; it does not stop the person answering it from the channel post. It
+// returns the question ID, the state it held before (open or dismissed, so
+// a failed post can restore it exactly), whether one matched, and any save
+// failure (nothing was posted yet when it fails).
+func (s *Server) recordPersonAnswer(
+	ctx context.Context, replyTo *int, answer string,
+) (string, string, bool, error) {
+	if replyTo == nil {
+		return "", "", false, nil
+	}
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool {
+		return (q.State == personQuestionOpen || q.State == personQuestionDismissed) && q.Seq == *replyTo
+	})
+	if index < 0 {
+		return "", "", false, nil
+	}
+	prior := record.PersonQuestions[index].State
+	now := s.now().UTC()
+	record.PersonQuestions[index].State = personQuestionAnswered
+	record.PersonQuestions[index].Answer = answer
+	record.PersonQuestions[index].AnsweredAt = &now
+	if err := s.state.save(); err != nil {
+		record.PersonQuestions[index].State = prior
+		record.PersonQuestions[index].Answer = ""
+		record.PersonQuestions[index].AnsweredAt = nil
+		return "", "", false, userTeamError(stateUnavailable(ctx, "answer_person_question", s.recordWriteFailure(err)))
+	}
+	return record.PersonQuestions[index].ID, prior, true, nil
+}
+
+// clearPersonAnswer returns one answered question to the state it held
+// before the reply (open or dismissed) when that reply could not be posted
+// to Project channel after all.
+func (s *Server) clearPersonAnswer(questionID, priorState string) {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	record := &s.state.Record
+	index := slices.IndexFunc(record.PersonQuestions, func(q personQuestion) bool { return q.ID == questionID })
+	if index < 0 || record.PersonQuestions[index].State != personQuestionAnswered {
+		return
+	}
+	record.PersonQuestions[index].State = priorState
+	record.PersonQuestions[index].Answer = ""
+	record.PersonQuestions[index].AnsweredAt = nil
+	if err := s.state.save(); err != nil {
+		otel.Handle(err)
+	}
+}
+
+// openPersonQuestions returns the open questions for Needs you, oldest
+// post first. Every saved question has its post identity, so every open
+// record is listed.
+func (s *Server) openPersonQuestions() []*genhighbay.PersonQuestionRequest {
+	record, _ := s.currentTeam()
+	s.state.mu.Lock()
+	questions := slices.Clone(s.state.Record.PersonQuestions)
+	team := s.state.Record.Team
+	s.state.mu.Unlock()
+	if team == "" {
+		team = record.Team
+	}
+	var open []personQuestion
+	for _, question := range questions {
+		if question.State == personQuestionOpen {
+			open = append(open, question)
+		}
+	}
+	slices.SortFunc(open, func(a, b personQuestion) int { return a.Seq - b.Seq })
+	requests := make([]*genhighbay.PersonQuestionRequest, 0, len(open))
+	for _, question := range open {
+		request := &genhighbay.PersonQuestionRequest{
+			QuestionID: question.ID,
+			Role:       question.Role,
+			Handle:     question.Handle,
+			Subject:    personQuestionSubjectOf(question.ChangeID),
+			Question:   question.Question,
+			Message: &genhighbay.TeamMessageRef{
+				Channel: "#" + team, Seq: question.Seq, SentAtMs: question.SentAtMs,
+			},
+			AskedAt: question.AskedAt.Format(time.RFC3339),
+		}
+		if question.ServiceKey != "" {
+			request.ServiceKey = &question.ServiceKey
+		}
+		requests = append(requests, request)
+	}
+	return requests
+}
+
+// newPersonQuestionID returns one saved question identifier that cannot
+// collide with a live record.
+func newPersonQuestionID(now time.Time) string {
+	var suffix [4]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return fmt.Sprintf("q-%d", now.UnixMilli())
+	}
+	return fmt.Sprintf("q-%d-%s", now.UnixMilli(), hex.EncodeToString(suffix[:]))
+}
+
+// personQuestionChangeOf reads the change_id a validated subject names, or
+// empty for the project subject.
+func personQuestionChangeOf(subject *genhighbay.PersonQuestionSubject) string {
+	if subject == nil {
+		return ""
+	}
+	changeID, ok := subject.Subject.AsChangeID()
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(string(changeID))
+}
+
+// personQuestionSubjectOf builds the subject a saved question records.
+func personQuestionSubjectOf(changeID string) *genhighbay.PersonQuestionSubject {
+	if changeID == "" {
+		return &genhighbay.PersonQuestionSubject{
+			Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{}),
+		}
+	}
+	return &genhighbay.PersonQuestionSubject{
+		Subject: genhighbay.NewQuestionSubjectChangeID(genhighbay.QuestionSubjectBranchChangeID(changeID)),
+	}
+}
+
+// validPersonQuestion reports whether one persisted question record is
+// well-formed enough to load. Every saved record carries its Project
+// channel post identity, so seq is always positive.
+func validPersonQuestion(question personQuestion) bool {
+	if question.ID == "" || !validTeamName(question.Handle) || question.AskedAt.IsZero() {
+		return false
+	}
+	switch question.Role {
+	case "guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup":
+	default:
+		return false
+	}
+	switch question.State {
+	case personQuestionOpen, personQuestionAnswered, personQuestionDismissed:
+	default:
+		return false
+	}
+	if question.Seq <= 0 || question.SentAtMs < 0 {
+		return false
+	}
+	if question.State == personQuestionAnswered && question.AnsweredAt == nil {
+		return false
+	}
+	return true
+}

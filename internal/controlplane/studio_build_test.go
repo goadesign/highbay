@@ -204,7 +204,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 	g0 := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testwriter.BaseBranch(1, 0)))
 	assert.NotEqual(t, head, g0)
 	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
-	twAssign, err := cp.GetTestWriterAssignment(testsCtx, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	twAssign, err := getTestWriterMaterial(cp, testsCtx)
 	require.NoError(t, err)
 	assert.Equal(t, g0, strings.TrimSpace(productionBuildGit(t, twAssign.WorkingFolder, "rev-parse", "HEAD")))
 
@@ -809,9 +809,9 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	assert.Empty(t, bList.Assignments, "Tester-only build must expose zero Builder assignments")
 
 	testsCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "tester", Kind: CallerTestWriter})
-	twList, err := cp.ListTestWriterAssignments(testsCtx)
+	twList, err := getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	require.Len(t, twList.Assignments, 1)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, twList.Work.Kind())
 	testBranch := testwriter.TestsRole.Branch(1)
 	originalTestTip := productionBuildGit(t, repo, "rev-parse", "refs/heads/"+testBranch)
 	_, err = cp.PauseBuild(userCtx, &genhighbay.PauseBuildPayload{TargetID: twRes.Progress.Target.ID})
@@ -871,10 +871,11 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.Len(t, smallRes.Build.Slices, 1)
 	assert.Equal(t, "alpha", smallRes.Build.Slices[0].ServiceKey)
 	assert.Equal(t, "active", smallRes.Build.Slices[0].State)
-	twList, err = cp.ListTestWriterAssignments(testsCtx)
+	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	require.Len(t, twList.Assignments, 1, "a changed flow needs new tests despite the committed suite")
-	assert.Equal(t, smallCard.ChangeID, twList.Assignments[0].ChangeID)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, twList.Work.Kind(), "a changed flow needs new tests despite the committed suite")
+	assignedSmall, _ := twList.Work.AsAssigned()
+	assert.Equal(t, smallCard.ChangeID, assignedSmall.Assignment.ChangeID)
 
 	// A specification-only change uses the committed suite in its generated
 	// base, even though there is a service for the Builder to check.
@@ -896,9 +897,15 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	folders, ok := team.lastRegisteredFolders().(SliceBuilders)
 	require.True(t, ok)
 	assert.Empty(t, folders.TestWriterFolder)
-	twList, err = cp.ListTestWriterAssignments(testsCtx)
+	// The specification-only build started after the small build was
+	// dropped, so it supersedes that build's dropped cycle even though it
+	// has no test writer: dropped describes a build that is not open.
+	// The no-work read waits out the bound; keep it short for this read.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
+	twList, err = getTestWriterOutcome(cp, testsCtx)
+	cp.assignmentWait, cp.assignmentPoll = 0, 0
 	require.NoError(t, err)
-	assert.Empty(t, twList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, twList.Work.Kind())
 	builder, err := cp.GetBuilderAssignment(builderCtx, &genhighbay.GetBuilderAssignmentPayload{ChangeID: spec.ChangeID})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind())
@@ -936,10 +943,11 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	}, time.Minute, 100*time.Millisecond)
 	successor := mustOpenBuildFile(t, cp)
 	require.Equal(t, buildRolesBuilderAndTestWriter, successor.Roles)
-	twList, err = cp.ListTestWriterAssignments(testsCtx)
+	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	require.Len(t, twList.Assignments, 1)
-	assert.Equal(t, next.ChangeID, twList.Assignments[0].ChangeID)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, twList.Work.Kind())
+	assignedNext, _ := twList.Work.AsAssigned()
+	assert.Equal(t, next.ChangeID, assignedNext.Assignment.ChangeID)
 	nextBase := successor.testsBaseCommit()
 	_, _, err = cp.verificationPlan(t.Context(), principal, next.ChangeID, next.RequestRevision, nextBase)
 	assertRefused(t, err, "tests_not_accepted")

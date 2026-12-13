@@ -611,12 +611,15 @@ func (ws *workspace) readAssignments(ctx context.Context) error {
 			}
 			worker.folder, worker.revision, worker.service = assign.WorkingFolder, assign.RequestRevision, textOrEmpty(assign.ServiceKey)
 		} else {
-			assign, err := invoke[genhighbay.TestWriterAssignment](ctx, api.GetTestWriterAssignment(),
-				&genhighbay.GetTestWriterAssignmentPayload{ChangeID: ws.run.changeID})
+			outcome, err := invoke[genhighbay.TestWriterAssignmentOutcome](ctx, api.GetTestWriterAssignment(), nil)
 			if err != nil {
 				return err
 			}
-			worker.folder, worker.revision = assign.WorkingFolder, assign.RequestRevision
+			assigned, ok := outcome.Work.AsAssigned()
+			if !ok {
+				return fmt.Errorf("the tester's assignment read returned %q work, want assigned work", outcome.Work.Kind())
+			}
+			worker.folder, worker.revision = assigned.Assignment.WorkingFolder, assigned.Assignment.RequestRevision
 		}
 		workers = append(workers, worker)
 	}

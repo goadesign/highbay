@@ -1071,9 +1071,7 @@ all act for that owner.
 | [`list_builder_assignments`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`wait_for_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`get_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
-| [`list_test_writer_assignments`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
-| [`wait_for_test_writer_assignment`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
-| [`get_test_writer_assignment`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
+| [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
 | [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
 | [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
@@ -1095,7 +1093,7 @@ all act for that owner.
 | [`get_team`](#get_team) | ✓ | | | | | | HTTP |
 | [`get_team_conversation`](#get_team_conversation) | ✓ | | | | | | HTTP |
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
-| [`dismiss_team_message`](#dismiss_team_message) | ✓ | | | | | | HTTP |
+| [`dismiss_person_question`](#dismiss_person_question) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
 | [`get_agent_terminal_output`](#get_agent_terminal_output) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
@@ -1104,6 +1102,8 @@ all act for that owner.
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
 | [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
+| [`ask_person`](#ask_person) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
+| [`withdraw_question`](#withdraw_question) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | `get_browser_session` (`GET /project/browser-session`) | ✓ | | | | | | HTTP |
 | [`get_update_status`](#get_update_status-and-apply_update) (`GET /project/update`) | ✓ | | | | | | HTTP |
 | [`apply_update`](#get_update_status-and-apply_update) (`POST /project/update`) | ✓ | | | | | ✓ | HTTP |
@@ -1536,7 +1536,7 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
-`test_repair`, `migration`, and `channel_history_incomplete`.
+`test_repair`, and `migration`.
 
 - `activity` groups observed agent work and Highbay operations by project,
   change, exact build target, or verification run, in that order. Subjects of
@@ -1613,17 +1613,19 @@ and for Builders, Testers, and Skeptics while their assignment is `unread` or
 `nothing_owed`), `silent` (an agent that has not reported status after startup
 while owing work — an active assignment (`unread` or `nothing_owed`) for a
 Builder, Tester, or Skeptic, pending design work for the Architect, or an
-active repair/cleanup), `error` (a failed session that still owes active work),
-and `message` (an unanswered Project channel post from a project agent with
-`@You` or the owner's handle at the start of a top-level paragraph,
-identifying the exact Chorus post via `message` (`TeamMessageRef`: `channel`,
-`seq`, `sent_at_ms`), cleared when the owner replies or silently dismisses it
-with **Dismiss** via [`dismiss_team_message`](#dismiss_team_message)). Automatically restarting
-workers and paused build workers stay quiet across `get_workspace`,
-`BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
-full history, `channel_history_incomplete` indicates that older requests may be
-unavailable. `TeamMessage.addresses_owner` identifies the same channel address
-and direct messages a project agent sends to the owner.
+active repair/cleanup), and `error` (a failed session that still owes active
+work). A `person_question` request is an open question an agent saved with
+[`ask_person`](#ask_person): it carries `question_id`, the asking agent's
+`role`, `handle`, and optional `service_key`, the `subject` (the change the
+question is about, or the project), the `question` text, the Project channel
+post saved with it via `message` (`TeamMessageRef`: `channel`, `seq`,
+`sent_at_ms`), and `asked_at`. It leaves **Needs you** when you reply to its
+post in Project channel — the reply is recorded as the answer and wakes the
+asker — when you dismiss it with **Dismiss** via
+[`dismiss_person_question`](#dismiss_person_question), or when the asker
+withdraws it with [`withdraw_question`](#withdraw_question). Automatically
+restarting workers and paused build workers stay quiet across `get_workspace`,
+`BuildTargetProgress`, and `ProjectStatus`.
 If a card or pending brief cannot be read, the response includes a warning in
 `unreadable` alongside readable changes and requests. The warning identifies
 the change when a readable matching brief proves it belongs to the project
@@ -3658,19 +3660,37 @@ moves nothing.
 | `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
-### `list_test_writer_assignments` and `get_test_writer_assignment`
+### `get_test_writer_assignment`
 
-`GET /assignments/test-writer`, `GET /assignment-updates/test-writer?since_version=<version>`
-(`wait_for_test_writer_assignment`) and `GET /assignments/test-writer/{change_id}`.
-**Output:** the list (the open build's assignment while that build is open, not
-dropped, uses a Tester, and its tests are not yet `accepted`; empty
-otherwise), `TestWriterAssignmentWait` (`assignments` and an opaque `version` naming that list,
-waiting up to 30 seconds when `since_version` matches and omitted from
-`traces.jsonl`; after `report_tests_finished`, inspect both the first call
-without `since_version` and subsequent waits, and as soon as the assignment is
-absent or `progress.tests` is no longer `reported`—including when a fast check
-finished before the first wait—call `get_test_writer_assignment` for the
-verdict or `no_build` refusal), or one `TestWriterAssignment`:
+`GET /assignments/test-writer`. **Input:** none. Highbay derives the
+tester's work from the signed-in session, so the Tester never names a
+change. **Output:** `TestWriterAssignmentOutcome`: `work`, whose `state`
+says what happened, and `next_actions`, the calls that are valid next. The
+read returns at once when the outcome needs the Tester (unread work or a
+verdict); otherwise it waits up to 30 seconds for work to arrive or a
+verdict to land, then returns the newest outcome (`next_actions` and
+`while_waiting` describe what to do next). A `reported` outcome whose
+report this session already read, a `could_not_run` or `dropped` outcome
+this session already read, and a `no_work` outcome carry `while_waiting`:
+`finish_turn` for sessions Highbay launched with codex or claude (Chorus
+wakes them for the next news), `read_again` for every other session. A
+`finish_turn` session's `next_actions` never name the read itself; a
+`read_again` session's repeat reads wait server-side before repeating the
+outcome, so no session spins.
+
+| `work.state` | Meaning |
+| --- | --- |
+| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
+| `reported` | This session's latest report (`report`) is recorded. No material. `next_actions`: `report_progress`, plus the read for a `read_again` session. |
+| `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
+| `could_not_run` | The check could not run: `reason`, `step`, `checked_at`, `while_waiting`. `next_actions`: `report_progress`, plus the read for a `read_again` session. Once read, repeat reads wait for the next news. |
+| `dropped` | The build was dropped before a verdict: `while_waiting`. `next_actions`: none for a `finish_turn` session, the read for a `read_again` session. Once read, repeat reads wait for the next news (a new build). |
+| `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
+| `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: the read for a `read_again` session, none for a `finish_turn` session. |
+
+Only `assigned` and `findings` carry material, in `work.assignment`
+(a `TestWriterAssignment`):
 
 | Field | Meaning |
 | --- | --- |
@@ -3679,8 +3699,8 @@ verdict or `no_build` refusal), or one `TestWriterAssignment`:
 | `design_source`, `stories` | The design and Story as agreed at the built revision; later revisions do not change them. |
 | `answers` | Each question of the agreed revision with the option the user confirmed (`id`, `question`, `answer`), in question order; empty when the revision asked none. |
 | `examples`, `preserved_behaviors` | The revision's confirmation examples and preserved behaviors, exactly as the user confirmed them. |
-| `required_tests` | One entry per finished flow: `story`, `flow_key`, `scenario`, `hook`, and `example_ids` when the flow declares examples. |
-| `findings` | The text of Highbay's findings while `progress` is `needs_changes`; empty otherwise. The list carries only their number. |
+| `required_tests` | One entry per finished flow: `story`, `flow_key`, `scenario`, `hook`, the flow's candidate `example_ids` (on a system's build) or every example ID (otherwise), and the candidate `question_ids` (the flow's Decision answers on a system's build, every answer ID otherwise). The Tester chooses which candidates its coverage statements name. |
+| `findings` | The text of Highbay's findings while `progress` is `needs_changes`; empty otherwise. |
 
 The build saves `answers`, `examples` and `preserved_behaviors` when it
 starts, so a revision proposed or adopted later does not change them. The
@@ -3708,23 +3728,26 @@ again at each report. After changing the test module's design, the Tester
 reports, and Highbay generates the module again; it can also run `highbay gen
 -dir eval` in `working_folder` first, which writes the same files (see [the
 system's test module](#system-test-module)).
-Reading an assignment marks
-it read. `get_test_writer_assignment` refuses with `not_found` (`404`) when
-there is no usable test assignment for this change, and with `no_build` (`409`,
-when the open build was dropped), `copy_off_branch` (`409`),
-`working_copy_busy` (`409`) or `working_folder_missing` (`409`).
+Reading an outcome that carries material, or a verdict, marks that cycle
+read. `get_test_writer_assignment` refuses only when the material steps
+fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
+`working_folder_missing` (`409`). No work, a dropped build and a replaced
+cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
 
 ### `report_tests_finished`
 
 `POST /assignments/test-writer/{change_id}/finished`. **Input:** `change_id`,
 `request_revision`, `coverage_statements` (required array; `[]` means **Not
-stated**). **Output:** `TestWriterAssignmentSummary`.
+stated**). **Output:** the `reported` outcome of
+[`get_test_writer_assignment`](#get_test_writer_assignment) (`work.state`
+`reported` with `change_id`, `request_revision`, `report` and
+`while_waiting`; no assignment material). It returns at once.
 
 Each statement has `scenario` (the exact declared test name), `question_ids`
-(from the assignment's `answers[].id`), `example_ids` (from the assignment's
-card-level `examples[].id` or, on a system's build, flow-owned example IDs
-declared on that statement's own Story scenario in `required_tests[].example_ids`),
-and `explanation` (what the writer says its interaction or assertion exercises).
+and `example_ids` naming candidates from that scenario's `required_tests`
+entry in the assignment (`question_ids` and `example_ids` there list every
+ID the Tester may choose for that scenario), and `explanation` (what the
+writer says its interaction or assertion exercises).
 Both ID arrays are required, and at least one must name a requirement. One
 scenario has one statement; a requirement may be named by several scenarios.
 The server rejects duplicate or foreign requirement references before saving
@@ -3748,7 +3771,7 @@ verdict, returns at once and wakes the report checker.
 
 | Refusal | When |
 | --- | --- |
-| `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or refers to a question/example outside the built agreement. Nothing is saved. |
+| `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
 | `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
@@ -3834,12 +3857,10 @@ read.
 `GET /team/conversation` reads the project's Chorus team, channel,
 connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
-sequence within the target, text, timestamp in Unix milliseconds, and
-required boolean `dismissed` (`true` when the project owner silently
-dismissed that message's attention request via
-[`dismiss_team_message`](#dismiss_team_message), `false` otherwise).
+sequence within the target, text, and timestamp in Unix milliseconds.
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages and silent dismissals advance `wait_for_changes`.
+target. New messages, answers to person questions, and silent question
+dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 
@@ -4013,27 +4034,24 @@ aliases, or `unavailable` when the catalog could not be read.
 of the catalog. An optional `login_command` gives the user the command to run
 in their terminal. The client resolves model access and effort at launch.
 
-### `dismiss_team_message`
+### `dismiss_person_question`
 
-`POST /team/messages/dismiss` silently removes one unanswered Project channel
-`@You` message from the owner's **Needs you** queue without posting to Chorus
-or waking any coding agent. Send a `TeamMessageRef` identifying the exact
-observed message: `channel` (matching this project's `#<team>` channel), `seq`
-(positive Chorus sequence number), and `sent_at_ms` (Chorus's millisecond Unix
-send timestamp). Because Chorus identifies each message by sequence and
-millisecond timestamp, Highbay rejects mismatches across channel recreations
-posted in any later millisecond rather than matching on sequence number alone.
+`POST /team/questions/{question_id}/dismiss` silently removes one open
+question an agent saved with [`ask_person`](#ask_person) from the owner's
+**Needs you** queue without posting to Chorus or waking any coding agent.
+Only the project owner's browser session may call it.
 
-A successful dismissal persists the reference in project state, bumps
-`conversation_version` and `wait_for_changes`, sets `TeamMessage.dismissed` to
-`true`, and returns `204` (idempotent when already dismissed or when `seq` is
-strictly older than Chorus's retained history floor).
+A successful dismissal marks the saved question dismissed, bumps
+`conversation_version` and `wait_for_changes`, and returns `204`. The record
+stays saved (hidden from **Needs you**) until the asker withdraws it.
+Dismissing an already-dismissed question is an idempotent no-op success.
 
 | Refusal | When |
 | --- | --- |
-| `conflict` (`409`) | The referenced message does not exist yet, is unavailable in retained history, or the live message at `seq` carries a different `sent_at_ms` (for example after channel recreation). |
-| `unprocessable` (`422`) | `channel` does not match this project's Project channel, or a required `TeamMessageRef` field fails validation. |
-| `team_unavailable` (`503`) | Project channel history has not been observed yet, or project state could not be saved. |
+| `not_found` (`404`) | No saved question has this `question_id` (including one already answered, delivered, or withdrawn). |
+| `conflict` (`409`) | The person already answered this question; the answer is delivered to the asker instead. |
+| `unprocessable` (`422`) | `question_id` is empty. |
+| `team_unavailable` (`503`) | Project state could not be saved. |
 
 ### `dismiss_team_notice`
 
@@ -4063,6 +4081,60 @@ report remains available.
 | `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
+
+### `ask_person`
+
+`POST /team/questions` or MCP tool `ask_person`, callable by registered
+project agents (`guide`, `skeptic`, `builder`, `test_writer`, `test_repair`,
+and `legacy_cleanup`). **Input:** `question` (1–3,500 non-blank characters)
+and optional `subject`. The Architect (`guide`) must supply `subject`: the
+`change_id` the question is about, or the project. Every other role must
+omit `subject`; Highbay derives it from the caller's assignment — the open
+build's change for Builder and Tester, the oldest owed review's change for
+the Skeptic, and the project when no change is open. **Output:** the saved
+`question_id`, the recorded `subject`, the Project channel post saved with
+the question (`message`: `TeamMessageRef`), and `answers`: every answer to
+this agent's earlier questions that no earlier result delivered, each with
+`question_id`, `question`, `answer`, and `answered_at`.
+
+Highbay posts the question to Project channel as a service message whose
+author is the asking role — the channel shows that role as the post's
+author and the body is the question itself — without mentioning the asking
+agent. It then saves the question record with that post's identity. If the
+post fails, nothing is saved.
+The person answers by replying to that post in Project channel; replying
+through Highbay records the answer on the saved question and wakes the
+asker. A reply posted outside Highbay (for example from the Chorus
+dashboard) does not record an answer. Including an answer in a result
+marks it delivered and deletes its record in the same save, in
+`ask_person` and [`withdraw_question`](#withdraw_question) alike; if the
+caller loses that result, the answer is not delivered again.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The Architect named a `change_id` that is not a saved Change Card or brief this caller owns. |
+| `unprocessable` (`422`) | The Architect omitted `subject`, another role supplied one, or the caller is not a registered project agent under the role it claims. |
+| `team_unavailable` (`503`) | Project channel could not be reached or project state could not be saved; no question is saved. |
+
+### `withdraw_question`
+
+`POST /team/questions/{question_id}/withdraw` or MCP tool
+`withdraw_question`, callable by the same registered project agents as
+[`ask_person`](#ask_person). **Input:** `question_id` and `reason`
+(1–3,500 non-blank characters). **Output:** the withdrawn `question_id`
+and `answers`, the caller's undelivered answers in the same shape as
+`ask_person`.
+
+Withdrawing deletes the saved question, whether it is still open or was
+dismissed from **Needs you**. An answered question cannot be withdrawn;
+its answer is delivered in an `ask_person` or `withdraw_question` result
+instead.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | No saved question has this `question_id` for this agent (unknown, another agent's, or already delivered or withdrawn). |
+| `conflict` (`409`) | The person already answered this question. |
+| `team_unavailable` (`503`) | Project state could not be saved. |
 
 ### `ensure_team` (management)
 
@@ -4246,7 +4318,7 @@ every operation that changes something, and the user's reads sent with `POST`
 which the page repeats, are saved only when they fail with an error status or
 a panic; refused reads, such as `forbidden` or `not_found`, are expected
 answers and are not saved. `wait_for_changes`, `wait_for_builder_assignment`
-and `wait_for_test_writer_assignment` are never saved. Each HTTP or
+and the waiting reads of `get_test_writer_assignment` are never saved. Each HTTP or
 MCP call has a `highbay.request.<operation>` span; a refusal is recorded
 without error status, and an unexpected fault records an error. Calls refused
 before authentication or decoding, verification processes, the check helper

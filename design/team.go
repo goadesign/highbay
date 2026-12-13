@@ -206,6 +206,88 @@ var TeamMessageRef = Type("TeamMessageRef", func() {
 	Required("channel", "seq", "sent_at_ms")
 })
 
+// ProjectSubject identifies a question about the whole project rather than one saved change.
+var ProjectSubject = Type("ProjectSubject", func() {
+	Description("The whole project, used as the subject of a person question that is not about one saved change.")
+})
+
+// PersonQuestionSubject is what a person question is about: one saved change, or the whole project.
+var PersonQuestionSubject = Type("PersonQuestionSubject", func() {
+	Description("What a person question is about: one saved change named by its change_id, or the whole project.")
+	OneOf("subject", "Exactly one subject: a saved change, or the whole project.", func() {
+		TypeName("QuestionSubject")
+		Attribute("change_id", String, "Saved change the question is about.", func() { MinLength(1) })
+		Attribute("project", ProjectSubject)
+	})
+	Required("subject")
+})
+
+// PersonQuestionAnswer is one person's answer to an agent's question, delivered to the asking agent.
+var PersonQuestionAnswer = Type("PersonQuestionAnswer", func() {
+	Description("The person's answer to one agent question, carried in the asking agent's next ask_person or withdraw_question result.")
+	Attribute("question_id", String, "Saved person question this answer settles.", func() { MinLength(1) })
+	Attribute("question", String, "The exact question the agent asked.")
+	Attribute("answer", String, "The person's exact answer text.")
+	Attribute("answered_at", String, "When the person sent the answer.", func() { Format(FormatDateTime) })
+	Required("question_id", "question", "answer", "answered_at")
+})
+
+// PersonQuestionRequest is one open agent question awaiting the project owner's response.
+var PersonQuestionRequest = Type("PersonQuestionRequest", func() {
+	Description("One open question an agent asked the project owner with ask_person. Highbay shows it in Needs you until the person answers, dismisses, or the asker withdraws it.")
+	Attribute("question_id", String, "Saved person question identifier; dismiss_person_question and withdraw_question take it.")
+	Attribute("role", String, "Project role that asked the question.", projectAgentRole)
+	Attribute("handle", String, "Chorus handle that asked the question.")
+	Attribute("service_key", String, "The agent's assigned service when a Builder asked from a service slice.")
+	Attribute("subject", PersonQuestionSubject, "Saved change or whole project the question is about.")
+	Attribute("question", String, "The exact question the agent asked.")
+	Attribute("message", TeamMessageRef, "Exact Project channel service post carrying the question.")
+	Attribute("asked_at", String, "When the agent asked the question.", func() { Format(FormatDateTime) })
+	Required("question_id", "role", "handle", "subject", "question", "message", "asked_at")
+})
+
+// AskPersonPayload is one agent's question to the project owner.
+var AskPersonPayload = Type("AskPersonPayload", func() {
+	Description("One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.")
+	Attribute("question", String, "The exact question to ask the person, in Markdown.", func() {
+		MinLength(1)
+		MaxLength(3500)
+		Pattern(nonBlank)
+	})
+	Attribute("subject", PersonQuestionSubject, "What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.")
+	Required("question")
+})
+
+// AskPersonResult reports one saved person question and the answers awaiting the asking agent.
+var AskPersonResult = Type("AskPersonResult", func() {
+	Description("The saved person question ask_person just posted, plus every answer to this asking agent's earlier questions that no earlier result delivered.")
+	Attribute("question_id", String, "Saved person question identifier; withdraw_question takes it.")
+	Attribute("subject", PersonQuestionSubject, "Saved change or whole project the question is about, as Highbay recorded it.")
+	Attribute("message", TeamMessageRef, "Exact Project channel service post carrying the question.")
+	Attribute("answers", ArrayOf(PersonQuestionAnswer), "Answers to this agent's earlier questions, each delivered once; empty when none await delivery.")
+	Required("question_id", "subject", "message", "answers")
+})
+
+// WithdrawQuestionPayload identifies one open person question to withdraw.
+var WithdrawQuestionPayload = Type("WithdrawQuestionPayload", func() {
+	Description("Withdraw one of the calling agent's own open person questions because the answer is no longer needed.")
+	Attribute("question_id", String, "Saved person question to withdraw.", func() { MinLength(1) })
+	Attribute("reason", String, "Short reason the question no longer needs the person's answer.", func() {
+		MinLength(1)
+		MaxLength(160)
+		Pattern(nonBlank)
+	})
+	Required("question_id", "reason")
+})
+
+// WithdrawQuestionResult reports one withdrawn person question and the answers awaiting the asking agent.
+var WithdrawQuestionResult = Type("WithdrawQuestionResult", func() {
+	Description("The withdrawn person question, plus every answer to this asking agent's earlier questions that no earlier result delivered.")
+	Attribute("question_id", String, "Saved person question identifier that was withdrawn.")
+	Attribute("answers", ArrayOf(PersonQuestionAnswer), "Answers to this agent's questions, each delivered once; empty when none await delivery.")
+	Required("question_id", "answers")
+})
+
 // TeamMessage is one structured message in the project's Chorus conversation.
 var TeamMessage = Type("TeamMessage", func() {
 	Description("One message in the project's Chorus channel or direct-message thread.")
@@ -219,11 +301,9 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")
 	Attribute("mentions", ArrayOf(TeamMessageMention), "Project handles mentioned with '@handle' in text, in order of first appearance.")
-	Attribute("addresses_owner", Boolean, "True when a project agent sent the owner a direct message or addressed them at the start of a Project channel paragraph.")
 	Attribute("reply_to", Int, "Optional sequence number in target that this message replies to.", func() { Minimum(1) })
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
-	Attribute("dismissed", Boolean, "True when the project owner silently dismissed this message from Needs you without posting a reply.")
-	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "addresses_owner", "sent_at_ms", "dismissed")
+	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms")
 })
 
 // TeamConversation is the browser workspace's live Chorus conversation snapshot.
@@ -476,17 +556,21 @@ func teamMethods() {
 			Response("unprocessable", StatusUnprocessableEntity)
 		})
 	})
-	Method("dismiss_team_message", func() {
-		Description("Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.")
-		Payload(TeamMessageRef)
-		Error("conflict", ErrorResult, "The named sequence number does not exist yet in the observed Project channel, falls inside an unretained history gap, or belongs to a different message incarnation whose sent_at_ms differs.")
-		Error("unprocessable", ErrorResult, "The channel does not match this project's primary Project channel.")
-		Error("team_unavailable", ErrorResult, "Chorus has not yet been observed for this project or the dismissal preference could not be saved.")
+	Method("dismiss_person_question", func() {
+		Description("Silently dismiss one open person question from Needs you without posting to Chorus or waking any agent. The question's Project channel post stays readable; the asking agent can still withdraw it. Only the user's browser session may call it.")
+		Payload(func() {
+			Attribute("question_id", String, "Saved person question to dismiss.", func() { MinLength(1) })
+			Required("question_id")
+		})
+		Error("not_found", ErrorResult, "No open or dismissed person question has this question_id; answered and withdrawn questions are already settled.")
+		Error("conflict", ErrorResult, "The person already answered this question, so there is nothing to dismiss.")
+		Error("team_unavailable", ErrorResult, "The dismissal could not be saved.")
 		HTTP(func() {
-			POST("/team/messages/dismiss")
+			POST("/team/questions/{question_id}/dismiss")
+			Param("question_id")
 			Response(StatusNoContent)
+			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
-			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
@@ -714,6 +798,39 @@ func teamMethods() {
 			Response(StatusOK)
 			Response("not_found", StatusNotFound)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("ask_person", func() {
+		Description("Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.")
+		Tool("ask_person", "Ask the person one question you cannot decide yourself. Highbay posts it in Project channel and shows it in Needs you, and returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next ask_person or withdraw_question result. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal.")
+		Payload(AskPersonPayload)
+		Result(AskPersonResult)
+		Error("not_found", ErrorResult, "The Architect's subject change_id names no saved Change Card or brief owned by the caller.")
+		Error("unprocessable", ErrorResult, "The Architect supplied no subject, another role supplied a subject, or the question is blank.")
+		Error("team_unavailable", ErrorResult, "The project team is not configured to accept questions, or the question could not be posted to Project channel or saved.")
+		HTTP(func() {
+			POST("/team/questions")
+			Response(StatusCreated)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("withdraw_question", func() {
+		Description("Withdraw one of the calling agent's own open person questions because the person no longer needs to answer it. Highbay derives the asking agent from authentication and refuses any other agent's question. The result also carries every answer to this agent's questions that no earlier result delivered.")
+		Tool("withdraw_question", "Withdraw your own earlier question by its question_id when you have learned the answer elsewhere or it no longer needs asking, with a short reason. The question leaves Needs you.")
+		Payload(WithdrawQuestionPayload)
+		Result(WithdrawQuestionResult)
+		Error("not_found", ErrorResult, "No person question with this question_id was asked by the calling agent, or it was already answered, delivered, and deleted.")
+		Error("conflict", ErrorResult, "The person already answered this question, so it cannot be withdrawn.")
+		Error("team_unavailable", ErrorResult, "The project team is not configured to accept withdrawals, or the withdrawal could not be saved.")
+		HTTP(func() {
+			POST("/team/questions/{question_id}/withdraw")
+			Param("question_id")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})

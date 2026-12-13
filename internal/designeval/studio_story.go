@@ -88,6 +88,9 @@ func (c *studioCompiler) bindStory() {
 				for _, example := range detail.Examples {
 					flow.ExampleIDs = append(flow.ExampleIDs, example.Key)
 				}
+				for _, decision := range detail.Decisions {
+					flow.DecisionKeys = append(flow.DecisionKeys, decision.Key)
+				}
 			}
 		}
 	}

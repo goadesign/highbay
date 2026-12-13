@@ -4,12 +4,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import {
-  stripLeadingYouMention, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
 import { copyReviewTitle, formatRelativeTime, formatSenderName, needsYouLabel, unexpectedCopyFiles } from "../domain/roles";
 import type {
-  TeamMessage, TeamMessageRef, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
+  PersonQuestionRequest, TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
 } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
@@ -21,7 +21,14 @@ import { WorkspaceLink } from "./workspace-bar";
 
 const ARRIVAL_TOAST_DURATION_MS = 7000;
 
-const agentRequestLabels: Readonly<Record<Exclude<WorkspaceAgentRequest["kind"], "message">, string>> = {
+// questionPreview returns a question's first paragraph: the tray and toast
+// preview one paragraph, and Project channel holds the full text.
+function questionPreview(question: string): string {
+  const paragraph = question.split(/\n{2,}/).find((part) => part.trim() !== "");
+  return paragraph === undefined ? question : paragraph.trim();
+}
+
+const agentRequestLabels: Readonly<Record<WorkspaceAgentRequest["kind"], string>> = {
   auth: "Sign-in",
   permission: "Permission",
   question: "Question",
@@ -38,22 +45,21 @@ export interface NeedsYouTrayProps {
   unreadable: WorkspaceOverview["unreadable"];
   roles: readonly TeamRoleState[];
   messages: readonly TeamMessage[];
-  channelHistoryIncomplete?: boolean;
   statusUnknown: boolean;
   disconnected: boolean;
   disabled?: boolean;
   showChannelLink?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  dismissingMessageKeys?: ReadonlySet<string>;
-  dismissMessageError?: string | null;
+  dismissingQuestionIDs?: ReadonlySet<string>;
+  dismissQuestionError?: string | null;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenRecovery: (handle: string) => void;
   onOpenChannel: (messageID?: string) => void;
-  onReplyMessageRequest: (request: WorkspaceAgentRequest) => void;
-  onDismissMessage: (ref: TeamMessageRef) => void;
+  onReplyPersonQuestion: (request: PersonQuestionRequest) => void;
+  onDismissQuestion: (questionID: string) => void;
   onRetry: () => void;
 }
 
@@ -67,22 +73,21 @@ export function NeedsYouTray({
   unreadable,
   roles,
   messages,
-  channelHistoryIncomplete = false,
   statusUnknown,
   disconnected,
   disabled = false,
   showChannelLink = true,
   serviceTitles,
   singleServiceKey,
-  dismissingMessageKeys,
-  dismissMessageError = null,
+  dismissingQuestionIDs,
+  dismissQuestionError = null,
   onNavigate,
   onOpenAgent,
   onFocusAgent,
   onOpenRecovery,
   onOpenChannel,
-  onReplyMessageRequest,
-  onDismissMessage,
+  onReplyPersonQuestion,
+  onDismissQuestion,
   onRetry,
 }: NeedsYouTrayProps) {
   const portalContainer = useDialogPortalContainer();
@@ -170,17 +175,9 @@ export function NeedsYouTray({
             </button>
           </div>
           <div className="needs-you-tray-body">
-            {dismissMessageError === null ? null : (
-              <p className="workspace-error needs-you-tray-error" role="alert">{dismissMessageError}</p>
+            {dismissQuestionError === null ? null : (
+              <p className="workspace-error needs-you-tray-error" role="alert">{dismissQuestionError}</p>
             )}
-            {channelHistoryIncomplete ? (
-              <p className="needs-you-tray-note">
-                Older Project channel messages are unavailable.{" "}
-                <LinkButton variant="text" onClick={() => { closeForAction(); onOpenChannel(); }}>
-                  Open Project channel
-                </LinkButton>
-              </p>
-            ) : null}
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
                 <strong>All caught up</strong>
@@ -217,71 +214,71 @@ export function NeedsYouTray({
                       </li>
                     );
                   }
+                  if (request.type === "person_question") {
+                    const question = request.value;
+                    const name = formatSenderName(question.role, question.service_key, serviceTitles, singleServiceKey);
+                    const ref = question.message;
+                    const loaded = ref === undefined
+                      ? undefined
+                      : messages.find((item) => teamMessageRefMatches(item, ref));
+                    const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
+                    const dismissing = dismissingQuestionIDs?.has(question.question_id) === true;
+                    return (
+                      <li key={itemKey} className="needs-you-tray-item" data-kind="person_question">
+                        <div className="needs-you-tray-meta">
+                          <RoleAvatar role={question.role} />
+                          <strong>{name}</strong>
+                          {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
+                        </div>
+                        <div className="needs-you-tray-summary">
+                          <p>{renderProseWithMentions(questionPreview(question.question), loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
+                        </div>
+                        {ref === undefined ? null : (
+                          <div className="needs-you-tray-open">
+                            <LinkButton
+                              variant="quiet"
+                              onClick={() => {
+                                closeForAction();
+                                onOpenChannel(teamMessageRefID(ref));
+                              }}
+                            >
+                              Read message
+                            </LinkButton>
+                          </div>
+                        )}
+                        <div className="needs-you-tray-actions">
+                          <Button
+                            variant="secondary"
+                            disabled={disabled || disconnected}
+                            onClick={() => {
+                              closeForAction();
+                              onReplyPersonQuestion(question);
+                            }}
+                          >
+                            Reply
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            aria-label="Dismiss from Needs you"
+                            disabled={disabled || disconnected || dismissing}
+                            onClick={() => onDismissQuestion(question.question_id)}
+                          >
+                            {dismissing ? "Dismissing…" : "Dismiss"}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  }
+
                   if (request.type === "agent") {
                     const req = request.value;
                     const role = roles.find((item) => item.handle === req.handle);
                     const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-                    const ref = req.message;
-                    if (req.kind === "message") {
-                      const loaded = ref === undefined
-                        ? undefined
-                        : messages.find((item) => teamMessageRefMatches(item, ref));
-                      const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
-                      const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
-                      const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
-                      return (
-                        <li key={itemKey} className="needs-you-tray-item" data-kind="message">
-                          <div className="needs-you-tray-meta">
-                            <RoleAvatar role={req.role} />
-                            <strong>{name}</strong>
-                            {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
-                          </div>
-                          <div className="needs-you-tray-summary">
-                            <p>{renderProseWithMentions(req.summary, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
-                          </div>
-                          {ref === undefined ? null : (
-                            <div className="needs-you-tray-open">
-                              <LinkButton
-                                variant="quiet"
-                                onClick={() => {
-                                  closeForAction();
-                                  onOpenChannel(teamMessageRefID(ref));
-                                }}
-                              >
-                                Read message
-                              </LinkButton>
-                            </div>
-                          )}
-                          <div className="needs-you-tray-actions">
-                            <Button
-                              variant="secondary"
-                              disabled={disabled || disconnected}
-                              onClick={() => {
-                                closeForAction();
-                                onReplyMessageRequest(req);
-                              }}
-                            >
-                              Reply
-                            </Button>
-                            {ref === undefined ? null : (
-                              <Button
-                                variant="ghost"
-                                aria-label="Dismiss from Needs you"
-                                disabled={disabled || disconnected || dismissing}
-                                onClick={() => onDismissMessage(ref)}
-                              >
-                                {dismissing ? "Dismissing…" : "Dismiss"}
-                              </Button>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    }
 
                     if (req.kind === "error") {
                       const detail = role?.activity !== undefined && role.activity !== ""
                         ? role.activity
-                        : stripLeadingYouMention(req.summary);
+                        : req.summary;
                       return (
                         <li key={itemKey} className="needs-you-tray-item" data-kind="error">
                           <div className="needs-you-tray-meta">
@@ -320,7 +317,7 @@ export function NeedsYouTray({
                               <strong>{name}</strong>
                               <Badge variant="warning">{agentRequestLabels[req.kind]}</Badge>
                             </div>
-                            <span className="needs-you-tray-detail">{stripLeadingYouMention(req.summary)}</span>
+                            <span className="needs-you-tray-detail">{req.summary}</span>
                           </div>
                           <Icon name="chevron" />
                         </LinkButton>
@@ -433,7 +430,7 @@ export function NeedsYouTray({
 }
 
 export interface ArrivalToastProps {
-  request: WorkspaceAgentRequest | null;
+  request: PersonQuestionRequest | null;
   message?: TeamMessage;
   extraCount: number;
   disabled?: boolean;
@@ -442,14 +439,14 @@ export interface ArrivalToastProps {
   autoHideMs?: number;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  onReply: (request: WorkspaceAgentRequest) => void;
-  onDismiss: (ref: TeamMessageRef) => void;
+  onReply: (request: PersonQuestionRequest) => void;
+  onDismiss: (questionID: string) => void;
   onHide: () => void;
   onOpenTray: () => void;
 }
 
 // ArrivalToast floats cleanly beneath the top-bar Needs you trigger when a new
-// unanswered @You message arrives while both Project channel and the Tray are
+// person question arrives while both Project channel and the Tray are
 // closed. It pauses its 7 s auto-tuck timer on pointer hover or keyboard focus,
 // never steals focus, and tucks into Needs you without dismissing the request.
 export function ArrivalToast({
@@ -467,7 +464,7 @@ export function ArrivalToast({
   onHide,
   onOpenTray,
 }: ArrivalToastProps) {
-  const open = request !== null && request.kind === "message" && request.message !== undefined;
+  const open = request !== null;
 
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -502,14 +499,13 @@ export function ArrivalToast({
     return () => document.removeEventListener("focusin", handleFocusIn);
   }, [open]);
 
-  if (request === null || request.kind !== "message" || request.message === undefined) {
+  if (request === null || request.message === undefined) {
     return null;
   }
 
   const ref = request.message;
   const name = formatSenderName(request.role, request.service_key, serviceTitles, singleServiceKey);
-  const preview = request.summary;
-  const asksQuestion = preview.includes("?");
+  const preview = questionPreview(request.question);
 
   return (
     <aside
@@ -518,7 +514,7 @@ export function ArrivalToast({
       data-message-id={teamMessageRefID(ref)}
       role="status"
       aria-live="polite"
-      aria-label={`New message from ${name}`}
+      aria-label={`New question from ${name}`}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
@@ -532,7 +528,7 @@ export function ArrivalToast({
         <div className="arrival-toast-who">
           <RoleAvatar role={request.role} />
           <strong>{name}</strong>
-          <span>{asksQuestion ? "asked you" : "messaged you"}</span>
+          <span>asked you</span>
         </div>
         <button
           type="button"
@@ -558,7 +554,7 @@ export function ArrivalToast({
             variant="ghost"
             aria-label="Dismiss from Needs you"
             disabled={disabled || dismissing}
-            onClick={() => onDismiss(ref)}
+            onClick={() => onDismiss(request.question_id)}
           >
             {dismissing ? "Dismissing…" : "Dismiss"}
           </Button>
@@ -576,9 +572,10 @@ export function ArrivalToast({
 // waitingRequestKey identifies the action so updates use the same row in Needs you.
 function waitingRequestKey({ request }: WorkspaceAttention): string {
   if (request.type === "working_copy_review") return `${request.value.target_id}/${request.value.review_id}`;
+  if (request.type === "person_question") return `person_question:${request.value.question_id}`;
   if (request.type === "agent") {
-    const { message, kind, handle } = request.value;
-    return message !== undefined ? `agent:message:${teamMessageRefKey(message)}` : `agent:${kind}:${handle}`;
+    const { kind, handle } = request.value;
+    return `agent:${kind}:${handle}`;
   }
   const key = `${request.value.change_id}/${request.type}`;
   if (request.type === "design_update") return `${key}/${request.value.update_id}`;
