@@ -295,13 +295,13 @@ function describeAgent(
   const stopped = state.type === "stopped";
   const detail = state.type === "stopped"
     ? state.value.reason === "before_open" ? "Stopped before opening your request" : "Stopped"
+    : state.type === "idle" ? ""
     : {
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
-    done: "Done",
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",
@@ -311,7 +311,8 @@ function describeAgent(
   }[state.value.status];
   const tone = agentActivityTone(state);
   const action = tone === "you" ? terminal : undefined;
-  const recovery = state.type === "stopped" ? restart ?? start : state.value.status === "error" ? restart : undefined;
+  const recovery = state.type === "stopped" ? restart ?? start
+    : state.type === "current" && state.value.status === "error" ? restart : undefined;
 
   // A browser send can report immediate delivery before the next workspace read.
   const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
@@ -345,11 +346,12 @@ function describeAgent(
       title: name,
       detail: sent ?? (tone === "working" ? step?.title ?? detail : detail),
       tone, count: step?.count, action: recovery ?? action,
-      announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
+      announcement: tone === "working" ? `${name} has work in progress`
+        : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
     role: {
       handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
-      steps: stopped ? undefined : state.value.steps, milestones: role.milestones, messages,
+      steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, messages,
       working: tone === "working",
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),

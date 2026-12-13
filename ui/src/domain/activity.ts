@@ -46,10 +46,10 @@ export function selectActivityRows(
 // agentActivityTone classifies the observed state for ordering and presentation.
 export function agentActivityTone(state: WorkspaceAgentActivity["state"]): "working" | "queued" | "stopped" | "you" | "done" {
   if (state.type === "stopped") return "stopped";
+  if (state.type === "idle") return "done";
   if (agentActivityIsWorking(state)) return "working";
   switch (state.value.status) {
     case "waiting_to_open": case "between_steps": return "queued";
-    case "done": return "done";
     default: return "you";
   }
 }

@@ -342,7 +342,7 @@ export interface ConfirmedAnswer {
 
 export interface CurrentAgentActivity {
   headline?: string;
-  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input" | "done";
+  status: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "auth" | "permission" | "question" | "silent" | "error" | "input";
   steps: ProgressStep[];
 }
 
@@ -497,6 +497,8 @@ export interface GoaTypeSource {
   kind: "type" | "result_type";
   name: string;
 }
+
+export type IdleAgentActivity = Record<string, never>;
 
 export interface InstalledAgentModel {
   default_effort?: string;
@@ -1731,7 +1733,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentActivity {
   handle: string;
-  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
+  state: ({ "type": "current"; "value": CurrentAgentActivity } | { "type": "idle"; "value": IdleAgentActivity } | { "type": "stopped"; "value": StoppedAgentActivity });
 }
 
 export interface WorkspaceAgentRequest {
@@ -4911,8 +4913,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "silent",
           "error",
-          "input",
-          "done"
+          "input"
         ]
       },
       "steps": {
@@ -6273,6 +6274,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       }
     },
+    "additionalProperties": false
+  },
+  "IdleAgentActivity": {
+    "type": "object",
     "additionalProperties": false
   },
   "InstalledAgentModel": {
@@ -13052,6 +13057,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/CurrentAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "idle"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/IdleAgentActivity"
               }
             },
             "additionalProperties": false

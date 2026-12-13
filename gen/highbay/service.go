@@ -2245,8 +2245,7 @@ type CreateTerminalTicketPayload struct {
 // A registered agent's current work, waiting state, or need for input.
 type CurrentAgentActivity struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns. Done means no step is in progress and the entry remains only
-	// for its derived milestone rows.
+	// between turns.
 	Status string
 	// The latest reported or observed work description when one exists.
 	Headline *string
@@ -2989,6 +2988,11 @@ type HandOverModelSettingsPayload struct {
 	// held for openai. They must include OPENAI_API_KEY. Omit the attribute to
 	// keep what is held.
 	Openai map[string]string
+}
+
+// A registered agent with no work in progress. The entry remains only for the
+// role's derived milestone rows, so it carries no status.
+type IdleAgentActivity struct {
 }
 
 // InitProjectPayload is the payload type of the highbay service init_project
@@ -6779,8 +6783,8 @@ type WorkspaceAdoption struct {
 	NextAction WorkspaceNextAction
 }
 
-// A registered agent's current activity or stopped state for the selected
-// subject.
+// A registered agent's current activity, idle presence, or stopped state for
+// the selected subject.
 type WorkspaceAgentActivity struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle string
@@ -11058,8 +11062,7 @@ func validatejsonCopyOffBranchTransport(value *jsonCopyOffBranchTransport) (err 
 // jsonCurrentAgentActivityTransport stores JSON fields until they have been validated.
 type jsonCurrentAgentActivityTransport struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns. Done means no step is in progress and the entry remains only
-	// for its derived milestone rows.
+	// between turns.
 	Status *string `json:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `json:"headline,omitempty"`
@@ -11080,8 +11083,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input" || *value.Status == "done") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -13161,6 +13164,19 @@ func validatejsonHandOverModelSettingsPayloadTransport(value *jsonHandOverModelS
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.openai[key]", v, utf8.RuneCountInString(v), 4096, false))
 		}
 	}
+	return err
+}
+
+// jsonIdleAgentActivityTransport stores JSON fields until they have been validated.
+type jsonIdleAgentActivityTransport struct {
+}
+
+// validatejsonIdleAgentActivityTransport checks decoded JSON before it becomes a service value.
+func validatejsonIdleAgentActivityTransport(value *jsonIdleAgentActivityTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -28117,8 +28133,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input" || value.Status == "done") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -32610,6 +32626,7 @@ func (u *jsonAdoptionServiceTransport) UnmarshalJSON(data []byte) error {
 type jsonAgentActivityStateTransport struct {
 	kind    jsonAgentActivityStateTransportKind
 	Current *jsonCurrentAgentActivityTransport
+	Idle    *jsonIdleAgentActivityTransport
 	Stopped *jsonStoppedAgentActivityTransport
 }
 
@@ -32618,6 +32635,7 @@ type jsonAgentActivityStateTransportKind string
 
 const (
 	jsonAgentActivityStateTransportKindCurrent jsonAgentActivityStateTransportKind = "current"
+	jsonAgentActivityStateTransportKindIdle    jsonAgentActivityStateTransportKind = "idle"
 	jsonAgentActivityStateTransportKindStopped jsonAgentActivityStateTransportKind = "stopped"
 )
 
@@ -32643,6 +32661,25 @@ func (u jsonAgentActivityStateTransport) AsCurrent() (_ *jsonCurrentAgentActivit
 func (u *jsonAgentActivityStateTransport) SetCurrent(value *jsonCurrentAgentActivityTransport) {
 	u.kind = jsonAgentActivityStateTransportKindCurrent
 	u.Current = value
+}
+
+// newjsonAgentActivityStateTransportIdle creates jsonAgentActivityStateTransport with its idle branch selected.
+func newjsonAgentActivityStateTransportIdle(value *jsonIdleAgentActivityTransport) jsonAgentActivityStateTransport {
+	return jsonAgentActivityStateTransport{kind: jsonAgentActivityStateTransportKindIdle, Idle: value}
+}
+
+// AsIdle returns the idle branch when it is selected.
+func (u jsonAgentActivityStateTransport) AsIdle() (_ *jsonIdleAgentActivityTransport, ok bool) {
+	if u.kind != jsonAgentActivityStateTransportKindIdle {
+		return
+	}
+	return u.Idle, true
+}
+
+// SetIdle selects the idle branch.
+func (u *jsonAgentActivityStateTransport) SetIdle(value *jsonIdleAgentActivityTransport) {
+	u.kind = jsonAgentActivityStateTransportKindIdle
+	u.Idle = value
 }
 
 // newjsonAgentActivityStateTransportStopped creates jsonAgentActivityStateTransport with its stopped branch selected.
@@ -32672,6 +32709,11 @@ func (u jsonAgentActivityStateTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonAgentActivityStateTransport")
 		}
 		return nil
+	case jsonAgentActivityStateTransportKindIdle:
+		if u.Idle == nil {
+			return goa.MissingFieldError("value", "jsonAgentActivityStateTransport")
+		}
+		return nil
 	case jsonAgentActivityStateTransportKindStopped:
 		if u.Stopped == nil {
 			return goa.MissingFieldError("value", "jsonAgentActivityStateTransport")
@@ -32680,7 +32722,7 @@ func (u jsonAgentActivityStateTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("type", "jsonAgentActivityStateTransport")
 	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindStopped)})
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindStopped)})
 	}
 }
 
@@ -32693,6 +32735,8 @@ func (u jsonAgentActivityStateTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case jsonAgentActivityStateTransportKindCurrent:
 		value = u.Current
+	case jsonAgentActivityStateTransportKindIdle:
+		value = u.Idle
 	case jsonAgentActivityStateTransportKindStopped:
 		value = u.Stopped
 	default:
@@ -32740,6 +32784,15 @@ func (u *jsonAgentActivityStateTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonAgentActivityStateTransportKindCurrent
 		u.Current = value
+	case string(jsonAgentActivityStateTransportKindIdle):
+		var value *jsonIdleAgentActivityTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonAgentActivityStateTransportKindIdle
+		u.Idle = value
 	case string(jsonAgentActivityStateTransportKindStopped):
 		var value *jsonStoppedAgentActivityTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -32750,7 +32803,7 @@ func (u *jsonAgentActivityStateTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonAgentActivityStateTransportKindStopped
 		u.Stopped = value
 	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindStopped)})
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonAgentActivityStateTransportKindCurrent), string(jsonAgentActivityStateTransportKindIdle), string(jsonAgentActivityStateTransportKindStopped)})
 	}
 	return u.Validate()
 }
@@ -55142,6 +55195,77 @@ func DecodeHandOverModelSettingsPayload(data []byte) (out *HandOverModelSettings
 				out.Openai[tk] = tv
 			}
 		}
+	}
+	return out, nil
+}
+
+// EncodeIdleAgentActivity turns a service value into JSON using the field names in the Goa design.
+func EncodeIdleAgentActivity(in *IdleAgentActivity) ([]byte, error) {
+	if err := checkIdleAgentActivityValue(in); err != nil {
+		return nil, fmt.Errorf("encode IdleAgentActivity JSON: %w", err)
+	}
+	var body *jsonIdleAgentActivityTransport
+	{
+		body = &jsonIdleAgentActivityTransport{}
+	}
+	if err := validatejsonIdleAgentActivityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate IdleAgentActivity JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode IdleAgentActivity JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateIdleAgentActivityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateIdleAgentActivityValue(in *IdleAgentActivity) error {
+	if err := checkIdleAgentActivityValue(in); err != nil {
+		return fmt.Errorf("validate IdleAgentActivity value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "IdleAgentActivity")
+	}
+
+	var body *jsonIdleAgentActivityTransport
+	{
+		body = &jsonIdleAgentActivityTransport{}
+	}
+	if err := validatejsonIdleAgentActivityTransport(body); err != nil {
+		return fmt.Errorf("validate IdleAgentActivity value: %w", err)
+	}
+	return nil
+}
+
+// DecodeIdleAgentActivity checks JSON field names from the Goa design and returns a service value.
+func DecodeIdleAgentActivity(data []byte) (out *IdleAgentActivity, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode IdleAgentActivity JSON: %w", err)
+	}
+	if err := validateIdleAgentActivityJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode IdleAgentActivity JSON: %w", err)
+	}
+	var body *jsonIdleAgentActivityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode IdleAgentActivity JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode IdleAgentActivity JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode IdleAgentActivity JSON after first value: %w", err)
+	}
+	if err := validatejsonIdleAgentActivityTransport(body); err != nil {
+		return out, fmt.Errorf("validate IdleAgentActivity JSON: %w", err)
+	}
+	{
+		out = &IdleAgentActivity{}
 	}
 	return out, nil
 }
@@ -81773,6 +81897,15 @@ func EncodeWorkspaceAgentActivity(in *WorkspaceAgentActivity) ([]byte, error) {
 			u := stateValue
 			u.SetCurrent((*jsonCurrentAgentActivityTransport)(obj))
 			stateValue = u
+		case "idle":
+			actual, _ := in.State.AsIdle()
+			var obj *jsonIdleAgentActivityTransport
+			if actual != nil {
+				obj = encodeIdleAgentActivityToIdleAgentActivityTransport(actual)
+			}
+			u := stateValue
+			u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
+			stateValue = u
 		case "stopped":
 			actual, _ := in.State.AsStopped()
 			var obj *jsonStoppedAgentActivityTransport
@@ -81825,6 +81958,15 @@ func ValidateWorkspaceAgentActivityValue(in *WorkspaceAgentActivity) error {
 			}
 			u := stateValue
 			u.SetCurrent((*jsonCurrentAgentActivityTransport)(obj))
+			stateValue = u
+		case "idle":
+			actual, _ := in.State.AsIdle()
+			var obj *jsonIdleAgentActivityTransport
+			if actual != nil {
+				obj = encodeIdleAgentActivityToIdleAgentActivityTransport(actual)
+			}
+			u := stateValue
+			u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
 			stateValue = u
 		case "stopped":
 			actual, _ := in.State.AsStopped()
@@ -81881,6 +82023,15 @@ func DecodeWorkspaceAgentActivity(data []byte) (out *WorkspaceAgentActivity, err
 			}
 			u := out.State
 			u.SetCurrent((*CurrentAgentActivity)(obj))
+			out.State = u
+		case "idle":
+			actual, _ := body.State.AsIdle()
+			var obj *IdleAgentActivity
+			if actual != nil {
+				obj = decodeIdleAgentActivityTransportToIdleAgentActivity(actual)
+			}
+			u := out.State
+			u.SetIdle((*IdleAgentActivity)(obj))
 			out.State = u
 		case "stopped":
 			actual, _ := body.State.AsStopped()
@@ -85349,6 +85500,12 @@ func decodeGoaTypeSourceTransportToGoaTypeSource(v *jsonGoaTypeSourceTransport) 
 	return res
 }
 
+func decodeIdleAgentActivityTransportToIdleAgentActivity(v *jsonIdleAgentActivityTransport) *IdleAgentActivity {
+	res := &IdleAgentActivity{}
+
+	return res
+}
+
 func decodeInitializeProjectTransportToInitializeProject(v *jsonInitializeProjectTransport) *InitializeProject {
 	res := &InitializeProject{}
 
@@ -88634,6 +88791,15 @@ func decodeWorkspaceAgentActivityTransportToWorkspaceAgentActivity(v *jsonWorksp
 		u := res.State
 		u.SetCurrent((*CurrentAgentActivity)(obj))
 		res.State = u
+	case "idle":
+		actual, _ := v.State.AsIdle()
+		var obj *IdleAgentActivity
+		if actual != nil {
+			obj = decodeIdleAgentActivityTransportToIdleAgentActivity(actual)
+		}
+		u := res.State
+		u.SetIdle((*IdleAgentActivity)(obj))
+		res.State = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
 		var obj *StoppedAgentActivity
@@ -91104,6 +91270,12 @@ func encodeGoaTypeSourceToGoaTypeSourceTransport(v *GoaTypeSource) *jsonGoaTypeS
 		Kind: &v.Kind,
 	}
 	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport6(v.Definition)
+
+	return res
+}
+
+func encodeIdleAgentActivityToIdleAgentActivityTransport(v *IdleAgentActivity) *jsonIdleAgentActivityTransport {
+	res := &jsonIdleAgentActivityTransport{}
 
 	return res
 }
@@ -95925,6 +96097,15 @@ func encodeWorkspaceAgentActivityToWorkspaceAgentActivityTransport(v *WorkspaceA
 		}
 		u := stateValue
 		u.SetCurrent((*jsonCurrentAgentActivityTransport)(obj))
+		stateValue = u
+	case "idle":
+		actual, _ := v.State.AsIdle()
+		var obj *jsonIdleAgentActivityTransport
+		if actual != nil {
+			obj = encodeIdleAgentActivityToIdleAgentActivityTransport(actual)
+		}
+		u := stateValue
+		u.SetIdle((*jsonIdleAgentActivityTransport)(obj))
 		stateValue = u
 	case "stopped":
 		actual, _ := v.State.AsStopped()
@@ -108841,7 +109022,7 @@ func validateCurrentAgentActivityJSONValue(path string, value any, description s
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns. Done means no step is in progress and the entry remains only for its derived milestone rows.",
+				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns.",
 			); err != nil {
 				return err
 			}
@@ -111049,6 +111230,33 @@ func validateHandOverModelSettingsPayloadJSONValue3(path string, value any, desc
 			typed[key], description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateIdleAgentActivityJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateIdleAgentActivityJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
 		}
 	}
 	return nil
@@ -124840,6 +125048,8 @@ func validateWorkspaceActivityJSONValue7(path string, value any, description str
 	switch discriminator {
 	case "current":
 		return validateCurrentAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "idle":
+		return validateIdleAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	case "stopped":
 		return validateStoppedAgentActivityJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
 	default:
@@ -134075,6 +134285,33 @@ func checkHandOverModelSettingsPayloadHandOverModelSettingsPayloadValue(in *Hand
 	return nil
 }
 
+// checkIdleAgentActivityValue checks text and cycles before conversion.
+func checkIdleAgentActivityValue(in *IdleAgentActivity) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkIdleAgentActivityIdleAgentActivityValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkIdleAgentActivityIdleAgentActivityValue checks one generated value on the active path.
+func checkIdleAgentActivityIdleAgentActivityValue(in *IdleAgentActivity, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+	}
+	return nil
+}
+
 // checkInitProjectPayloadValue checks text and cycles before conversion.
 func checkInitProjectPayloadValue(in *InitProjectPayload) error {
 	if in == nil {
@@ -142048,6 +142285,12 @@ func checkWorkspaceActivityWorkspaceAgentActivityValue(in *WorkspaceAgentActivit
 		if branch1, ok := in.State.AsCurrent(); ok {
 			_ = branch1
 			if err := checkCurrentAgentActivityCurrentAgentActivityValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "state", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.State.AsIdle(); ok {
+			_ = branch1
+			if err := checkIdleAgentActivityIdleAgentActivityValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "state", false), "value", false), active); err != nil {
 				return err
 			}
 		}

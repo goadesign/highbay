@@ -13143,14 +13143,18 @@ type WorkspaceAgentActivityResponseBody struct {
 // types.
 type CurrentAgentActivityResponseBody struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns. Done means no step is in progress and the entry remains only
-	// for its derived milestone rows.
+	// between turns.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
+// IdleAgentActivityResponseBody is used to define fields on response body
+// types.
+type IdleAgentActivityResponseBody struct {
 }
 
 // StoppedAgentActivityResponseBody is used to define fields on response body
@@ -16509,6 +16513,7 @@ func (u *AdoptionServiceResponseBody) UnmarshalJSON(data []byte) error {
 type AgentActivityStateResponseBody struct {
 	kind    AgentActivityStateResponseBodyKind
 	current *CurrentAgentActivityResponseBody
+	idle    *IdleAgentActivityResponseBody
 	stopped *StoppedAgentActivityResponseBody
 }
 
@@ -16518,6 +16523,8 @@ type AgentActivityStateResponseBodyKind string
 const (
 	// AgentActivityStateResponseBodyKindCurrent identifies the current branch.
 	AgentActivityStateResponseBodyKindCurrent AgentActivityStateResponseBodyKind = "current"
+	// AgentActivityStateResponseBodyKindIdle identifies the idle branch.
+	AgentActivityStateResponseBodyKindIdle AgentActivityStateResponseBodyKind = "idle"
 	// AgentActivityStateResponseBodyKindStopped identifies the stopped branch.
 	AgentActivityStateResponseBodyKindStopped AgentActivityStateResponseBodyKind = "stopped"
 )
@@ -16548,6 +16555,30 @@ func (u *AgentActivityStateResponseBody) SetCurrent(v *CurrentAgentActivityRespo
 	*u = AgentActivityStateResponseBody{
 		kind:    AgentActivityStateResponseBodyKindCurrent,
 		current: v,
+	}
+}
+
+// NewAgentActivityStateResponseBodyIdle constructs AgentActivityStateResponseBody with the idle branch set.
+func NewAgentActivityStateResponseBodyIdle(v *IdleAgentActivityResponseBody) AgentActivityStateResponseBody {
+	return AgentActivityStateResponseBody{
+		kind: AgentActivityStateResponseBodyKindIdle,
+		idle: v,
+	}
+}
+
+// AsIdle returns the value when the idle branch is selected.
+func (u AgentActivityStateResponseBody) AsIdle() (_ *IdleAgentActivityResponseBody, ok bool) {
+	if u.kind != AgentActivityStateResponseBodyKindIdle {
+		return
+	}
+	return u.idle, true
+}
+
+// SetIdle selects the idle branch and stores v.
+func (u *AgentActivityStateResponseBody) SetIdle(v *IdleAgentActivityResponseBody) {
+	*u = AgentActivityStateResponseBody{
+		kind: AgentActivityStateResponseBodyKindIdle,
+		idle: v,
 	}
 }
 
@@ -16588,6 +16619,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	case AgentActivityStateResponseBodyKindCurrent:
@@ -16595,6 +16627,11 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
 		}
 		return u.current, nil
+	case AgentActivityStateResponseBodyKindIdle:
+		if u.idle == nil {
+			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
+		}
+		return u.idle, nil
 	case AgentActivityStateResponseBodyKindStopped:
 		if u.stopped == nil {
 			return nil, goa.MissingFieldError("value", "AgentActivityStateResponseBody")
@@ -16603,6 +16640,7 @@ func (u AgentActivityStateResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -16645,6 +16683,12 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetCurrent(v)
+	case string(AgentActivityStateResponseBodyKindIdle):
+		var v *IdleAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetIdle(v)
 	case string(AgentActivityStateResponseBodyKindStopped):
 		var v *StoppedAgentActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -16657,6 +16701,7 @@ func (u *AgentActivityStateResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(AgentActivityStateResponseBodyKindCurrent),
+			string(AgentActivityStateResponseBodyKindIdle),
 			string(AgentActivityStateResponseBodyKindStopped),
 		})
 	}
@@ -62004,8 +62049,8 @@ func ValidateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "done") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -62028,8 +62073,8 @@ func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "done") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range body.Steps {

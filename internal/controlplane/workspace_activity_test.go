@@ -418,34 +418,35 @@ func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 	}, id
 }
 
-// TestMilestoneOnlyEntryCarriesNoLiveStatus proves an entry that remains
-// only for its derived milestone rows never claims the role is working: a
-// role that is not working, or whose assignment is complete, reads done.
-// Without derived rows the same roles produce no entry at all.
-func TestMilestoneOnlyEntryCarriesNoLiveStatus(t *testing.T) {
+// TestMilestoneOnlyEntryCarriesNoStatus proves an entry that remains only
+// for its derived milestone rows carries no live status: a role that is not
+// working reads idle (no status at all), while a working terminal keeps its
+// current entry even when its assignment is complete. Without derived rows
+// the same idle roles produce no entry at all.
+func TestMilestoneOnlyEntryCarriesNoStatus(t *testing.T) {
 	t.Parallel()
 	rows := []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
 	tests := []struct {
 		name string
 		role *genhighbay.TeamRoleState
-		want string // "" means no entry
+		want string // "", "idle", or a current status
 	}{
 		{"skeptic waiting with a row", &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting",
 			Assignment: "no_work", Milestones: rows,
-		}, "done"},
+		}, "idle"},
 		{"builder ended with a row", &genhighbay.TeamRoleState{
 			Role: "builder", Handle: "builder-1", Availability: "unknown", State: "ended",
 			Assignment: "nothing_owed", Milestones: rows,
-		}, "done"},
+		}, "idle"},
 		{"tester waiting with a row", &genhighbay.TeamRoleState{
 			Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "waiting",
 			Assignment: "nothing_owed", Milestones: rows,
-		}, "done"},
+		}, "idle"},
 		{"skeptic working, assignment complete, with a row", &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working",
 			Assignment: "no_work", Milestones: rows,
-		}, "done"},
+		}, "working"},
 		{"skeptic waiting without a row", &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting",
 			Assignment: "no_work",
@@ -464,6 +465,11 @@ func TestMilestoneOnlyEntryCarriesNoLiveStatus(t *testing.T) {
 				return
 			}
 			require.NotNil(t, work)
+			if tt.want == "idle" {
+				_, ok := work.State.AsIdle()
+				assert.True(t, ok, "a not-working entry surviving on rows must be idle, with no status")
+				return
+			}
 			current, ok := work.State.AsCurrent()
 			require.True(t, ok)
 			assert.Equal(t, tt.want, current.Status)

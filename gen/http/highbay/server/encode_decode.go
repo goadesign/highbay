@@ -14735,6 +14735,15 @@ func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v 
 			u := res.State
 			u.SetCurrent((*CurrentAgentActivityResponseBody)(obj))
 			res.State = u
+		case "idle":
+			actual, _ := v.State.AsIdle()
+			var obj *IdleAgentActivityResponseBody
+			if actual != nil {
+				obj = marshalHighbayIdleAgentActivityToIdleAgentActivityResponseBody(actual)
+			}
+			u := res.State
+			u.SetIdle((*IdleAgentActivityResponseBody)(obj))
+			res.State = u
 		case "stopped":
 			actual, _ := v.State.AsStopped()
 			var obj *StoppedAgentActivityResponseBody
@@ -14770,6 +14779,15 @@ func marshalHighbayCurrentAgentActivityToCurrentAgentActivityResponseBody(v *hig
 	} else {
 		res.Steps = []*ProgressStepResponseBody{}
 	}
+
+	return res
+}
+
+// marshalHighbayIdleAgentActivityToIdleAgentActivityResponseBody builds a
+// value of type *IdleAgentActivityResponseBody from a value of type
+// *highbay.IdleAgentActivity.
+func marshalHighbayIdleAgentActivityToIdleAgentActivityResponseBody(v *highbay.IdleAgentActivity) *IdleAgentActivityResponseBody {
+	res := &IdleAgentActivityResponseBody{}
 
 	return res
 }
