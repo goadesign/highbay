@@ -2481,51 +2481,6 @@ func BuildGetBuilderAssignmentPayload(highbayGetBuilderAssignmentChangeID *strin
 	return v, nil
 }
 
-// BuildWaitForTestWriterAssignmentPayload builds the payload for the highbay
-// wait_for_test_writer_assignment endpoint from CLI flags.
-func BuildWaitForTestWriterAssignmentPayload(highbayWaitForTestWriterAssignmentSinceVersion *string) (*highbay.WaitForTestWriterAssignmentPayload, error) {
-	var err error
-	var sinceVersion *string
-	{
-		if highbayWaitForTestWriterAssignmentSinceVersion != nil {
-			sinceVersion = highbayWaitForTestWriterAssignmentSinceVersion
-			if utf8.RuneCountInString(*highbayWaitForTestWriterAssignmentSinceVersion) > 128 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("since_version", *highbayWaitForTestWriterAssignmentSinceVersion, utf8.RuneCountInString(*highbayWaitForTestWriterAssignmentSinceVersion), 128, false))
-			}
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	v := &highbay.WaitForTestWriterAssignmentPayload{}
-	v.SinceVersion = sinceVersion
-
-	return v, nil
-}
-
-// BuildGetTestWriterAssignmentPayload builds the payload for the highbay
-// get_test_writer_assignment endpoint from CLI flags.
-func BuildGetTestWriterAssignmentPayload(highbayGetTestWriterAssignmentChangeID *string) (*highbay.GetTestWriterAssignmentPayload, error) {
-	var err error
-	var changeID string
-	{
-		if highbayGetTestWriterAssignmentChangeID == nil {
-			return nil, fmt.Errorf("missing required flag --change-id")
-		}
-		changeID = *highbayGetTestWriterAssignmentChangeID
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return nil, err
-		}
-	}
-	v := &highbay.GetTestWriterAssignmentPayload{}
-	v.ChangeID = changeID
-
-	return v, nil
-}
-
 // BuildReportTestsFinishedPayload builds the payload for the highbay
 // report_tests_finished endpoint from CLI flags.
 func BuildReportTestsFinishedPayload(highbayReportTestsFinishedBody *string, highbayReportTestsFinishedChangeID *string) (*highbay.ReportTestsFinishedPayload, error) {

@@ -251,11 +251,15 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 		assert.Equal(t, j.muffinID, builderWork[0].ChangeID)
 		assert.Equal(t, j.muffin, builderWork[0].RequestRevision)
 	}
-	testWriterWork := j.testWriterWork(t, ctx)
-	assert.LessOrEqual(t, len(testWriterWork), 1)
-	if len(testWriterWork) == 1 {
-		assert.Equal(t, j.muffinID, testWriterWork[0].ChangeID)
-		assert.Equal(t, j.muffin, testWriterWork[0].RequestRevision)
+	testWriterOutcome := j.testWriterOutcome(t, ctx)
+	if testWriterOutcome.Work.Kind() == genhighbay.TestWriterWorkKindAssigned {
+		assigned, ok := testWriterOutcome.Work.AsAssigned()
+		require.True(t, ok)
+		assert.Equal(t, j.muffinID, assigned.Assignment.ChangeID)
+		assert.Equal(t, j.muffin, assigned.Assignment.RequestRevision)
+	} else {
+		assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, testWriterOutcome.Work.Kind(),
+			"the test writer waits for the second agreement to start its build")
 	}
 }
 
@@ -357,7 +361,10 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	assert.Equal(t, left, journeyCopyState(t, j.builderFolder), "a refused generation writes nothing")
 	ctx = stepContext(t, journeyQuickWait)
 	assert.Empty(t, j.builderWork(t, ctx), "a dropped build leaves the builder no work")
-	assert.Empty(t, j.testWriterWork(t, ctx), "a dropped build leaves the test writer no work")
+	droppedOutcome := j.testWriterOutcome(t, ctx)
+	droppedWork, ok := droppedOutcome.Work.AsDropped()
+	require.True(t, ok, "a dropped build tells the test writer its build was dropped, got %q", droppedOutcome.Work.Kind())
+	assert.Equal(t, j.muffinID, droppedWork.ChangeID)
 
 	refresh := trustedSuiteRefresh(t, stepContext(t, journeyStepWait), j.guide)
 	assert.Equal(t, j.draftFolder, refresh.DraftFolder)
@@ -512,11 +519,12 @@ func (j *wholeJourney) startNextBuild(t *testing.T, change, revision string, flo
 	assert.Equal(t, change, building[0].ChangeID)
 	assert.Equal(t, revision, building[0].RequestRevision)
 	assert.False(t, building[0].Read, "a new build's assignment is unread")
-	writing := j.testWriterWork(t, ctx)
-	require.Len(t, writing, 1, "the new build needs the test writer")
-	assert.Equal(t, change, writing[0].ChangeID)
-	assert.Equal(t, revision, writing[0].RequestRevision)
-	assert.False(t, writing[0].Progress.Read, "a new build's assignment is unread")
+	writing := j.testWriterOutcome(t, ctx)
+	assignedWriting, ok := writing.Work.AsAssigned()
+	require.True(t, ok, "the new build needs the test writer, got %q", writing.Work.Kind())
+	assert.Equal(t, change, assignedWriting.Assignment.ChangeID)
+	assert.Equal(t, revision, assignedWriting.Assignment.RequestRevision)
+	assert.True(t, assignedWriting.Assignment.Progress.Read, "reading the assigned outcome is the test writer's first read of the build")
 }
 
 // joinBuild has the builder and then the test writer read their assignments

@@ -236,27 +236,6 @@ func (c *ControlPlane) ListBuilderAssignments(ctx context.Context) (*genhighbay.
 	return &genhighbay.BuilderAssignmentList{Assignments: items}, nil
 }
 
-// ListTestWriterAssignments returns the open build's test-writer assignment
-// while the test writer has work on it, or an empty list otherwise. It records
-// nothing.
-func (c *ControlPlane) ListTestWriterAssignments(ctx context.Context) (*genhighbay.TestWriterAssignmentList, error) {
-	principal, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	builds, err := c.ownedBuilds(principal.ID)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]*genhighbay.TestWriterAssignmentSummary, 0, len(builds))
-	for _, held := range builds {
-		if testWriterHasWork(held) {
-			items = append(items, testWriterAssignmentItem(held))
-		}
-	}
-	return &genhighbay.TestWriterAssignmentList{Assignments: items}, nil
-}
-
 // changeBuild reads and renders record's usable build without changing it.
 // The caller has authorized access to record and captured draftPredatesDrop
 // from that record and the same locked provenance read. Git and run reads
@@ -319,7 +298,7 @@ func buildInForce(saved buildFile, record storedChangeCard) bool {
 // startedBuild converts a held build into its transport form, rejecting a
 // saved Story whose required tests cannot be named by the generator.
 func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighbay.StartedBuild, error) {
-	required, err := requiredStoryTests(held.file.Stories)
+	required, err := requiredStoryTests(held.file.Stories, held.file.Answers, held.file.Examples, held.file.StudioBuild)
 	if err != nil {
 		return nil, fmt.Errorf("name the required tests of change %q: %w", held.file.ChangeID, err)
 	}
@@ -352,19 +331,35 @@ func startedBuild(held heldBuild, taking genhighbay.BuildDisposition) (*genhighb
 
 // requiredStoryTests shares the generator's mapping across build, assignment
 // and run-review reads, preserving declaration order and excluding drafts.
-func requiredStoryTests(stories []designeval.StorySummary) ([]*genhighbay.RequiredTest, error) {
+func requiredStoryTests(
+	stories []designeval.StorySummary,
+	answers []*genhighbay.ConfirmedAnswer,
+	examples []*genhighbay.AcceptanceExample,
+	studio bool,
+) ([]*genhighbay.RequiredTest, error) {
 	scenarios, _, err := designeval.StoryScenarios(stories)
 	if err != nil {
 		return nil, err
 	}
+	candidates := testwriter.CandidatesFor(scenarios, answers, examples, studio)
 	required := make([]*genhighbay.RequiredTest, len(scenarios))
 	for i, scenario := range scenarios {
 		item := &genhighbay.RequiredTest{
 			Story: scenario.Story, FlowKey: scenario.Key,
 			Scenario: scenario.Scenario, Hook: scenario.Hook, TouchingAgreements: []*genhighbay.BuildAgreement{},
 		}
-		if len(scenario.ExampleIDs) > 0 {
-			item.ExampleIds = slices.Clone(scenario.ExampleIDs)
+		candidate := candidates[scenario.Scenario]
+		if len(candidate.Examples) > 0 {
+			item.ExampleIds = make([]string, len(candidate.Examples))
+			for j, id := range candidate.Examples {
+				item.ExampleIds[j] = string(id)
+			}
+		}
+		if len(candidate.Questions) > 0 {
+			item.QuestionIds = make([]string, len(candidate.Questions))
+			for j, id := range candidate.Questions {
+				item.QuestionIds[j] = string(id)
+			}
 		}
 		required[i] = item
 	}
@@ -381,17 +376,6 @@ func builderAssignmentResult(held heldBuild, folder string) *genhighbay.BuilderA
 		Read:            held.file.Builder.Read,
 		WrittenTests:    writtenTests(held),
 		WorkingFolder:   folder,
-	}
-}
-
-// testWriterAssignmentItem converts a held build into the test writer's
-// assignment summary.
-func testWriterAssignmentItem(held heldBuild) *genhighbay.TestWriterAssignmentSummary {
-	return &genhighbay.TestWriterAssignmentSummary{
-		ChangeID:        held.file.ChangeID,
-		RequestRevision: held.file.RequestRevision,
-		InForce:         held.inForce,
-		Progress:        testWriterProgress(held),
 	}
 }
 

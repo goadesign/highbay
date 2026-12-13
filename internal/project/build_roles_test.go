@@ -237,6 +237,14 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 	files := regexp.MustCompile(`\S+\.go\b`)
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
 		message := roleInstructions(role)
+		// Every role's first message tells it to ask the person with
+		// ask_person and to withdraw a settled question with
+		// withdraw_question; no launch text may use the deleted
+		// convention of starting a paragraph with @You to reach Needs you.
+		first := roleFirstMessage(teamRole{Role: role, Handle: role}, "highbay", "claude")
+		assert.Contains(t, first, "ask_person", "%s first message must name ask_person", role)
+		assert.Contains(t, first, "withdraw_question", "%s first message must name withdraw_question", role)
+		assert.NotContains(t, first, "starting with @You", "%s first message must not use the @You paragraph convention", role)
 		assert.True(t, controlplane.OperationAllowed(controlplane.CallerKind(role), "golden_path"))
 		for _, operation := range names.FindAllString(files.ReplaceAllString(message, ""), -1) {
 			// Assignment/report fields name data, not calls. All remaining
@@ -257,7 +265,10 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 				operation == "service_key" || operation == "slice_branch" || operation == "base_generation" || operation == "assembled_commit") {
 				continue
 			}
-			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" || operation == "example_ids" || operation == "required_tests" || operation == "since_version") {
+			if role == "test_writer" && (operation == "coverage_statements" || operation == "question_ids" ||
+				operation == "example_ids" || operation == "required_tests" || operation == "since_version" ||
+				operation == "next_actions" || operation == "while_waiting" || operation == "finish_turn" ||
+				operation == "read_again" || operation == "could_not_run" || operation == "no_work") {
 				continue
 			}
 			assert.Contains(t, genhighbay.MethodNames, operation)
@@ -340,11 +351,17 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Run every Go command with GOWORK=off.",
 			"Never merge, cherry-pick or copy files from another highbay/ branch",
 			"In a system-design slice build, once every slice assigned to you passes check_project, do not poll wait_for_builder_assignment: Highbay starts verification automatically once all slices and tests are ready",
+			"An empty list means no build needs you right now. Wait for Highbay's next assignment notice in Project channel.",
+			"When a Highbay call says a build was dropped or a new one started, stop",
 			"call wait_for_builder_assignment with since_version until tests are accepted",
 			"call list_builder_assignments about every 30 seconds if wait_for_builder_assignment is unavailable",
 		}},
 		{"test_writer", []string{
-			"Read each new assignment with get_test_writer_assignment before any other work",
+			"Start with get_test_writer_assignment, which takes no arguments: Highbay knows which build, if any, needs your tests.",
+			"Follow next_actions in each result.",
+			"a no_work outcome means no build needs you right now, so wait for Highbay's next assignment notice in Project channel",
+			"When a result says your build was dropped, or your reported work was replaced by a newer build, stop",
+			"Reading an assigned outcome puts your folder on the build's own branch.",
 			"Then run git status: the Story table and generated test-module files Highbay just prepared, and tests you already authored for this build, are expected current work.",
 			"Leave Highbay's prepared files unchanged.",
 			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",
@@ -352,9 +369,9 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Run every go command as GOWORK=off",
 			"Never bring files or commits from another highbay/ branch",
 			"Never build or start the application's service commands in this working copy or run your tests against them. Highbay's verification builds and runs the services.",
-			"after reporting, do not stop and do not wait for a message: call wait_for_test_writer_assignment, and while the list it returns still shows your assignment as reported, call it again, passing the version it returned as since_version",
-			"Highbay may reach its verdict before your first call, so decide by what the list shows: as soon as it shows another state or no assignment at all, read get_test_writer_assignment again.",
-			"when your client does not offer that tool, call list_test_writer_assignments about every 30 seconds instead",
+			"report_tests_finished returns its outcome at once, and while_waiting tells you what to do while the verdict is pending: finish your turn when it says finish_turn, or call get_test_writer_assignment again when it says read_again",
+			"The verdict arrives only inside a get_test_writer_assignment result: findings carries the statements you submitted and the failures to fix",
+			"question_ids from that scenario's required_tests[].question_ids",
 		}},
 	} {
 		t.Run(tc.role, func(t *testing.T) {
@@ -378,8 +395,6 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 				assert.NotContains(t, message, "by any git you choose")
 			}
 			for _, text := range []string{
-				"An empty list means no build needs you right now. Wait for Highbay's next assignment notice in Project channel.",
-				"When a Highbay call says a build was dropped or a new one started, stop",
 				"Never name, move or delete a highbay/ branch.",
 			} {
 				assert.Contains(t, message, text)
@@ -404,7 +419,7 @@ func TestFirstMessageNamesTheConversation(t *testing.T) {
 				assert.Contains(t, message, "Use the assigned handle every time you join.")
 				assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
 				assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
-				assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
+				assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have unread work or a verdict"))
 
 				switch client {
 				case "codex", "claude":

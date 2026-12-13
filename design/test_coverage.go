@@ -12,8 +12,8 @@ var TestCoverageReference = Type("TestCoverageReference", String, func() {
 var TestCoverageStatement = Type("TestCoverageStatement", func() {
 	Description("The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.")
 	Attribute("scenario", TestCoverageReference, "Exact declared scenario identifier.")
-	Attribute("question_ids", ArrayOfRequired(TestCoverageReference), "Question IDs from the assignment's answers[].id; empty when this statement names only examples.")
-	Attribute("example_ids", ArrayOfRequired(TestCoverageReference), "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.")
+	Attribute("question_ids", ArrayOfRequired(TestCoverageReference), "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.")
+	Attribute("example_ids", ArrayOfRequired(TestCoverageReference), "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.")
 	Attribute("explanation", String, "Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.", func() { MinLength(1) })
 	Required("scenario", "question_ids", "example_ids", "explanation")
 })

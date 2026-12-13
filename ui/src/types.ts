@@ -783,6 +783,7 @@ export interface RequiredTest {
   example_ids?: string[];
   flow_key: string;
   hook: string;
+  question_ids?: string[];
   scenario: string;
   story: string;
   touching_agreements: BuildAgreement[];
@@ -7808,6 +7809,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "hook": {
         "type": "string"
+      },
+      "question_ids": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       },
       "scenario": {
         "type": "string"

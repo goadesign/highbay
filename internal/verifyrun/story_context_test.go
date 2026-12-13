@@ -92,6 +92,7 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 			BuildStartedAt: time.Date(2026, 11, 20, 11, 0, 0, 0, time.UTC),
 			TargetID:       "attempt-seam-1",
 			BaseGeneration: &gen,
+			StudioBuild:    true,
 			Stories: []designeval.StorySummary{{
 				Name:   "Incidents",
 				Actors: []designeval.StoryActor{{Key: "caller", Title: "Caller"}},
@@ -138,5 +139,5 @@ func TestRequestStoryContextStudioAttemptAndFlowExampleCoverage(t *testing.T) {
 	badRaw, err := json.Marshal(req)
 	require.NoError(t, err)
 	_, err = decodeRequest(runID, badRaw)
-	assert.ErrorContains(t, err, `example "ex_unknown" outside the built agreement`)
+	assert.ErrorContains(t, err, `example "ex_unknown" outside its candidate Example IDs in the assignment`)
 }

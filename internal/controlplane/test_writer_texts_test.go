@@ -14,7 +14,8 @@ import (
 // tool's description and the assignment's description in its result schema:
 // each says that Highbay writes the Story table, that the test writer leaves it
 // as it is, and that regenerating keeps the required tests; none forbids
-// regenerating or says it drops a test.
+// regenerating or says it drops a test. The word dropped names a legitimate
+// work outcome in the result schema and is not that forbidden claim.
 func TestTestWriterTextsLetItRegenerate(t *testing.T) {
 	t.Parallel()
 	spec := genhighbaytools.SpecGetTestWriterAssignment()
@@ -27,7 +28,7 @@ func TestTestWriterTextsLetItRegenerate(t *testing.T) {
 			assert.Contains(t, text, "Highbay writes eval/design/story_tests.go, which declares the required tests")
 			assert.Contains(t, text, "highbay gen -dir eval in the working folder")
 			assert.Contains(t, text, "regenerating keeps the required tests")
-			assert.NotContains(t, text, "drop")
+			assert.NotContains(t, text, "drops a test")
 			assert.NotContains(t, text, "never regenerate")
 		})
 	}

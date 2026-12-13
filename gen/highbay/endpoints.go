@@ -97,8 +97,6 @@ type Endpoints struct {
 	ListBuilderAssignments      goa.Endpoint
 	WaitForBuilderAssignment    goa.Endpoint
 	GetBuilderAssignment        goa.Endpoint
-	ListTestWriterAssignments   goa.Endpoint
-	WaitForTestWriterAssignment goa.Endpoint
 	GetTestWriterAssignment     goa.Endpoint
 	ReportTestsFinished         goa.Endpoint
 	DeferProposal               goa.Endpoint
@@ -229,8 +227,6 @@ func NewEndpoints(s Service) *Endpoints {
 		ListBuilderAssignments:      NewListBuilderAssignmentsEndpoint(s),
 		WaitForBuilderAssignment:    NewWaitForBuilderAssignmentEndpoint(s),
 		GetBuilderAssignment:        NewGetBuilderAssignmentEndpoint(s),
-		ListTestWriterAssignments:   NewListTestWriterAssignmentsEndpoint(s),
-		WaitForTestWriterAssignment: NewWaitForTestWriterAssignmentEndpoint(s),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentEndpoint(s),
 		ReportTestsFinished:         NewReportTestsFinishedEndpoint(s),
 		DeferProposal:               NewDeferProposalEndpoint(s),
@@ -351,8 +347,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListBuilderAssignments = m(e.ListBuilderAssignments)
 	e.WaitForBuilderAssignment = m(e.WaitForBuilderAssignment)
 	e.GetBuilderAssignment = m(e.GetBuilderAssignment)
-	e.ListTestWriterAssignments = m(e.ListTestWriterAssignments)
-	e.WaitForTestWriterAssignment = m(e.WaitForTestWriterAssignment)
 	e.GetTestWriterAssignment = m(e.GetTestWriterAssignment)
 	e.ReportTestsFinished = m(e.ReportTestsFinished)
 	e.DeferProposal = m(e.DeferProposal)
@@ -1106,29 +1100,11 @@ func NewGetBuilderAssignmentEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewListTestWriterAssignmentsEndpoint returns an endpoint function that calls
-// the method "list_test_writer_assignments" of service "highbay".
-func NewListTestWriterAssignmentsEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		return s.ListTestWriterAssignments(ctx)
-	}
-}
-
-// NewWaitForTestWriterAssignmentEndpoint returns an endpoint function that
-// calls the method "wait_for_test_writer_assignment" of service "highbay".
-func NewWaitForTestWriterAssignmentEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*WaitForTestWriterAssignmentPayload)
-		return s.WaitForTestWriterAssignment(ctx, p)
-	}
-}
-
 // NewGetTestWriterAssignmentEndpoint returns an endpoint function that calls
 // the method "get_test_writer_assignment" of service "highbay".
 func NewGetTestWriterAssignmentEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetTestWriterAssignmentPayload)
-		return s.GetTestWriterAssignment(ctx, p)
+		return s.GetTestWriterAssignment(ctx)
 	}
 }
 

@@ -53,11 +53,21 @@ func validateStoredCoverage(saved buildFile) error {
 			return fmt.Errorf("stored coverage example: %w", err)
 		}
 	}
+	candidates, err := coverageCandidates(saved)
+	if err != nil {
+		return fmt.Errorf("stored coverage candidates: %w", err)
+	}
+	return testwriter.ValidateCoverageReferences(saved.TestWriter.CoverageStatements, candidates)
+}
+
+// coverageCandidates derives each scenario's candidate coverage IDs from a
+// saved build's basis, the same derivation report validation uses.
+func coverageCandidates(saved buildFile) (map[string]testwriter.CoverageCandidates, error) {
 	scenarios, _, err := designeval.StoryScenarios(saved.Stories)
 	if err != nil {
-		return fmt.Errorf("stored coverage scenarios: %w", err)
+		return nil, err
 	}
-	return testwriter.ValidateCoverageReferences(saved.TestWriter.CoverageStatements, saved.Answers, saved.Examples, scenarios)
+	return testwriter.CandidatesFor(scenarios, saved.Answers, saved.Examples, saved.StudioBuild), nil
 }
 
 // coverageScenarioFindings joins statements only to IDs from the checked tree.

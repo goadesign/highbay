@@ -113,7 +113,7 @@ func TestAddingAnAgreedRevisionReassignsTheOpenBuild(t *testing.T) {
 	build := mustStartedBuild(t, cp, user, "chg")
 	assert.True(t, build.Builder.Read, "reading in full records the builder's read")
 	assert.False(t, build.TestWriter.Read, "the builder's read is not the test writer's")
-	_, err = cp.GetTestWriterAssignment(tests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	_, err = getTestWriterOutcome(cp, tests)
 	require.NoError(t, err)
 	// The report wakes the report checker, whose check waits until released.
 	release := make(chan struct{})
@@ -208,6 +208,9 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 		testwriter.TestsRole.Branch(build.Number), build.Base)
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
+	// The work read waits when its outcome is no_work; keep that bound short
+	// here, above any plausible first-derivation time on a busy runner.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	reads := []struct {
 		name string
 		read func() (bool, error)
@@ -226,22 +229,26 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 			}
 			return full.InForce, nil
 		}},
-		{name: "test writer list", read: func() (bool, error) {
-			list, err := cp.ListTestWriterAssignments(tests)
-			if err != nil || len(list.Assignments) != 1 {
-				return false, errors.Join(err, errors.New("want one test writer assignment"))
+		{name: "test writer work read", read: func() (bool, error) {
+			outcome, err := getTestWriterOutcome(cp, tests)
+			if err != nil {
+				return false, err
 			}
-			return list.Assignments[0].InForce, nil
+			if outcome.Work.Kind() != genhighbay.TestWriterWorkKindAssigned {
+				return false, nil
+			}
+			assigned, _ := outcome.Work.AsAssigned()
+			return assigned.Assignment.InForce, nil
 		}},
 		{name: "test writer full read", read: func() (bool, error) {
-			full, err := cp.GetTestWriterAssignment(tests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			full, err := getTestWriterMaterial(cp, tests)
 			if err != nil {
 				return false, err
 			}
 			return full.InForce, nil
 		}},
 		{name: "test writer report", read: func() (bool, error) {
-			item, err := cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: first.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
+			_, err := cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: first.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			if err != nil {
 				return false, err
 			}
@@ -249,7 +256,7 @@ func TestAssignmentsSayWhetherTheirBuildIsInForce(t *testing.T) {
 			// Wait for the report checker to release workingCopyTurn after record.
 			cp.workingCopyTurn <- struct{}{}
 			<-cp.workingCopyTurn
-			return item.InForce, nil
+			return mustStartedBuild(t, cp, user, "chg").InForce, nil
 		}},
 	}
 	check := func(want bool) {
@@ -325,7 +332,7 @@ func TestTestAssignmentKeepsTheStoryAgreedAtTheBuiltRevision(t *testing.T) {
 	revised[0].Flows = append(revised[0].Flows, designeval.StoryFlow{Key: "store-credit", Title: "Store credit", Complete: true})
 	saveBuildStoryCard(t, cp, "chg", StatusNeedsConfirmation, revised)
 
-	assignment, err := cp.GetTestWriterAssignment(tests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err := getTestWriterMaterial(cp, tests)
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, assignment.RequestRevision)
 	assert.Equal(t, storySummaryItems(agreed), assignment.Stories, "the Story as agreed at the built revision")
@@ -366,7 +373,7 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	card := buildableChange(t, cp, "chg")
 	buildableChange(t, cp, "unbuilt")
 	saveAssignedBuildFixture(t, cp, card)
-	_, err := cp.GetTestWriterAssignment(tests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	_, err := getTestWriterOutcome(cp, tests)
 	require.NoError(t, err)
 	before := readBuildFile(t, cp, "chg")
 	cases := []struct {
@@ -393,8 +400,9 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 	for report := 1; report <= 2; report++ {
 		reported, err := cp.ReportTestsFinished(tests, &genhighbay.ReportTestsFinishedPayload{ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 		require.NoError(t, err)
-		assert.Equal(t, genhighbay.WrittenTestProgressKindReported, reported.Progress.Tests.Kind())
-		assert.Equal(t, report, reported.Progress.Report, "every report is counted, even when already reported")
+		assert.Equal(t, genhighbay.TestWriterWorkKindReported, reported.Work.Kind())
+		reportedWork, _ := reported.Work.AsReported()
+		assert.Equal(t, report, reportedWork.Report, "every report is counted, even when already reported")
 		saved := mustStartedBuild(t, cp, user, "chg").TestWriter
 		assert.Equal(t, genhighbay.WrittenTestProgressKindReported, saved.Tests.Kind(), "the report is saved")
 		assert.Equal(t, report, saved.Report)
@@ -406,6 +414,9 @@ func TestReportForAnotherRevisionIsRefused(t *testing.T) {
 func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
+	// The other owner's read returns the waiting no-work outcome; keep
+	// its bound short, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	user := asCaller("alice@example.com", CallerUser)
 	older := buildableChange(t, cp, "older")
 	newer := buildableChange(t, cp, "newer")
@@ -420,22 +431,21 @@ func TestAssignmentsListOnlyTheCallersOwnChanges(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, builds.Assignments, 1)
 	assert.Equal(t, "older", builds.Assignments[0].ChangeID)
-	tests, err := cp.ListTestWriterAssignments(asCaller("alice@example.com", CallerTestWriter))
+	tests, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
-	require.Len(t, tests.Assignments, 1)
-	assert.Equal(t, "older", tests.Assignments[0].ChangeID)
+	assigned, ok := tests.Work.AsAssigned()
+	require.True(t, ok, "alice's test writer has the older build's work, got %q", tests.Work.Kind())
+	assert.Equal(t, "older", assigned.Assignment.ChangeID)
 
 	otherBuilder := asCaller("bob@example.com", CallerBuilder)
 	otherTests := asCaller("bob@example.com", CallerTestWriter)
 	none, err := cp.ListBuilderAssignments(otherBuilder)
 	require.NoError(t, err)
 	assert.Empty(t, none.Assignments)
-	noTests, err := cp.ListTestWriterAssignments(otherTests)
+	noTests, err := getTestWriterOutcome(cp, otherTests)
 	require.NoError(t, err)
-	assert.Empty(t, noTests.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, noTests.Work.Kind(), "another owner's builds are not bob's test work")
 	_, err = cp.GetBuilderAssignment(otherBuilder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "older"})
-	assertRefused(t, err, "forbidden")
-	_, err = cp.GetTestWriterAssignment(otherTests, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "older"})
 	assertRefused(t, err, "forbidden")
 }
 
@@ -575,17 +585,25 @@ func TestBuildFileIsDecodedStrictly(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, tc.tests, build.TestWriter.Tests.Kind())
 			assert.Equal(t, savedBuild.DesignCommit, saveDesignFixture(t, cp, design))
-			assignment, err := cp.GetTestWriterAssignment(asCaller(studioOwner, CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			outcome, err := getTestWriterOutcome(cp, asCaller(studioOwner, CallerTestWriter))
 			require.NoError(t, err)
-			if needs, ok := assignment.Progress.Tests.AsNeedsChanges(); ok {
+			switch outcome.Work.Kind() {
+			case genhighbay.TestWriterWorkKindAssigned:
+				assigned, _ := outcome.Work.AsAssigned()
+				assert.Empty(t, assigned.Assignment.Findings)
+			case genhighbay.TestWriterWorkKindFindings:
+				findings, _ := outcome.Work.AsFindings()
+				needs, ok := findings.Assignment.Progress.Tests.AsNeedsChanges()
+				require.True(t, ok)
 				assert.Equal(t, 1, needs.FindingCount)
-				assert.Equal(t, []string{"RefundOverLimit is not implemented"}, assignment.Findings)
-			} else {
-				assert.Empty(t, assignment.Findings)
-			}
-			if accepted, ok := assignment.Progress.Tests.AsAccepted(); ok {
+				assert.Equal(t, []string{"RefundOverLimit is not implemented"}, findings.Assignment.Findings)
+			case genhighbay.TestWriterWorkKindAccepted:
+				accepted, _ := outcome.Work.AsAccepted()
 				assert.Equal(t, commit, accepted.Commit)
-				assert.Equal(t, testsNotJudged, accepted.NotJudged)
+			case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindCouldNotRun:
+				// The outcome alone carries the state; there is no material to read.
+			default:
+				t.Fatalf("unexpected work outcome %q for saved state %s", outcome.Work.Kind(), tc.tests)
 			}
 		})
 	}
@@ -640,10 +658,8 @@ func TestBuildOperationsFollowTheRoleTable(t *testing.T) {
 			callers: []string{"user", "guide", "builder", "tests"}},
 		{name: "list_builder_assignments", method: http.MethodGet, path: "/assignments/builder", arguments: `{}`, callers: []string{"builder"}},
 		{name: "get_builder_assignment", method: http.MethodGet, path: "/assignments/builder/chg", arguments: `{"change_id":"chg"}`, callers: []string{"builder"}},
-		{name: "list_test_writer_assignments", method: http.MethodGet, path: "/assignments/test-writer", arguments: `{}`, callers: []string{"tests"}},
 		{name: "wait_for_builder_assignment", method: http.MethodGet, path: "/assignment-updates/builder", arguments: `{}`, callers: []string{"builder"}},
-		{name: "wait_for_test_writer_assignment", method: http.MethodGet, path: "/assignment-updates/test-writer", arguments: `{}`, callers: []string{"tests"}},
-		{name: "get_test_writer_assignment", method: http.MethodGet, path: "/assignments/test-writer/chg", arguments: `{"change_id":"chg"}`, callers: []string{"tests"}},
+		{name: "get_test_writer_assignment", method: http.MethodGet, path: "/assignments/test-writer", arguments: `{}`, callers: []string{"tests"}},
 		{name: "report_tests_finished", method: http.MethodPost, path: "/assignments/test-writer/chg/finished", body: fmt.Sprintf(`{"request_revision":%q,"coverage_statements":[]}`, card.RequestRevision),
 			arguments: `{"change_id":"chg","request_revision":"` + card.RequestRevision + `","coverage_statements":[]}`, callers: []string{"tests"}},
 	}

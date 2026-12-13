@@ -169,6 +169,9 @@ type (
 		Questions []StoryQuestion `json:"questions,omitempty"`
 		// ExampleIDs names the Examples supplied by the evaluated Studio flow.
 		ExampleIDs []string `json:"example_ids,omitempty"`
+		// DecisionKeys names the Decisions anchored to this flow, in declaration
+		// order. It is empty outside Studio flows.
+		DecisionKeys []string `json:"decision_keys,omitempty"`
 	}
 
 	// StoryStep describes one starting event, intermediate action, or outcome in a flow.
@@ -212,6 +215,9 @@ type (
 		Hook string `json:"hook"`
 		// ExampleIDs lists the flow-level Example keys declared on this flow, if any.
 		ExampleIDs []string `json:"example_ids,omitempty"`
+		// QuestionIDs lists the Decision keys anchored to this flow, if any. They
+		// are coverage candidates only after intersecting with confirmed answers.
+		QuestionIDs []string `json:"question_ids,omitempty"`
 	}
 
 	// StoryDraft identifies one incomplete Story flow excluded from scenario

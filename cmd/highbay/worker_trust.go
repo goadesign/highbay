@@ -292,9 +292,10 @@ func resolveTargetRole(target project.WorkerTrustTarget) string {
 // requiredHighbayTools returns the minimal Highbay MCP operations that role
 // necessarily invokes to execute its assigned startup and workflow. Optional
 // operations such as start_live_target do not block ordinary worker admission,
-// and neither do the waiting reads wait_for_builder_assignment and
-// wait_for_test_writer_assignment: a worker whose client filters them out
-// reads its assignment list again instead.
+// and neither does the waiting read wait_for_builder_assignment: a builder
+// whose client filters it out reads its assignment list again instead. The
+// test writer has no separate waiting read: get_test_writer_assignment waits
+// server-side when only a verdict is pending.
 func requiredHighbayTools(role string) []string {
 	switch role {
 	case "guide":
@@ -323,7 +324,6 @@ func requiredHighbayTools(role string) []string {
 		}
 	case "test_writer":
 		return []string{
-			"list_test_writer_assignments",
 			"get_test_writer_assignment",
 			"report_tests_finished",
 			"report_progress",

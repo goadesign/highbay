@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -105,6 +106,7 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 				require.True(t, ok)
 				assert.Equal(t, []*genhighbay.RequiredTest{{
 					Story: "Refunds", FlowKey: "refund-over-limit", Scenario: "refund_over_limit", Hook: "RefundOverLimit",
+					ExampleIds:         []string{"check_01"},
 					TouchingAgreements: []*genhighbay.BuildAgreement{},
 				}}, started.RequiredTests)
 			}
@@ -125,6 +127,9 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
+	// The second read of the reported outcome waits out the bound; keep
+	// it short here, above any plausible first-derivation time.
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 	srv := roleServer(t, cp)
 	card := buildableChange(t, cp, "chg")
 	saveAssignedBuildFixture(t, cp, card)
@@ -138,15 +143,14 @@ func TestBuildReadsShowTheSavedReportNumber(t *testing.T) {
 		keys                      []string
 	}{
 		{name: "get_build", token: "user", method: http.MethodGet, path: "/changes/chg/build", keys: []string{"build", "test_writer", "report"}},
-		{name: "get_test_writer_assignment", token: "tests", method: http.MethodGet, path: "/assignments/test-writer/chg", keys: []string{"progress", "report"}},
-		{name: "list_test_writer_assignments", token: "tests", method: http.MethodGet, path: "/assignments/test-writer", keys: []string{"assignments", "0", "progress", "report"}},
+		{name: "get_test_writer_assignment", token: "tests", method: http.MethodGet, path: "/assignments/test-writer", keys: []string{"work", "report"}},
 	}
 	for _, r := range reads {
 		status, body := httpCall(t, srv.URL, r.token, r.method, r.path, "")
 		require.Equal(t, http.StatusOK, status, body)
 		assert.JSONEq(t, "3", jsonAt(t, []byte(body), r.keys...), r.name+" over HTTP")
 		arguments := `{"change_id":"chg"}`
-		if r.name == "list_test_writer_assignments" {
+		if r.name == "get_test_writer_assignment" {
 			arguments = `{}`
 		}
 		failure, result := mcpToolCall(t, srv.URL, r.token, r.name, arguments)
@@ -166,9 +170,9 @@ func TestVerdictTimesAreSavedAndReturnedInUTC(t *testing.T) {
 	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
 		"state": "accepted", "commit": strings.Repeat("c", 40), "checked_at": "2026-11-13T10:30:00+01:00",
 	}))
-	full, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	outcome, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
-	accepted, ok := full.Progress.Tests.AsAccepted()
+	accepted, ok := outcome.Work.AsAccepted()
 	require.True(t, ok)
 	assert.Equal(t, "2026-11-13T09:30:00Z", accepted.CheckedAt, "returned in UTC")
 	var file map[string]any
@@ -194,8 +198,12 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 	for _, fields := range saved {
 		t.Run(fields["state"].(string), func(t *testing.T) {
 			stored := newBuildControlPlane(t, Options{BuildCacheDir: t.TempDir(), Verification: &VerificationConfig{RunsDir: t.TempDir()}})
+			// The stored-evaluator reads return the waiting no-work
+			// outcome; keep its bound short, above first derivation.
+			stored.assignmentWait, stored.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			require.True(t, stored.storedEvaluator())
 			without := newBuildControlPlane(t, Options{})
+			without.assignmentWait, without.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
 			for _, cp := range []*ControlPlane{stored, without} {
 				card := buildableChange(t, cp, "chg")
 				saveAssignedBuildFixture(t, cp, card)
@@ -214,12 +222,9 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, listed.Assignments, 1)
 			assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, listed.Assignments[0].WrittenTests.Kind(), "list_builder_assignments")
-			full, err := stored.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
-			assert.Nil(t, full)
-			assertRefused(t, err, "not_found")
-			items, err := stored.ListTestWriterAssignments(asCaller("alice@example.com", CallerTestWriter))
+			outcome, err := getTestWriterOutcome(stored, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
-			assert.Empty(t, items.Assignments, "a builder-only build assigns no test writer")
+			assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, outcome.Work.Kind(), "a builder-only build assigns no test writer")
 
 			kept := mustStartedBuild(t, without, asCaller("alice@example.com", CallerUser), "chg")
 			assert.Equal(t, fields["state"], string(kept.TestWriter.Tests.Kind()), "the saved state reads as saved without a stored evaluator")
@@ -248,8 +253,9 @@ func TestReportAfterAVerdictClearsIt(t *testing.T) {
 			reported, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 				ChangeID: "chg", RequestRevision: card.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 			require.NoError(t, err)
-			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, reported.Progress.Tests.Kind())
-			assert.Equal(t, 2, reported.Progress.Report, "the report after the verdict's is counted")
+			assert.Equal(t, genhighbay.TestWriterWorkKindReported, reported.Work.Kind())
+			reportedWork, _ := reported.Work.AsReported()
+			assert.Equal(t, 2, reportedWork.Report, "the report after the verdict's is counted")
 			assert.Equal(t, genhighbay.WrittenTestProgressKindReported, mustStartedBuild(t, cp, asCaller("alice@example.com", CallerUser), "chg").TestWriter.Tests.Kind())
 			var file map[string]any
 			require.NoError(t, json.Unmarshal(currentBuildJSON(t, readBuildFile(t, cp, "chg")), &file))

@@ -1,7 +1,8 @@
-// This file holds the workers' waiting reads of their assignment lists. A
-// builder waiting for the tests to be accepted, or a test writer waiting for
-// Highbay's verdict, keeps one such read open in place of repeated list calls;
-// the reads depend on no Chorus reminder.
+// This file holds the one bounded poll behind every role's waiting work
+// read: a worker whose outcome needs no action yet keeps one read open
+// instead of polling the server itself, and the read depends on no Chorus
+// reminder. Each role supplies its own outcome derivation; the test
+// writer's lives in testwriter_work.go.
 package controlplane
 
 import (
@@ -18,18 +19,27 @@ import (
 )
 
 const (
-	// defaultAssignmentWait bounds one waiting assignment read when the list
-	// does not change. It stays under the tool-call limits of the coding
-	// clients, which end a call that runs for about a minute.
+	// defaultAssignmentWait bounds one waiting assignment read when the
+	// outcome does not change. It stays under the tool-call limits of the
+	// coding clients, which end a call that runs for about a minute.
 	defaultAssignmentWait = 30 * time.Second
-	// defaultAssignmentPoll is how often a waiting call reads the list again.
-	// A worker learns of an accepted report or a dropped build within it.
+	// defaultAssignmentPoll is how often a waiting call derives the outcome
+	// again. A worker learns of an accepted report or a dropped build
+	// within it.
 	defaultAssignmentPoll = time.Second
-	// waitForBuilderAssignmentSpan and waitForTestWriterAssignmentSpan name
-	// the waiting reads' spans, which the diagnostics history never saves.
-	waitForBuilderAssignmentSpan    = "highbay.controlplane.wait_for_builder_assignment"
-	waitForTestWriterAssignmentSpan = "highbay.controlplane.wait_for_test_writer_assignment"
+	// waitForBuilderAssignmentSpan names the waiting read's span, which the
+	// diagnostics history never saves.
+	waitForBuilderAssignmentSpan = "highbay.controlplane.wait_for_builder_assignment"
 )
+
+// versionedBuilderList is one builder assignment list read with the version
+// naming it: the SHA-256 of the list's generated encoding.
+type versionedBuilderList struct {
+	// list is the builder assignment list as the plain list read returns it.
+	list *genhighbay.BuilderAssignmentList
+	// version names list for the waiting read's since_version comparison.
+	version string
+}
 
 // WaitForBuilderAssignment returns the builder's assignment list with the
 // version that names it: at once when since_version is absent or differs
@@ -40,56 +50,64 @@ func (c *ControlPlane) WaitForBuilderAssignment(
 ) (*genhighbay.BuilderAssignmentWait, error) {
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, waitForBuilderAssignmentSpan)
 	defer span.End()
-	list, version, changed, err := waitForAssignments(ctx, c, p.SinceVersion, c.ListBuilderAssignments, genhighbay.EncodeBuilderAssignmentList)
+	got, changed, err := waitForOutcome(ctx, c,
+		func(ctx context.Context) (versionedBuilderList, error) {
+			list, err := c.ListBuilderAssignments(ctx)
+			if err != nil {
+				return versionedBuilderList{}, err
+			}
+			raw, err := genhighbay.EncodeBuilderAssignmentList(list)
+			if err != nil {
+				return versionedBuilderList{}, fmt.Errorf("encode assignment list version: %w", err)
+			}
+			sum := sha256.Sum256(raw)
+			return versionedBuilderList{list: list, version: hex.EncodeToString(sum[:])}, nil
+		},
+		func(got versionedBuilderList) bool {
+			return p.SinceVersion == nil || *p.SinceVersion == "" || *p.SinceVersion != got.version
+		})
 	if err != nil {
 		return nil, err
 	}
 	span.SetAttributes(attribute.Bool("highbay.changed", changed))
-	return &genhighbay.BuilderAssignmentWait{Assignments: list.Assignments, Version: version}, nil
+	return &genhighbay.BuilderAssignmentWait{Assignments: got.list.Assignments, Version: got.version}, nil
 }
 
-// WaitForTestWriterAssignment is WaitForBuilderAssignment for the test
-// writer's assignment list.
-func (c *ControlPlane) WaitForTestWriterAssignment(
-	ctx context.Context, p *genhighbay.WaitForTestWriterAssignmentPayload,
-) (*genhighbay.TestWriterAssignmentWait, error) {
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, waitForTestWriterAssignmentSpan)
-	defer span.End()
-	list, version, changed, err := waitForAssignments(ctx, c, p.SinceVersion, c.ListTestWriterAssignments, genhighbay.EncodeTestWriterAssignmentList)
-	if err != nil {
-		return nil, err
-	}
-	span.SetAttributes(attribute.Bool("highbay.changed", changed))
-	return &genhighbay.TestWriterAssignmentWait{Assignments: list.Assignments, Version: version}, nil
-}
-
-// waitForAssignments reads a role's assignment list until its version, the
-// SHA-256 of the list's generated encoding, differs from since. It returns
-// the newest list with changed false when the bounded wait ends or the
-// server begins to stop first, so neither a stopping server nor a slow read
-// holds a worker's call, and the context's error when the caller went away.
-// A nil or empty since never waits for a change.
+// waitForOutcome derives one role's work outcome until ready reports it
+// needs action or carries unread news, the bounded wait ends, or the
+// server begins to stop. It returns the newest outcome with readyHit false
+// when the bounded wait ends or the server begins to stop first, so
+// neither a stopping server nor a slow read holds a worker's call, and the
+// context's error when the caller went away. Without any outcome to
+// return, the wait fails.
 //
-// Each read runs beside the wait, not inside it: a read can wait for the
-// workspace or for Git, and the bounded wait covers that time too. A read
-// still running when the wait ends is abandoned with its context canceled.
-// Without any list to return, the wait fails.
-func waitForAssignments[T any](
-	ctx context.Context, c *ControlPlane, since *string,
-	read func(context.Context) (T, error), encode func(T) ([]byte, error),
-) (list T, version string, changed bool, err error) {
+// ready decides from each derived outcome alone whether the caller must
+// act on it now. The caller carries no cursor beyond what its own contract
+// states (the builder's since_version, hashed by its read closure): whether
+// an outcome is news is decided from server-held read state inside the
+// derivation itself.
+//
+// Each derivation runs beside the wait, not inside it: a read can wait for
+// the workspace or for Git, and the bounded wait covers that time too. A
+// derivation still running when the wait ends is abandoned with its
+// context canceled.
+func waitForOutcome[T any](
+	ctx context.Context, c *ControlPlane,
+	read func(context.Context) (T, error),
+	ready func(T) bool,
+) (value T, readyHit bool, err error) {
 	type result struct {
-		// list and err are one read's outcome.
-		list T
-		err  error
+		// value and err are one derivation's outcome.
+		value T
+		err   error
 	}
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	start := func() <-chan result {
 		done := make(chan result, 1)
 		go func() {
-			list, err := read(readCtx)
-			done <- result{list, err}
+			value, err := read(readCtx)
+			done <- result{value, err}
 		}()
 		return done
 	}
@@ -102,42 +120,37 @@ func waitForAssignments[T any](
 		tick    <-chan time.Time
 		pending = start()
 	)
-	// unchanged ends the wait with the newest list read, or fails when no
-	// read has finished yet.
-	unchanged := func(why string) (T, string, bool, error) {
+	// unfinished ends the wait with the newest outcome derived, or fails
+	// when no derivation has finished yet.
+	unfinished := func(why string) (T, bool, error) {
 		if !have {
 			var none T
-			return none, "", false, errors.New("the assignment list could not be read: " + why + "; call again")
+			return none, false, errors.New("the assignment outcome could not be read: " + why + "; call again")
 		}
-		return list, version, false, nil
+		return value, false, nil
 	}
 	for {
 		select {
 		case got := <-pending:
 			if got.err != nil {
-				return list, "", false, got.err
+				return value, false, got.err
 			}
-			raw, err := encode(got.list)
-			if err != nil {
-				return list, "", false, fmt.Errorf("encode assignment list version: %w", err)
-			}
-			sum := sha256.Sum256(raw)
-			list, version, have = got.list, hex.EncodeToString(sum[:]), true
-			if since == nil || *since == "" || *since != version {
-				return list, version, true, nil
+			value, have = got.value, true
+			if ready(value) {
+				return value, true, nil
 			}
 			pending, tick = nil, ticker.C
 		case <-tick:
 			pending, tick = start(), nil
 		case <-ctx.Done():
 			// The worker's client ended the call; nobody reads a result.
-			return list, "", false, ctx.Err()
+			return value, false, ctx.Err()
 		case <-c.stopping:
-			return unchanged("the server is stopping")
+			return unfinished("the server is stopping")
 		case <-c.serverCtx.Done():
-			return unchanged("the server is stopping")
+			return unfinished("the server is stopping")
 		case <-deadline.C:
-			return unchanged("the read did not finish in time")
+			return unfinished("the read did not finish in time")
 		}
 	}
 }

@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-person-question|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|get-agent-terminal-output|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|ask-person|withdraw-question|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|check-build-working-copy|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -349,13 +349,7 @@ func ParseEndpoint(
 		highbayGetBuilderAssignmentFlags        = flag.NewFlagSet("get-builder-assignment", flag.ExitOnError)
 		highbayGetBuilderAssignmentChangeIDFlag = new(cliStringFlag)
 
-		highbayListTestWriterAssignmentsFlags = flag.NewFlagSet("list-test-writer-assignments", flag.ExitOnError)
-
-		highbayWaitForTestWriterAssignmentFlags            = flag.NewFlagSet("wait-for-test-writer-assignment", flag.ExitOnError)
-		highbayWaitForTestWriterAssignmentSinceVersionFlag = new(cliStringFlag)
-
-		highbayGetTestWriterAssignmentFlags        = flag.NewFlagSet("get-test-writer-assignment", flag.ExitOnError)
-		highbayGetTestWriterAssignmentChangeIDFlag = new(cliStringFlag)
+		highbayGetTestWriterAssignmentFlags = flag.NewFlagSet("get-test-writer-assignment", flag.ExitOnError)
 
 		highbayReportTestsFinishedFlags        = flag.NewFlagSet("report-tests-finished", flag.ExitOnError)
 		highbayReportTestsFinishedBodyFlag     = new(cliStringFlag)
@@ -559,8 +553,6 @@ func ParseEndpoint(
 	highbayGetTestFindingsFlags.Var(highbayGetTestFindingsChangeIDFlag, "change-id", "Change Card identifier.")
 	highbayWaitForBuilderAssignmentFlags.Var(highbayWaitForBuilderAssignmentSinceVersionFlag, "since-version", "")
 	highbayGetBuilderAssignmentFlags.Var(highbayGetBuilderAssignmentChangeIDFlag, "change-id", "Change Card identifier from list_builder_assignments.")
-	highbayWaitForTestWriterAssignmentFlags.Var(highbayWaitForTestWriterAssignmentSinceVersionFlag, "since-version", "")
-	highbayGetTestWriterAssignmentFlags.Var(highbayGetTestWriterAssignmentChangeIDFlag, "change-id", "Change Card identifier from list_test_writer_assignments.")
 	highbayReportTestsFinishedFlags.Var(highbayReportTestsFinishedBodyFlag, "body", "")
 	highbayReportTestsFinishedFlags.Var(highbayReportTestsFinishedChangeIDFlag, "change-id", "Change Card identifier from your test assignment.")
 	highbayDeferProposalFlags.Var(highbayDeferProposalBodyFlag, "body", "")
@@ -709,8 +701,6 @@ func ParseEndpoint(
 	highbayListBuilderAssignmentsFlags.Usage = highbayListBuilderAssignmentsUsage
 	highbayWaitForBuilderAssignmentFlags.Usage = highbayWaitForBuilderAssignmentUsage
 	highbayGetBuilderAssignmentFlags.Usage = highbayGetBuilderAssignmentUsage
-	highbayListTestWriterAssignmentsFlags.Usage = highbayListTestWriterAssignmentsUsage
-	highbayWaitForTestWriterAssignmentFlags.Usage = highbayWaitForTestWriterAssignmentUsage
 	highbayGetTestWriterAssignmentFlags.Usage = highbayGetTestWriterAssignmentUsage
 	highbayReportTestsFinishedFlags.Usage = highbayReportTestsFinishedUsage
 	highbayDeferProposalFlags.Usage = highbayDeferProposalUsage
@@ -1063,12 +1053,6 @@ func ParseEndpoint(
 
 			case "get-builder-assignment":
 				epf = highbayGetBuilderAssignmentFlags
-
-			case "list-test-writer-assignments":
-				epf = highbayListTestWriterAssignmentsFlags
-
-			case "wait-for-test-writer-assignment":
-				epf = highbayWaitForTestWriterAssignmentFlags
 
 			case "get-test-writer-assignment":
 				epf = highbayGetTestWriterAssignmentFlags
@@ -1450,14 +1434,8 @@ func ParseEndpoint(
 			case "get-builder-assignment":
 				endpoint = c.GetBuilderAssignment()
 				data, err = highbayc.BuildGetBuilderAssignmentPayload(highbayGetBuilderAssignmentChangeIDFlag.value)
-			case "list-test-writer-assignments":
-				endpoint = c.ListTestWriterAssignments()
-			case "wait-for-test-writer-assignment":
-				endpoint = c.WaitForTestWriterAssignment()
-				data, err = highbayc.BuildWaitForTestWriterAssignmentPayload(highbayWaitForTestWriterAssignmentSinceVersionFlag.value)
 			case "get-test-writer-assignment":
 				endpoint = c.GetTestWriterAssignment()
-				data, err = highbayc.BuildGetTestWriterAssignmentPayload(highbayGetTestWriterAssignmentChangeIDFlag.value)
 			case "report-tests-finished":
 				endpoint = c.ReportTestsFinished()
 				data, err = highbayc.BuildReportTestsFinishedPayload(highbayReportTestsFinishedBodyFlag.value, highbayReportTestsFinishedChangeIDFlag.value)
@@ -1854,10 +1832,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    list-builder-assignments: List the builder's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.`)
 	fmt.Fprintln(os.Stderr, `    wait-for-builder-assignment: Return the builder's assignment list, as list_builder_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay accepted the tests, the user built the change again or dropped the build, or a verification of the build passed, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. Without since_version it returns at once. It records nothing and moves no working copy. A builder uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting builder does not push real operations out of view.`)
 	fmt.Fprintln(os.Stderr, `    get-builder-assignment: Return the builder's assignment for the open build's change in full and record that the builder read it at its revision. The first read of a new build joins the builder's working copy to the build's own branch, highbay/build-<n> at the build's base: a copy with uncommitted work on an earlier build branch first gets that work committed there with the message "Left uncommitted when change <change_id> started"; a copy with nothing uncommitted joins from any branch. A copy with uncommitted work on any other branch, or a Git operation in progress, is refused with copy_off_branch, and a copy whose turn is held with working_copy_busy; nothing is marked read then. Building the change again makes the assignment unread.`)
-	fmt.Fprintln(os.Stderr, `    list-test-writer-assignments: List the test writer's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.`)
-	fmt.Fprintln(os.Stderr, `    wait-for-test-writer-assignment: Return the test writer's assignment list, as list_test_writer_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay's check of a report reached a verdict, the user built the change again or dropped the build, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. The list holds the assignment only while the role has work: a check that accepts the tests removes it, as a drop does, so an empty list alone does not say which happened; get_test_writer_assignment does. Without since_version it returns at once. It records nothing and moves no working copy. A test writer uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting test writer does not push real operations out of view.`)
-	fmt.Fprintln(os.Stderr, `    get-test-writer-assignment: Return the test writer's assignment for a change in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the tests it requires, and the state with the text of any findings) and record that the test writer read it at its revision. Later revisions do not change what the build saved. A new build of the change replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first read of a new build joins your working copy to the build's branch, highbay/tests-<n> at the build's base. A read that marks the assignment read also writes the required tests' generated folder into your copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then.`)
-	fmt.Fprintln(os.Stderr, `    report-tests-finished: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the state reported, from any state, clearing an earlier verdict, and returns at once. Highbay then checks the tests in the working folder against the build's Story; its verdict, needs_changes, accepted or could_not_run, replaces reported in the test writer's assignment, which then counts as unread. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.`)
+	fmt.Fprintln(os.Stderr, `    get-test-writer-assignment: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds for the outcome to change before returning the current one. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.`)
+	fmt.Fprintln(os.Stderr, `    report-tests-finished: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the outcome reported, from any state, clearing an earlier verdict, and returns that outcome at once with its valid next calls and no assignment material. Highbay then checks the tests in the working folder against the build's Story; its verdict replaces the reported outcome, counts as unread news for this session, and is read with get_test_writer_assignment. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.`)
 	fmt.Fprintln(os.Stderr, `    defer-proposal: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.`)
 	fmt.Fprintln(os.Stderr, `    add-to-build: Add an ordered prefix of the waiting agreements to the build. Highbay checks the exact agreements and the newest accepted target, then saves the new target before carrying work to it. Starting without an open build takes the same action. A repeat of an accepted addition returns that target. A stale request returns the target to review.`)
 	fmt.Fprintln(os.Stderr, `    pause-build: Pause the named build target before stopping its managed Builders and Tester. Existing working copies, commits, checks and agreements stay available. Highbay reports user-owned workers still observed running so the person can stop them in their own terminals.`)
@@ -3381,56 +3357,20 @@ func highbayGetBuilderAssignmentUsage() {
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-builder-assignment --change-id \"j\"")
 }
 
-func highbayListTestWriterAssignmentsUsage() {
-	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] highbay list-test-writer-assignments", os.Args[0])
-	fmt.Fprintln(os.Stderr)
-
-	// Description
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `List the test writer's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.`)
-
-	// Flags list
-
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay list-test-writer-assignments")
-}
-
-func highbayWaitForTestWriterAssignmentUsage() {
-	// Header with flags
-	fmt.Fprintf(os.Stderr, "%s [flags] highbay wait-for-test-writer-assignment", os.Args[0])
-	fmt.Fprint(os.Stderr, " -since-version STRING")
-	fmt.Fprintln(os.Stderr)
-
-	// Description
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the test writer's assignment list, as list_test_writer_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay's check of a report reached a verdict, the user built the change again or dropped the build, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. The list holds the assignment only while the role has work: a check that accepts the tests removes it, as a drop does, so an empty list alone does not say which happened; get_test_writer_assignment does. Without since_version it returns at once. It records nothing and moves no working copy. A test writer uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting test writer does not push real operations out of view.`)
-
-	// Flags list
-	fmt.Fprintln(os.Stderr, `    -since-version STRING: `)
-
-	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay wait-for-test-writer-assignment --since-version \"015\"")
-}
-
 func highbayGetTestWriterAssignmentUsage() {
 	// Header with flags
 	fmt.Fprintf(os.Stderr, "%s [flags] highbay get-test-writer-assignment", os.Args[0])
-	fmt.Fprint(os.Stderr, " -change-id STRING")
 	fmt.Fprintln(os.Stderr)
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Return the test writer's assignment for a change in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the tests it requires, and the state with the text of any findings) and record that the test writer read it at its revision. Later revisions do not change what the build saved. A new build of the change replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first read of a new build joins your working copy to the build's branch, highbay/tests-<n> at the build's base. A read that marks the assignment read also writes the required tests' generated folder into your copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then.`)
+	fmt.Fprintln(os.Stderr, `Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds for the outcome to change before returning the current one. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.`)
 
 	// Flags list
-	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card identifier from list_test_writer_assignments.`)
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-writer-assignment --change-id \"6\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay get-test-writer-assignment")
 }
 
 func highbayReportTestsFinishedUsage() {
@@ -3442,7 +3382,7 @@ func highbayReportTestsFinishedUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the state reported, from any state, clearing an earlier verdict, and returns at once. Highbay then checks the tests in the working folder against the build's Story; its verdict, needs_changes, accepted or could_not_run, replaces reported in the test writer's assignment, which then counts as unread. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.`)
+	fmt.Fprintln(os.Stderr, `The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the outcome reported, from any state, clearing an earlier verdict, and returns that outcome at once with its valid next calls and no assignment material. Highbay then checks the tests in the working folder against the build's Story; its verdict replaces the reported outcome, counts as unread news for this session, and is read with get_test_writer_assignment. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)

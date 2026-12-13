@@ -941,60 +941,17 @@ type (
 	}
 	// GetTestWriterAssignmentPayload defines the JSON payload for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentPayload = struct {
-		// Change Card identifier from list_test_writer_assignments.
-		ChangeID string
 	}
 	// GetTestWriterAssignmentResult defines the JSON result for the highbay.get_test_writer_assignment tool.
 	GetTestWriterAssignmentResult = struct {
-		// Change Card the tests are for.
-		ChangeID string
-		// Change Card revision the tests are for; report_tests_finished takes it.
-		RequestRevision string
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; the assignment stays on the earlier
-		// revision until the user builds again.
-		InForce bool
-		// Where this assignment stands.
-		Progress *TestWriterProgress
-		// Highbay's findings, one problem per item, with no absolute path: as many as
-		// progress gives in finding_count when its state is needs_changes, and none in
-		// any other state. Fix them in working_folder, then report again.
-		Findings []string
-		// Folder to write the tests in: your own working copy of the project,
-		// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
-		// there: Highbay commits what it accepts.
-		WorkingFolder string
-		// The canonical design source as agreed at request_revision, copied when this
-		// build started; later revisions do not change it.
-		DesignSource string
-		// The Story as agreed at request_revision, in declaration order. It does not
-		// change when the change is revised later.
-		Stories []*StorySummary
-		// One test per finished flow of stories, in declaration order; unfinished
-		// flows require none.
-		RequiredTests []*RequiredTest
-		// Each question of the change as agreed at request_revision with the answer
-		// the user confirmed, in question order, copied when this build started; empty
-		// when the agreed revision asked none. The tests must hold the service to
-		// every answer.
-		Answers []*ConfirmedAnswer
-		// The confirmation examples as agreed at request_revision, exactly as the user
-		// confirmed them, copied when this build started; may be empty on Studio
-		// builds whose concrete examples live on Story flows (see
-		// required_tests[].example_ids). The tests must hold the service to each
-		// expected outcome.
-		Examples []*AcceptanceExample
-		// The existing behaviors the change as agreed at request_revision keeps,
-		// copied when this build started; empty when it names none. The tests must
-		// hold the service to each.
-		PreservedBehaviors []string
-		// Statements submitted with the latest report, retained for correction after
-		// findings or a check that could not run; empty before any report or when none
-		// were stated.
-		CoverageStatements []*TestCoverageStatement
+		// Where the test writer's work stands: assigned with its assignment in full,
+		// reported while Highbay's check runs, findings with its assignment in full,
+		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+		// while waiting for a build.
+		Work TestWriterWork
+		// The calls valid from this outcome, computed by the same transition code that
+		// validates calls.
+		NextActions []TestWriterNextAction
 	}
 	// GetVerificationPayload defines the JSON payload for the highbay.get_verification tool.
 	GetVerificationPayload = struct {
@@ -1121,14 +1078,6 @@ type (
 		// The project's open build and the last agreement in its newest accepted
 		// target. Absent after the build closes. version changes with it.
 		OpenBuild *OpenBuildSummary
-	}
-	// ListTestWriterAssignmentsPayload defines the JSON payload for the highbay.list_test_writer_assignments tool.
-	ListTestWriterAssignmentsPayload = struct {
-	}
-	// ListTestWriterAssignmentsResult defines the JSON result for the highbay.list_test_writer_assignments tool.
-	ListTestWriterAssignmentsResult = struct {
-		// The open build's assignment while it needs this role; empty otherwise.
-		Assignments []*TestWriterAssignmentSummary
 	}
 	// ListTracesPayload defines the JSON payload for the highbay.list_traces tool.
 	ListTracesPayload = struct {
@@ -1512,19 +1461,14 @@ type (
 	}
 	// ReportTestsFinishedResult defines the JSON result for the highbay.report_tests_finished tool.
 	ReportTestsFinishedResult = struct {
-		// Change Card the tests are for; get_test_writer_assignment takes it.
-		ChangeID string
-		// Change Card revision the tests are for.
-		RequestRevision string
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; the assignment stays on the earlier
-		// revision until the user builds again.
-		InForce bool
-		// Where this assignment stands.
-		Progress *TestWriterProgress
+		// Where the test writer's work stands: assigned with its assignment in full,
+		// reported while Highbay's check runs, findings with its assignment in full,
+		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+		// while waiting for a build.
+		Work TestWriterWork
+		// The calls valid from this outcome, computed by the same transition code that
+		// validates calls.
+		NextActions []TestWriterNextAction
 	}
 	// ReviewVerificationPayload defines the JSON payload for the highbay.review_verification tool.
 	ReviewVerificationPayload = struct {
@@ -1862,21 +1806,6 @@ type (
 		// The open build's assignment while it needs this role, exactly as
 		// list_builder_assignments returns it; empty otherwise.
 		Assignments []*BuilderAssignment
-		// Opaque value naming this list. Pass it as since_version to wait until the
-		// list differs; compare it only for equality.
-		Version string
-	}
-	// WaitForTestWriterAssignmentPayload defines the JSON payload for the highbay.wait_for_test_writer_assignment tool.
-	WaitForTestWriterAssignmentPayload = struct {
-		// version returned by your last wait_for_test_writer_assignment call. Omit it
-		// on the first call.
-		SinceVersion *string
-	}
-	// WaitForTestWriterAssignmentResult defines the JSON result for the highbay.wait_for_test_writer_assignment tool.
-	WaitForTestWriterAssignmentResult = struct {
-		// The open build's assignment while it needs this role, exactly as
-		// list_test_writer_assignments returns it; empty otherwise.
-		Assignments []*TestWriterAssignmentSummary
 		// Opaque value naming this list. Pass it as since_version to wait until the
 		// list differs; compare it only for equality.
 		Version string
@@ -3269,9 +3198,16 @@ type (
 		Scenario string
 		// Hook method the test writer implements for the scenario.
 		Hook string
-		// Concrete Example IDs declared on this finished flow in the agreed Story;
-		// omitted when the flow declares no flow-level examples.
+		// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+		// declared on this finished flow in the agreed Story; omitted when the flow
+		// declares no flow-level examples. On a build without a system design, every
+		// examples[].id in the assignment is a candidate.
 		ExampleIds []string
+		// Candidate coverage question IDs for this scenario: confirmed answers whose
+		// Decision is anchored to this flow. On a build without a system design, every
+		// answers[].id in the assignment. A coverage statement may claim only these
+		// IDs for this scenario; omitted when the scenario has no anchored answers.
+		QuestionIds []string
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreement
 	}
@@ -4144,12 +4080,13 @@ type (
 	TestCoverageStatement = struct {
 		// Exact declared scenario identifier.
 		Scenario TestCoverageReference
-		// Question IDs from the assignment's answers[].id; empty when this statement
-		// names only examples.
+		// Candidate question IDs for this scenario from the assignment's
+		// required_tests[].question_ids (on a build without a system design,
+		// answers[].id); empty when this statement names only examples.
 		QuestionIds []TestCoverageReference
-		// Example IDs from the assignment's examples[].id or from the matching
-		// scenario's required_tests[].example_ids; empty when this statement names
-		// only answers.
+		// Candidate Example IDs for this scenario from the matching required test's
+		// example_ids (on a build without a system design, examples[].id); empty when
+		// this statement names only answers.
 		ExampleIds []TestCoverageReference
 		// Plain-language interaction or outcome the writer says exercises these
 		// requirements. The person reads it in Validate and the merged design.
@@ -4175,11 +4112,30 @@ type (
 	}
 	// TestRepairState is a nested type used by the generated JSON contract.
 	TestRepairState = string
-	// TestWriterAssignmentSummary is a nested type used by the generated JSON contract.
-	TestWriterAssignmentSummary = struct {
-		// Change Card the tests are for; get_test_writer_assignment takes it.
+	// TestWriterAccepted is a nested type used by the generated JSON contract.
+	TestWriterAccepted = struct {
+		// Change Card the tests are for.
 		ChangeID string
 		// Change Card revision the tests are for.
+		RequestRevision string
+		// Number of the report Highbay accepted.
+		Report int
+		// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+		// hex characters).
+		Commit string
+		// When Highbay's check reached this verdict.
+		CheckedAt string
+	}
+	// TestWriterAssigned is a nested type used by the generated JSON contract.
+	TestWriterAssigned = struct {
+		// The test writer's assignment for this build in full.
+		Assignment *TestWriterAssignment
+	}
+	// TestWriterAssignment is a nested type used by the generated JSON contract.
+	TestWriterAssignment = struct {
+		// Change Card the tests are for.
+		ChangeID string
+		// Change Card revision the tests are for; report_tests_finished takes it.
 		RequestRevision string
 		// True when request_revision is the change's agreed revision, the one in
 		// force, as get_build reports it. It stays true while a proposed revision
@@ -4190,6 +4146,90 @@ type (
 		InForce bool
 		// Where this assignment stands.
 		Progress *TestWriterProgress
+		// Highbay's findings, one problem per item, with no absolute path: as many as
+		// progress gives in finding_count when its state is needs_changes, and none in
+		// any other state. Fix them in working_folder, then report again.
+		Findings []string
+		// Folder to write the tests in: your own working copy of the project,
+		// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
+		// there: Highbay commits what it accepts.
+		WorkingFolder string
+		// The canonical design source as agreed at request_revision, copied when this
+		// build started; later revisions do not change it.
+		DesignSource string
+		// The Story as agreed at request_revision, in declaration order. It does not
+		// change when the change is revised later.
+		Stories []*StorySummary
+		// One test per finished flow of stories, in declaration order; unfinished
+		// flows require none.
+		RequiredTests []*RequiredTest
+		// Each question of the change as agreed at request_revision with the answer
+		// the user confirmed, in question order, copied when this build started; empty
+		// when the agreed revision asked none. The tests must hold the service to
+		// every answer.
+		Answers []*ConfirmedAnswer
+		// The confirmation examples as agreed at request_revision, exactly as the user
+		// confirmed them, copied when this build started; may be empty on Studio
+		// builds whose concrete examples live on Story flows (see
+		// required_tests[].example_ids). The tests must hold the service to each
+		// expected outcome.
+		Examples []*AcceptanceExample
+		// The existing behaviors the change as agreed at request_revision keeps,
+		// copied when this build started; empty when it names none. The tests must
+		// hold the service to each.
+		PreservedBehaviors []string
+		// Statements submitted with the latest report, retained for correction after
+		// findings or a check that could not run; empty before any report or when none
+		// were stated.
+		CoverageStatements []*TestCoverageStatement
+	}
+	// TestWriterCouldNotRun is a nested type used by the generated JSON contract.
+	TestWriterCouldNotRun = struct {
+		// Change Card the tests are for.
+		ChangeID string
+		// Change Card revision the tests are for.
+		RequestRevision string
+		// Number of the report whose check could not run.
+		Report int
+		// Why the check could not run.
+		Reason string
+		// What the user does so the check can run.
+		Step string
+		// When Highbay's check stopped.
+		CheckedAt string
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting WaitingInstruction
+	}
+	// TestWriterDropped is a nested type used by the generated JSON contract.
+	TestWriterDropped = struct {
+		// Change Card the dropped build was for.
+		ChangeID string
+		// Change Card revision the dropped build was for.
+		RequestRevision string
+		// Number of the test writer's latest report of the dropped build: 0 when it
+		// never reported.
+		Report int
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting WaitingInstruction
+	}
+	// TestWriterFindings is a nested type used by the generated JSON contract.
+	TestWriterFindings = struct {
+		// The test writer's assignment for this build in full, including its findings.
+		Assignment *TestWriterAssignment
+	}
+	// TestWriterNextAction is a nested type used by the generated JSON contract.
+	TestWriterNextAction = string
+	// TestWriterNoWork is a nested type used by the generated JSON contract.
+	TestWriterNoWork = struct {
+		// Why there is no work.
+		Reason string
+		// Finish the turn or read again while waiting, as the launch record of this
+		// client decides.
+		WhileWaiting WaitingInstruction
 	}
 	// TestWriterProgress is a nested type used by the generated JSON contract.
 	TestWriterProgress = struct {
@@ -4205,6 +4245,32 @@ type (
 		// Number of the test writer's latest report of this build: 0 until its first
 		// report, and one more with each report_tests_finished.
 		Report int
+	}
+	// TestWriterReplaced is a nested type used by the generated JSON contract.
+	TestWriterReplaced = struct {
+		// Change Card the replaced attempt was for.
+		ChangeID string
+		// Change Card revision the replaced attempt was for.
+		RequestRevision string
+		// Number of the test writer's latest report of the replaced attempt: 0 when it
+		// never reported.
+		Report int
+		// Change Card of the build that replaced this attempt.
+		ReplacementChangeID string
+		// Change Card revision of the build that replaced this attempt.
+		ReplacementRequestRevision string
+	}
+	// TestWriterReported is a nested type used by the generated JSON contract.
+	TestWriterReported = struct {
+		// Change Card the tests are for.
+		ChangeID string
+		// Change Card revision the tests are for.
+		RequestRevision string
+		// Number of the test writer's latest report of this build.
+		Report int
+		// Finish the turn or read again while waiting, as the launch record of this
+		// client decides.
+		WhileWaiting WaitingInstruction
 	}
 	// TestsAccepted is a nested type used by the generated JSON contract.
 	TestsAccepted = struct {
@@ -4544,6 +4610,8 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
+	// WaitingInstruction is a nested type used by the generated JSON contract.
+	WaitingInstruction = string
 	// WorkingCopyBranch is a nested type used by the generated JSON contract.
 	WorkingCopyBranch = struct {
 		// Name of the branch checked out in the copy.

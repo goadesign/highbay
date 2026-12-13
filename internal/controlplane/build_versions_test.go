@@ -54,10 +54,8 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 			_, err := cp.ListBuilderAssignments(builder)
 			return err
 		}},
-		{name: "writer list", run: func() error {
-			_, err := cp.ListTestWriterAssignments(writer)
-			return err
-		}},
+		// The test writer has no non-marking read to list with: its one work
+		// read marks the assignment read, as "writer full read" below proves.
 		{name: "builder full read", changed: true, run: func() error {
 			_, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 			return err
@@ -67,11 +65,11 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 			return err
 		}},
 		{name: "writer full read", changed: true, run: func() error {
-			_, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			_, err := getTestWriterOutcome(cp, writer)
 			return err
 		}},
 		{name: "writer reread", run: func() error {
-			_, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			_, err := getTestWriterOutcome(cp, writer)
 			return err
 		}},
 		{name: "same revision starts again", changed: true, run: func() error {
@@ -79,7 +77,7 @@ func TestChangeVersionFollowsBuildReadsAndReports(t *testing.T) {
 			return nil
 		}},
 		{name: "writer read after restart", changed: true, run: func() error {
-			_, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			_, err := getTestWriterOutcome(cp, writer)
 			return err
 		}},
 		// Reporting comes last: the real worker then owns the copy turn while

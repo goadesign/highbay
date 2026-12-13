@@ -344,14 +344,6 @@ type Client struct {
 	// get_builder_assignment endpoint.
 	GetBuilderAssignmentDoer goahttp.Doer
 
-	// ListTestWriterAssignments Doer is the HTTP client used to make requests to
-	// the list_test_writer_assignments endpoint.
-	ListTestWriterAssignmentsDoer goahttp.Doer
-
-	// WaitForTestWriterAssignment Doer is the HTTP client used to make requests to
-	// the wait_for_test_writer_assignment endpoint.
-	WaitForTestWriterAssignmentDoer goahttp.Doer
-
 	// GetTestWriterAssignment Doer is the HTTP client used to make requests to the
 	// get_test_writer_assignment endpoint.
 	GetTestWriterAssignmentDoer goahttp.Doer
@@ -600,8 +592,6 @@ func NewClient(
 		ListBuilderAssignmentsDoer:      doer,
 		WaitForBuilderAssignmentDoer:    doer,
 		GetBuilderAssignmentDoer:        doer,
-		ListTestWriterAssignmentsDoer:   doer,
-		WaitForTestWriterAssignmentDoer: doer,
 		GetTestWriterAssignmentDoer:     doer,
 		ReportTestsFinishedDoer:         doer,
 		DeferProposalDoer:               doer,
@@ -2440,49 +2430,6 @@ func (c *Client) GetBuilderAssignment() goa.Endpoint {
 		resp, err := c.GetBuilderAssignmentDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "get_builder_assignment", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// ListTestWriterAssignments returns an endpoint that makes HTTP requests to
-// the highbay service list_test_writer_assignments server.
-func (c *Client) ListTestWriterAssignments() goa.Endpoint {
-	var (
-		decodeResponse = DecodeListTestWriterAssignmentsResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildListTestWriterAssignmentsRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.ListTestWriterAssignmentsDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "list_test_writer_assignments", err)
-		}
-		return decodeResponse(resp)
-	}
-}
-
-// WaitForTestWriterAssignment returns an endpoint that makes HTTP requests to
-// the highbay service wait_for_test_writer_assignment server.
-func (c *Client) WaitForTestWriterAssignment() goa.Endpoint {
-	var (
-		encodeRequest  = EncodeWaitForTestWriterAssignmentRequest(c.encoder)
-		decodeResponse = DecodeWaitForTestWriterAssignmentResponse(c.decoder, c.RestoreResponseBody)
-	)
-	return func(ctx context.Context, v any) (any, error) {
-		req, err := c.BuildWaitForTestWriterAssignmentRequest(ctx, v)
-		if err != nil {
-			return nil, err
-		}
-		err = encodeRequest(req, v)
-		if err != nil {
-			return nil, err
-		}
-		resp, err := c.WaitForTestWriterAssignmentDoer.Do(req)
-		if err != nil {
-			return nil, goahttp.ErrRequestError("highbay", "wait_for_test_writer_assignment", err)
 		}
 		return decodeResponse(resp)
 	}

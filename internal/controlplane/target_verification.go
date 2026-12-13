@@ -168,7 +168,7 @@ func (c *ControlPlane) acceptedVerificationStory(
 	story := verifyrun.StoryContext{
 		State: verifyrun.StoryRecorded, BuildNumber: build.Number, BuildStartedAt: build.StartedAt,
 		TargetID: target.ID, BaseGeneration: &build.BaseGeneration, Stories: build.Stories,
-		TestCoverage: coverage, Agreements: agreements,
+		StudioBuild: build.StudioBuild, TestCoverage: coverage, Agreements: agreements,
 	}
 	for _, slice := range build.Slices {
 		if slice.State == "checked" && slice.BaseGeneration == build.BaseGeneration {

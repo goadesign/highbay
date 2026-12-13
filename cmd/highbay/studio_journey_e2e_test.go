@@ -338,10 +338,10 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 		}},
 	})
 	require.NoError(t, err)
-	item, err := genhighbay.DecodeTestWriterAssignmentSummary(
+	outcome, err := genhighbay.DecodeTestWriterAssignmentOutcome(
 		trustedSuiteCall(t, ctx, j.testWriter, "report_tests_finished", args))
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.WrittenTestProgressKindReported, item.Progress.Tests.Kind())
+	require.Equal(t, genhighbay.TestWriterWorkKindReported, outcome.Work.Kind())
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {

@@ -104,7 +104,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 			return "Highbay: you have an unread assignment. Use list_builder_assignments and get_builder_assignment to read it. Highbay reads no replies."
 		}
 	case "test_writer":
-		return "Highbay: you have an unread assignment. Use list_test_writer_assignments and get_test_writer_assignment to read it. Highbay reads no replies."
+		return "Highbay: you have unread test work or a verdict. Call get_test_writer_assignment to read it and follow its next_actions. Highbay reads no replies."
 	}
 	return ""
 }

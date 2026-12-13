@@ -664,50 +664,36 @@ type Service interface {
 	// a copy whose turn is held with working_copy_busy; nothing is marked read
 	// then. Building the change again makes the assignment unread.
 	GetBuilderAssignment(context.Context, *GetBuilderAssignmentPayload) (res *BuilderAssignment, err error)
-	// List the test writer's assignment for the project's open build while that
-	// role has work; empty otherwise. Reading the list records nothing and moves
-	// no working copy.
-	ListTestWriterAssignments(context.Context) (res *TestWriterAssignmentList, err error)
-	// Return the test writer's assignment list, as list_test_writer_assignments
-	// does, with a version naming it. With since_version, the version an earlier
-	// call returned, the call waits until the list differs from it, for example
-	// because Highbay's check of a report reached a verdict, the user built the
-	// change again or dropped the build, and otherwise returns the unchanged list
-	// after a bounded wait of about 30 seconds. The list holds the assignment only
-	// while the role has work: a check that accepts the tests removes it, as a
-	// drop does, so an empty list alone does not say which happened;
-	// get_test_writer_assignment does. Without since_version it returns at once.
-	// It records nothing and moves no working copy. A test writer uses it in place
-	// of repeated list calls while it waits, whether or not Chorus delivers
-	// reminders. Each call is traced but never saved in the diagnostics history
-	// list_traces reads, so a waiting test writer does not push real operations
-	// out of view.
-	WaitForTestWriterAssignment(context.Context, *WaitForTestWriterAssignmentPayload) (res *TestWriterAssignmentWait, err error)
-	// Return the test writer's assignment for a change in full (the working
-	// folder, the design and Story as agreed at the built revision, the user's
-	// confirmed answers, confirmation examples and preserved behaviors of that
-	// revision, the tests it requires, and the state with the text of any
-	// findings) and record that the test writer read it at its revision. Later
-	// revisions do not change what the build saved. A new build of the change
-	// replaces the assignment, which then counts as unread, and so does each
-	// verdict of Highbay's check. The first read of a new build joins your working
-	// copy to the build's branch, highbay/tests-<n> at the build's base. A read
-	// that marks the assignment read also writes the required tests' generated
-	// folder into your copy. A copy with uncommitted work on an earlier tests
-	// build branch first gets that work committed there; a clean copy joins from
-	// any branch. Other uncommitted work or a Git operation is refused with
-	// copy_off_branch; nothing is marked read then.
-	GetTestWriterAssignment(context.Context, *GetTestWriterAssignmentPayload) (res *TestWriterAssignment, err error)
+	// Return the test writer's current work outcome and the calls valid from it,
+	// derived by Highbay from the caller's authenticated test writer session; it
+	// takes no payload. The call returns at once when the outcome needs action or
+	// carries news this session has not read, and otherwise waits up to about 30
+	// seconds for the outcome to change before returning the current one. Assigned
+	// and findings outcomes carry the assignment in full (the working folder, the
+	// design and Story as agreed at the built revision, the user's confirmed
+	// answers, confirmation examples and preserved behaviors of that revision, the
+	// required tests with their candidate coverage IDs, and the findings text) and
+	// record that the test writer read it. Later revisions do not change what the
+	// build saved. A new build replaces the assignment, which then counts as
+	// unread, and so does each verdict of Highbay's check. The first material read
+	// of a new build joins the working copy to the build's branch,
+	// highbay/tests-<n> at the build's base, and writes the required tests'
+	// generated folder into the copy. A copy with uncommitted work on an earlier
+	// tests build branch first gets that work committed there; a clean copy joins
+	// from any branch. Other uncommitted work or a Git operation is refused with
+	// copy_off_branch; nothing is marked read then. Reading any outcome marks that
+	// cycle read.
+	GetTestWriterAssignment(context.Context) (res *TestWriterAssignmentOutcome, err error)
 	// The test writer reports that its tests for a change at the build's revision
 	// are finished. Every report raises the build's report number by one and makes
-	// the state reported, from any state, clearing an earlier verdict, and returns
-	// at once. Highbay then checks the tests in the working folder against the
-	// build's Story; its verdict, needs_changes, accepted or could_not_run,
-	// replaces reported in the test writer's assignment, which then counts as
-	// unread. A report for another revision, or in a project with stored
-	// verification settings, where no test writer is used, is refused and changes
-	// nothing.
-	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentSummary, err error)
+	// the outcome reported, from any state, clearing an earlier verdict, and
+	// returns that outcome at once with its valid next calls and no assignment
+	// material. Highbay then checks the tests in the working folder against the
+	// build's Story; its verdict replaces the reported outcome, counts as unread
+	// news for this session, and is read with get_test_writer_assignment. A report
+	// for another revision, or in a project with stored verification settings,
+	// where no test writer is used, is refused and changes nothing.
+	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentOutcome, err error)
 	// Take the exact proposal and its open questions out of Needs you so the owner
 	// can review it later. The proposal stays available to read, answer, and agree
 	// to.
@@ -849,7 +835,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [117]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [115]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_person_question", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "ask_person", "withdraw_question", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "check_build_working_copy", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "change_design_answer", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2945,13 +2931,6 @@ type GetTestRepairDiffPayload struct {
 	Cursor *string
 }
 
-// GetTestWriterAssignmentPayload is the payload type of the highbay service
-// get_test_writer_assignment method.
-type GetTestWriterAssignmentPayload struct {
-	// Change Card identifier from list_test_writer_assignments.
-	ChangeID string
-}
-
 // GetVerificationPayload is the payload type of the highbay service
 // get_verification method.
 type GetVerificationPayload struct {
@@ -4221,9 +4200,16 @@ type RequiredTest struct {
 	Scenario string
 	// Hook method the test writer implements for the scenario.
 	Hook string
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []string
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []string
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*BuildAgreement
 }
@@ -6048,12 +6034,13 @@ type TestCoverageReference string
 type TestCoverageStatement struct {
 	// Exact declared scenario identifier.
 	Scenario TestCoverageReference
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []TestCoverageReference
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []TestCoverageReference
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -6144,8 +6131,43 @@ type TestRepairProgress struct {
 // checking, ready for approval, interrupted, merging, or settled.
 type TestRepairState string
 
-// TestWriterAssignment is the result type of the highbay service
-// get_test_writer_assignment method.
+// Highbay checked the reported tests and accepted them, recording them as a
+// commit. This test writer cycle is finished; the next build's assignment,
+// when one starts, replaces it.
+type TestWriterAccepted struct {
+	// Change Card the tests are for.
+	ChangeID string
+	// Change Card revision the tests are for.
+	RequestRevision string
+	// Number of the report Highbay accepted.
+	Report int
+	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+	// hex characters).
+	Commit string
+	// When Highbay's check reached this verdict.
+	CheckedAt string
+}
+
+// Highbay assigned the tests for this build and the test writer has not
+// reported them finished, or has yet to read a new build's assignment. The
+// assignment carries everything the test-writing step needs.
+type TestWriterAssigned struct {
+	// The test writer's assignment for this build in full.
+	Assignment *TestWriterAssignment
+}
+
+// The test writer's assignment for one build: write the required tests for the
+// Story as agreed at the built revision, in the test module (eval/) of the
+// working folder, and make them hold the service to the user's confirmed
+// answers, confirmation examples and preserved behaviors of that revision,
+// which the assignment carries exactly as confirmed. Highbay writes
+// eval/design/story_tests.go, which declares the required tests, from the
+// agreed Story and generates the module at each read that marks the assignment
+// read and again at each report; the test writer leaves that file as it is.
+// After changing the module's design, the test writer reports to have it
+// generated again or runs highbay gen -dir eval in the working folder first;
+// regenerating keeps the required tests. go build ./... in eval/ checks the
+// work before a report, and Highbay's check of each report is the judge.
 type TestWriterAssignment struct {
 	// Change Card the tests are for.
 	ChangeID string
@@ -6198,40 +6220,84 @@ type TestWriterAssignment struct {
 	CoverageStatements []*TestCoverageStatement
 }
 
-// TestWriterAssignmentList is the result type of the highbay service
-// list_test_writer_assignments method.
-type TestWriterAssignmentList struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*TestWriterAssignmentSummary
+// TestWriterAssignmentOutcome is the result type of the highbay service
+// get_test_writer_assignment method.
+type TestWriterAssignmentOutcome struct {
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work TestWriterWork
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []TestWriterNextAction
 }
 
-// TestWriterAssignmentSummary is the result type of the highbay service
-// report_tests_finished method.
-type TestWriterAssignmentSummary struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
+// Highbay's check of the reported tests could not run, for a cause the test
+// writer cannot fix; the user's step makes it possible. Once this verdict has
+// been read, further reads wait server-side for the next news (a new build)
+// and repeat this outcome, so while_waiting says how to wait instead of
+// reading again at once.
+type TestWriterCouldNotRun struct {
+	// Change Card the tests are for.
 	ChangeID string
 	// Change Card revision the tests are for.
 	RequestRevision string
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce bool
-	// Where this assignment stands.
-	Progress *TestWriterProgress
+	// Number of the report whose check could not run.
+	Report int
+	// Why the check could not run.
+	Reason string
+	// What the user does so the check can run.
+	Step string
+	// When Highbay's check stopped.
+	CheckedAt string
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting WaitingInstruction
 }
 
-// TestWriterAssignmentWait is the result type of the highbay service
-// wait_for_test_writer_assignment method.
-type TestWriterAssignmentWait struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_test_writer_assignments returns it; empty otherwise.
-	Assignments []*TestWriterAssignmentSummary
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version string
+// The user dropped this build: Highbay builds nothing on it, the test writer
+// makes no more edits or commits for it, and the user starts builds on the
+// views page. The build's branches keep whatever was committed. Once this
+// outcome has been read, further reads wait server-side for the next news (a
+// new build) and repeat it, so while_waiting says how to wait instead of
+// reading again at once.
+type TestWriterDropped struct {
+	// Change Card the dropped build was for.
+	ChangeID string
+	// Change Card revision the dropped build was for.
+	RequestRevision string
+	// Number of the test writer's latest report of the dropped build: 0 when it
+	// never reported.
+	Report int
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting WaitingInstruction
+}
+
+// Highbay checked the reported tests and found problems the test writer must
+// fix before reporting again. The assignment carries the findings text, the
+// working folder, and the agreed material to fix against.
+type TestWriterFindings struct {
+	// The test writer's assignment for this build in full, including its findings.
+	Assignment *TestWriterAssignment
+}
+
+// One valid next call for the test writer, computed by the same transition
+// code that validates calls: read the work again, report the tests finished,
+// or update the progress checklist shown to the person.
+type TestWriterNextAction string
+
+// No test writer work is open: no build needs the test writer, and any
+// finished cycle has been read. This is a waiting outcome, not an error.
+type TestWriterNoWork struct {
+	// Why there is no work.
+	Reason string
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting WaitingInstruction
 }
 
 // Where the test writer's assignment for one build stands.
@@ -6248,6 +6314,38 @@ type TestWriterProgress struct {
 	// Number of the test writer's latest report of this build: 0 until its first
 	// report, and one more with each report_tests_finished.
 	Report int
+}
+
+// An in-flight test writing attempt was replaced when the user built again:
+// its evidence stays with the replaced build, and the replacement build's
+// assignment is the work now. Read it with get_test_writer_assignment.
+type TestWriterReplaced struct {
+	// Change Card the replaced attempt was for.
+	ChangeID string
+	// Change Card revision the replaced attempt was for.
+	RequestRevision string
+	// Number of the test writer's latest report of the replaced attempt: 0 when it
+	// never reported.
+	Report int
+	// Change Card of the build that replaced this attempt.
+	ReplacementChangeID string
+	// Change Card revision of the build that replaced this attempt.
+	ReplacementRequestRevision string
+}
+
+// The test writer reported its tests finished and Highbay's check has not
+// reached a verdict. The verdict replaces this outcome and wakes the test
+// writer.
+type TestWriterReported struct {
+	// Change Card the tests are for.
+	ChangeID string
+	// Change Card revision the tests are for.
+	RequestRevision string
+	// Number of the test writer's latest report of this build.
+	Report int
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting WaitingInstruction
 }
 
 // Highbay checked the reported tests and recorded them as a commit.
@@ -6798,13 +6896,12 @@ type WaitForChangesPayload struct {
 	Since string
 }
 
-// WaitForTestWriterAssignmentPayload is the payload type of the highbay
-// service wait_for_test_writer_assignment method.
-type WaitForTestWriterAssignmentPayload struct {
-	// version returned by your last wait_for_test_writer_assignment call. Omit it
-	// on the first call.
-	SinceVersion *string
-}
+// What the role does while it waits: finish_turn when its client will be woken
+// by the next assignment notice, so the role ends its turn instead of calling
+// again; read_again when its client has no such wake, so the role calls the
+// work read again after the bounded wait. Highbay derives it from the client's
+// launch record, never from the role.
+type WaitingInstruction string
 
 // WithdrawQuestionPayload is the payload type of the highbay service
 // withdraw_question method.
@@ -16667,9 +16764,16 @@ type jsonRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*jsonBuildAgreementTransport `json:"touching_agreements"`
 }
@@ -16701,6 +16805,16 @@ func validatejsonRequiredTestTransport(value *jsonRequiredTestTransport) (err er
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
 		}
 	}
@@ -21835,12 +21949,13 @@ func validatejsonTestCoverageReferenceTransport(value jsonTestCoverageReferenceT
 type jsonTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *jsonTestCoverageReferenceTransport `json:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*jsonTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*jsonTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -22171,49 +22286,23 @@ func validatejsonTestRepairTransport(value *jsonTestRepairTransport) (err error)
 	return err
 }
 
-// jsonTestWriterAssignmentListTransport stores JSON fields until they have been validated.
-type jsonTestWriterAssignmentListTransport struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*jsonTestWriterAssignmentSummaryTransport `json:"assignments"`
-}
-
-// validatejsonTestWriterAssignmentListTransport checks decoded JSON before it becomes a service value.
-func validatejsonTestWriterAssignmentListTransport(value *jsonTestWriterAssignmentListTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := validatejsonTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// jsonTestWriterAssignmentSummaryTransport stores JSON fields until they have been validated.
-type jsonTestWriterAssignmentSummaryTransport struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
+// jsonTestWriterAcceptedTransport stores JSON fields until they have been validated.
+type jsonTestWriterAcceptedTransport struct {
+	// Change Card the tests are for.
 	ChangeID *string `json:"change_id"`
 	// Change Card revision the tests are for.
 	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce *bool `json:"in_force"`
-	// Where this assignment stands.
-	Progress *jsonTestWriterProgressTransport `json:"progress"`
+	// Number of the report Highbay accepted.
+	Report *testWriterAcceptedIntTransport `json:"report"`
+	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+	// hex characters).
+	Commit *string `json:"commit"`
+	// When Highbay's check reached this verdict.
+	CheckedAt *string `json:"checked_at"`
 }
 
-// validatejsonTestWriterAssignmentSummaryTransport checks decoded JSON before it becomes a service value.
-func validatejsonTestWriterAssignmentSummaryTransport(value *jsonTestWriterAssignmentSummaryTransport) (err error) {
+// validatejsonTestWriterAcceptedTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterAcceptedTransport(value *jsonTestWriterAcceptedTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -22223,15 +22312,148 @@ func validatejsonTestWriterAssignmentSummaryTransport(value *jsonTestWriterAssig
 	if value.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
 	}
-	if value.Progress != nil {
-		if err2 := validatejsonTestWriterProgressTransport(value.Progress); err2 != nil {
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.Report != nil {
+		if int(*value.Report) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// jsonTestWriterAssignedTransport stores JSON fields until they have been validated.
+type jsonTestWriterAssignedTransport struct {
+	// The test writer's assignment for this build in full.
+	Assignment *jsonTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// validatejsonTestWriterAssignedTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterAssignedTransport(value *jsonTestWriterAssignedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := validatejsonTestWriterAssignmentTransport(value.Assignment); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonTestWriterAssignmentOutcomeTransport stores JSON fields until they have been validated.
+type jsonTestWriterAssignmentOutcomeTransport struct {
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work *jsonTestWriterWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []*jsonTestWriterNextActionTransport `json:"next_actions"`
+}
+
+// validatejsonTestWriterAssignmentOutcomeTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterAssignmentOutcomeTransport(value *jsonTestWriterAssignmentOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "assigned":
+				actual, _ := value.Work.AsAssigned()
+				if actual != nil {
+					if err2 := validatejsonTestWriterAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reported":
+				actual, _ := value.Work.AsReported()
+				if actual != nil {
+					if err2 := validatejsonTestWriterReportedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "findings":
+				actual, _ := value.Work.AsFindings()
+				if actual != nil {
+					if err2 := validatejsonTestWriterFindingsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "accepted":
+				actual, _ := value.Work.AsAccepted()
+				if actual != nil {
+					if err2 := validatejsonTestWriterAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "could_not_run":
+				actual, _ := value.Work.AsCouldNotRun()
+				if actual != nil {
+					if err2 := validatejsonTestWriterCouldNotRunTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := value.Work.AsDropped()
+				if actual != nil {
+					if err2 := validatejsonTestWriterDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := value.Work.AsReplaced()
+				if actual != nil {
+					if err2 := validatejsonTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_work":
+				actual, _ := value.Work.AsNoWork()
+				if actual != nil {
+					if err2 := validatejsonTestWriterNoWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
 		}
 	}
 	return err
@@ -22380,32 +22602,190 @@ func validatejsonTestWriterAssignmentTransport(value *jsonTestWriterAssignmentTr
 	return err
 }
 
-// jsonTestWriterAssignmentWaitTransport stores JSON fields until they have been validated.
-type jsonTestWriterAssignmentWaitTransport struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_test_writer_assignments returns it; empty otherwise.
-	Assignments []*jsonTestWriterAssignmentSummaryTransport `json:"assignments"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version *string `json:"version"`
+// jsonTestWriterCouldNotRunTransport stores JSON fields until they have been validated.
+type jsonTestWriterCouldNotRunTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the report whose check could not run.
+	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
+	// Why the check could not run.
+	Reason *string `json:"reason"`
+	// What the user does so the check can run.
+	Step *string `json:"step"`
+	// When Highbay's check stopped.
+	CheckedAt *string `json:"checked_at"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
 }
 
-// validatejsonTestWriterAssignmentWaitTransport checks decoded JSON before it becomes a service value.
-func validatejsonTestWriterAssignmentWaitTransport(value *jsonTestWriterAssignmentWaitTransport) (err error) {
+// validatejsonTestWriterCouldNotRunTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterCouldNotRunTransport(value *jsonTestWriterCouldNotRunTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if value.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
 	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := validatejsonTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Report != nil {
+		if int(*value.Report) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	if value.Step != nil {
+		if utf8.RuneCountInString(*value.Step) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Step) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
+		}
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
+		}
+	}
+	return err
+}
+
+// jsonTestWriterDroppedTransport stores JSON fields until they have been validated.
+type jsonTestWriterDroppedTransport struct {
+	// Change Card the dropped build was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the dropped build was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the dropped build: 0 when it
+	// never reported.
+	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// validatejsonTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterDroppedTransport(value *jsonTestWriterDroppedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Report != nil {
+		if int(*value.Report) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
+		}
+	}
+	return err
+}
+
+// jsonTestWriterFindingsTransport stores JSON fields until they have been validated.
+type jsonTestWriterFindingsTransport struct {
+	// The test writer's assignment for this build in full, including its findings.
+	Assignment *jsonTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// validatejsonTestWriterFindingsTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterFindingsTransport(value *jsonTestWriterFindingsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := validatejsonTestWriterAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonTestWriterNextActionTransport stores JSON fields until they have been validated.
+type jsonTestWriterNextActionTransport string
+
+// validatejsonTestWriterNextActionTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterNextActionTransport(value jsonTestWriterNextActionTransport) (err error) {
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	}
+	return err
+}
+
+// jsonTestWriterNoWorkTransport stores JSON fields until they have been validated.
+type jsonTestWriterNoWorkTransport struct {
+	// Why there is no work.
+	Reason *string `json:"reason"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// validatejsonTestWriterNoWorkTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterNoWorkTransport(value *jsonTestWriterNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "none_yet") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"none_yet"}))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -22475,6 +22855,92 @@ func validatejsonTestWriterProgressTransport(value *jsonTestWriterProgressTransp
 	if value.Report != nil {
 		if int(*value.Report) < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonTestWriterReplacedTransport stores JSON fields until they have been validated.
+type jsonTestWriterReplacedTransport struct {
+	// Change Card the replaced attempt was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the replaced attempt was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the replaced attempt: 0 when it
+	// never reported.
+	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
+	// Change Card of the build that replaced this attempt.
+	ReplacementChangeID *string `json:"replacement_change_id"`
+	// Change Card revision of the build that replaced this attempt.
+	ReplacementRequestRevision *string `json:"replacement_request_revision"`
+}
+
+// validatejsonTestWriterReplacedTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterReplacedTransport(value *jsonTestWriterReplacedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if value.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	if value.Report != nil {
+		if int(*value.Report) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
+		}
+	}
+	return err
+}
+
+// jsonTestWriterReportedTransport stores JSON fields until they have been validated.
+type jsonTestWriterReportedTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of this build.
+	Report *testWriterAssignmentOutcomeIntTransport `json:"report"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *jsonWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// validatejsonTestWriterReportedTransport checks decoded JSON before it becomes a service value.
+func validatejsonTestWriterReportedTransport(value *jsonTestWriterReportedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Report != nil {
+		if int(*value.Report) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", int(*value.Report), 0, true))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -24078,6 +24544,17 @@ func validatejsonVerifyChangePayloadTransport(value *jsonVerifyChangePayloadTran
 	return err
 }
 
+// jsonWaitingInstructionTransport stores JSON fields until they have been validated.
+type jsonWaitingInstructionTransport string
+
+// validatejsonWaitingInstructionTransport checks decoded JSON before it becomes a service value.
+func validatejsonWaitingInstructionTransport(value jsonWaitingInstructionTransport) (err error) {
+	if !(string(value) == "finish_turn" || string(value) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"finish_turn", "read_again"}))
+	}
+	return err
+}
+
 // jsonWithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
 type jsonWithdrawQuestionPayloadTransport struct {
 	// Saved person question to withdraw.
@@ -25569,6 +26046,46 @@ func (value *testFindingsIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidatetestFindingsIntTransport checks decoded JSON before it becomes a service value.
 func ValidatetestFindingsIntTransport(value testFindingsIntTransport) (err error) {
+
+	return err
+}
+
+// testWriterAcceptedIntTransport stores JSON fields until they have been validated.
+type testWriterAcceptedIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *testWriterAcceptedIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode testWriterAcceptedIntTransport integer: %w", err)
+	}
+	*value = testWriterAcceptedIntTransport(number)
+	return nil
+}
+
+// ValidatetestWriterAcceptedIntTransport checks decoded JSON before it becomes a service value.
+func ValidatetestWriterAcceptedIntTransport(value testWriterAcceptedIntTransport) (err error) {
+
+	return err
+}
+
+// testWriterAssignmentOutcomeIntTransport stores JSON fields until they have been validated.
+type testWriterAssignmentOutcomeIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *testWriterAssignmentOutcomeIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode testWriterAssignmentOutcomeIntTransport integer: %w", err)
+	}
+	*value = testWriterAssignmentOutcomeIntTransport(number)
+	return nil
+}
+
+// ValidatetestWriterAssignmentOutcomeIntTransport checks decoded JSON before it becomes a service value.
+func ValidatetestWriterAssignmentOutcomeIntTransport(value testWriterAssignmentOutcomeIntTransport) (err error) {
 
 	return err
 }
@@ -27579,6 +28096,11 @@ func validateRequiredTestOriginal(value *RequiredTest) (err error) {
 	for _, e := range value.ExampleIds {
 		if utf8.RuneCountInString(e) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.example_ids[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.question_ids[*]", e, utf8.RuneCountInString(e), 1, true))
 		}
 	}
 	for _, e := range value.TouchingAgreements {
@@ -32049,6 +32571,29 @@ func validateTestRepairStateOriginal(value TestRepairState) (err error) {
 	return err
 }
 
+// validateTestWriterAcceptedOriginal checks the original typed value before JSON conversion.
+func validateTestWriterAcceptedOriginal(value *TestWriterAccepted) (err error) {
+	if value.Report < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.commit", value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
+	return err
+}
+
+// validateTestWriterAssignedOriginal checks the original typed value before JSON conversion.
+func validateTestWriterAssignedOriginal(value *TestWriterAssigned) (err error) {
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "value"))
+	}
+	if value.Assignment != nil {
+		if err2 := validateTestWriterAssignmentOriginal(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // validateTestWriterAssignmentOriginal checks the original typed value before JSON conversion.
 func validateTestWriterAssignmentOriginal(value *TestWriterAssignment) (err error) {
 	if value.Progress == nil {
@@ -32114,45 +32659,168 @@ func validateTestWriterAssignmentOriginal(value *TestWriterAssignment) (err erro
 	return err
 }
 
-// validateTestWriterAssignmentListOriginal checks the original typed value before JSON conversion.
-func validateTestWriterAssignmentListOriginal(value *TestWriterAssignmentList) (err error) {
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "value"))
+// validateTestWriterAssignmentOutcomeOriginal checks the original typed value before JSON conversion.
+func validateTestWriterAssignmentOutcomeOriginal(value *TestWriterAssignmentOutcome) (err error) {
+	if value.Work.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "value"))
 	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := validateTestWriterAssignmentSummaryOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "value"))
+	}
+
+	if err2 := value.Work.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Work.Kind()) {
+		case "assigned":
+			actual, _ := value.Work.AsAssigned()
+			if actual != nil {
+				if err2 := validateTestWriterAssignedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
 			}
+		case "reported":
+			actual, _ := value.Work.AsReported()
+			if actual != nil {
+				if err2 := validateTestWriterReportedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "findings":
+			actual, _ := value.Work.AsFindings()
+			if actual != nil {
+				if err2 := validateTestWriterFindingsOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "accepted":
+			actual, _ := value.Work.AsAccepted()
+			if actual != nil {
+				if err2 := validateTestWriterAcceptedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "could_not_run":
+			actual, _ := value.Work.AsCouldNotRun()
+			if actual != nil {
+				if err2 := validateTestWriterCouldNotRunOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "dropped":
+			actual, _ := value.Work.AsDropped()
+			if actual != nil {
+				if err2 := validateTestWriterDroppedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "replaced":
+			actual, _ := value.Work.AsReplaced()
+			if actual != nil {
+				if err2 := validateTestWriterReplacedOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "no_work":
+			actual, _ := value.Work.AsNoWork()
+			if actual != nil {
+				if err2 := validateTestWriterNoWorkOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+
+	for _, e := range value.NextActions {
+		if !(string(e) == "get_test_writer_assignment" || string(e) == "report_tests_finished" || string(e) == "report_progress") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.next_actions[*]", string(e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
 		}
 	}
 	return err
 }
 
-// validateTestWriterAssignmentSummaryOriginal checks the original typed value before JSON conversion.
-func validateTestWriterAssignmentSummaryOriginal(value *TestWriterAssignmentSummary) (err error) {
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "value"))
+// validateTestWriterReportedOriginal checks the original typed value before JSON conversion.
+func validateTestWriterReportedOriginal(value *TestWriterReported) (err error) {
+	if value.Report < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
 	}
-	if value.Progress != nil {
-		if err2 := validateTestWriterProgressOriginal(value.Progress); err2 != nil {
+	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
+	}
+	return err
+}
+
+// validateTestWriterFindingsOriginal checks the original typed value before JSON conversion.
+func validateTestWriterFindingsOriginal(value *TestWriterFindings) (err error) {
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "value"))
+	}
+	if value.Assignment != nil {
+		if err2 := validateTestWriterAssignmentOriginal(value.Assignment); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
 }
 
-// validateTestWriterAssignmentWaitOriginal checks the original typed value before JSON conversion.
-func validateTestWriterAssignmentWaitOriginal(value *TestWriterAssignmentWait) (err error) {
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "value"))
+// validateTestWriterCouldNotRunOriginal checks the original typed value before JSON conversion.
+func validateTestWriterCouldNotRunOriginal(value *TestWriterCouldNotRun) (err error) {
+	if value.Report < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 1, true))
 	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := validateTestWriterAssignmentSummaryOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
+	if utf8.RuneCountInString(value.Reason) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
+	}
+	if utf8.RuneCountInString(value.Reason) > 1024 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1024, false))
+	}
+	if utf8.RuneCountInString(value.Step) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 1, true))
+	}
+	if utf8.RuneCountInString(value.Step) > 512 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step", value.Step, utf8.RuneCountInString(value.Step), 512, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.checked_at", value.CheckedAt, goa.FormatDateTime))
+	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
+	}
+	return err
+}
+
+// validateTestWriterDroppedOriginal checks the original typed value before JSON conversion.
+func validateTestWriterDroppedOriginal(value *TestWriterDropped) (err error) {
+	if value.Report < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
+	}
+	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
+	}
+	return err
+}
+
+// validateTestWriterReplacedOriginal checks the original typed value before JSON conversion.
+func validateTestWriterReplacedOriginal(value *TestWriterReplaced) (err error) {
+	if value.Report < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.report", value.Report, 0, true))
+	}
+	return err
+}
+
+// validateTestWriterNoWorkOriginal checks the original typed value before JSON conversion.
+func validateTestWriterNoWorkOriginal(value *TestWriterNoWork) (err error) {
+	if !(value.Reason == "none_yet") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"none_yet"}))
+	}
+	if !(string(value.WhileWaiting) == "finish_turn" || string(value.WhileWaiting) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.while_waiting", string(value.WhileWaiting), []any{"finish_turn", "read_again"}))
+	}
+	return err
+}
+
+// validateTestWriterNextActionOriginal checks the original typed value before JSON conversion.
+func validateTestWriterNextActionOriginal(value TestWriterNextAction) (err error) {
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
 	}
 	return err
 }
@@ -32359,6 +33027,14 @@ func validateVerificationStageOriginal(value VerificationStage) (err error) {
 // validateVerifyChangePayloadOriginal checks the original typed value before JSON conversion.
 func validateVerifyChangePayloadOriginal(value *VerifyChangePayload) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.candidate_commit", value.CandidateCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// validateWaitingInstructionOriginal checks the original typed value before JSON conversion.
+func validateWaitingInstructionOriginal(value WaitingInstruction) (err error) {
+	if !(string(value) == "finish_turn" || string(value) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"finish_turn", "read_again"}))
+	}
 	return err
 }
 
@@ -40086,6 +40762,393 @@ func (u *jsonTerminalServerEventTransport) UnmarshalJSON(data []byte) error {
 		u.Closed = value
 	default:
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonTerminalServerEventTransportKindOutput), string(jsonTerminalServerEventTransportKindResize), string(jsonTerminalServerEventTransportKindClosed)})
+	}
+	return u.Validate()
+}
+
+// jsonTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
+type jsonTestWriterWorkTransport struct {
+	kind        jsonTestWriterWorkTransportKind
+	Assigned    *jsonTestWriterAssignedTransport
+	Reported    *jsonTestWriterReportedTransport
+	Findings    *jsonTestWriterFindingsTransport
+	Accepted    *jsonTestWriterAcceptedTransport
+	CouldNotRun *jsonTestWriterCouldNotRunTransport
+	Dropped     *jsonTestWriterDroppedTransport
+	Replaced    *jsonTestWriterReplacedTransport
+	NoWork      *jsonTestWriterNoWorkTransport
+}
+
+// jsonTestWriterWorkTransportKind identifies the selected branch of jsonTestWriterWorkTransport.
+type jsonTestWriterWorkTransportKind string
+
+const (
+	jsonTestWriterWorkTransportKindAssigned    jsonTestWriterWorkTransportKind = "assigned"
+	jsonTestWriterWorkTransportKindReported    jsonTestWriterWorkTransportKind = "reported"
+	jsonTestWriterWorkTransportKindFindings    jsonTestWriterWorkTransportKind = "findings"
+	jsonTestWriterWorkTransportKindAccepted    jsonTestWriterWorkTransportKind = "accepted"
+	jsonTestWriterWorkTransportKindCouldNotRun jsonTestWriterWorkTransportKind = "could_not_run"
+	jsonTestWriterWorkTransportKindDropped     jsonTestWriterWorkTransportKind = "dropped"
+	jsonTestWriterWorkTransportKindReplaced    jsonTestWriterWorkTransportKind = "replaced"
+	jsonTestWriterWorkTransportKindNoWork      jsonTestWriterWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u jsonTestWriterWorkTransport) Kind() jsonTestWriterWorkTransportKind {
+	return u.kind
+}
+
+// newjsonTestWriterWorkTransportAssigned creates jsonTestWriterWorkTransport with its assigned branch selected.
+func newjsonTestWriterWorkTransportAssigned(value *jsonTestWriterAssignedTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindAssigned, Assigned: value}
+}
+
+// AsAssigned returns the assigned branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsAssigned() (_ *jsonTestWriterAssignedTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindAssigned {
+		return
+	}
+	return u.Assigned, true
+}
+
+// SetAssigned selects the assigned branch.
+func (u *jsonTestWriterWorkTransport) SetAssigned(value *jsonTestWriterAssignedTransport) {
+	u.kind = jsonTestWriterWorkTransportKindAssigned
+	u.Assigned = value
+}
+
+// newjsonTestWriterWorkTransportReported creates jsonTestWriterWorkTransport with its reported branch selected.
+func newjsonTestWriterWorkTransportReported(value *jsonTestWriterReportedTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindReported, Reported: value}
+}
+
+// AsReported returns the reported branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsReported() (_ *jsonTestWriterReportedTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindReported {
+		return
+	}
+	return u.Reported, true
+}
+
+// SetReported selects the reported branch.
+func (u *jsonTestWriterWorkTransport) SetReported(value *jsonTestWriterReportedTransport) {
+	u.kind = jsonTestWriterWorkTransportKindReported
+	u.Reported = value
+}
+
+// newjsonTestWriterWorkTransportFindings creates jsonTestWriterWorkTransport with its findings branch selected.
+func newjsonTestWriterWorkTransportFindings(value *jsonTestWriterFindingsTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindFindings, Findings: value}
+}
+
+// AsFindings returns the findings branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsFindings() (_ *jsonTestWriterFindingsTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindFindings {
+		return
+	}
+	return u.Findings, true
+}
+
+// SetFindings selects the findings branch.
+func (u *jsonTestWriterWorkTransport) SetFindings(value *jsonTestWriterFindingsTransport) {
+	u.kind = jsonTestWriterWorkTransportKindFindings
+	u.Findings = value
+}
+
+// newjsonTestWriterWorkTransportAccepted creates jsonTestWriterWorkTransport with its accepted branch selected.
+func newjsonTestWriterWorkTransportAccepted(value *jsonTestWriterAcceptedTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindAccepted, Accepted: value}
+}
+
+// AsAccepted returns the accepted branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsAccepted() (_ *jsonTestWriterAcceptedTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindAccepted {
+		return
+	}
+	return u.Accepted, true
+}
+
+// SetAccepted selects the accepted branch.
+func (u *jsonTestWriterWorkTransport) SetAccepted(value *jsonTestWriterAcceptedTransport) {
+	u.kind = jsonTestWriterWorkTransportKindAccepted
+	u.Accepted = value
+}
+
+// newjsonTestWriterWorkTransportCouldNotRun creates jsonTestWriterWorkTransport with its could_not_run branch selected.
+func newjsonTestWriterWorkTransportCouldNotRun(value *jsonTestWriterCouldNotRunTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindCouldNotRun, CouldNotRun: value}
+}
+
+// AsCouldNotRun returns the could_not_run branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsCouldNotRun() (_ *jsonTestWriterCouldNotRunTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindCouldNotRun {
+		return
+	}
+	return u.CouldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch.
+func (u *jsonTestWriterWorkTransport) SetCouldNotRun(value *jsonTestWriterCouldNotRunTransport) {
+	u.kind = jsonTestWriterWorkTransportKindCouldNotRun
+	u.CouldNotRun = value
+}
+
+// newjsonTestWriterWorkTransportDropped creates jsonTestWriterWorkTransport with its dropped branch selected.
+func newjsonTestWriterWorkTransportDropped(value *jsonTestWriterDroppedTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindDropped, Dropped: value}
+}
+
+// AsDropped returns the dropped branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsDropped() (_ *jsonTestWriterDroppedTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindDropped {
+		return
+	}
+	return u.Dropped, true
+}
+
+// SetDropped selects the dropped branch.
+func (u *jsonTestWriterWorkTransport) SetDropped(value *jsonTestWriterDroppedTransport) {
+	u.kind = jsonTestWriterWorkTransportKindDropped
+	u.Dropped = value
+}
+
+// newjsonTestWriterWorkTransportReplaced creates jsonTestWriterWorkTransport with its replaced branch selected.
+func newjsonTestWriterWorkTransportReplaced(value *jsonTestWriterReplacedTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindReplaced, Replaced: value}
+}
+
+// AsReplaced returns the replaced branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsReplaced() (_ *jsonTestWriterReplacedTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindReplaced {
+		return
+	}
+	return u.Replaced, true
+}
+
+// SetReplaced selects the replaced branch.
+func (u *jsonTestWriterWorkTransport) SetReplaced(value *jsonTestWriterReplacedTransport) {
+	u.kind = jsonTestWriterWorkTransportKindReplaced
+	u.Replaced = value
+}
+
+// newjsonTestWriterWorkTransportNoWork creates jsonTestWriterWorkTransport with its no_work branch selected.
+func newjsonTestWriterWorkTransportNoWork(value *jsonTestWriterNoWorkTransport) jsonTestWriterWorkTransport {
+	return jsonTestWriterWorkTransport{kind: jsonTestWriterWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u jsonTestWriterWorkTransport) AsNoWork() (_ *jsonTestWriterNoWorkTransport, ok bool) {
+	if u.kind != jsonTestWriterWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *jsonTestWriterWorkTransport) SetNoWork(value *jsonTestWriterNoWorkTransport) {
+	u.kind = jsonTestWriterWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonTestWriterWorkTransport) Validate() error {
+	switch u.kind {
+	case jsonTestWriterWorkTransportKindAssigned:
+		if u.Assigned == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindReported:
+		if u.Reported == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindFindings:
+		if u.Findings == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindAccepted:
+		if u.Accepted == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindCouldNotRun:
+		if u.CouldNotRun == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindDropped:
+		if u.Dropped == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindReplaced:
+		if u.Replaced == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case jsonTestWriterWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "jsonTestWriterWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "jsonTestWriterWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonTestWriterWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonTestWriterWorkTransportKindAssigned:
+		value = u.Assigned
+	case jsonTestWriterWorkTransportKindReported:
+		value = u.Reported
+	case jsonTestWriterWorkTransportKindFindings:
+		value = u.Findings
+	case jsonTestWriterWorkTransportKindAccepted:
+		value = u.Accepted
+	case jsonTestWriterWorkTransportKindCouldNotRun:
+		value = u.CouldNotRun
+	case jsonTestWriterWorkTransportKindDropped:
+		value = u.Dropped
+	case jsonTestWriterWorkTransportKindReplaced:
+		value = u.Replaced
+	case jsonTestWriterWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected jsonTestWriterWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("jsonTestWriterWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonTestWriterWorkTransport) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "jsonTestWriterWorkTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(jsonTestWriterWorkTransportKindAssigned):
+		var value *jsonTestWriterAssignedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindAssigned
+		u.Assigned = value
+	case string(jsonTestWriterWorkTransportKindReported):
+		var value *jsonTestWriterReportedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindReported
+		u.Reported = value
+	case string(jsonTestWriterWorkTransportKindFindings):
+		var value *jsonTestWriterFindingsTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindFindings
+		u.Findings = value
+	case string(jsonTestWriterWorkTransportKindAccepted):
+		var value *jsonTestWriterAcceptedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindAccepted
+		u.Accepted = value
+	case string(jsonTestWriterWorkTransportKindCouldNotRun):
+		var value *jsonTestWriterCouldNotRunTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindCouldNotRun
+		u.CouldNotRun = value
+	case string(jsonTestWriterWorkTransportKindDropped):
+		var value *jsonTestWriterDroppedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindDropped
+		u.Dropped = value
+	case string(jsonTestWriterWorkTransportKindReplaced):
+		var value *jsonTestWriterReplacedTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindReplaced
+		u.Replaced = value
+	case string(jsonTestWriterWorkTransportKindNoWork):
+		var value *jsonTestWriterNoWorkTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonTestWriterWorkTransportKindNoWork
+		u.NoWork = value
+	default:
+		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonTestWriterWorkTransportKindAssigned), string(jsonTestWriterWorkTransportKindReported), string(jsonTestWriterWorkTransportKindFindings), string(jsonTestWriterWorkTransportKindAccepted), string(jsonTestWriterWorkTransportKindCouldNotRun), string(jsonTestWriterWorkTransportKindDropped), string(jsonTestWriterWorkTransportKindReplaced), string(jsonTestWriterWorkTransportKindNoWork)})
 	}
 	return u.Validate()
 }
@@ -50663,7 +51726,7 @@ func DecodeConfirmedAnswer(data []byte) (out *ConfirmedAnswer, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue24("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue25("", root, ""); err != nil {
 		return out, fmt.Errorf("decode ConfirmedAnswer JSON: %w", err)
 	}
 	var body *jsonConfirmedAnswerTransport
@@ -54772,7 +55835,7 @@ func DecodeEarlyAgreementReview(data []byte) (out *EarlyAgreementReview, err err
 	if err != nil {
 		return out, fmt.Errorf("decode EarlyAgreementReview JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue29("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue30("", root, ""); err != nil {
 		return out, fmt.Errorf("decode EarlyAgreementReview JSON: %w", err)
 	}
 	var body *jsonEarlyAgreementReviewTransport
@@ -58733,7 +59796,7 @@ func DecodeMergedChange(data []byte) (out *MergedChange, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue22("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue23("", root, ""); err != nil {
 		return out, fmt.Errorf("decode MergedChange JSON: %w", err)
 	}
 	var body *jsonMergedChangeTransport
@@ -64351,6 +65414,14 @@ func EncodeRequiredTest(in *RequiredTest) ([]byte, error) {
 				body.ExampleIds[i] = &transformed
 			}
 		}
+		if in.QuestionIds != nil {
+			body.QuestionIds = make([]*string, len(in.QuestionIds))
+			for i, val := range in.QuestionIds {
+				var transformed string
+				transformed = val
+				body.QuestionIds[i] = &transformed
+			}
+		}
 		body.TouchingAgreements = make([]*jsonBuildAgreementTransport, len(in.TouchingAgreements))
 		for i, val := range in.TouchingAgreements {
 			if val == nil {
@@ -64399,6 +65470,14 @@ func ValidateRequiredTestValue(in *RequiredTest) error {
 				var transformed string
 				transformed = val
 				body.ExampleIds[i] = &transformed
+			}
+		}
+		if in.QuestionIds != nil {
+			body.QuestionIds = make([]*string, len(in.QuestionIds))
+			for i, val := range in.QuestionIds {
+				var transformed string
+				transformed = val
+				body.QuestionIds[i] = &transformed
 			}
 		}
 		body.TouchingAgreements = make([]*jsonBuildAgreementTransport, len(in.TouchingAgreements))
@@ -64451,6 +65530,12 @@ func DecodeRequiredTest(data []byte) (out *RequiredTest, err error) {
 			out.ExampleIds = make([]string, len(body.ExampleIds))
 			for i, val := range body.ExampleIds {
 				out.ExampleIds[i] = *val
+			}
+		}
+		if body.QuestionIds != nil {
+			out.QuestionIds = make([]string, len(body.QuestionIds))
+			for i, val := range body.QuestionIds {
+				out.QuestionIds[i] = *val
 			}
 		}
 		out.TouchingAgreements = make([]*BuildAgreement, len(body.TouchingAgreements))
@@ -76607,7 +77692,7 @@ func DecodeTestCoverageStatement(data []byte) (out *TestCoverageStatement, err e
 	if err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue26("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue27("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestCoverageStatement JSON: %w", err)
 	}
 	var body *jsonTestCoverageStatementTransport
@@ -77376,6 +78461,183 @@ func DecodeTestRepairState(data []byte) (out TestRepairState, err error) {
 	return out, nil
 }
 
+// EncodeTestWriterAccepted turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterAccepted(in *TestWriterAccepted) ([]byte, error) {
+	if err := checkTestWriterAcceptedValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterAccepted JSON: %w", err)
+	}
+	if err := validateTestWriterAcceptedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAccepted value: %w", err)
+	}
+	var body *jsonTestWriterAcceptedTransport
+	{
+		body = &jsonTestWriterAcceptedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			Commit:          &in.Commit,
+			CheckedAt:       &in.CheckedAt,
+		}
+		report := testWriterAcceptedIntTransport(in.Report)
+		body.Report = &report
+	}
+	if err := validatejsonTestWriterAcceptedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAccepted JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterAccepted JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterAcceptedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterAcceptedValue(in *TestWriterAccepted) error {
+	if err := checkTestWriterAcceptedValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterAccepted value: %w", err)
+	}
+	if err := validateTestWriterAcceptedOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterAccepted value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterAccepted")
+	}
+
+	var body *jsonTestWriterAcceptedTransport
+	{
+		body = &jsonTestWriterAcceptedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+			Commit:          &in.Commit,
+			CheckedAt:       &in.CheckedAt,
+		}
+		report := testWriterAcceptedIntTransport(in.Report)
+		body.Report = &report
+	}
+	if err := validatejsonTestWriterAcceptedTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterAccepted value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterAccepted checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterAccepted(data []byte) (out *TestWriterAccepted, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterAccepted JSON: %w", err)
+	}
+	if err := validateTestWriterAcceptedJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterAccepted JSON: %w", err)
+	}
+	var body *jsonTestWriterAcceptedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterAccepted JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterAccepted JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterAccepted JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterAcceptedTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterAccepted JSON: %w", err)
+	}
+	{
+		out = &TestWriterAccepted{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			Report:          int(*body.Report),
+			Commit:          *body.Commit,
+			CheckedAt:       *body.CheckedAt,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestWriterAssigned turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterAssigned(in *TestWriterAssigned) ([]byte, error) {
+	if err := checkTestWriterAssignedValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterAssigned JSON: %w", err)
+	}
+	if err := validateTestWriterAssignedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAssigned value: %w", err)
+	}
+	var body *jsonTestWriterAssignedTransport
+	{
+		body = &jsonTestWriterAssignedTransport{}
+		body.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport(in.Assignment)
+	}
+	if err := validatejsonTestWriterAssignedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAssigned JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterAssigned JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterAssignedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterAssignedValue(in *TestWriterAssigned) error {
+	if err := checkTestWriterAssignedValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterAssigned value: %w", err)
+	}
+	if err := validateTestWriterAssignedOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterAssigned value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterAssigned")
+	}
+
+	var body *jsonTestWriterAssignedTransport
+	{
+		body = &jsonTestWriterAssignedTransport{}
+		body.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport(in.Assignment)
+	}
+	if err := validatejsonTestWriterAssignedTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterAssigned value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterAssigned checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterAssigned(data []byte) (out *TestWriterAssigned, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterAssigned JSON: %w", err)
+	}
+	if err := validateTestWriterAssignedJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterAssigned JSON: %w", err)
+	}
+	var body *jsonTestWriterAssignedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterAssigned JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterAssigned JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterAssigned JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterAssignedTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterAssigned JSON: %w", err)
+	}
+	{
+		out = &TestWriterAssigned{}
+		out.Assignment = decodeTestWriterAssignmentTransportToTestWriterAssignment(body.Assignment)
+	}
+	return out, nil
+}
+
 // EncodeTestWriterAssignment turns a service value into JSON using the field names in the Goa design.
 func EncodeTestWriterAssignment(in *TestWriterAssignment) ([]byte, error) {
 	if err := checkTestWriterAssignmentValue(in); err != nil {
@@ -77539,7 +78801,7 @@ func DecodeTestWriterAssignment(data []byte) (out *TestWriterAssignment, err err
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterAssignment JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentJSONValue("", root, ""); err != nil {
+	if err := validateTestWriterAssignedJSONValue2("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterAssignment JSON: %w", err)
 	}
 	var body *jsonTestWriterAssignmentTransport
@@ -77618,301 +78880,762 @@ func DecodeTestWriterAssignment(data []byte) (out *TestWriterAssignment, err err
 	return out, nil
 }
 
-// EncodeTestWriterAssignmentList turns a service value into JSON using the field names in the Goa design.
-func EncodeTestWriterAssignmentList(in *TestWriterAssignmentList) ([]byte, error) {
-	if err := checkTestWriterAssignmentListValue(in); err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentList JSON: %w", err)
+// EncodeTestWriterAssignmentOutcome turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterAssignmentOutcome(in *TestWriterAssignmentOutcome) ([]byte, error) {
+	if err := checkTestWriterAssignmentOutcomeValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterAssignmentOutcome JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentListOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentList value: %w", err)
+	if err := validateTestWriterAssignmentOutcomeOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAssignmentOutcome value: %w", err)
 	}
-	var body *jsonTestWriterAssignmentListTransport
+	var body *jsonTestWriterAssignmentOutcomeTransport
 	{
-		body = &jsonTestWriterAssignmentListTransport{}
-		body.Assignments = make([]*jsonTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
+		body = &jsonTestWriterAssignmentOutcomeTransport{}
+		var workValue jsonTestWriterWorkTransport
+		switch string(in.Work.Kind()) {
+		case "assigned":
+			actual, _ := in.Work.AsAssigned()
+			var obj *jsonTestWriterAssignedTransport
+			if actual != nil {
+				obj = encodeTestWriterAssignedToTestWriterAssignedTransport(actual)
 			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
+			u := workValue
+			u.SetAssigned((*jsonTestWriterAssignedTransport)(obj))
+			workValue = u
+		case "reported":
+			actual, _ := in.Work.AsReported()
+			var obj *jsonTestWriterReportedTransport
+			if actual != nil {
+				obj = encodeTestWriterReportedToTestWriterReportedTransport(actual)
+			}
+			u := workValue
+			u.SetReported((*jsonTestWriterReportedTransport)(obj))
+			workValue = u
+		case "findings":
+			actual, _ := in.Work.AsFindings()
+			var obj *jsonTestWriterFindingsTransport
+			if actual != nil {
+				obj = encodeTestWriterFindingsToTestWriterFindingsTransport(actual)
+			}
+			u := workValue
+			u.SetFindings((*jsonTestWriterFindingsTransport)(obj))
+			workValue = u
+		case "accepted":
+			actual, _ := in.Work.AsAccepted()
+			var obj *jsonTestWriterAcceptedTransport
+			if actual != nil {
+				obj = encodeTestWriterAcceptedToTestWriterAcceptedTransport(actual)
+			}
+			u := workValue
+			u.SetAccepted((*jsonTestWriterAcceptedTransport)(obj))
+			workValue = u
+		case "could_not_run":
+			actual, _ := in.Work.AsCouldNotRun()
+			var obj *jsonTestWriterCouldNotRunTransport
+			if actual != nil {
+				obj = encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(actual)
+			}
+			u := workValue
+			u.SetCouldNotRun((*jsonTestWriterCouldNotRunTransport)(obj))
+			workValue = u
+		case "dropped":
+			actual, _ := in.Work.AsDropped()
+			var obj *jsonTestWriterDroppedTransport
+			if actual != nil {
+				obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
+			}
+			u := workValue
+			u.SetDropped((*jsonTestWriterDroppedTransport)(obj))
+			workValue = u
+		case "replaced":
+			actual, _ := in.Work.AsReplaced()
+			var obj *jsonTestWriterReplacedTransport
+			if actual != nil {
+				obj = encodeTestWriterReplacedToTestWriterReplacedTransport(actual)
+			}
+			u := workValue
+			u.SetReplaced((*jsonTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *jsonTestWriterNoWorkTransport
+			if actual != nil {
+				obj = encodeTestWriterNoWorkToTestWriterNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*jsonTestWriterNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*jsonTestWriterNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonTestWriterNextActionTransport
+			transformed = jsonTestWriterNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
-	if err := validatejsonTestWriterAssignmentListTransport(body); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentList JSON: %w", err)
+	if err := validatejsonTestWriterAssignmentOutcomeTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterAssignmentOutcome JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentList JSON: %w", err)
+		return nil, fmt.Errorf("encode TestWriterAssignmentOutcome JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateTestWriterAssignmentListValue checks the original Go fields against their declared constraints.
+// ValidateTestWriterAssignmentOutcomeValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateTestWriterAssignmentListValue(in *TestWriterAssignmentList) error {
-	if err := checkTestWriterAssignmentListValue(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentList value: %w", err)
+func ValidateTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome) error {
+	if err := checkTestWriterAssignmentOutcomeValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterAssignmentOutcome value: %w", err)
 	}
-	if err := validateTestWriterAssignmentListOriginal(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentList value: %w", err)
+	if err := validateTestWriterAssignmentOutcomeOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterAssignmentOutcome value: %w", err)
 	}
 
 	if in == nil {
-		return goa.MissingFieldError("result", "TestWriterAssignmentList")
+		return goa.MissingFieldError("result", "TestWriterAssignmentOutcome")
 	}
 
-	var body *jsonTestWriterAssignmentListTransport
+	var body *jsonTestWriterAssignmentOutcomeTransport
 	{
-		body = &jsonTestWriterAssignmentListTransport{}
-		body.Assignments = make([]*jsonTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
+		body = &jsonTestWriterAssignmentOutcomeTransport{}
+		var workValue jsonTestWriterWorkTransport
+		switch string(in.Work.Kind()) {
+		case "assigned":
+			actual, _ := in.Work.AsAssigned()
+			var obj *jsonTestWriterAssignedTransport
+			if actual != nil {
+				obj = encodeTestWriterAssignedToTestWriterAssignedTransport(actual)
 			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
+			u := workValue
+			u.SetAssigned((*jsonTestWriterAssignedTransport)(obj))
+			workValue = u
+		case "reported":
+			actual, _ := in.Work.AsReported()
+			var obj *jsonTestWriterReportedTransport
+			if actual != nil {
+				obj = encodeTestWriterReportedToTestWriterReportedTransport(actual)
+			}
+			u := workValue
+			u.SetReported((*jsonTestWriterReportedTransport)(obj))
+			workValue = u
+		case "findings":
+			actual, _ := in.Work.AsFindings()
+			var obj *jsonTestWriterFindingsTransport
+			if actual != nil {
+				obj = encodeTestWriterFindingsToTestWriterFindingsTransport(actual)
+			}
+			u := workValue
+			u.SetFindings((*jsonTestWriterFindingsTransport)(obj))
+			workValue = u
+		case "accepted":
+			actual, _ := in.Work.AsAccepted()
+			var obj *jsonTestWriterAcceptedTransport
+			if actual != nil {
+				obj = encodeTestWriterAcceptedToTestWriterAcceptedTransport(actual)
+			}
+			u := workValue
+			u.SetAccepted((*jsonTestWriterAcceptedTransport)(obj))
+			workValue = u
+		case "could_not_run":
+			actual, _ := in.Work.AsCouldNotRun()
+			var obj *jsonTestWriterCouldNotRunTransport
+			if actual != nil {
+				obj = encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(actual)
+			}
+			u := workValue
+			u.SetCouldNotRun((*jsonTestWriterCouldNotRunTransport)(obj))
+			workValue = u
+		case "dropped":
+			actual, _ := in.Work.AsDropped()
+			var obj *jsonTestWriterDroppedTransport
+			if actual != nil {
+				obj = encodeTestWriterDroppedToTestWriterDroppedTransport(actual)
+			}
+			u := workValue
+			u.SetDropped((*jsonTestWriterDroppedTransport)(obj))
+			workValue = u
+		case "replaced":
+			actual, _ := in.Work.AsReplaced()
+			var obj *jsonTestWriterReplacedTransport
+			if actual != nil {
+				obj = encodeTestWriterReplacedToTestWriterReplacedTransport(actual)
+			}
+			u := workValue
+			u.SetReplaced((*jsonTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *jsonTestWriterNoWorkTransport
+			if actual != nil {
+				obj = encodeTestWriterNoWorkToTestWriterNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*jsonTestWriterNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*jsonTestWriterNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed jsonTestWriterNextActionTransport
+			transformed = jsonTestWriterNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
-	if err := validatejsonTestWriterAssignmentListTransport(body); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentList value: %w", err)
+	if err := validatejsonTestWriterAssignmentOutcomeTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterAssignmentOutcome value: %w", err)
 	}
 	return nil
 }
 
-// DecodeTestWriterAssignmentList checks JSON field names from the Goa design and returns a service value.
-func DecodeTestWriterAssignmentList(data []byte) (out *TestWriterAssignmentList, err error) {
+// DecodeTestWriterAssignmentOutcome checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterAssignmentOutcome(data []byte) (out *TestWriterAssignmentOutcome, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentList JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterAssignmentOutcome JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentListJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentList JSON: %w", err)
+	if err := validateTestWriterAssignmentOutcomeJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterAssignmentOutcome JSON: %w", err)
 	}
-	var body *jsonTestWriterAssignmentListTransport
+	var body *jsonTestWriterAssignmentOutcomeTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentList JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterAssignmentOutcome JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode TestWriterAssignmentList JSON: multiple JSON values")
+			return out, fmt.Errorf("decode TestWriterAssignmentOutcome JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode TestWriterAssignmentList JSON after first value: %w", err)
+		return out, fmt.Errorf("decode TestWriterAssignmentOutcome JSON after first value: %w", err)
 	}
-	if err := validatejsonTestWriterAssignmentListTransport(body); err != nil {
-		return out, fmt.Errorf("validate TestWriterAssignmentList JSON: %w", err)
+	if err := validatejsonTestWriterAssignmentOutcomeTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterAssignmentOutcome JSON: %w", err)
 	}
 	{
-		out = &TestWriterAssignmentList{}
-		out.Assignments = make([]*TestWriterAssignmentSummary, len(body.Assignments))
-		for i, val := range body.Assignments {
-			if val == nil {
-				out.Assignments[i] = nil
-				continue
+		out = &TestWriterAssignmentOutcome{}
+		switch string(body.Work.Kind()) {
+		case "assigned":
+			actual, _ := body.Work.AsAssigned()
+			var obj *TestWriterAssigned
+			if actual != nil {
+				obj = decodeTestWriterAssignedTransportToTestWriterAssigned(actual)
 			}
-			out.Assignments[i] = decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(val)
+			u := out.Work
+			u.SetAssigned((*TestWriterAssigned)(obj))
+			out.Work = u
+		case "reported":
+			actual, _ := body.Work.AsReported()
+			var obj *TestWriterReported
+			if actual != nil {
+				obj = decodeTestWriterReportedTransportToTestWriterReported(actual)
+			}
+			u := out.Work
+			u.SetReported((*TestWriterReported)(obj))
+			out.Work = u
+		case "findings":
+			actual, _ := body.Work.AsFindings()
+			var obj *TestWriterFindings
+			if actual != nil {
+				obj = decodeTestWriterFindingsTransportToTestWriterFindings(actual)
+			}
+			u := out.Work
+			u.SetFindings((*TestWriterFindings)(obj))
+			out.Work = u
+		case "accepted":
+			actual, _ := body.Work.AsAccepted()
+			var obj *TestWriterAccepted
+			if actual != nil {
+				obj = decodeTestWriterAcceptedTransportToTestWriterAccepted(actual)
+			}
+			u := out.Work
+			u.SetAccepted((*TestWriterAccepted)(obj))
+			out.Work = u
+		case "could_not_run":
+			actual, _ := body.Work.AsCouldNotRun()
+			var obj *TestWriterCouldNotRun
+			if actual != nil {
+				obj = decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(actual)
+			}
+			u := out.Work
+			u.SetCouldNotRun((*TestWriterCouldNotRun)(obj))
+			out.Work = u
+		case "dropped":
+			actual, _ := body.Work.AsDropped()
+			var obj *TestWriterDropped
+			if actual != nil {
+				obj = decodeTestWriterDroppedTransportToTestWriterDropped(actual)
+			}
+			u := out.Work
+			u.SetDropped((*TestWriterDropped)(obj))
+			out.Work = u
+		case "replaced":
+			actual, _ := body.Work.AsReplaced()
+			var obj *TestWriterReplaced
+			if actual != nil {
+				obj = decodeTestWriterReplacedTransportToTestWriterReplaced(actual)
+			}
+			u := out.Work
+			u.SetReplaced((*TestWriterReplaced)(obj))
+			out.Work = u
+		case "no_work":
+			actual, _ := body.Work.AsNoWork()
+			var obj *TestWriterNoWork
+			if actual != nil {
+				obj = decodeTestWriterNoWorkTransportToTestWriterNoWork(actual)
+			}
+			u := out.Work
+			u.SetNoWork((*TestWriterNoWork)(obj))
+			out.Work = u
+		}
+		out.NextActions = make([]TestWriterNextAction, len(body.NextActions))
+		for i, val := range body.NextActions {
+			out.NextActions[i] = TestWriterNextAction(*val)
 		}
 	}
 	return out, nil
 }
 
-// EncodeTestWriterAssignmentSummary turns a service value into JSON using the field names in the Goa design.
-func EncodeTestWriterAssignmentSummary(in *TestWriterAssignmentSummary) ([]byte, error) {
-	if err := checkTestWriterAssignmentSummaryValue(in); err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentSummary JSON: %w", err)
+// EncodeTestWriterCouldNotRun turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterCouldNotRun(in *TestWriterCouldNotRun) ([]byte, error) {
+	if err := checkTestWriterCouldNotRunValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterCouldNotRun JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentSummaryOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentSummary value: %w", err)
+	if err := validateTestWriterCouldNotRunOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterCouldNotRun value: %w", err)
 	}
-	var body *jsonTestWriterAssignmentSummaryTransport
+	var body *jsonTestWriterCouldNotRunTransport
 	{
-		body = &jsonTestWriterAssignmentSummaryTransport{
+		body = &jsonTestWriterCouldNotRunTransport{
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
-			InForce:         &in.InForce,
+			Reason:          &in.Reason,
+			Step:            &in.Step,
+			CheckedAt:       &in.CheckedAt,
 		}
-		body.Progress = encodeTestWriterProgressToTestWriterProgressTransport2(in.Progress)
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
 	}
-	if err := validatejsonTestWriterAssignmentSummaryTransport(body); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentSummary JSON: %w", err)
+	if err := validatejsonTestWriterCouldNotRunTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterCouldNotRun JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentSummary JSON: %w", err)
+		return nil, fmt.Errorf("encode TestWriterCouldNotRun JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateTestWriterAssignmentSummaryValue checks the original Go fields against their declared constraints.
+// ValidateTestWriterCouldNotRunValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateTestWriterAssignmentSummaryValue(in *TestWriterAssignmentSummary) error {
-	if err := checkTestWriterAssignmentSummaryValue(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentSummary value: %w", err)
+func ValidateTestWriterCouldNotRunValue(in *TestWriterCouldNotRun) error {
+	if err := checkTestWriterCouldNotRunValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterCouldNotRun value: %w", err)
 	}
-	if err := validateTestWriterAssignmentSummaryOriginal(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentSummary value: %w", err)
+	if err := validateTestWriterCouldNotRunOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterCouldNotRun value: %w", err)
 	}
 
 	if in == nil {
-		return goa.MissingFieldError("result", "TestWriterAssignmentSummary")
+		return goa.MissingFieldError("result", "TestWriterCouldNotRun")
 	}
 
-	var body *jsonTestWriterAssignmentSummaryTransport
+	var body *jsonTestWriterCouldNotRunTransport
 	{
-		body = &jsonTestWriterAssignmentSummaryTransport{
+		body = &jsonTestWriterCouldNotRunTransport{
 			ChangeID:        &in.ChangeID,
 			RequestRevision: &in.RequestRevision,
-			InForce:         &in.InForce,
+			Reason:          &in.Reason,
+			Step:            &in.Step,
+			CheckedAt:       &in.CheckedAt,
 		}
-		body.Progress = encodeTestWriterProgressToTestWriterProgressTransport2(in.Progress)
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
 	}
-	if err := validatejsonTestWriterAssignmentSummaryTransport(body); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentSummary value: %w", err)
+	if err := validatejsonTestWriterCouldNotRunTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterCouldNotRun value: %w", err)
 	}
 	return nil
 }
 
-// DecodeTestWriterAssignmentSummary checks JSON field names from the Goa design and returns a service value.
-func DecodeTestWriterAssignmentSummary(data []byte) (out *TestWriterAssignmentSummary, err error) {
+// DecodeTestWriterCouldNotRun checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterCouldNotRun(data []byte) (out *TestWriterCouldNotRun, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentSummary JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentListJSONValue3("", root, ""); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentSummary JSON: %w", err)
+	if err := validateTestWriterAssignmentOutcomeJSONValue6("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
-	var body *jsonTestWriterAssignmentSummaryTransport
+	var body *jsonTestWriterCouldNotRunTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentSummary JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode TestWriterAssignmentSummary JSON: multiple JSON values")
+			return out, fmt.Errorf("decode TestWriterCouldNotRun JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode TestWriterAssignmentSummary JSON after first value: %w", err)
+		return out, fmt.Errorf("decode TestWriterCouldNotRun JSON after first value: %w", err)
 	}
-	if err := validatejsonTestWriterAssignmentSummaryTransport(body); err != nil {
-		return out, fmt.Errorf("validate TestWriterAssignmentSummary JSON: %w", err)
+	if err := validatejsonTestWriterCouldNotRunTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterCouldNotRun JSON: %w", err)
 	}
 	{
-		out = &TestWriterAssignmentSummary{
+		out = &TestWriterCouldNotRun{
 			ChangeID:        *body.ChangeID,
 			RequestRevision: *body.RequestRevision,
-			InForce:         *body.InForce,
+			Report:          int(*body.Report),
+			Reason:          *body.Reason,
+			Step:            *body.Step,
+			CheckedAt:       *body.CheckedAt,
+			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
 		}
-		out.Progress = decodeTestWriterProgressTransportToTestWriterProgress(body.Progress)
 	}
 	return out, nil
 }
 
-// EncodeTestWriterAssignmentWait turns a service value into JSON using the field names in the Goa design.
-func EncodeTestWriterAssignmentWait(in *TestWriterAssignmentWait) ([]byte, error) {
-	if err := checkTestWriterAssignmentWaitValue(in); err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentWait JSON: %w", err)
+// EncodeTestWriterDropped turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterDropped(in *TestWriterDropped) ([]byte, error) {
+	if err := checkTestWriterDroppedValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterDropped JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentWaitOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentWait value: %w", err)
+	if err := validateTestWriterDroppedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterDropped value: %w", err)
 	}
-	var body *jsonTestWriterAssignmentWaitTransport
+	var body *jsonTestWriterDroppedTransport
 	{
-		body = &jsonTestWriterAssignmentWaitTransport{
-			Version: &in.Version,
+		body = &jsonTestWriterDroppedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
 		}
-		body.Assignments = make([]*jsonTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
-		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
 	}
-	if err := validatejsonTestWriterAssignmentWaitTransport(body); err != nil {
-		return nil, fmt.Errorf("validate TestWriterAssignmentWait JSON: %w", err)
+	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterDropped JSON: %w", err)
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
-		return nil, fmt.Errorf("encode TestWriterAssignmentWait JSON: %w", err)
+		return nil, fmt.Errorf("encode TestWriterDropped JSON: %w", err)
 	}
 	return data, nil
 }
 
-// ValidateTestWriterAssignmentWaitValue checks the original Go fields against their declared constraints.
+// ValidateTestWriterDroppedValue checks the original Go fields against their declared constraints.
 // It returns validation errors without encoding the value as JSON.
 
-func ValidateTestWriterAssignmentWaitValue(in *TestWriterAssignmentWait) error {
-	if err := checkTestWriterAssignmentWaitValue(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentWait value: %w", err)
+func ValidateTestWriterDroppedValue(in *TestWriterDropped) error {
+	if err := checkTestWriterDroppedValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterDropped value: %w", err)
 	}
-	if err := validateTestWriterAssignmentWaitOriginal(in); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentWait value: %w", err)
+	if err := validateTestWriterDroppedOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterDropped value: %w", err)
 	}
 
 	if in == nil {
-		return goa.MissingFieldError("result", "TestWriterAssignmentWait")
+		return goa.MissingFieldError("result", "TestWriterDropped")
 	}
 
-	var body *jsonTestWriterAssignmentWaitTransport
+	var body *jsonTestWriterDroppedTransport
 	{
-		body = &jsonTestWriterAssignmentWaitTransport{
-			Version: &in.Version,
+		body = &jsonTestWriterDroppedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
 		}
-		body.Assignments = make([]*jsonTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(val)
-		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
 	}
-	if err := validatejsonTestWriterAssignmentWaitTransport(body); err != nil {
-		return fmt.Errorf("validate TestWriterAssignmentWait value: %w", err)
+	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterDropped value: %w", err)
 	}
 	return nil
 }
 
-// DecodeTestWriterAssignmentWait checks JSON field names from the Goa design and returns a service value.
-func DecodeTestWriterAssignmentWait(data []byte) (out *TestWriterAssignmentWait, err error) {
+// DecodeTestWriterDropped checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterDropped(data []byte) (out *TestWriterDropped, err error) {
 	root, err := readStrictJSON(data)
 	if err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentWait JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
 	}
-	if err := validateTestWriterAssignmentWaitJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentWait JSON: %w", err)
+	if err := validateTestWriterAssignmentOutcomeJSONValue7("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
 	}
-	var body *jsonTestWriterAssignmentWaitTransport
+	var body *jsonTestWriterDroppedTransport
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode TestWriterAssignmentWait JSON: %w", err)
+		return out, fmt.Errorf("decode TestWriterDropped JSON: %w", err)
 	}
 	if err := decoder.Decode(&struct{}{}); err != io.EOF {
 		if err == nil {
-			return out, fmt.Errorf("decode TestWriterAssignmentWait JSON: multiple JSON values")
+			return out, fmt.Errorf("decode TestWriterDropped JSON: multiple JSON values")
 		}
-		return out, fmt.Errorf("decode TestWriterAssignmentWait JSON after first value: %w", err)
+		return out, fmt.Errorf("decode TestWriterDropped JSON after first value: %w", err)
 	}
-	if err := validatejsonTestWriterAssignmentWaitTransport(body); err != nil {
-		return out, fmt.Errorf("validate TestWriterAssignmentWait JSON: %w", err)
+	if err := validatejsonTestWriterDroppedTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterDropped JSON: %w", err)
 	}
 	{
-		out = &TestWriterAssignmentWait{
-			Version: *body.Version,
+		out = &TestWriterDropped{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			Report:          int(*body.Report),
+			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
 		}
-		out.Assignments = make([]*TestWriterAssignmentSummary, len(body.Assignments))
-		for i, val := range body.Assignments {
-			if val == nil {
-				out.Assignments[i] = nil
-				continue
-			}
-			out.Assignments[i] = decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(val)
+	}
+	return out, nil
+}
+
+// EncodeTestWriterFindings turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterFindings(in *TestWriterFindings) ([]byte, error) {
+	if err := checkTestWriterFindingsValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterFindings JSON: %w", err)
+	}
+	if err := validateTestWriterFindingsOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterFindings value: %w", err)
+	}
+	var body *jsonTestWriterFindingsTransport
+	{
+		body = &jsonTestWriterFindingsTransport{}
+		body.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport2(in.Assignment)
+	}
+	if err := validatejsonTestWriterFindingsTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterFindings JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterFindings JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterFindingsValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterFindingsValue(in *TestWriterFindings) error {
+	if err := checkTestWriterFindingsValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterFindings value: %w", err)
+	}
+	if err := validateTestWriterFindingsOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterFindings value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterFindings")
+	}
+
+	var body *jsonTestWriterFindingsTransport
+	{
+		body = &jsonTestWriterFindingsTransport{}
+		body.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport2(in.Assignment)
+	}
+	if err := validatejsonTestWriterFindingsTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterFindings value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterFindings checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterFindings(data []byte) (out *TestWriterFindings, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
+	}
+	if err := validateTestWriterAssignmentOutcomeJSONValue5("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
+	}
+	var body *jsonTestWriterFindingsTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterFindings JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterFindings JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterFindings JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterFindingsTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterFindings JSON: %w", err)
+	}
+	{
+		out = &TestWriterFindings{}
+		out.Assignment = decodeTestWriterAssignmentTransportToTestWriterAssignment(body.Assignment)
+	}
+	return out, nil
+}
+
+// EncodeTestWriterNextAction turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterNextAction(in TestWriterNextAction) ([]byte, error) {
+	if err := checkTestWriterNextActionValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterNextAction JSON: %w", err)
+	}
+	if err := validateTestWriterNextActionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterNextAction value: %w", err)
+	}
+	var body jsonTestWriterNextActionTransport
+	{
+		body = jsonTestWriterNextActionTransport(in)
+	}
+	if err := validatejsonTestWriterNextActionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterNextAction JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterNextAction JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterNextActionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterNextActionValue(in TestWriterNextAction) error {
+	if err := checkTestWriterNextActionValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterNextAction value: %w", err)
+	}
+	if err := validateTestWriterNextActionOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterNextAction value: %w", err)
+	}
+
+	var body jsonTestWriterNextActionTransport
+	{
+		body = jsonTestWriterNextActionTransport(in)
+	}
+	if err := validatejsonTestWriterNextActionTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterNextAction value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterNextAction checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterNextAction(data []byte) (out TestWriterNextAction, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterNextAction JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterNextAction JSON: %w", err)
+	}
+	var body jsonTestWriterNextActionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterNextAction JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterNextAction JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterNextAction JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterNextActionTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterNextAction JSON: %w", err)
+	}
+	{
+		out = TestWriterNextAction(body)
+	}
+	return out, nil
+}
+
+// EncodeTestWriterNoWork turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterNoWork(in *TestWriterNoWork) ([]byte, error) {
+	if err := checkTestWriterNoWorkValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterNoWork JSON: %w", err)
+	}
+	if err := validateTestWriterNoWorkOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterNoWork value: %w", err)
+	}
+	var body *jsonTestWriterNoWorkTransport
+	{
+		body = &jsonTestWriterNoWorkTransport{
+			Reason: &in.Reason,
+		}
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
+	}
+	if err := validatejsonTestWriterNoWorkTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterNoWork JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterNoWork JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterNoWorkValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterNoWorkValue(in *TestWriterNoWork) error {
+	if err := checkTestWriterNoWorkValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterNoWork value: %w", err)
+	}
+	if err := validateTestWriterNoWorkOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterNoWork value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterNoWork")
+	}
+
+	var body *jsonTestWriterNoWorkTransport
+	{
+		body = &jsonTestWriterNoWorkTransport{
+			Reason: &in.Reason,
+		}
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
+	}
+	if err := validatejsonTestWriterNoWorkTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterNoWork value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterNoWork checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterNoWork(data []byte) (out *TestWriterNoWork, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
+	}
+	if err := validateTestWriterAssignmentOutcomeJSONValue9("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
+	}
+	var body *jsonTestWriterNoWorkTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterNoWork JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterNoWork JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterNoWork JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterNoWorkTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterNoWork JSON: %w", err)
+	}
+	{
+		out = &TestWriterNoWork{
+			Reason:       *body.Reason,
+			WhileWaiting: WaitingInstruction(*body.WhileWaiting),
 		}
 	}
 	return out, nil
@@ -78095,7 +79818,7 @@ func DecodeTestWriterProgress(data []byte) (out *TestWriterProgress, err error) 
 	if err != nil {
 		return out, fmt.Errorf("decode TestWriterProgress JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue16("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue17("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestWriterProgress JSON: %w", err)
 	}
 	var body *jsonTestWriterProgressTransport
@@ -78173,6 +79896,199 @@ func DecodeTestWriterProgress(data []byte) (out *TestWriterProgress, err error) 
 			u := out.Tests
 			u.SetCouldNotRun((*TestsCouldNotRun)(obj))
 			out.Tests = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestWriterReplaced turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterReplaced(in *TestWriterReplaced) ([]byte, error) {
+	if err := checkTestWriterReplacedValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterReplaced JSON: %w", err)
+	}
+	if err := validateTestWriterReplacedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterReplaced value: %w", err)
+	}
+	var body *jsonTestWriterReplacedTransport
+	{
+		body = &jsonTestWriterReplacedTransport{
+			ChangeID:                   &in.ChangeID,
+			RequestRevision:            &in.RequestRevision,
+			ReplacementChangeID:        &in.ReplacementChangeID,
+			ReplacementRequestRevision: &in.ReplacementRequestRevision,
+		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+	}
+	if err := validatejsonTestWriterReplacedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterReplaced JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterReplaced JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterReplacedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterReplacedValue(in *TestWriterReplaced) error {
+	if err := checkTestWriterReplacedValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterReplaced value: %w", err)
+	}
+	if err := validateTestWriterReplacedOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterReplaced value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterReplaced")
+	}
+
+	var body *jsonTestWriterReplacedTransport
+	{
+		body = &jsonTestWriterReplacedTransport{
+			ChangeID:                   &in.ChangeID,
+			RequestRevision:            &in.RequestRevision,
+			ReplacementChangeID:        &in.ReplacementChangeID,
+			ReplacementRequestRevision: &in.ReplacementRequestRevision,
+		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+	}
+	if err := validatejsonTestWriterReplacedTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterReplaced value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterReplaced checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterReplaced(data []byte) (out *TestWriterReplaced, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
+	}
+	if err := validateTestWriterAssignmentOutcomeJSONValue8("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
+	}
+	var body *jsonTestWriterReplacedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterReplaced JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterReplaced JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterReplaced JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterReplacedTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterReplaced JSON: %w", err)
+	}
+	{
+		out = &TestWriterReplaced{
+			ChangeID:                   *body.ChangeID,
+			RequestRevision:            *body.RequestRevision,
+			Report:                     int(*body.Report),
+			ReplacementChangeID:        *body.ReplacementChangeID,
+			ReplacementRequestRevision: *body.ReplacementRequestRevision,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTestWriterReported turns a service value into JSON using the field names in the Goa design.
+func EncodeTestWriterReported(in *TestWriterReported) ([]byte, error) {
+	if err := checkTestWriterReportedValue(in); err != nil {
+		return nil, fmt.Errorf("encode TestWriterReported JSON: %w", err)
+	}
+	if err := validateTestWriterReportedOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TestWriterReported value: %w", err)
+	}
+	var body *jsonTestWriterReportedTransport
+	{
+		body = &jsonTestWriterReportedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
+	}
+	if err := validatejsonTestWriterReportedTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TestWriterReported JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TestWriterReported JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTestWriterReportedValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTestWriterReportedValue(in *TestWriterReported) error {
+	if err := checkTestWriterReportedValue(in); err != nil {
+		return fmt.Errorf("validate TestWriterReported value: %w", err)
+	}
+	if err := validateTestWriterReportedOriginal(in); err != nil {
+		return fmt.Errorf("validate TestWriterReported value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TestWriterReported")
+	}
+
+	var body *jsonTestWriterReportedTransport
+	{
+		body = &jsonTestWriterReportedTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+		report := testWriterAssignmentOutcomeIntTransport(in.Report)
+		body.Report = &report
+		whileWaiting := jsonWaitingInstructionTransport(in.WhileWaiting)
+		body.WhileWaiting = &whileWaiting
+	}
+	if err := validatejsonTestWriterReportedTransport(body); err != nil {
+		return fmt.Errorf("validate TestWriterReported value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTestWriterReported checks JSON field names from the Goa design and returns a service value.
+func DecodeTestWriterReported(data []byte) (out *TestWriterReported, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
+	}
+	if err := validateTestWriterAssignmentOutcomeJSONValue4("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
+	}
+	var body *jsonTestWriterReportedTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TestWriterReported JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TestWriterReported JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TestWriterReported JSON after first value: %w", err)
+	}
+	if err := validatejsonTestWriterReportedTransport(body); err != nil {
+		return out, fmt.Errorf("validate TestWriterReported JSON: %w", err)
+	}
+	{
+		out = &TestWriterReported{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+			Report:          int(*body.Report),
+			WhileWaiting:    WaitingInstruction(*body.WhileWaiting),
 		}
 	}
 	return out, nil
@@ -78314,7 +80230,7 @@ func DecodeTestsAssigned(data []byte) (out *TestsAssigned, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsAssigned JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue18("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue19("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsAssigned JSON: %w", err)
 	}
 	var body *jsonTestsAssignedTransport
@@ -78399,7 +80315,7 @@ func DecodeTestsCouldNotRun(data []byte) (out *TestsCouldNotRun, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsCouldNotRun JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue21("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue22("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsCouldNotRun JSON: %w", err)
 	}
 	var body *jsonTestsCouldNotRunTransport
@@ -78488,7 +80404,7 @@ func DecodeTestsNeedChanges(data []byte) (out *TestsNeedChanges, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsNeedChanges JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue20("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue21("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsNeedChanges JSON: %w", err)
 	}
 	var body *jsonTestsNeedChangesTransport
@@ -78704,7 +80620,7 @@ func DecodeTestsReported(data []byte) (out *TestsReported, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TestsReported JSON: %w", err)
 	}
-	if err := validateChangeBuildJSONValue19("", root, ""); err != nil {
+	if err := validateChangeBuildJSONValue20("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TestsReported JSON: %w", err)
 	}
 	var body *jsonTestsReportedTransport
@@ -82380,6 +84296,79 @@ func DecodeVerifyChangePayload(data []byte) (out *VerifyChangePayload, err error
 			RequestRevision: *body.RequestRevision,
 			CandidateCommit: *body.CandidateCommit,
 		}
+	}
+	return out, nil
+}
+
+// EncodeWaitingInstruction turns a service value into JSON using the field names in the Goa design.
+func EncodeWaitingInstruction(in WaitingInstruction) ([]byte, error) {
+	if err := checkWaitingInstructionValue(in); err != nil {
+		return nil, fmt.Errorf("encode WaitingInstruction JSON: %w", err)
+	}
+	if err := validateWaitingInstructionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate WaitingInstruction value: %w", err)
+	}
+	var body jsonWaitingInstructionTransport
+	{
+		body = jsonWaitingInstructionTransport(in)
+	}
+	if err := validatejsonWaitingInstructionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate WaitingInstruction JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode WaitingInstruction JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateWaitingInstructionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateWaitingInstructionValue(in WaitingInstruction) error {
+	if err := checkWaitingInstructionValue(in); err != nil {
+		return fmt.Errorf("validate WaitingInstruction value: %w", err)
+	}
+	if err := validateWaitingInstructionOriginal(in); err != nil {
+		return fmt.Errorf("validate WaitingInstruction value: %w", err)
+	}
+
+	var body jsonWaitingInstructionTransport
+	{
+		body = jsonWaitingInstructionTransport(in)
+	}
+	if err := validatejsonWaitingInstructionTransport(body); err != nil {
+		return fmt.Errorf("validate WaitingInstruction value: %w", err)
+	}
+	return nil
+}
+
+// DecodeWaitingInstruction checks JSON field names from the Goa design and returns a service value.
+func DecodeWaitingInstruction(data []byte) (out WaitingInstruction, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
+	}
+	var body jsonWaitingInstructionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode WaitingInstruction JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode WaitingInstruction JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode WaitingInstruction JSON after first value: %w", err)
+	}
+	if err := validatejsonWaitingInstructionTransport(body); err != nil {
+		return out, fmt.Errorf("validate WaitingInstruction JSON: %w", err)
+	}
+	{
+		out = WaitingInstruction(body)
 	}
 	return out, nil
 }
@@ -87957,6 +89946,12 @@ func decodeRequiredTestTransportToRequiredTest(v *jsonRequiredTestTransport) *Re
 			res.ExampleIds[i] = *val
 		}
 	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			res.QuestionIds[i] = *val
+		}
+	}
 	res.TouchingAgreements = make([]*BuildAgreement, len(v.TouchingAgreements))
 	for i, val := range v.TouchingAgreements {
 		if val == nil {
@@ -89603,13 +91598,123 @@ func decodeTestRepairTransportToTestRepair(v *jsonTestRepairTransport) *TestRepa
 	return res
 }
 
-func decodeTestWriterAssignmentSummaryTransportToTestWriterAssignmentSummary(v *jsonTestWriterAssignmentSummaryTransport) *TestWriterAssignmentSummary {
-	res := &TestWriterAssignmentSummary{
+func decodeTestWriterAcceptedTransportToTestWriterAccepted(v *jsonTestWriterAcceptedTransport) *TestWriterAccepted {
+	res := &TestWriterAccepted{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Report:          int(*v.Report),
+		Commit:          *v.Commit,
+		CheckedAt:       *v.CheckedAt,
+	}
+
+	return res
+}
+
+func decodeTestWriterAssignedTransportToTestWriterAssigned(v *jsonTestWriterAssignedTransport) *TestWriterAssigned {
+	res := &TestWriterAssigned{}
+	res.Assignment = decodeTestWriterAssignmentTransportToTestWriterAssignment(v.Assignment)
+
+	return res
+}
+
+func decodeTestWriterAssignmentTransportToTestWriterAssignment(v *jsonTestWriterAssignmentTransport) *TestWriterAssignment {
+	res := &TestWriterAssignment{
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		InForce:         *v.InForce,
+		WorkingFolder:   *v.WorkingFolder,
+		DesignSource:    *v.DesignSource,
 	}
 	res.Progress = decodeTestWriterProgressTransportToTestWriterProgress(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*StorySummary, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = decodeStorySummaryTransportToStorySummary(val)
+	}
+	res.RequiredTests = make([]*RequiredTest, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = decodeRequiredTestTransportToRequiredTest(val)
+	}
+	res.Answers = make([]*ConfirmedAnswer, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = decodeConfirmedAnswerTransportToConfirmedAnswer(val)
+	}
+	res.Examples = make([]*AcceptanceExample, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = decodeAcceptanceExampleTransportToAcceptanceExample(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*TestCoverageStatement, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = decodeTestCoverageStatementTransportToTestCoverageStatement(val)
+	}
+
+	return res
+}
+
+func decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(v *jsonTestWriterCouldNotRunTransport) *TestWriterCouldNotRun {
+	res := &TestWriterCouldNotRun{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Report:          int(*v.Report),
+		Reason:          *v.Reason,
+		Step:            *v.Step,
+		CheckedAt:       *v.CheckedAt,
+		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
+	}
+
+	return res
+}
+
+func decodeTestWriterDroppedTransportToTestWriterDropped(v *jsonTestWriterDroppedTransport) *TestWriterDropped {
+	res := &TestWriterDropped{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Report:          int(*v.Report),
+		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
+	}
+
+	return res
+}
+
+func decodeTestWriterFindingsTransportToTestWriterFindings(v *jsonTestWriterFindingsTransport) *TestWriterFindings {
+	res := &TestWriterFindings{}
+	res.Assignment = decodeTestWriterAssignmentTransportToTestWriterAssignment(v.Assignment)
+
+	return res
+}
+
+func decodeTestWriterNoWorkTransportToTestWriterNoWork(v *jsonTestWriterNoWorkTransport) *TestWriterNoWork {
+	res := &TestWriterNoWork{
+		Reason:       *v.Reason,
+		WhileWaiting: WaitingInstruction(*v.WhileWaiting),
+	}
 
 	return res
 }
@@ -89674,6 +91779,29 @@ func decodeTestWriterProgressTransportToTestWriterProgress(v *jsonTestWriterProg
 		u := res.Tests
 		u.SetCouldNotRun((*TestsCouldNotRun)(obj))
 		res.Tests = u
+	}
+
+	return res
+}
+
+func decodeTestWriterReplacedTransportToTestWriterReplaced(v *jsonTestWriterReplacedTransport) *TestWriterReplaced {
+	res := &TestWriterReplaced{
+		ChangeID:                   *v.ChangeID,
+		RequestRevision:            *v.RequestRevision,
+		Report:                     int(*v.Report),
+		ReplacementChangeID:        *v.ReplacementChangeID,
+		ReplacementRequestRevision: *v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+
+func decodeTestWriterReportedTransportToTestWriterReported(v *jsonTestWriterReportedTransport) *TestWriterReported {
+	res := &TestWriterReported{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Report:          int(*v.Report),
+		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -94206,6 +96334,14 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *jsonRequiredTes
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
 	res.TouchingAgreements = make([]*jsonBuildAgreementTransport, len(v.TouchingAgreements))
 	for i, val := range v.TouchingAgreements {
 		if val == nil {
@@ -96834,13 +98970,190 @@ func encodeTestRepairToTestRepairTransport(v *TestRepair) *jsonTestRepairTranspo
 	return res
 }
 
-func encodeTestWriterAssignmentSummaryToTestWriterAssignmentSummaryTransport(v *TestWriterAssignmentSummary) *jsonTestWriterAssignmentSummaryTransport {
-	res := &jsonTestWriterAssignmentSummaryTransport{
+func encodeTestWriterAcceptedToTestWriterAcceptedTransport(v *TestWriterAccepted) *jsonTestWriterAcceptedTransport {
+	res := &jsonTestWriterAcceptedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Commit:          &v.Commit,
+		CheckedAt:       &v.CheckedAt,
+	}
+	report := testWriterAcceptedIntTransport(v.Report)
+	res.Report = &report
+
+	return res
+}
+
+func encodeTestWriterAssignedToTestWriterAssignedTransport(v *TestWriterAssigned) *jsonTestWriterAssignedTransport {
+	res := &jsonTestWriterAssignedTransport{}
+	res.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterAssignmentToTestWriterAssignmentTransport(v *TestWriterAssignment) *jsonTestWriterAssignmentTransport {
+	res := &jsonTestWriterAssignmentTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
 	}
 	res.Progress = encodeTestWriterProgressToTestWriterProgressTransport2(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*jsonStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
+	}
+	res.RequiredTests = make([]*jsonRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToRequiredTestTransport(val)
+	}
+	res.Answers = make([]*jsonConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*jsonTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterAssignmentToTestWriterAssignmentTransport2(v *TestWriterAssignment) *jsonTestWriterAssignmentTransport {
+	res := &jsonTestWriterAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
+	}
+	res.Progress = encodeTestWriterProgressToTestWriterProgressTransport2(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*jsonStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToStorySummaryTransport(val)
+	}
+	res.RequiredTests = make([]*jsonRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToRequiredTestTransport(val)
+	}
+	res.Answers = make([]*jsonConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*jsonAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*jsonTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(v *TestWriterCouldNotRun) *jsonTestWriterCouldNotRunTransport {
+	res := &jsonTestWriterCouldNotRunTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Reason:          &v.Reason,
+		Step:            &v.Step,
+		CheckedAt:       &v.CheckedAt,
+	}
+	report := testWriterAssignmentOutcomeIntTransport(v.Report)
+	res.Report = &report
+	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterDroppedToTestWriterDroppedTransport(v *TestWriterDropped) *jsonTestWriterDroppedTransport {
+	res := &jsonTestWriterDroppedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+	report := testWriterAssignmentOutcomeIntTransport(v.Report)
+	res.Report = &report
+	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterFindingsToTestWriterFindingsTransport(v *TestWriterFindings) *jsonTestWriterFindingsTransport {
+	res := &jsonTestWriterFindingsTransport{}
+	res.Assignment = encodeTestWriterAssignmentToTestWriterAssignmentTransport2(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterNoWorkToTestWriterNoWorkTransport(v *TestWriterNoWork) *jsonTestWriterNoWorkTransport {
+	res := &jsonTestWriterNoWorkTransport{
+		Reason: &v.Reason,
+	}
+	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -96977,6 +99290,32 @@ func encodeTestWriterProgressToTestWriterProgressTransport2(v *TestWriterProgres
 		testsValue = u
 	}
 	res.Tests = &testsValue
+
+	return res
+}
+
+func encodeTestWriterReplacedToTestWriterReplacedTransport(v *TestWriterReplaced) *jsonTestWriterReplacedTransport {
+	res := &jsonTestWriterReplacedTransport{
+		ChangeID:                   &v.ChangeID,
+		RequestRevision:            &v.RequestRevision,
+		ReplacementChangeID:        &v.ReplacementChangeID,
+		ReplacementRequestRevision: &v.ReplacementRequestRevision,
+	}
+	report := testWriterAssignmentOutcomeIntTransport(v.Report)
+	res.Report = &report
+
+	return res
+}
+
+func encodeTestWriterReportedToTestWriterReportedTransport(v *TestWriterReported) *jsonTestWriterReportedTransport {
+	res := &jsonTestWriterReportedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+	report := testWriterAssignmentOutcomeIntTransport(v.Report)
+	res.Report = &report
+	whileWaiting := jsonWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -105495,7 +107834,7 @@ func validateChangeBuildJSONValue2(path string, value any, description string) e
 	case "started":
 		return validateChangeBuildJSONValue13(path, branch, "")
 	case "merged":
-		return validateChangeBuildJSONValue22(path, branch, "")
+		return validateChangeBuildJSONValue23(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
@@ -105522,7 +107861,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "answers":
-			if err := validateChangeBuildJSONValue23(
+			if err := validateChangeBuildJSONValue24(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Confirmed answers saved when this build started; later revisions do not replace them.",
 			); err != nil {
@@ -105543,14 +107882,14 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "coverage_statements":
-			if err := validateChangeBuildJSONValue25(
+			if err := validateChangeBuildJSONValue26(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The accepted report's writer statements; empty before acceptance or when none were stated. Highbay did not judge them.",
 			); err != nil {
 				return err
 			}
 		case "early_agreement_review":
-			if err := validateChangeBuildJSONValue29(
+			if err := validateChangeBuildJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The waiver and later review evidence for this build's agreement, when the agreement is still in force and the person waived review.",
 			); err != nil {
@@ -105592,7 +107931,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "slices":
-			if err := validateChangeBuildJSONValue14(
+			if err := validateChangeBuildJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Builder slice states for multi-service builds; empty for Tester-only flow/example builds.",
 			); err != nil {
@@ -105606,7 +107945,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "taking":
-			if err := validateChangeBuildJSONValue15(
+			if err := validateChangeBuildJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether the user has taken this build: building until a verification of it passes; passed with the commits to merge; merged once the branch checked out in the project folder holds the commits of one passed run, the builder's and, for written tests, the tests'; dropped once the user dropped it. A project has one open build, and another change is built only once it is merged or dropped.",
 			); err != nil {
@@ -105620,7 +107959,7 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 				return err
 			}
 		case "test_writer":
-			if err := validateChangeBuildJSONValue16(
+			if err := validateChangeBuildJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The test writer's assignment.",
 			); err != nil {
@@ -105649,8 +107988,8 @@ func validateChangeBuildJSONValue13(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue23(path string, value any, description string) error {
+// validateChangeBuildJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue24(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -105663,7 +108002,7 @@ func validateChangeBuildJSONValue23(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue24(
+		if err := validateChangeBuildJSONValue25(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -105673,8 +108012,8 @@ func validateChangeBuildJSONValue23(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue24(path string, value any, description string) error {
+// validateChangeBuildJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue25(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -105725,8 +108064,8 @@ func validateChangeBuildJSONValue24(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue25(path string, value any, description string) error {
+// validateChangeBuildJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue26(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -105739,7 +108078,7 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue26(
+		if err := validateChangeBuildJSONValue27(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -105749,8 +108088,8 @@ func validateChangeBuildJSONValue25(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue26 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue26(path string, value any, description string) error {
+// validateChangeBuildJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue27(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -105770,9 +108109,9 @@ func validateChangeBuildJSONValue26(path string, value any, description string) 
 	for _, key := range keys {
 		switch key {
 		case "example_ids":
-			if err := validateChangeBuildJSONValue27(
+			if err := validateChangeBuildJSONValue28(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.",
+				typed[key], "Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.",
 			); err != nil {
 				return err
 			}
@@ -105784,9 +108123,9 @@ func validateChangeBuildJSONValue26(path string, value any, description string) 
 				return err
 			}
 		case "question_ids":
-			if err := validateChangeBuildJSONValue28(
+			if err := validateChangeBuildJSONValue29(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Question IDs from the assignment's answers[].id; empty when this statement names only examples.",
+				typed[key], "Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.",
 			); err != nil {
 				return err
 			}
@@ -105804,30 +108143,6 @@ func validateChangeBuildJSONValue26(path string, value any, description string) 
 				"question_ids",
 				"scenario",
 			})
-		}
-	}
-	return nil
-}
-
-// validateChangeBuildJSONValue27 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue27(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
 		}
 	}
 	return nil
@@ -105859,6 +108174,30 @@ func validateChangeBuildJSONValue28(path string, value any, description string) 
 
 // validateChangeBuildJSONValue29 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue29(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue30 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue30(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106238,7 +108577,7 @@ func validateChangeBuildJSONValue10(path string, value any, description string) 
 		case "example_ids":
 			if err := validateChangeBuildJSONValue11(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.",
+				typed[key], "Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.",
 			); err != nil {
 				return err
 			}
@@ -106253,6 +108592,13 @@ func validateChangeBuildJSONValue10(path string, value any, description string) 
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Hook method the test writer implements for the scenario.",
+			); err != nil {
+				return err
+			}
+		case "question_ids":
+			if err := validateChangeBuildJSONValue12(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.",
 			); err != nil {
 				return err
 			}
@@ -106271,7 +108617,7 @@ func validateChangeBuildJSONValue10(path string, value any, description string) 
 				return err
 			}
 		case "touching_agreements":
-			if err := validateChangeBuildJSONValue12(
+			if err := validateChangeBuildJSONValue14(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Agreements that added or changed this flow, in build order.",
 			); err != nil {
@@ -106282,6 +108628,7 @@ func validateChangeBuildJSONValue10(path string, value any, description string) 
 				"example_ids",
 				"flow_key",
 				"hook",
+				"question_ids",
 				"scenario",
 				"story",
 				"touching_agreements",
@@ -106329,10 +108676,7 @@ func validateChangeBuildJSONValue12(path string, value any, description string) 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateBuildAgreementJSONValue(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -106359,7 +108703,7 @@ func validateChangeBuildJSONValue14(path string, value any, description string) 
 		if item == nil {
 			continue
 		}
-		if err := validateBuilderSliceProgressJSONValue(
+		if err := validateBuildAgreementJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -106371,6 +108715,33 @@ func validateChangeBuildJSONValue14(path string, value any, description string) 
 
 // validateChangeBuildJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateChangeBuildJSONValue15(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateBuilderSliceProgressJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106406,8 +108777,8 @@ func validateChangeBuildJSONValue15(path string, value any, description string) 
 	}
 }
 
-// validateChangeBuildJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue16(path string, value any, description string) error {
+// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106441,7 +108812,7 @@ func validateChangeBuildJSONValue16(path string, value any, description string) 
 				return err
 			}
 		case "tests":
-			if err := validateChangeBuildJSONValue17(
+			if err := validateChangeBuildJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The tests' state: not_used when the project has stored verification settings; otherwise assigned, reported, needs_changes with the number of Highbay's findings, accepted with the commit Highbay recorded, or could_not_run with the reason and the user's step. Each verdict carries the time Highbay reached it.",
 			); err != nil {
@@ -106458,8 +108829,8 @@ func validateChangeBuildJSONValue16(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue17(path string, value any, description string) error {
+// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue18(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106485,45 +108856,18 @@ func validateChangeBuildJSONValue17(path string, value any, description string) 
 	case "not_used":
 		return validateBuilderAssignmentJSONValue4(path, branch, "")
 	case "assigned":
-		return validateChangeBuildJSONValue18(path, branch, "")
-	case "reported":
 		return validateChangeBuildJSONValue19(path, branch, "")
-	case "needs_changes":
+	case "reported":
 		return validateChangeBuildJSONValue20(path, branch, "")
+	case "needs_changes":
+		return validateChangeBuildJSONValue21(path, branch, "")
 	case "accepted":
 		return validateBuilderAssignmentJSONValue6(path, branch, "")
 	case "could_not_run":
-		return validateChangeBuildJSONValue21(path, branch, "")
+		return validateChangeBuildJSONValue22(path, branch, "")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}
-}
-
-// validateChangeBuildJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue18(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		default:
-			return unknownJSONFieldError(path, key, []string{})
-		}
-	}
-	return nil
 }
 
 // validateChangeBuildJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
@@ -106573,6 +108917,33 @@ func validateChangeBuildJSONValue20(path string, value any, description string) 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		default:
+			return unknownJSONFieldError(path, key, []string{})
+		}
+	}
+	return nil
+}
+
+// validateChangeBuildJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue21(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "checked_at":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -106597,8 +108968,8 @@ func validateChangeBuildJSONValue20(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue21 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue21(path string, value any, description string) error {
+// validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue22(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106649,8 +109020,8 @@ func validateChangeBuildJSONValue21(path string, value any, description string) 
 	return nil
 }
 
-// validateChangeBuildJSONValue22 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateChangeBuildJSONValue22(path string, value any, description string) error {
+// validateChangeBuildJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateChangeBuildJSONValue23(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -106809,7 +109180,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "early_agreement_review":
-			if err := validateChangeBuildJSONValue29(
+			if err := validateChangeBuildJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The accepted proposal's waived review. When reported is false, the Skeptic reads and reports on proposal_revision even if another proposal is waiting.",
 			); err != nil {
@@ -106830,7 +109201,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue22(
+			if err := validateChangeBuildJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -110170,7 +112541,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 				return err
 			}
 		case "last_merge":
-			if err := validateChangeBuildJSONValue22(
+			if err := validateChangeBuildJSONValue23(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
@@ -116499,7 +118870,7 @@ func validateRecordedRunStoryJSONValue3(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue24(
+		if err := validateChangeBuildJSONValue25(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -116523,7 +118894,7 @@ func validateRecordedRunStoryJSONValue4(path string, value any, description stri
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue26(
+		if err := validateChangeBuildJSONValue27(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -125552,8 +127923,112 @@ func validateTestRepairAssignmentJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue(path string, value any, description string) error {
+// validateTestWriterAcceptedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAcceptedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card the tests are for.",
+			); err != nil {
+				return err
+			}
+		case "checked_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay's check reached this verdict.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).",
+			); err != nil {
+				return err
+			}
+		case "report":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of the report Highbay accepted.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card revision the tests are for.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"checked_at",
+				"commit",
+				"report",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignedJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "assignment":
+			if err := validateTestWriterAssignedJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The test writer's assignment for this build in full.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"assignment",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignedJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue2(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125573,7 +128048,7 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 	for _, key := range keys {
 		switch key {
 		case "answers":
-			if err := validateTestWriterAssignmentJSONValue2(
+			if err := validateTestWriterAssignedJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Each question of the change as agreed at request_revision with the answer the user confirmed, in question order, copied when this build started; empty when the agreed revision asked none. The tests must hold the service to every answer.",
 			); err != nil {
@@ -125587,7 +128062,7 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 				return err
 			}
 		case "coverage_statements":
-			if err := validateTestWriterAssignmentJSONValue3(
+			if err := validateTestWriterAssignedJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Statements submitted with the latest report, retained for correction after findings or a check that could not run; empty before any report or when none were stated.",
 			); err != nil {
@@ -125601,14 +128076,14 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 				return err
 			}
 		case "examples":
-			if err := validateTestWriterAssignmentJSONValue4(
+			if err := validateTestWriterAssignedJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The confirmation examples as agreed at request_revision, exactly as the user confirmed them, copied when this build started; may be empty on Studio builds whose concrete examples live on Story flows (see required_tests[].example_ids). The tests must hold the service to each expected outcome.",
 			); err != nil {
 				return err
 			}
 		case "findings":
-			if err := validateTestWriterAssignmentJSONValue5(
+			if err := validateTestWriterAssignedJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Highbay's findings, one problem per item, with no absolute path: as many as progress gives in finding_count when its state is needs_changes, and none in any other state. Fix them in working_folder, then report again.",
 			); err != nil {
@@ -125622,14 +128097,14 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 				return err
 			}
 		case "preserved_behaviors":
-			if err := validateTestWriterAssignmentJSONValue6(
+			if err := validateTestWriterAssignedJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The existing behaviors the change as agreed at request_revision keeps, copied when this build started; empty when it names none. The tests must hold the service to each.",
 			); err != nil {
 				return err
 			}
 		case "progress":
-			if err := validateChangeBuildJSONValue16(
+			if err := validateChangeBuildJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Where this assignment stands.",
 			); err != nil {
@@ -125643,14 +128118,14 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 				return err
 			}
 		case "required_tests":
-			if err := validateTestWriterAssignmentJSONValue7(
+			if err := validateTestWriterAssignedJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "One test per finished flow of stories, in declaration order; unfinished flows require none.",
 			); err != nil {
 				return err
 			}
 		case "stories":
-			if err := validateTestWriterAssignmentJSONValue8(
+			if err := validateTestWriterAssignedJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The Story as agreed at request_revision, in declaration order. It does not change when the change is revised later.",
 			); err != nil {
@@ -125684,8 +128159,8 @@ func validateTestWriterAssignmentJSONValue(path string, value any, description s
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue2(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue3(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125701,7 +128176,7 @@ func validateTestWriterAssignmentJSONValue2(path string, value any, description 
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue24(
+		if err := validateChangeBuildJSONValue25(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -125711,8 +128186,8 @@ func validateTestWriterAssignmentJSONValue2(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue3(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125725,7 +128200,7 @@ func validateTestWriterAssignmentJSONValue3(path string, value any, description 
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateChangeBuildJSONValue26(
+		if err := validateChangeBuildJSONValue27(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -125735,8 +128210,8 @@ func validateTestWriterAssignmentJSONValue3(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue4(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125762,8 +128237,8 @@ func validateTestWriterAssignmentJSONValue4(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue5(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125786,8 +128261,8 @@ func validateTestWriterAssignmentJSONValue5(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue6(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue7(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125810,8 +128285,8 @@ func validateTestWriterAssignmentJSONValue6(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue7(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125837,8 +128312,8 @@ func validateTestWriterAssignmentJSONValue7(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentJSONValue8(path string, value any, description string) error {
+// validateTestWriterAssignedJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignedJSONValue9(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125864,8 +128339,8 @@ func validateTestWriterAssignmentJSONValue8(path string, value any, description 
 	return nil
 }
 
-// validateTestWriterAssignmentListJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentListJSONValue(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125884,24 +128359,32 @@ func validateTestWriterAssignmentListJSONValue(path string, value any, descripti
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assignments":
-			if err := validateTestWriterAssignmentListJSONValue2(
+		case "next_actions":
+			if err := validateTestWriterAssignmentOutcomeJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build's assignment while it needs this role; empty otherwise.",
+				typed[key], "The calls valid from this outcome, computed by the same transition code that validates calls.",
+			); err != nil {
+				return err
+			}
+		case "work":
+			if err := validateTestWriterAssignmentOutcomeJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the test writer's work stands: assigned with its assignment in full, reported while Highbay's check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, or no_work while waiting for a build.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"assignments",
+				"next_actions",
+				"work",
 			})
 		}
 	}
 	return nil
 }
 
-// validateTestWriterAssignmentListJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentListJSONValue2(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue2(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125914,10 +128397,7 @@ func validateTestWriterAssignmentListJSONValue2(path string, value any, descript
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateTestWriterAssignmentListJSONValue3(
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -125927,8 +128407,53 @@ func validateTestWriterAssignmentListJSONValue2(path string, value any, descript
 	return nil
 }
 
-// validateTestWriterAssignmentListJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentListJSONValue3(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	discriminator, ok := typed["state"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "assigned":
+		return validateTestWriterAssignedJSONValue(path, branch, "")
+	case "reported":
+		return validateTestWriterAssignmentOutcomeJSONValue4(path, branch, "")
+	case "findings":
+		return validateTestWriterAssignmentOutcomeJSONValue5(path, branch, "")
+	case "accepted":
+		return validateTestWriterAcceptedJSONValue(path, branch, "")
+	case "could_not_run":
+		return validateTestWriterAssignmentOutcomeJSONValue6(path, branch, "")
+	case "dropped":
+		return validateTestWriterAssignmentOutcomeJSONValue7(path, branch, "")
+	case "replaced":
+		return validateTestWriterAssignmentOutcomeJSONValue8(path, branch, "")
+	case "no_work":
+		return validateTestWriterAssignmentOutcomeJSONValue9(path, branch, "")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue4(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125950,21 +128475,14 @@ func validateTestWriterAssignmentListJSONValue3(path string, value any, descript
 		case "change_id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card the tests are for; get_test_writer_assignment takes it.",
+				typed[key], "Change Card the tests are for.",
 			); err != nil {
 				return err
 			}
-		case "in_force":
-			if err := validateAgentBuildReportSubjectJSONValue2(
+		case "report":
+			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.",
-			); err != nil {
-				return err
-			}
-		case "progress":
-			if err := validateChangeBuildJSONValue16(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Where this assignment stands.",
+				typed[key], "Number of the test writer's latest report of this build.",
 			); err != nil {
 				return err
 			}
@@ -125975,20 +128493,27 @@ func validateTestWriterAssignmentListJSONValue3(path string, value any, descript
 			); err != nil {
 				return err
 			}
+		case "while_waiting":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
+			); err != nil {
+				return err
+			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
-				"in_force",
-				"progress",
+				"report",
 				"request_revision",
+				"while_waiting",
 			})
 		}
 	}
 	return nil
 }
 
-// validateTestWriterAssignmentWaitJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentWaitJSONValue(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue5(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -126007,52 +128532,273 @@ func validateTestWriterAssignmentWaitJSONValue(path string, value any, descripti
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "assignments":
-			if err := validateTestWriterAssignmentWaitJSONValue2(
+		case "assignment":
+			if err := validateTestWriterAssignedJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.",
-			); err != nil {
-				return err
-			}
-		case "version":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.",
+				typed[key], "The test writer's assignment for this build in full, including its findings.",
 			); err != nil {
 				return err
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"assignments",
-				"version",
+				"assignment",
 			})
 		}
 	}
 	return nil
 }
 
-// validateTestWriterAssignmentWaitJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateTestWriterAssignmentWaitJSONValue2(path string, value any, description string) error {
+// validateTestWriterAssignmentOutcomeJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue6(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
 	}
 	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
 	}
-	typed, ok := value.([]any)
+	typed, ok := value.(map[string]any)
 	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
 	}
-	for index, item := range typed {
-		if item == nil {
-			continue
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card the tests are for.",
+			); err != nil {
+				return err
+			}
+		case "checked_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When Highbay's check stopped.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why the check could not run.",
+			); err != nil {
+				return err
+			}
+		case "report":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of the report whose check could not run.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card revision the tests are for.",
+			); err != nil {
+				return err
+			}
+		case "step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "What the user does so the check can run.",
+			); err != nil {
+				return err
+			}
+		case "while_waiting":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"checked_at",
+				"reason",
+				"report",
+				"request_revision",
+				"step",
+				"while_waiting",
+			})
 		}
-		if err := validateTestWriterAssignmentListJSONValue3(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
+	}
+	return nil
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card the dropped build was for.",
+			); err != nil {
+				return err
+			}
+		case "report":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card revision the dropped build was for.",
+			); err != nil {
+				return err
+			}
+		case "while_waiting":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"report",
+				"request_revision",
+				"while_waiting",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue8(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card the replaced attempt was for.",
+			); err != nil {
+				return err
+			}
+		case "replacement_change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card of the build that replaced this attempt.",
+			); err != nil {
+				return err
+			}
+		case "replacement_request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card revision of the build that replaced this attempt.",
+			); err != nil {
+				return err
+			}
+		case "report":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of the test writer's latest report of the replaced attempt: 0 when it never reported.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card revision the replaced attempt was for.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"replacement_change_id",
+				"replacement_request_revision",
+				"report",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTestWriterAssignmentOutcomeJSONValue9 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTestWriterAssignmentOutcomeJSONValue9(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Why there is no work.",
+			); err != nil {
+				return err
+			}
+		case "while_waiting":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
+				"while_waiting",
+			})
 		}
 	}
 	return nil
@@ -127711,7 +130457,7 @@ func validateWorkspaceAttentionJSONValue7(path string, value any, description st
 				return err
 			}
 		case "early_agreement_review":
-			if err := validateChangeBuildJSONValue29(
+			if err := validateChangeBuildJSONValue30(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "The review that was waived when agreeing to this build, with any findings received after agreement.",
 			); err != nil {
@@ -128265,7 +131011,7 @@ func validateWorkspaceOverviewJSONValue9(path string, value any, description str
 		if item == nil {
 			continue
 		}
-		if err := validateChangeBuildJSONValue22(
+		if err := validateChangeBuildJSONValue23(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -132875,6 +135621,13 @@ func checkChangeBuildRequiredTestValue(in *RequiredTest, field string, active ma
 			_ = item1
 			if !utf8.ValidString(string(item1)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "example_ids", false), strconv.Itoa(index1), true))
+			}
+		}
+		for index1, item1 := range in.QuestionIds {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "question_ids", false), strconv.Itoa(index1), true))
 			}
 		}
 		for index1, item1 := range in.TouchingAgreements {
@@ -143535,20 +146288,77 @@ func checkTestRepairStateValue(in TestRepairState) error {
 	return nil
 }
 
-// checkTestWriterAssignmentValue checks text and cycles before conversion.
-func checkTestWriterAssignmentValue(in *TestWriterAssignment) error {
+// checkTestWriterAcceptedValue checks text and cycles before conversion.
+func checkTestWriterAcceptedValue(in *TestWriterAccepted) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkTestWriterAssignmentTestWriterAssignmentValue(in, "$", active); err != nil {
+	if err := checkTestWriterAcceptedTestWriterAcceptedValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
 }
 
-// checkTestWriterAssignmentTestWriterAssignmentValue checks one generated value on the active path.
-func checkTestWriterAssignmentTestWriterAssignmentValue(in *TestWriterAssignment, field string, active map[any]bool) error {
+// checkTestWriterAcceptedTestWriterAcceptedValue checks one generated value on the active path.
+func checkTestWriterAcceptedTestWriterAcceptedValue(in *TestWriterAccepted, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.Commit)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "commit", false))
+		}
+		if !utf8.ValidString(string(in.CheckedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "checked_at", false))
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignedValue checks text and cycles before conversion.
+func checkTestWriterAssignedValue(in *TestWriterAssigned) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignedTestWriterAssignedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterAssignedTestWriterAssignedValue checks one generated value on the active path.
+func checkTestWriterAssignedTestWriterAssignedValue(in *TestWriterAssigned, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if err := checkTestWriterAssignedTestWriterAssignmentValue(in.Assignment, generatedJSONChildPath(field, "assignment", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignedTestWriterAssignmentValue checks one generated value on the active path.
+func checkTestWriterAssignedTestWriterAssignmentValue(in *TestWriterAssignment, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -143626,20 +146436,32 @@ func checkTestWriterAssignmentTestWriterAssignmentValue(in *TestWriterAssignment
 	return nil
 }
 
-// checkTestWriterAssignmentListValue checks text and cycles before conversion.
-func checkTestWriterAssignmentListValue(in *TestWriterAssignmentList) error {
+// checkTestWriterAssignmentValue checks text and cycles before conversion.
+func checkTestWriterAssignmentValue(in *TestWriterAssignment) error {
 	if in == nil {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkTestWriterAssignmentListTestWriterAssignmentListValue(in, "$", active); err != nil {
+	if err := checkTestWriterAssignedTestWriterAssignmentValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
 }
 
-// checkTestWriterAssignmentListTestWriterAssignmentListValue checks one generated value on the active path.
-func checkTestWriterAssignmentListTestWriterAssignmentListValue(in *TestWriterAssignmentList, field string, active map[any]bool) error {
+// checkTestWriterAssignmentOutcomeValue checks text and cycles before conversion.
+func checkTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterAssignmentOutcomeValue(in *TestWriterAssignmentOutcome, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -143649,10 +146471,74 @@ func checkTestWriterAssignmentListTestWriterAssignmentListValue(in *TestWriterAs
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		for index1, item1 := range in.Assignments {
+		if branch1, ok := in.Work.AsAssigned(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignedTestWriterAssignedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsReported(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterReportedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsFindings(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterFindingsValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsAccepted(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAcceptedTestWriterAcceptedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsCouldNotRun(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsDropped(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterDroppedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsReplaced(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterReplacedValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Work.AsNoWork(); ok {
+			_ = branch1
+			if branch1 != nil {
+			}
+			if err := checkTestWriterAssignmentOutcomeTestWriterNoWorkValue(branch1, generatedJSONChildPath(field, "work", false), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.NextActions {
 			_ = index1
 			_ = item1
-			if err := checkTestWriterAssignmentListTestWriterAssignmentSummaryValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "assignments", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkTestWriterAssignmentOutcomeTestWriterNextActionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "next_actions", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -143660,8 +146546,8 @@ func checkTestWriterAssignmentListTestWriterAssignmentListValue(in *TestWriterAs
 	return nil
 }
 
-// checkTestWriterAssignmentListTestWriterAssignmentSummaryValue checks one generated value on the active path.
-func checkTestWriterAssignmentListTestWriterAssignmentSummaryValue(in *TestWriterAssignmentSummary, field string, active map[any]bool) error {
+// checkTestWriterAssignmentOutcomeTestWriterReportedValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterReportedValue(in *TestWriterReported, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -143677,39 +146563,23 @@ func checkTestWriterAssignmentListTestWriterAssignmentSummaryValue(in *TestWrite
 		if !utf8.ValidString(string(in.RequestRevision)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
 		}
-		if err := checkChangeBuildTestWriterProgressValue(in.Progress, generatedJSONChildPath(field, "progress", false), active); err != nil {
+		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkTestWriterAssignmentSummaryValue checks text and cycles before conversion.
-func checkTestWriterAssignmentSummaryValue(in *TestWriterAssignmentSummary) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkTestWriterAssignmentListTestWriterAssignmentSummaryValue(in, "$", active); err != nil {
-		return err
+// checkTestWriterAssignmentOutcomeWaitingInstructionValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeWaitingInstructionValue(in WaitingInstruction, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
 	}
 	return nil
 }
 
-// checkTestWriterAssignmentWaitValue checks text and cycles before conversion.
-func checkTestWriterAssignmentWaitValue(in *TestWriterAssignmentWait) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkTestWriterAssignmentWaitTestWriterAssignmentWaitValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkTestWriterAssignmentWaitTestWriterAssignmentWaitValue checks one generated value on the active path.
-func checkTestWriterAssignmentWaitTestWriterAssignmentWaitValue(in *TestWriterAssignmentWait, field string, active map[any]bool) error {
+// checkTestWriterAssignmentOutcomeTestWriterFindingsValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterFindingsValue(in *TestWriterFindings, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}
@@ -143719,16 +146589,179 @@ func checkTestWriterAssignmentWaitTestWriterAssignmentWaitValue(in *TestWriterAs
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		for index1, item1 := range in.Assignments {
-			_ = index1
-			_ = item1
-			if err := checkTestWriterAssignmentListTestWriterAssignmentSummaryValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "assignments", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
+		if err := checkTestWriterAssignedTestWriterAssignmentValue(in.Assignment, generatedJSONChildPath(field, "assignment", false), active); err != nil {
+			return err
 		}
-		if !utf8.ValidString(string(in.Version)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "version", false))
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(in *TestWriterCouldNotRun, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
 		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+		if !utf8.ValidString(string(in.Step)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
+		}
+		if !utf8.ValidString(string(in.CheckedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "checked_at", false))
+		}
+		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterDroppedValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterDroppedValue(in *TestWriterDropped, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterReplacedValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterReplacedValue(in *TestWriterReplaced, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+		if !utf8.ValidString(string(in.ReplacementChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "replacement_change_id", false))
+		}
+		if !utf8.ValidString(string(in.ReplacementRequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "replacement_request_revision", false))
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterNoWorkValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterNoWorkValue(in *TestWriterNoWork, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+		if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in.WhileWaiting, generatedJSONChildPath(field, "while_waiting", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkTestWriterAssignmentOutcomeTestWriterNextActionValue checks one generated value on the active path.
+func checkTestWriterAssignmentOutcomeTestWriterNextActionValue(in TestWriterNextAction, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkTestWriterCouldNotRunValue checks text and cycles before conversion.
+func checkTestWriterCouldNotRunValue(in *TestWriterCouldNotRun) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterCouldNotRunValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterDroppedValue checks text and cycles before conversion.
+func checkTestWriterDroppedValue(in *TestWriterDropped) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterDroppedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterFindingsValue checks text and cycles before conversion.
+func checkTestWriterFindingsValue(in *TestWriterFindings) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterFindingsValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterNextActionValue checks text and cycles before conversion.
+func checkTestWriterNextActionValue(in TestWriterNextAction) error {
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterNextActionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterNoWorkValue checks text and cycles before conversion.
+func checkTestWriterNoWorkValue(in *TestWriterNoWork) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterNoWorkValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }
@@ -143740,6 +146773,30 @@ func checkTestWriterProgressValue(in *TestWriterProgress) error {
 	}
 	active := make(map[any]bool)
 	if err := checkChangeBuildTestWriterProgressValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterReplacedValue checks text and cycles before conversion.
+func checkTestWriterReplacedValue(in *TestWriterReplaced) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterReplacedValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTestWriterReportedValue checks text and cycles before conversion.
+func checkTestWriterReportedValue(in *TestWriterReported) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeTestWriterReportedValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -144537,6 +147594,15 @@ func checkVerifyChangePayloadVerifyChangePayloadValue(in *VerifyChangePayload, f
 		if !utf8.ValidString(string(in.CandidateCommit)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "candidate_commit", false))
 		}
+	}
+	return nil
+}
+
+// checkWaitingInstructionValue checks text and cycles before conversion.
+func checkWaitingInstructionValue(in WaitingInstruction) error {
+	active := make(map[any]bool)
+	if err := checkTestWriterAssignmentOutcomeWaitingInstructionValue(in, "$", active); err != nil {
+		return err
 	}
 	return nil
 }

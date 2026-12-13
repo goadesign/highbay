@@ -1071,9 +1071,7 @@ all act for that owner.
 | [`list_builder_assignments`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`wait_for_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
 | [`get_builder_assignment`](#list_builder_assignments-and-get_builder_assignment) | | | | ✓ | | | MCP tool and HTTP |
-| [`list_test_writer_assignments`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
-| [`wait_for_test_writer_assignment`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
-| [`get_test_writer_assignment`](#list_test_writer_assignments-and-get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
+| [`get_test_writer_assignment`](#get_test_writer_assignment) | | | | | ✓ | | MCP tool and HTTP |
 | [`report_tests_finished`](#report_tests_finished) | | | | | ✓ | | MCP tool and HTTP |
 | [`start_live_target`](#start_live_target) | | | | ✓ | | | MCP tool and HTTP |
 | [`stop_live_target`](#stop_live_target) | ✓ | | | ✓ | | | MCP tool and HTTP |
@@ -3662,19 +3660,37 @@ moves nothing.
 | `working_copy_busy` (`409`) | Another operation is using the working copy, its files changed while Highbay moved it, or a new build started. |
 | `working_folder_missing` (`409`) | The working folder is missing or not a directory. |
 
-### `list_test_writer_assignments` and `get_test_writer_assignment`
+### `get_test_writer_assignment`
 
-`GET /assignments/test-writer`, `GET /assignment-updates/test-writer?since_version=<version>`
-(`wait_for_test_writer_assignment`) and `GET /assignments/test-writer/{change_id}`.
-**Output:** the list (the open build's assignment while that build is open, not
-dropped, uses a Tester, and its tests are not yet `accepted`; empty
-otherwise), `TestWriterAssignmentWait` (`assignments` and an opaque `version` naming that list,
-waiting up to 30 seconds when `since_version` matches and omitted from
-`traces.jsonl`; after `report_tests_finished`, inspect both the first call
-without `since_version` and subsequent waits, and as soon as the assignment is
-absent or `progress.tests` is no longer `reported`—including when a fast check
-finished before the first wait—call `get_test_writer_assignment` for the
-verdict or `no_build` refusal), or one `TestWriterAssignment`:
+`GET /assignments/test-writer`. **Input:** none. Highbay derives the
+tester's work from the signed-in session, so the Tester never names a
+change. **Output:** `TestWriterAssignmentOutcome`: `work`, whose `state`
+says what happened, and `next_actions`, the calls that are valid next. The
+read returns at once when the outcome needs the Tester (unread work or a
+verdict); otherwise it waits up to 30 seconds for work to arrive or a
+verdict to land, then returns the newest outcome (`next_actions` and
+`while_waiting` describe what to do next). A `reported` outcome whose
+report this session already read, a `could_not_run` or `dropped` outcome
+this session already read, and a `no_work` outcome carry `while_waiting`:
+`finish_turn` for sessions Highbay launched with codex or claude (Chorus
+wakes them for the next news), `read_again` for every other session. A
+`finish_turn` session's `next_actions` never name the read itself; a
+`read_again` session's repeat reads wait server-side before repeating the
+outcome, so no session spins.
+
+| `work.state` | Meaning |
+| --- | --- |
+| `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
+| `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
+| `reported` | This session's latest report (`report`) is recorded. No material. `next_actions`: `report_progress`, plus the read for a `read_again` session. |
+| `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
+| `could_not_run` | The check could not run: `reason`, `step`, `checked_at`, `while_waiting`. `next_actions`: `report_progress`, plus the read for a `read_again` session. Once read, repeat reads wait for the next news. |
+| `dropped` | The build was dropped before a verdict: `while_waiting`. `next_actions`: none for a `finish_turn` session, the read for a `read_again` session. Once read, repeat reads wait for the next news (a new build). |
+| `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
+| `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: the read for a `read_again` session, none for a `finish_turn` session. |
+
+Only `assigned` and `findings` carry material, in `work.assignment`
+(a `TestWriterAssignment`):
 
 | Field | Meaning |
 | --- | --- |
@@ -3683,8 +3699,8 @@ verdict or `no_build` refusal), or one `TestWriterAssignment`:
 | `design_source`, `stories` | The design and Story as agreed at the built revision; later revisions do not change them. |
 | `answers` | Each question of the agreed revision with the option the user confirmed (`id`, `question`, `answer`), in question order; empty when the revision asked none. |
 | `examples`, `preserved_behaviors` | The revision's confirmation examples and preserved behaviors, exactly as the user confirmed them. |
-| `required_tests` | One entry per finished flow: `story`, `flow_key`, `scenario`, `hook`, and `example_ids` when the flow declares examples. |
-| `findings` | The text of Highbay's findings while `progress` is `needs_changes`; empty otherwise. The list carries only their number. |
+| `required_tests` | One entry per finished flow: `story`, `flow_key`, `scenario`, `hook`, the flow's candidate `example_ids` (on a system's build) or every example ID (otherwise), and the candidate `question_ids` (the flow's Decision answers on a system's build, every answer ID otherwise). The Tester chooses which candidates its coverage statements name. |
+| `findings` | The text of Highbay's findings while `progress` is `needs_changes`; empty otherwise. |
 
 The build saves `answers`, `examples` and `preserved_behaviors` when it
 starts, so a revision proposed or adopted later does not change them. The
@@ -3712,23 +3728,26 @@ again at each report. After changing the test module's design, the Tester
 reports, and Highbay generates the module again; it can also run `highbay gen
 -dir eval` in `working_folder` first, which writes the same files (see [the
 system's test module](#system-test-module)).
-Reading an assignment marks
-it read. `get_test_writer_assignment` refuses with `not_found` (`404`) when
-there is no usable test assignment for this change, and with `no_build` (`409`,
-when the open build was dropped), `copy_off_branch` (`409`),
-`working_copy_busy` (`409`) or `working_folder_missing` (`409`).
+Reading an outcome that carries material, or a verdict, marks that cycle
+read. `get_test_writer_assignment` refuses only when the material steps
+fail: `copy_off_branch` (`409`), `working_copy_busy` (`409`) or
+`working_folder_missing` (`409`). No work, a dropped build and a replaced
+cycle are outcomes (`no_work`, `dropped`, `replaced`), not errors.
 
 ### `report_tests_finished`
 
 `POST /assignments/test-writer/{change_id}/finished`. **Input:** `change_id`,
 `request_revision`, `coverage_statements` (required array; `[]` means **Not
-stated**). **Output:** `TestWriterAssignmentSummary`.
+stated**). **Output:** the `reported` outcome of
+[`get_test_writer_assignment`](#get_test_writer_assignment) (`work.state`
+`reported` with `change_id`, `request_revision`, `report` and
+`while_waiting`; no assignment material). It returns at once.
 
 Each statement has `scenario` (the exact declared test name), `question_ids`
-(from the assignment's `answers[].id`), `example_ids` (from the assignment's
-card-level `examples[].id` or, on a system's build, flow-owned example IDs
-declared on that statement's own Story scenario in `required_tests[].example_ids`),
-and `explanation` (what the writer says its interaction or assertion exercises).
+and `example_ids` naming candidates from that scenario's `required_tests`
+entry in the assignment (`question_ids` and `example_ids` there list every
+ID the Tester may choose for that scenario), and `explanation` (what the
+writer says its interaction or assertion exercises).
 Both ID arrays are required, and at least one must name a requirement. One
 scenario has one statement; a requirement may be named by several scenarios.
 The server rejects duplicate or foreign requirement references before saving
@@ -3752,7 +3771,7 @@ verdict, returns at once and wakes the report checker.
 
 | Refusal | When |
 | --- | --- |
-| `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or refers to a question/example outside the built agreement. Nothing is saved. |
+| `invalid_coverage` (`400`) | A statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario's candidate IDs in the assignment. Nothing is saved. |
 | `no_build` (`409`) | The open build was dropped. |
 | `assignment_unread` (`409`) | The Tester has not read the open build's assignment; call `get_test_writer_assignment` first. |
 | `copy_off_branch` (`409`) | `.highbay-tests` is not on `highbay/tests-<n>` or has a Git operation in progress. |
@@ -4300,7 +4319,7 @@ every operation that changes something, and the user's reads sent with `POST`
 which the page repeats, are saved only when they fail with an error status or
 a panic; refused reads, such as `forbidden` or `not_found`, are expected
 answers and are not saved. `wait_for_changes`, `wait_for_builder_assignment`
-and `wait_for_test_writer_assignment` are never saved. Each HTTP or
+and the waiting reads of `get_test_writer_assignment` are never saved. Each HTTP or
 MCP call has a `highbay.request.<operation>` span; a refusal is recorded
 without error status, and an unexpected fault records an error. Calls refused
 before authentication or decoding, verification processes, the check helper

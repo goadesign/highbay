@@ -419,19 +419,9 @@ func GetBuilderAssignmentHighbayPath(changeID string) string {
 	return fmt.Sprintf("/assignments/builder/%v", changeID)
 }
 
-// ListTestWriterAssignmentsHighbayPath returns the URL path to the highbay service list_test_writer_assignments HTTP endpoint.
-func ListTestWriterAssignmentsHighbayPath() string {
-	return "/assignments/test-writer"
-}
-
-// WaitForTestWriterAssignmentHighbayPath returns the URL path to the highbay service wait_for_test_writer_assignment HTTP endpoint.
-func WaitForTestWriterAssignmentHighbayPath() string {
-	return "/assignment-updates/test-writer"
-}
-
 // GetTestWriterAssignmentHighbayPath returns the URL path to the highbay service get_test_writer_assignment HTTP endpoint.
-func GetTestWriterAssignmentHighbayPath(changeID string) string {
-	return fmt.Sprintf("/assignments/test-writer/%v", changeID)
+func GetTestWriterAssignmentHighbayPath() string {
+	return "/assignments/test-writer"
 }
 
 // ReportTestsFinishedHighbayPath returns the URL path to the highbay service report_tests_finished HTTP endpoint.

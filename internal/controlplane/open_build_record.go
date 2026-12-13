@@ -37,6 +37,20 @@ type (
 		Targets    []buildTarget `json:"targets"`
 		Merge      *buildMerge   `json:"merge,omitempty"`
 		ChecksOnly bool          `json:"checks_only"`
+		// TestWriterState and the fields after it snapshot the test writer
+		// cycle at finish, so a later work read can still name its terminal
+		// outcome (accepted, dropped or replaced). Empty on builds that
+		// never had a test writer.
+		TestWriterState    string `json:"test_writer_state,omitempty"`
+		TestWriterRevision string `json:"test_writer_revision,omitempty"`
+		TestWriterReport   int    `json:"test_writer_report,omitempty"`
+		TestWriterRead     bool   `json:"test_writer_read,omitempty"`
+		// TestWriterOutcomeRead mirrors the open build's OutcomeRead.
+		TestWriterOutcomeRead bool      `json:"test_writer_outcome_read,omitempty"`
+		TestWriterCheckedAt   time.Time `json:"test_writer_checked_at,omitempty"`
+		TestWriterCommit      string    `json:"test_writer_commit,omitempty"`
+		TestWriterReason      string    `json:"test_writer_reason,omitempty"`
+		TestWriterStep        string    `json:"test_writer_step,omitempty"`
 	}
 
 	// buildMerge identifies the exact passed result that reached Git. A merge
@@ -205,6 +219,12 @@ type (
 		State string `json:"state"`
 		// Read records that the writer read this assignment in full.
 		Read bool `json:"read"`
+		// OutcomeRead records that a dropped or could_not_run outcome of
+		// this cycle was already served, so repeat reads wait for the next
+		// news instead of serving that outcome again at once. It is kept
+		// apart from Read: reading the assignment material is not reading
+		// the drop or verdict that followed it.
+		OutcomeRead bool `json:"outcome_read"`
 		// Findings is nonempty exactly when State is needs_changes.
 		Findings []string `json:"findings"`
 		// Commit identifies accepted tests exactly when State is accepted.
@@ -478,6 +498,14 @@ func validateProjectBuilds(state projectBuilds) error {
 				return errors.New("the finished build has an invalid merged result")
 			}
 		}
+		switch build.TestWriterState {
+		case "", testsAssigned, testsReported, testsNeedChanges, testsAccepted, testsCouldNotRun:
+		default:
+			return errors.New("the finished build has an unknown test writer state")
+		}
+		if build.TestWriterReport < 0 {
+			return errors.New("the finished build has a negative test writer report")
+		}
 		last = build.Number
 		for _, target := range build.Targets {
 			if err := validateBuildTargetInputs(target, ids); err != nil {
@@ -511,6 +539,12 @@ func (state *projectBuilds) finishCurrentBuild(merge *buildMerge) {
 		build := finishedBuild{
 			Number: current.Number, ChangeID: current.ChangeID, StartedAt: current.StartedAt,
 			Merge: merge, ChecksOnly: current.TestWriterOnly,
+			TestWriterState: current.TestWriter.State, TestWriterRevision: current.RequestRevision,
+			TestWriterReport: current.ReportNumber,
+			TestWriterRead:   current.TestWriter.Read, TestWriterOutcomeRead: current.TestWriter.OutcomeRead,
+			TestWriterCheckedAt: current.TestWriter.CheckedAt,
+			TestWriterCommit:    current.TestWriter.Commit, TestWriterReason: current.TestWriter.Reason,
+			TestWriterStep: current.TestWriter.Step,
 		}
 		for _, target := range current.Targets {
 			build.Targets = append(build.Targets, target.buildTarget)

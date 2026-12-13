@@ -335,17 +335,18 @@ func (j *wholeJourney) builderWork(t *testing.T, ctx context.Context) []*genhigh
 	return listed.Assignments
 }
 
-// testWriterWork returns the assignments list_test_writer_assignments gives
-// the test writer: the open build's while it needs the test writer, none
-// otherwise.
-func (j *wholeJourney) testWriterWork(
+// testWriterOutcome reads the test writer's current work outcome: what
+// Highbay needs from the test writer right now, derived server-side. Reading
+// an assigned outcome joins the build's branch and marks it read, as the
+// assignment read always has.
+func (j *wholeJourney) testWriterOutcome(
 	t *testing.T, ctx context.Context,
-) []*genhighbay.TestWriterAssignmentSummary {
+) *genhighbay.TestWriterAssignmentOutcome {
 	t.Helper()
-	listed, err := genhighbay.DecodeTestWriterAssignmentList(
-		trustedSuiteCall(t, ctx, j.testWriter, "list_test_writer_assignments", []byte(`{}`)))
+	outcome, err := genhighbay.DecodeTestWriterAssignmentOutcome(
+		trustedSuiteCall(t, ctx, j.testWriter, "get_test_writer_assignment", []byte(`{}`)))
 	require.NoError(t, err)
-	return listed.Assignments
+	return outcome
 }
 
 // startServer runs the real serve composition until the journey's test ends.
@@ -436,11 +437,13 @@ func (j *wholeJourney) reportTests(
 	t *testing.T, ctx context.Context, change, revision string, report int,
 ) *genhighbay.StartedBuild {
 	t.Helper()
-	item, err := genhighbay.DecodeTestWriterAssignmentSummary(trustedSuiteCall(t, ctx, j.testWriter,
+	outcome, err := genhighbay.DecodeTestWriterAssignmentOutcome(trustedSuiteCall(t, ctx, j.testWriter,
 		"report_tests_finished", j.journeyReportArgs(t, change, revision)))
 	require.NoError(t, err)
-	require.Equal(t, genhighbay.WrittenTestProgressKindReported, item.Progress.Tests.Kind(), "a report returns at once")
-	require.Equal(t, report, item.Progress.Report)
+	reported, ok := outcome.Work.AsReported()
+	require.True(t, ok, "a report returns at once with its reported outcome, got %q", outcome.Work.Kind())
+	require.Equal(t, report, reported.Report)
+	require.NotEmpty(t, reported.WhileWaiting, "the reported outcome says what to do while waiting")
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -500,15 +503,28 @@ func (j *wholeJourney) readBuilderAssignment(
 }
 
 // readTestWriterAssignment has the test writer read its assignment for change
-// in full.
+// in full. The material rides only in the assigned and findings outcomes;
+// any other outcome means the test writer has no material to read.
 func (j *wholeJourney) readTestWriterAssignment(
 	t *testing.T, ctx context.Context, change string,
 ) *genhighbay.TestWriterAssignment {
 	t.Helper()
-	assignment, err := genhighbay.DecodeTestWriterAssignment(
-		trustedSuiteCall(t, ctx, j.testWriter, "get_test_writer_assignment", journeyChangeArgs(change)))
-	require.NoError(t, err)
-	return assignment
+	outcome := j.testWriterOutcome(t, ctx)
+	switch outcome.Work.Kind() {
+	case genhighbay.TestWriterWorkKindAssigned:
+		assigned, ok := outcome.Work.AsAssigned()
+		require.True(t, ok)
+		require.Equal(t, change, assigned.Assignment.ChangeID)
+		return assigned.Assignment
+	case genhighbay.TestWriterWorkKindFindings:
+		findings, ok := outcome.Work.AsFindings()
+		require.True(t, ok)
+		require.Equal(t, change, findings.Assignment.ChangeID)
+		return findings.Assignment
+	default:
+		t.Fatalf("the test writer's read returned %q work, want assigned or findings material", outcome.Work.Kind())
+		return nil
+	}
 }
 
 // pageHeader returns the headers a browser adds to the views page's own

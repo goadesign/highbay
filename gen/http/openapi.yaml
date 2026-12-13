@@ -49,42 +49,6 @@ paths:
                             timeout: false
             schemes:
                 - http
-    /assignment-updates/test-writer:
-        get:
-            tags:
-                - highbay
-            summary: wait_for_test_writer_assignment highbay
-            description: 'Return the test writer''s assignment list, as list_test_writer_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay''s check of a report reached a verdict, the user built the change again or dropped the build, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. The list holds the assignment only while the role has work: a check that accepts the tests removes it, as a drop does, so an empty list alone does not say which happened; get_test_writer_assignment does. Without since_version it returns at once. It records nothing and moves no working copy. A test writer uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting test writer does not push real operations out of view.'
-            operationId: highbay#wait_for_test_writer_assignment
-            parameters:
-                - name: since_version
-                  in: query
-                  description: version returned by your last wait_for_test_writer_assignment call. Omit it on the first call.
-                  required: false
-                  type: string
-                  maxLength: 128
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/TestWriterAssignmentWait'
-                        required:
-                            - assignments
-                            - version
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayWaitForTestWriterAssignmentForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
     /assignments/builder:
         get:
             tags:
@@ -188,63 +152,17 @@ paths:
         get:
             tags:
                 - highbay
-            summary: list_test_writer_assignments highbay
-            description: List the test writer's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.
-            operationId: highbay#list_test_writer_assignments
-            responses:
-                "200":
-                    description: OK response.
-                    schema:
-                        $ref: '#/definitions/TestWriterAssignmentList'
-                        required:
-                            - assignments
-                "403":
-                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
-                    schema:
-                        $ref: '#/definitions/HighbayListTestWriterAssignmentsForbiddenResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: forbidden
-                            temporary: false
-                            timeout: false
-            schemes:
-                - http
-    /assignments/test-writer/{change_id}:
-        get:
-            tags:
-                - highbay
             summary: get_test_writer_assignment highbay
-            description: Return the test writer's assignment for a change in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the tests it requires, and the state with the text of any findings) and record that the test writer read it at its revision. Later revisions do not change what the build saved. A new build of the change replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first read of a new build joins your working copy to the build's branch, highbay/tests-<n> at the build's base. A read that marks the assignment read also writes the required tests' generated folder into your copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then.
+            description: Return the test writer's current work outcome and the calls valid from it, derived by Highbay from the caller's authenticated test writer session; it takes no payload. The call returns at once when the outcome needs action or carries news this session has not read, and otherwise waits up to about 30 seconds for the outcome to change before returning the current one. Assigned and findings outcomes carry the assignment in full (the working folder, the design and Story as agreed at the built revision, the user's confirmed answers, confirmation examples and preserved behaviors of that revision, the required tests with their candidate coverage IDs, and the findings text) and record that the test writer read it. Later revisions do not change what the build saved. A new build replaces the assignment, which then counts as unread, and so does each verdict of Highbay's check. The first material read of a new build joins the working copy to the build's branch, highbay/tests-<n> at the build's base, and writes the required tests' generated folder into the copy. A copy with uncommitted work on an earlier tests build branch first gets that work committed there; a clean copy joins from any branch. Other uncommitted work or a Git operation is refused with copy_off_branch; nothing is marked read then. Reading any outcome marks that cycle read.
             operationId: highbay#get_test_writer_assignment
-            parameters:
-                - name: change_id
-                  in: path
-                  description: Change Card identifier from list_test_writer_assignments.
-                  required: true
-                  type: string
-                  minLength: 1
             responses:
                 "200":
                     description: OK response.
                     schema:
-                        $ref: '#/definitions/TestWriterAssignment'
+                        $ref: '#/definitions/TestWriterAssignmentOutcome'
                         required:
-                            - change_id
-                            - request_revision
-                            - in_force
-                            - progress
-                            - findings
-                            - working_folder
-                            - design_source
-                            - stories
-                            - required_tests
-                            - answers
-                            - examples
-                            - preserved_behaviors
-                            - coverage_statements
+                            - work
+                            - next_actions
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -257,37 +175,21 @@ paths:
                             name: forbidden
                             temporary: false
                             timeout: false
-                "404":
-                    description: 'not_found: You have no test assignment for this change_id.'
-                    schema:
-                        $ref: '#/definitions/HighbayGetTestWriterAssignmentNotFoundResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: not_found
-                            temporary: false
-                            timeout: false
                 "409":
                     description: |-
-                        no_build: The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-
                         copy_off_branch: Your working copy cannot join or serve this build: the message states its branch, the build's branch, any Git operation and what is uncommitted, and the goal. Put your test files on the build's branch, uncommitted, because Highbay commits what it accepts; then call again.
 
-                        working_copy_busy: Highbay is checking the tests in your working folder; call get_test_writer_assignment again when the check has ended.
+                        working_copy_busy: Highbay is checking the tests in your working folder, or a new build started while your copy moved; call get_test_writer_assignment again.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
                     schema:
-                        $ref: '#/definitions/HighbayGetTestWriterAssignmentNoBuildResponseBody'
-                    examples:
-                        application/vnd.goa.error:
-                            fault: false
-                            id: 123abc
-                            message: parameter 'p' must be an integer
-                            name: no_build
-                            temporary: false
-                            timeout: false
+                        $ref: '#/definitions/CopyOffBranch'
+                        required:
+                            - name
+                            - message
+                            - operation
+                            - uncommitted
+                            - uncommitted_count
             schemes:
                 - http
     /assignments/test-writer/{change_id}/finished:
@@ -295,7 +197,7 @@ paths:
             tags:
                 - highbay
             summary: report_tests_finished highbay
-            description: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the state reported, from any state, clearing an earlier verdict, and returns at once. Highbay then checks the tests in the working folder against the build's Story; its verdict, needs_changes, accepted or could_not_run, replaces reported in the test writer's assignment, which then counts as unread. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.
+            description: The test writer reports that its tests for a change at the build's revision are finished. Every report raises the build's report number by one and makes the outcome reported, from any state, clearing an earlier verdict, and returns that outcome at once with its valid next calls and no assignment material. Highbay then checks the tests in the working folder against the build's Story; its verdict replaces the reported outcome, counts as unread news for this session, and is read with get_test_writer_assignment. A report for another revision, or in a project with stored verification settings, where no test writer is used, is refused and changes nothing.
             operationId: highbay#report_tests_finished
             parameters:
                 - name: change_id
@@ -316,14 +218,12 @@ paths:
                 "200":
                     description: OK response.
                     schema:
-                        $ref: '#/definitions/TestWriterAssignmentSummary'
+                        $ref: '#/definitions/TestWriterAssignmentOutcome'
                         required:
-                            - change_id
-                            - request_revision
-                            - in_force
-                            - progress
+                            - work
+                            - next_actions
                 "400":
-                    description: 'invalid_coverage: A supplied coverage statement repeats a scenario or reference, names no requirement, or names a question/example outside the built agreement. Nothing changed.'
+                    description: 'invalid_coverage: A supplied coverage statement repeats a scenario or reference, names no requirement, or names a question/example outside that scenario''s candidate IDs in the assignment. Nothing changed.'
                     schema:
                         $ref: '#/definitions/HighbayReportTestsFinishedInvalidCoverageResponseBody'
                     examples:
@@ -12311,6 +12211,8 @@ definitions:
                             - c3g
                           flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
+                          question_ids:
+                            - 2ls
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
                           touching_agreements:
@@ -12324,6 +12226,8 @@ definitions:
                             - c3g
                           flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
+                          question_ids:
+                            - 2ls
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
                           touching_agreements:
@@ -12337,6 +12241,8 @@ definitions:
                             - c3g
                           flow_key: Nisi ea placeat sit sunt alias.
                           hook: A delectus.
+                          question_ids:
+                            - 2ls
                           scenario: Libero rerum ea tempora impedit repudiandae.
                           story: Nihil distinctio nesciunt et vel qui odit.
                           touching_agreements:
@@ -12655,6 +12561,8 @@ definitions:
                                     - c3g
                                   flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
+                                  question_ids:
+                                    - 2ls
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
                                   touching_agreements:
@@ -12668,6 +12576,8 @@ definitions:
                                     - c3g
                                   flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
+                                  question_ids:
+                                    - 2ls
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
                                   touching_agreements:
@@ -12681,6 +12591,8 @@ definitions:
                                     - c3g
                                   flow_key: Nisi ea placeat sit sunt alias.
                                   hook: A delectus.
+                                  question_ids:
+                                    - 2ls
                                   scenario: Libero rerum ea tempora impedit repudiandae.
                                   story: Nihil distinctio nesciunt et vel qui odit.
                                   touching_agreements:
@@ -13054,6 +12966,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -13067,6 +12981,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -13080,6 +12996,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -29585,92 +29503,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayGetTestWriterAssignmentNoBuildResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayGetTestWriterAssignmentNotFoundResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: false
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: true
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: false
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: true
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayGetTestWriterAssignmentWorkingCopyBusyResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -30730,49 +30562,6 @@ definitions:
             name: bad_request
             temporary: false
             timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
-    HighbayListTestWriterAssignmentsForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: true
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: true
         required:
             - name
             - id
@@ -40919,49 +40708,6 @@ definitions:
             - temporary
             - timeout
             - fault
-    HighbayWaitForTestWriterAssignmentForbiddenResponseBody:
-        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
-        type: object
-        properties:
-            fault:
-                type: boolean
-                description: Is the error a server-side fault?
-                example: true
-            id:
-                type: string
-                description: ID is a unique identifier for this particular occurrence of the problem.
-                example: 123abc
-            message:
-                type: string
-                description: Message is a human-readable explanation specific to this occurrence of the problem.
-                example: parameter 'p' must be an integer
-            name:
-                type: string
-                description: Name is the name of this class of errors.
-                example: bad_request
-            temporary:
-                type: boolean
-                description: Is the error temporary?
-                example: false
-            timeout:
-                type: boolean
-                description: Is the error a timeout?
-                example: false
-        description: Error response result type (default view)
-        example:
-            fault: true
-            id: 123abc
-            message: parameter 'p' must be an integer
-            name: bad_request
-            temporary: false
-            timeout: false
-        required:
-            - name
-            - id
-            - message
-            - temporary
-            - timeout
-            - fault
     HighbayWithdrawQuestionConflictResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -42699,6 +42445,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -42712,6 +42460,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -42725,6 +42475,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -49664,7 +49416,7 @@ definitions:
                     type: string
                     example: k8o
                     minLength: 1
-                description: Concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples.
+                description: 'Candidate coverage Example IDs for this scenario: the concrete Example IDs declared on this finished flow in the agreed Story; omitted when the flow declares no flow-level examples. On a build without a system design, every examples[].id in the assignment is a candidate.'
                 example:
                     - k8o
                     - up
@@ -49677,6 +49429,15 @@ definitions:
                 type: string
                 description: Hook method the test writer implements for the scenario.
                 example: A delectus.
+            question_ids:
+                type: array
+                items:
+                    type: string
+                    example: 2ls
+                    minLength: 1
+                description: 'Candidate coverage question IDs for this scenario: confirmed answers whose Decision is anchored to this flow. On a build without a system design, every answers[].id in the assignment. A coverage statement may claim only these IDs for this scenario; omitted when the scenario has no anchored answers.'
+                example:
+                    - 2ls
             scenario:
                 type: string
                 description: Scenario name the evaluation suite declares for the flow.
@@ -49703,6 +49464,8 @@ definitions:
                 - c3g
             flow_key: Nisi ea placeat sit sunt alias.
             hook: A delectus.
+            question_ids:
+                - 2ls
             scenario: Libero rerum ea tempora impedit repudiandae.
             story: Nihil distinctio nesciunt et vel qui odit.
             touching_agreements:
@@ -50909,6 +50672,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -50922,6 +50687,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -50935,6 +50702,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -51273,6 +51042,8 @@ definitions:
                     - c3g
                   flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
+                  question_ids:
+                    - 2ls
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
                   touching_agreements:
@@ -51286,6 +51057,8 @@ definitions:
                     - c3g
                   flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
+                  question_ids:
+                    - 2ls
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
                   touching_agreements:
@@ -51299,6 +51072,8 @@ definitions:
                     - c3g
                   flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
+                  question_ids:
+                    - 2ls
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
                   touching_agreements:
@@ -70061,7 +69836,7 @@ definitions:
                     type: string
                     example: s
                     minLength: 1
-                description: Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.
+                description: Candidate Example IDs for this scenario from the matching required test's example_ids (on a build without a system design, examples[].id); empty when this statement names only answers.
                 example:
                     - s
                     - s
@@ -70077,7 +69852,7 @@ definitions:
                     type: string
                     example: s
                     minLength: 1
-                description: Question IDs from the assignment's answers[].id; empty when this statement names only examples.
+                description: Candidate question IDs for this scenario from the assignment's required_tests[].question_ids (on a build without a system design, answers[].id); empty when this statement names only examples.
                 example:
                     - s
                     - s
@@ -70429,13 +70204,10 @@ definitions:
                     - answer: Architecto suscipit et vero.
                       id: Laborum velit amet repellendus doloremque aliquid facilis.
                       question: Suscipit est et.
-                    - answer: Architecto suscipit et vero.
-                      id: Laborum velit amet repellendus doloremque aliquid facilis.
-                      question: Suscipit est et.
             change_id:
                 type: string
                 description: Change Card the tests are for.
-                example: Atque sit quos nostrum eveniet.
+                example: Veritatis impedit et blanditiis.
             coverage_statements:
                 type: array
                 items:
@@ -70481,7 +70253,7 @@ definitions:
             design_source:
                 type: string
                 description: The canonical design source as agreed at request_revision, copied when this build started; later revisions do not change it.
-                example: Quaerat tenetur voluptatem delectus.
+                example: Impedit quisquam id.
             examples:
                 type: array
                 items:
@@ -70512,11 +70284,11 @@ definitions:
                 type: array
                 items:
                     type: string
-                    example: Est maiores inventore nemo est ex ipsam.
+                    example: Voluptate animi ullam inventore at.
                 description: 'Highbay''s findings, one problem per item, with no absolute path: as many as progress gives in finding_count when its state is needs_changes, and none in any other state. Fix them in working_folder, then report again.'
                 example:
-                    - Est maiores inventore nemo est ex ipsam.
-                    - Asperiores assumenda accusamus et.
+                    - Voluptate animi ullam inventore at.
+                    - Sint aut.
             in_force:
                 type: boolean
                 description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.
@@ -70525,19 +70297,18 @@ definitions:
                 type: array
                 items:
                     type: string
-                    example: Neque vel maiores.
+                    example: Eveniet qui.
                 description: The existing behaviors the change as agreed at request_revision keeps, copied when this build started; empty when it names none. The tests must hold the service to each.
                 example:
-                    - Neque vel maiores.
-                    - Nemo ullam.
-                    - Repudiandae optio aut voluptas quaerat totam ut.
-                    - Id quod.
+                    - Eveniet qui.
+                    - Aperiam consectetur.
+                    - Magnam voluptas unde est sed ad iusto.
             progress:
                 $ref: '#/definitions/TestWriterProgress'
             request_revision:
                 type: string
                 description: Change Card revision the tests are for; report_tests_finished takes it.
-                example: Aut quis voluptas.
+                example: Aliquid voluptatum dolore aut quos.
             required_tests:
                 type: array
                 items:
@@ -70550,6 +70321,8 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -70563,6 +70336,23 @@ definitions:
                         - c3g
                       flow_key: Nisi ea placeat sit sunt alias.
                       hook: A delectus.
+                      question_ids:
+                        - 2ls
+                      scenario: Libero rerum ea tempora impedit repudiandae.
+                      story: Nihil distinctio nesciunt et vel qui odit.
+                      touching_agreements:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
+                      hook: A delectus.
+                      question_ids:
+                        - 2ls
                       scenario: Libero rerum ea tempora impedit repudiandae.
                       story: Nihil distinctio nesciunt et vel qui odit.
                       touching_agreements:
@@ -72715,7 +72505,7 @@ definitions:
             working_folder:
                 type: string
                 description: 'Folder to write the tests in: your own working copy of the project, .highbay-tests, on the build''s branch highbay/tests-<n>. Do not commit there: Highbay commits what it accepts.'
-                example: Rerum sed.
+                example: Dignissimos adipisci accusantium ut.
         description: 'The test writer''s assignment for one build: write the required tests for the Story as agreed at the built revision, in the test module (eval/) of the working folder, and make them hold the service to the user''s confirmed answers, confirmation examples and preserved behaviors of that revision, which the assignment carries exactly as confirmed. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story and generates the module at each read that marks the assignment read and again at each report; the test writer leaves that file as it is. After changing the module''s design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests. go build ./... in eval/ checks the work before a report, and Highbay''s check of each report is the judge.'
         example:
             answers:
@@ -72728,10 +72518,7 @@ definitions:
                 - answer: Architecto suscipit et vero.
                   id: Laborum velit amet repellendus doloremque aliquid facilis.
                   question: Suscipit est et.
-                - answer: Architecto suscipit et vero.
-                  id: Laborum velit amet repellendus doloremque aliquid facilis.
-                  question: Suscipit est et.
-            change_id: Atque sit quos nostrum eveniet.
+            change_id: Veritatis impedit et blanditiis.
             coverage_statements:
                 - example_ids:
                     - s
@@ -72769,7 +72556,7 @@ definitions:
                     - s
                     - s
                   scenario: s
-            design_source: Quaerat tenetur voluptatem delectus.
+            design_source: Impedit quisquam id.
             examples:
                 - expected_outcome: A maiores impedit odio et nisi.
                   id: Beatae est quisquam sed nisi quia.
@@ -72792,14 +72579,13 @@ definitions:
                   scenario: Ut blanditiis tempora.
                   verification_kind: deterministic
             findings:
-                - Est maiores inventore nemo est ex ipsam.
-                - Asperiores assumenda accusamus et.
+                - Voluptate animi ullam inventore at.
+                - Sint aut.
             in_force: true
             preserved_behaviors:
-                - Neque vel maiores.
-                - Nemo ullam.
-                - Repudiandae optio aut voluptas quaerat totam ut.
-                - Id quod.
+                - Eveniet qui.
+                - Aperiam consectetur.
+                - Magnam voluptas unde est sed ad iusto.
             progress:
                 read: true
                 report: 7498361613065533755
@@ -72808,7 +72594,7 @@ definitions:
                     commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
                     not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
                     state: accepted
-            request_revision: Aut quis voluptas.
+            request_revision: Aliquid voluptatum dolore aut quos.
             required_tests:
                 - example_ids:
                     - k8o
@@ -72816,6 +72602,8 @@ definitions:
                     - c3g
                   flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
+                  question_ids:
+                    - 2ls
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
                   touching_agreements:
@@ -72829,6 +72617,23 @@ definitions:
                     - c3g
                   flow_key: Nisi ea placeat sit sunt alias.
                   hook: A delectus.
+                  question_ids:
+                    - 2ls
+                  scenario: Libero rerum ea tempora impedit repudiandae.
+                  story: Nihil distinctio nesciunt et vel qui odit.
+                  touching_agreements:
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - change_id: "0"
+                      request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                - example_ids:
+                    - k8o
+                    - up
+                    - c3g
+                  flow_key: Nisi ea placeat sit sunt alias.
+                  hook: A delectus.
+                  question_ids:
+                    - 2ls
                   scenario: Libero rerum ea tempora impedit repudiandae.
                   story: Nihil distinctio nesciunt et vel qui odit.
                   touching_agreements:
@@ -74973,7 +74778,7 @@ definitions:
                           summary: Consequatur eveniet neque.
                       title: Voluptates quibusdam unde dolores est.
                   name: Voluptatem ut sed.
-            working_folder: Rerum sed.
+            working_folder: Dignissimos adipisci accusantium ut.
         required:
             - change_id
             - request_revision
@@ -74988,232 +74793,285 @@ definitions:
             - examples
             - preserved_behaviors
             - coverage_statements
-    TestWriterAssignmentList:
-        title: TestWriterAssignmentList
+    TestWriterAssignmentOutcome:
+        title: TestWriterAssignmentOutcome
         type: object
         properties:
-            assignments:
+            next_actions:
                 type: array
                 items:
-                    $ref: '#/definitions/TestWriterAssignmentSummary'
-                description: The open build's assignment while it needs this role; empty otherwise.
+                    type: string
+                    example: get_test_writer_assignment
+                    enum:
+                        - get_test_writer_assignment
+                        - report_tests_finished
+                        - report_progress
+                description: The calls valid from this outcome, computed by the same transition code that validates calls.
                 example:
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-        description: The test writer's assignment for the project's open build while that build needs the test writer; empty otherwise.
-        example:
-            assignments:
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-        required:
-            - assignments
-    TestWriterAssignmentSummary:
-        title: TestWriterAssignmentSummary
-        type: object
-        properties:
-            change_id:
-                type: string
-                description: Change Card the tests are for; get_test_writer_assignment takes it.
-                example: Quia vitae aperiam est voluptas.
-            in_force:
-                type: boolean
-                description: True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; the assignment stays on the earlier revision until the user builds again.
-                example: false
-            progress:
-                $ref: '#/definitions/TestWriterProgress'
-            request_revision:
-                type: string
-                description: Change Card revision the tests are for.
-                example: Consectetur quia.
-        description: One of the test writer's assignments as list_test_writer_assignments reports it.
-        example:
-            change_id: Quia vitae aperiam est voluptas.
-            in_force: false
-            progress:
-                read: true
-                report: 7498361613065533755
-                tests:
-                    checked_at: "1975-03-03T12:52:35Z"
-                    commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                    not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
+                    - get_test_writer_assignment
+                    - get_test_writer_assignment
+            work:
+                type: object
+                description: 'Where the test writer''s work stands: assigned with its assignment in full, reported while Highbay''s check runs, findings with its assignment in full, accepted, could_not_run, dropped, replaced by a newer build, or no_work while waiting for a build.'
+                example:
+                    change_id: Quis aliquid.
+                    checked_at: "1977-07-29T06:25:18Z"
+                    commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
+                    report: 853593116157313595
+                    request_revision: Dolore nemo qui.
                     state: accepted
-            request_revision: Consectetur quia.
-        required:
-            - change_id
-            - request_revision
-            - in_force
-            - progress
-    TestWriterAssignmentWait:
-        title: TestWriterAssignmentWait
-        type: object
-        properties:
-            assignments:
-                type: array
-                items:
-                    $ref: '#/definitions/TestWriterAssignmentSummary'
-                description: The open build's assignment while it needs this role, exactly as list_test_writer_assignments returns it; empty otherwise.
-                example:
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-                    - change_id: Quia vitae aperiam est voluptas.
-                      in_force: false
-                      progress:
-                        read: true
-                        report: 7498361613065533755
-                        tests:
-                            checked_at: "1975-03-03T12:52:35Z"
-                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                            state: accepted
-                      request_revision: Consectetur quia.
-            version:
-                type: string
-                description: Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.
-                example: Porro repellendus.
-        description: The test writer's assignment list when wait_for_test_writer_assignment returned, with the version that names it.
+                anyOf:
+                    - type: object
+                      properties:
+                        assignment:
+                            $ref: '#/definitions/TestWriterAssignment'
+                        state:
+                            type: string
+                            enum:
+                                - assigned
+                      required:
+                        - assignment
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card the tests are for.
+                            example: Consectetur eaque harum labore eos minus.
+                        report:
+                            type: integer
+                            description: Number of the test writer's latest report of this build.
+                            example: 9075016742607624297
+                            format: int64
+                            minimum: 0
+                        request_revision:
+                            type: string
+                            description: Change Card revision the tests are for.
+                            example: Repudiandae quo.
+                        state:
+                            type: string
+                            enum:
+                                - reported
+                        while_waiting:
+                            type: string
+                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
+                            example: finish_turn
+                            enum:
+                                - finish_turn
+                                - read_again
+                      required:
+                        - change_id
+                        - request_revision
+                        - report
+                        - while_waiting
+                        - state
+                    - type: object
+                      properties:
+                        assignment:
+                            $ref: '#/definitions/TestWriterAssignment'
+                        state:
+                            type: string
+                            enum:
+                                - findings
+                      required:
+                        - assignment
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card the tests are for.
+                            example: Est dolorum eos.
+                        checked_at:
+                            type: string
+                            description: When Highbay's check reached this verdict.
+                            example: "2009-12-31T14:04:48Z"
+                            format: date-time
+                        commit:
+                            type: string
+                            description: Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase hex characters).
+                            example: cfc7b4d1f086315f3ead6a12a55921448899fa2e50dae984d9389075b05e92ba
+                            pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                        report:
+                            type: integer
+                            description: Number of the report Highbay accepted.
+                            example: 7215546902209298705
+                            format: int64
+                            minimum: 1
+                        request_revision:
+                            type: string
+                            description: Change Card revision the tests are for.
+                            example: Ut velit hic qui est qui ipsum.
+                        state:
+                            type: string
+                            enum:
+                                - accepted
+                      required:
+                        - change_id
+                        - request_revision
+                        - report
+                        - commit
+                        - checked_at
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card the tests are for.
+                            example: Pariatur mollitia dolor ipsa expedita blanditiis ipsum.
+                        checked_at:
+                            type: string
+                            description: When Highbay's check stopped.
+                            example: "1980-10-26T04:29:41Z"
+                            format: date-time
+                        reason:
+                            type: string
+                            description: Why the check could not run.
+                            example: s
+                            minLength: 1
+                            maxLength: 1024
+                        report:
+                            type: integer
+                            description: Number of the report whose check could not run.
+                            example: 50285731138760163
+                            format: int64
+                            minimum: 1
+                        request_revision:
+                            type: string
+                            description: Change Card revision the tests are for.
+                            example: Possimus repudiandae.
+                        state:
+                            type: string
+                            enum:
+                                - could_not_run
+                        step:
+                            type: string
+                            description: What the user does so the check can run.
+                            example: 0sr
+                            minLength: 1
+                            maxLength: 512
+                        while_waiting:
+                            type: string
+                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
+                            example: finish_turn
+                            enum:
+                                - finish_turn
+                                - read_again
+                      required:
+                        - change_id
+                        - request_revision
+                        - report
+                        - reason
+                        - step
+                        - checked_at
+                        - while_waiting
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card the dropped build was for.
+                            example: Dolore molestiae atque sapiente.
+                        report:
+                            type: integer
+                            description: 'Number of the test writer''s latest report of the dropped build: 0 when it never reported.'
+                            example: 8357328531549277005
+                            format: int64
+                            minimum: 0
+                        request_revision:
+                            type: string
+                            description: Change Card revision the dropped build was for.
+                            example: Perspiciatis et omnis assumenda pariatur pariatur odit.
+                        state:
+                            type: string
+                            enum:
+                                - dropped
+                        while_waiting:
+                            type: string
+                            description: 'How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).'
+                            example: finish_turn
+                            enum:
+                                - finish_turn
+                                - read_again
+                      required:
+                        - change_id
+                        - request_revision
+                        - report
+                        - while_waiting
+                        - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card the replaced attempt was for.
+                            example: Atque animi sed et molestiae numquam.
+                        replacement_change_id:
+                            type: string
+                            description: Change Card of the build that replaced this attempt.
+                            example: Dolor hic repellendus saepe neque odit.
+                        replacement_request_revision:
+                            type: string
+                            description: Change Card revision of the build that replaced this attempt.
+                            example: Asperiores exercitationem sequi eum consequatur.
+                        report:
+                            type: integer
+                            description: 'Number of the test writer''s latest report of the replaced attempt: 0 when it never reported.'
+                            example: 8348480737414619778
+                            format: int64
+                            minimum: 0
+                        request_revision:
+                            type: string
+                            description: Change Card revision the replaced attempt was for.
+                            example: Aut recusandae.
+                        state:
+                            type: string
+                            enum:
+                                - replaced
+                      required:
+                        - change_id
+                        - request_revision
+                        - report
+                        - replacement_change_id
+                        - replacement_request_revision
+                        - state
+                    - type: object
+                      properties:
+                        reason:
+                            type: string
+                            description: Why there is no work.
+                            example: none_yet
+                            enum:
+                                - none_yet
+                        state:
+                            type: string
+                            enum:
+                                - no_work
+                        while_waiting:
+                            type: string
+                            description: Finish the turn or read again while waiting, as the launch record of this client decides.
+                            example: finish_turn
+                            enum:
+                                - finish_turn
+                                - read_again
+                      required:
+                        - reason
+                        - while_waiting
+                        - state
+        description: The test writer's current work for the project's open build, derived by Highbay from the caller's authenticated test writer session. Exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. The assignment material is carried only inside the assigned and findings outcomes. Highbay writes eval/design/story_tests.go, which declares the required tests, from the agreed Story; the test writer leaves that file as it is. After changing the module's design, the test writer reports to have it generated again or runs highbay gen -dir eval in the working folder first; regenerating keeps the required tests.
         example:
-            assignments:
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-                - change_id: Quia vitae aperiam est voluptas.
-                  in_force: false
-                  progress:
-                    read: true
-                    report: 7498361613065533755
-                    tests:
-                        checked_at: "1975-03-03T12:52:35Z"
-                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
-                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
-                        state: accepted
-                  request_revision: Consectetur quia.
-            version: Porro repellendus.
+            next_actions:
+                - get_test_writer_assignment
+                - get_test_writer_assignment
+            work:
+                change_id: Quis aliquid.
+                checked_at: "1977-07-29T06:25:18Z"
+                commit: 85baf6f7fd82e9833051c5bcc1f9667bf6ded5469a611dd32683c4bd462dd662
+                report: 853593116157313595
+                request_revision: Dolore nemo qui.
+                state: accepted
         required:
-            - assignments
-            - version
+            - work
+            - next_actions
     TestWriterProgress:
         title: TestWriterProgress
         type: object
@@ -76706,6 +76564,8 @@ definitions:
                                         - c3g
                                       flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
+                                      question_ids:
+                                        - 2ls
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
                                       touching_agreements:
@@ -76719,6 +76579,8 @@ definitions:
                                         - c3g
                                       flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
+                                      question_ids:
+                                        - 2ls
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
                                       touching_agreements:
@@ -76732,6 +76594,8 @@ definitions:
                                         - c3g
                                       flow_key: Nisi ea placeat sit sunt alias.
                                       hook: A delectus.
+                                      question_ids:
+                                        - 2ls
                                       scenario: Libero rerum ea tempora impedit repudiandae.
                                       story: Nihil distinctio nesciunt et vel qui odit.
                                       touching_agreements:
@@ -76755,6 +76619,8 @@ definitions:
                                                 - c3g
                                               flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
+                                              question_ids:
+                                                - 2ls
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
                                               touching_agreements:
@@ -76768,6 +76634,8 @@ definitions:
                                                 - c3g
                                               flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
+                                              question_ids:
+                                                - 2ls
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
                                               touching_agreements:
@@ -76781,6 +76649,8 @@ definitions:
                                                 - c3g
                                               flow_key: Nisi ea placeat sit sunt alias.
                                               hook: A delectus.
+                                              question_ids:
+                                                - 2ls
                                               scenario: Libero rerum ea tempora impedit repudiandae.
                                               story: Nihil distinctio nesciunt et vel qui odit.
                                               touching_agreements:

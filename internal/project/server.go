@@ -236,7 +236,11 @@ func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 			return controlplane.Principal{}, err
 		}
 		if credentialEqual(token, credential) {
-			return controlplane.Principal{ID: owner, CallerID: id, Kind: controlplane.CallerKind(role.Role)}, nil
+			principal := controlplane.Principal{ID: owner, CallerID: id, Kind: controlplane.CallerKind(role.Role)}
+			if session, bound := s.state.sessions[id]; bound {
+				principal.Client = session.Client
+			}
+			return principal, nil
 		}
 	}
 	return controlplane.Principal{}, errors.New("session or credential is no longer valid; run highbay in the project folder, or ask your coding agent to open Highbay views")
