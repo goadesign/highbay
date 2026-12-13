@@ -212,9 +212,25 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else subject.presented.push(item);
   }
   const shownGroups = expanded ? [...bySubject.values()] : groups;
-  const selectedGroup = shownGroups[0];
+  // A settled entry carrying only derived completed rows (an idle
+  // Skeptic's submitted review) never decides the panel's resting form:
+  // beside exactly one live entry it leaves the presented set entirely,
+  // so the groups, the status line, and the size all derive from the
+  // live entry alone and it renders as the calm one-line pill exactly
+  // as when the settled entry is absent. A focused open, or any state
+  // with zero or several live entries, lists it.
+  const liveCount = shownGroups.reduce((count, group) =>
+    count + group.presented.filter(({ role }) => !isSettledRowOnly(role)).length, 0);
+  const panelGroups = shownGroups
+    .map((group) => ({
+      ...group,
+      presented: group.presented.filter(({ role }) =>
+        liveCount !== 1 || focusHandle !== null || !isSettledRowOnly(role)),
+    }))
+    .filter((group) => group.presented.length > 0);
+  const selectedGroup = panelGroups[0];
   const first = selectedGroup?.presented[0];
-  const workingAgents = shownGroups.reduce((count, group) =>
+  const workingAgents = panelGroups.reduce((count, group) =>
     count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
@@ -224,7 +240,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       address.kind === "project" ? undefined : selectedGroup?.title,
     ].filter(Boolean).join(" · "),
   };
-  const details: ActivityPanelGroup[] = shownGroups.map((group) => ({
+  const details: ActivityPanelGroup[] = panelGroups.map((group) => ({
     id: group.id, title: group.title,
     roles: group.presented.map(({ role }) => role),
   }));
@@ -258,6 +274,16 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       }}
     />
   </>;
+}
+
+// isSettledRowOnly reports whether a panel entry carries only derived
+// completed milestone rows: the role is not working, has no checklist
+// steps of its own, and shows no error. Recent-message links and panel
+// actions do not make it live work. Such an entry is also marked settled
+// on its role view so the panel exposes data-settled on its card.
+function isSettledRowOnly(role: ActivityPanelRole): boolean {
+  return role.working !== true && role.error == null &&
+    (role.steps?.length ?? 0) === 0 && (role.milestones?.length ?? 0) > 0;
 }
 
 // describeSubject labels the server's subject while keeping its identity as the display key.
@@ -341,6 +367,13 @@ function describeAgent(
       else agents.openQuickMessage({ to: "team" });
     },
   };
+  const roleView: ActivityPanelRole = {
+    handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
+    steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, messages,
+    working: tone === "working",
+    error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
+    actions: [recovery, terminal, message].filter((item) => item !== undefined),
+  };
   return {
     row: {
       title: name,
@@ -349,13 +382,9 @@ function describeAgent(
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
-    role: {
-      handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
-      steps: state.type === "current" ? state.value.steps : undefined, milestones: role.milestones, messages,
-      working: tone === "working",
-      error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
-      actions: [recovery, terminal, message].filter((item) => item !== undefined),
-    },
+    // A settled entry (only derived completed rows) is marked so its
+    // later completion path is never mistaken for lost live work.
+    role: { ...roleView, settled: isSettledRowOnly(roleView) },
   };
 }
 

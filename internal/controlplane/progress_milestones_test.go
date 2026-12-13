@@ -500,6 +500,21 @@ func TestSkepticPanelBindingFollowsChecklistThenLatestReview(t *testing.T) {
 	assert.Nil(t, role.Progress)
 	assert.Equal(t, wantRow, milestoneViews(role.Milestones),
 		"with no checklist the row sits under the latest complete review")
+	// The fallback-bound entry groups under the reviewed card A in the
+	// workspace activity, not under Project.
+	ws, err := cp.GetWorkspace(asCaller(owner, CallerUser))
+	require.NoError(t, err)
+	subject := ""
+	for _, entry := range ws.Activity {
+		for _, item := range entry.Work {
+			if agent, ok := item.Actor.AsAgent(); ok && agent.Handle == "skeptic-1" {
+				if change, ok := entry.Subject.AsChange(); ok {
+					subject = string(change)
+				}
+			}
+		}
+	}
+	assert.Equal(t, aID, subject, "the submitted row groups under the reviewed card, not Project")
 
 	// Agreement settles A's reviewed proposal: the fallback stops
 	// binding it, so the idle Skeptic entry stays silent instead of
