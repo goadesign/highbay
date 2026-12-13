@@ -33,6 +33,7 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/designversion"
+	"github.com/goadesign/highbay/internal/scaffold"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
@@ -746,6 +747,12 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 		}
 		opts.WrittenTestRuns = &WrittenTestRuns{ReportDir: realTempDir(t), Timeout: time.Minute}
 	})
+	// This fixture tests which builds need a Tester and how their branches
+	// move. Its minimal evaluator files only record whether a suite exists.
+	testCopy := &buildCopyFixture{folder: filepath.Join(repo, testwriter.Folder)}
+	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+		return testCopy, nil
+	}
 	starterHead := productionBuildGit(t, repo, "rev-parse", "HEAD")
 	twoFiles, twoEval, twoDeps, goMod := studioTwoServiceDesign(t)
 	baseManifests := map[string]string{"go.mod": goMod, "go.sum": studioBuildSeed.goSum}
@@ -876,8 +883,8 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	assert.Equal(t, "active", smallRes.Build.Slices[0].State)
 	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, twList.Work.Kind(), "a changed flow needs new tests despite the committed suite")
-	assignedSmall, _ := twList.Work.AsAssigned()
+	assignedSmall, ok := twList.Work.AsAssigned()
+	require.True(t, ok, "a changed flow needs new tests despite the committed suite, got %s", twList.Work.Kind())
 	assert.Equal(t, smallCard.ChangeID, assignedSmall.Assignment.ChangeID)
 
 	// A specification-only change uses the committed suite in its generated
@@ -956,8 +963,8 @@ func TestStudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal(t *testing.T) {
 	require.Equal(t, buildRolesBuilderAndTestWriter, successor.Roles)
 	twList, err = getTestWriterOutcome(cp, testsCtx)
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, twList.Work.Kind())
-	assignedNext, _ := twList.Work.AsAssigned()
+	assignedNext, ok := twList.Work.AsAssigned()
+	require.True(t, ok, "a successor with a changed example needs a Tester, got %s", twList.Work.Kind())
 	assert.Equal(t, next.ChangeID, assignedNext.Assignment.ChangeID)
 	nextBase := successor.testsBaseCommit()
 	_, _, err = cp.verificationPlan(t.Context(), principal, next.ChangeID, next.RequestRevision, nextBase)

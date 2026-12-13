@@ -57,6 +57,31 @@ func (s testerCycleSnapshot) concluded() bool {
 	return s.state == testsAccepted && s.read
 }
 
+// work derives the outcome of a current cycle from its saved facts. Only
+// outcomes that carry assignment material wait for the working copy.
+func (s testerCycleSnapshot) work(waitReason string) testWriterWorkSnapshot {
+	var kind genhighbay.TestWriterWorkKind
+	switch s.state {
+	case testsAssigned, testsNeedChanges:
+		if waitReason != "" {
+			return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: waitReason}
+		}
+		kind = genhighbay.TestWriterWorkKindAssigned
+		if s.state == testsNeedChanges {
+			kind = genhighbay.TestWriterWorkKindFindings
+		}
+	case testsReported:
+		kind = genhighbay.TestWriterWorkKindReported
+	case testsAccepted:
+		kind = genhighbay.TestWriterWorkKindAccepted
+	case testsCouldNotRun:
+		kind = genhighbay.TestWriterWorkKindCouldNotRun
+	default:
+		return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindNoWork}
+	}
+	return testWriterWorkSnapshot{kind: kind, cycle: s}
+}
+
 // testWriterWorkSnapshot is one derived outcome before material is loaded.
 // assigned and findings snapshots gain their assignment only at serve time,
 // through the material read that joins the working copy.
@@ -70,6 +95,12 @@ type testWriterWorkSnapshot struct {
 	// handle. Only the wait derivation sets it; it decides when the wait
 	// ends, never what is served, so it stays out of the fingerprint.
 	answersPending bool
+}
+
+// carriesAssignment reports whether the outcome includes the working copy
+// and the agreed material the test writer uses to write or revise tests.
+func (s testWriterWorkSnapshot) carriesAssignment() bool {
+	return s.kind == genhighbay.TestWriterWorkKindAssigned || s.kind == genhighbay.TestWriterWorkKindFindings
 }
 
 // fingerprint names the outcome's facts so serving can tell whether the
@@ -228,31 +259,13 @@ func (c *ControlPlane) testWriterWork(
 				// the drop is the build's outcome, acceptance is the
 				// test writer's, and only the verdict tells it anything.
 			}
-			switch cycle.state {
-			case testsAssigned, testsNeedChanges:
-				if cycle.state == testsAssigned && hasFinished && finished.inFlightUnread() {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindReplaced, cycle: finished,
-						replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
-					}
+			if cycle.state == testsAssigned && hasFinished && finished.inFlightUnread() {
+				return testWriterWorkSnapshot{
+					kind: genhighbay.TestWriterWorkKindReplaced, cycle: finished,
+					replacementChangeID: current.ChangeID, replacementRevision: current.RequestRevision,
 				}
-				if reason := current.workerWaitReason(); reason != "" {
-					return testWriterWorkSnapshot{
-						kind: genhighbay.TestWriterWorkKindWaiting, waitingReason: reason,
-					}
-				}
-				if cycle.state == testsNeedChanges {
-					return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindFindings, cycle: cycle}
-				}
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAssigned, cycle: cycle}
-			case testsReported:
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycle}
-			case testsAccepted:
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindAccepted, cycle: cycle}
-			case testsCouldNotRun:
-				return testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindCouldNotRun, cycle: cycle}
 			}
-			return noWork
+			return cycle.work(current.workerWaitReason())
 		}
 		if hasFinished && finished.inFlightUnread() {
 			return testWriterWorkSnapshot{
@@ -302,11 +315,11 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		}
 		return nil, recordBuildError(span, err, "derive test writer work")
 	}
-	span.SetAttributes(attribute.String("highbay.work_state", string(snap.kind)))
 	outcome, err := c.serveTestWriterWork(ctx, principal, snap)
 	if err != nil {
 		return nil, err
 	}
+	span.SetAttributes(attribute.String("highbay.work_state", string(outcome.Work.Kind())))
 	outcome.Answers = c.drainPersonAnswers(ctx, span, principal)
 	return outcome, nil
 }
@@ -342,9 +355,8 @@ func (c *ControlPlane) serveTestWriterWork(
 	ctx context.Context, principal Principal, snap testWriterWorkSnapshot,
 ) (*genhighbay.TestWriterAssignmentOutcome, error) {
 	for attempt := 0; attempt < 3; attempt++ {
-		switch snap.kind {
-		case genhighbay.TestWriterWorkKindAssigned, genhighbay.TestWriterWorkKindFindings:
-			assignment, err := c.readTestWriterAssignment(ctx, snap.cycle.changeID)
+		if snap.carriesAssignment() {
+			read, err := c.readTestWriterAssignment(ctx, snap.cycle)
 			if err != nil {
 				next, deriveErr := c.deriveTestWriterWork(principal)
 				if deriveErr == nil && next.fingerprint() != snap.fingerprint() {
@@ -353,7 +365,14 @@ func (c *ControlPlane) serveTestWriterWork(
 				}
 				return nil, err
 			}
-			return snap.outcome(assignment), nil
+			if read.work.carriesAssignment() {
+				return read.work.outcome(read.assignment), nil
+			}
+			// Preparation or a concurrent report may have changed the outcome.
+			// Serve the saved state through the usual outcome-only path.
+			snap = read.work
+		}
+		switch snap.kind {
 		case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted,
 			genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped,
 			genhighbay.TestWriterWorkKindReplaced:
@@ -419,7 +438,8 @@ func (c *ControlPlane) markTestWriterCycleRead(cycle testerCycleSnapshot, outcom
 		return false, err
 	}
 	if !found || current.ChangeID != cycle.changeID || !current.StartedAt.Equal(cycle.startedAt) ||
-		current.RequestRevision != cycle.revision {
+		current.RequestRevision != cycle.revision || current.ReportNumber != cycle.report ||
+		current.TestWriter.State != cycle.state || !current.TestWriter.CheckedAt.Equal(cycle.checkedAt) {
 		return false, nil
 	}
 	if current.TestWriter.Read && (!outcome || current.TestWriter.OutcomeRead) {

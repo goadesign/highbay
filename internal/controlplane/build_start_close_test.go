@@ -38,12 +38,12 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		}
 		cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return copy, nil }
 		type outcome struct {
-			result *genhighbay.TestWriterAssignment
+			result *genhighbay.TestWriterAssignmentOutcome
 			err    error
 		}
 		started := make(chan outcome, 1)
 		go func() {
-			result, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
+			result, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter))
 			started <- outcome{result: result, err: err}
 		}()
 		<-entered
@@ -64,11 +64,14 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		if !returned {
 			assert.NoError(t, <-closed)
 		}
-		failure, ok := got.result.Progress.Tests.AsCouldNotRun()
+		failure, ok := got.result.Work.AsCouldNotRun()
 		require.True(t, ok)
 		assert.Equal(t, "The server stopped before the required tests could be prepared.", failure.Reason)
 		reopened := newBuildControlPlane(t, Options{CardsDir: cards})
 		persisted := mustStartedBuild(t, reopened, asCaller("alice@example.com", CallerUser), "chg")
-		assert.Equal(t, got.result.Progress, persisted.TestWriter)
+		saved, ok := persisted.TestWriter.Tests.AsCouldNotRun()
+		require.True(t, ok)
+		assert.Equal(t, failure.Reason, saved.Reason)
+		assert.Equal(t, failure.CheckedAt, saved.CheckedAt)
 	})
 }
