@@ -3858,14 +3858,15 @@ assignment notices once the recipient has joined the Project channel so the
 notice is visible as unread and Chorus can deliver the wake.
 
 Reading a notice or opening a checkout can leave the assignment unfinished.
-Highbay can post one reminder per unfinished assignment during a server run.
-For a terminal that reports turns, Highbay waits for an idle or done terminal
-after a completed turn. For a joined session without turn status, Highbay
-waits until the session has read through the first notice or has already
-opened the work before it was announced. The session must also go five
-minutes without a Highbay operation. A reminder points the agent to its
-current work read. Chorus decides whether it can wake the session for the
-message.
+Highbay can post one reminder per unfinished assignment during a server run,
+judged the same way for every agent. The agent must first have the work: it
+read through the first notice in the Project channel, opened the work, or
+received the work in the instruction that launched it. Highbay then waits
+until five minutes have passed since the work was first observed and since
+the agent's last Highbay operation, with no operation in flight. A finished
+prompt-and-answer exchange in the agent's terminal does not shorten or
+lengthen the wait. A reminder points the agent to its current work read.
+Chorus decides whether it can wake the session for the message.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers

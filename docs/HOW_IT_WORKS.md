@@ -214,8 +214,10 @@ Architect or being applied. Select **Review answers** to reopen the exact
 answer you saved.
 
 A saved update waits until the Architect takes it. If the update still needs
-the Architect after a turn, Highbay can send one reminder in Project channel,
-including when the Architect took the update and stopped before applying it.
+the Architect after five quiet minutes — five minutes since Highbay first
+observed the update and since the Architect's last Highbay operation —
+Highbay can send one reminder in Project channel, including when the
+Architect took the update and stopped before applying it.
 Use **Ask in Project channel** to follow up if you're still waiting.
 
 You can cancel an edit while it is pending, waiting for an answer, or blocked

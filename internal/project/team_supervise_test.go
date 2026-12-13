@@ -363,6 +363,48 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 	})
 }
 
+// TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate covers the
+// delivery where the Architect starts with the update in its first
+// instruction and never opens it: the launch is the delivery evidence, so
+// the one reminder follows the quiet interval even though the work stays
+// unread, and never before it.
+func TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.now = time.Now
+		record, _ := server.currentTeam()
+		handle := teamName("guide", record.ID)
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: handle, Channels: []string{"#" + record.Team}}}
+		})
+		task := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
+		work := controlplane.AssignmentGeneration{
+			Role: "guide", Generation: task.UpdateID, DesignUpdate: &task,
+			Delivery: controlplane.AssignmentUnreadWork,
+		}
+		source := &assignmentSource{assignments: controlplane.TeamAssignments{
+			Unread: []controlplane.AssignmentGeneration{work},
+		}}
+		supervise(t, server, source)
+		require.Empty(t, fakes.chorus.posted(), "the launch instruction carries the update; no channel notice is posted")
+
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Empty(t, fakes.chorus.posted(), "no reminder before the quiet interval")
+
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
+		synctest.Wait()
+		posts := fakes.chorus.posted()
+		require.Len(t, posts, 1, "an untaken launched update earns one reminder after the quiet interval")
+		assert.Contains(t, posts[0].Text, "Highbay reminder:")
+		assert.Contains(t, posts[0].Text, "take_design_update")
+
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 1, "one quiet interval after the reminder grants no second one")
+	})
+}
+
 // TestSuperviseRemindsQuietBuilderAfterReadThrough checks the non-reporting
 // path against a real authenticated request and the exact Chorus read sequence.
 func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {
