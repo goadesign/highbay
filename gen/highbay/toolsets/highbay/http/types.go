@@ -898,6 +898,25 @@ type (
 		// is confirmed.
 		LiveTarget *LiveTargetLifecycle `json:"live_target"`
 	}
+	// GetSkepticAssignmentPayloadTransport is the internal JSON transport type for GetSkepticAssignmentPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetSkepticAssignmentPayloadTransport struct {
+	}
+	// GetSkepticAssignmentResultTransport is the internal JSON transport type for GetSkepticAssignmentResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	GetSkepticAssignmentResultTransport struct {
+		// Where the Skeptic's work stands: a review owed on a proposal revision,
+		// verdicts owed on carried defect repairs, a waived early-agreement review
+		// still owed, or no_work while waiting for the next proposal.
+		Work *SkepticWork `json:"work"`
+		// The calls valid from this outcome, computed by the same saved state that
+		// derived it.
+		NextActions []*SkepticNextActionTransport `json:"next_actions"`
+	}
 	// GetStoryRefreshPayloadTransport is the internal JSON transport type for GetStoryRefreshPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1962,14 +1981,13 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	SubmitDesignReviewResultTransport struct {
-		// Change Card identifier.
-		ChangeID *string `json:"change_id"`
-		// Current latest request_revision on the Change Card.
-		RequestRevision *string `json:"request_revision"`
-		// Updated skeptic_status.
-		SkepticStatus *string `json:"skeptic_status"`
-		// Active findings after carry-forward.
-		Findings []*SkepticFindingTransport `json:"findings"`
+		// Where the Skeptic's work stands: a review owed on a proposal revision,
+		// verdicts owed on carried defect repairs, a waived early-agreement review
+		// still owed, or no_work while waiting for the next proposal.
+		Work *SkepticWork `json:"work"`
+		// The calls valid from this outcome, computed by the same saved state that
+		// derived it.
+		NextActions []*SkepticNextActionTransport `json:"next_actions"`
 	}
 	// TakeDesignUpdatePayloadTransport is the internal JSON transport type for TakeDesignUpdatePayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3421,6 +3439,14 @@ type (
 	// the public tool type.
 	NewServiceTransport struct {
 	}
+	// NoSavedBriefTransport is the internal JSON transport type for NoSavedBriefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	NoSavedBriefTransport struct {
+		// Change Card identifier whose recorded request to read.
+		ChangeID *string `json:"change_id"`
+	}
 	// OpenBuildSummaryTransport is the internal JSON transport type for OpenBuildSummaryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3444,6 +3470,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	OperatorEvaluatorTestsTransport struct {
+	}
+	// OriginalBriefTransport is the internal JSON transport type for OriginalBriefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	OriginalBriefTransport struct {
+		// Where the original request for this change lives.
+		Origin *OriginalBriefOrigin `json:"origin,omitempty"`
 	}
 	// PersonQuestionAnswerTransport is the internal JSON transport type for PersonQuestionAnswerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4046,6 +4080,14 @@ type (
 		// Model connection supplied when this result started.
 		ActiveModel *ModelConnectionTransport `json:"active_model"`
 	}
+	// SavedBriefTransport is the internal JSON transport type for SavedBriefTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SavedBriefTransport struct {
+		// Change Card identifier the saved brief belongs to.
+		ChangeID *string `json:"change_id"`
+	}
 	// SkepticDissentResponseTransport is the internal JSON transport type for SkepticDissentResponseTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4055,6 +4097,24 @@ type (
 		RequestRevision *string `json:"request_revision"`
 		// Why the Architect kept the proposal.
 		Reason *string `json:"reason"`
+	}
+	// SkepticEarlyAgreementOwedTransport is the internal JSON transport type for SkepticEarlyAgreementOwedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticEarlyAgreementOwedTransport struct {
+		// Change Card identifier of the agreed design.
+		ChangeID *string `json:"change_id"`
+		// Exact request_revision of the waived proposal to review, read with
+		// get_studio_snapshot.
+		ProposalRevision *string `json:"proposal_revision"`
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed *int `json:"remaining_owed"`
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBriefTransport `json:"original_brief"`
 	}
 	// SkepticFindingKindTransport is the internal JSON transport type for SkepticFindingKindTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4092,11 +4152,46 @@ type (
 		// after reviewed_revision.
 		StaleTarget *bool `json:"stale_target"`
 	}
+	// SkepticNextActionTransport is the internal JSON transport type for SkepticNextActionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticNextActionTransport string
+	// SkepticNoWorkTransport is the internal JSON transport type for SkepticNoWorkTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticNoWorkTransport struct {
+	}
 	// SkepticRecheckOutcomeTransport is the internal JSON transport type for SkepticRecheckOutcomeTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	SkepticRecheckOutcomeTransport string
+	// SkepticRecheckOwedTransport is the internal JSON transport type for SkepticRecheckOwedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticRecheckOwedTransport struct {
+		// Change Card identifier of the proposal carrying the repairs.
+		ChangeID *string `json:"change_id"`
+		// Exact request_revision carrying the repairs, inspected with
+		// get_studio_snapshot and submitted against.
+		ReviewedRevision *string `json:"reviewed_revision"`
+		// IDs of the open defects to recheck, in the order Highbay recorded them. The
+		// submission must carry one recheck result for each.
+		DefectIds []*string `json:"defect_ids"`
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed *int `json:"remaining_owed"`
+		// Request revision of the Skeptic's latest submitted review on this change —
+		// the earlier design these repairs are checked against.
+		BasedOn *string `json:"based_on"`
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBriefTransport `json:"original_brief"`
+	}
 	// SkepticRecheckTransport is the internal JSON transport type for SkepticRecheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4108,6 +4203,24 @@ type (
 		Outcome *SkepticRecheckOutcomeTransport `json:"outcome"`
 		// What the Skeptic verified or what still failed.
 		Observation *string `json:"observation"`
+	}
+	// SkepticReviewOwedTransport is the internal JSON transport type for SkepticReviewOwedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	SkepticReviewOwedTransport struct {
+		// Change Card identifier of the proposal to review.
+		ChangeID *string `json:"change_id"`
+		// Exact request_revision to inspect with get_studio_snapshot and submit
+		// against.
+		ReviewedRevision *string `json:"reviewed_revision"`
+		// How many other owed reviews, defect rechecks, and early-agreement reviews
+		// wait behind this one across the project. Zero when this is the only owed
+		// work.
+		RemainingOwed *int `json:"remaining_owed"`
+		// How to reach the original request for this change: a saved brief, or the
+		// request recorded on the Change Card.
+		OriginalBrief *OriginalBriefTransport `json:"original_brief"`
 	}
 	// StartedBuildTransport is the internal JSON transport type for StartedBuildTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -309,6 +309,40 @@ paths:
                                         name: working_folder_missing
                                         temporary: false
                                         timeout: false
+    /assignments/skeptic:
+        get:
+            tags:
+                - highbay
+            summary: get_skeptic_assignment highbay
+            description: 'Return the Skeptic''s current work outcome and the calls valid from it, derived by Highbay from the caller''s authenticated Skeptic session; it takes no payload. The call returns at once when a review, defect recheck, or waived early-agreement review is owed, and otherwise waits up to about 30 seconds for work to appear before returning the current outcome. The outcome is derived from the saved proposals and submitted reviews alone: reading it marks nothing read, and every owed outcome carries the change, the exact revision to inspect, and how the original request is reached.'
+            operationId: highbay#get_skeptic_assignment
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SkepticAssignmentOutcome'
+                            example:
+                                next_actions:
+                                    - report_progress
+                                    - report_progress
+                                    - report_progress
+                                work:
+                                    state: no_work
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
     /assignments/test-writer:
         get:
             tags:
@@ -10695,7 +10729,7 @@ paths:
             tags:
                 - highbay
             summary: submit_design_review highbay
-            description: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.
+            description: 'Save the Skeptic''s findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it. The result returns the Skeptic''s next work outcome, the same envelope get_skeptic_assignment returns, derived from the saved state after this submission: the next owed review or recheck, or no_work when none remains.'
             operationId: highbay#submit_design_review
             parameters:
                 - name: change_id
@@ -10743,48 +10777,25 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/SubmitDesignReviewResult'
+                                $ref: '#/components/schemas/SkepticAssignmentOutcome'
                             example:
-                                change_id: Sit tempore nihil nemo error.
-                                findings:
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                request_revision: Nulla dolorum nostrum vitae aut debitis.
-                                skeptic_status: running
+                                next_actions:
+                                    - report_progress
+                                    - report_progress
+                                work:
+                                    based_on: 80ebac1b3bf947d80dad763b27e5c00feca2c675b56869a9ba777ebe9900fb41
+                                    change_id: Ea libero et.
+                                    defect_ids:
+                                        - Nam molestiae.
+                                        - Animi perspiciatis qui et.
+                                    original_brief:
+                                        origin:
+                                            state: no_saved_brief
+                                            value:
+                                                change_id: Optio consequuntur.
+                                    remaining_owed: 2883000478826867055
+                                    reviewed_revision: 15e3d592d8f2efbe5f11ade978bdffa1ac9385fda44fdc482a925be46fc00f2d
+                                    state: recheck_owed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -62195,6 +62206,18 @@ components:
             type: object
             description: Add a service alongside the existing code, without selecting an existing main package.
             example: {}
+        NoSavedBrief:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Change Card identifier whose recorded request to read.
+                    example: Optio consequuntur.
+            description: 'No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.'
+            example:
+                change_id: Optio consequuntur.
+            required:
+                - change_id
         OpenBuildRefusal:
             type: object
             properties:
@@ -62659,6 +62682,45 @@ components:
                 - team
                 - channel
                 - handle
+        OriginalBrief:
+            type: object
+            properties:
+                origin:
+                    type: object
+                    description: Where the original request for this change lives.
+                    example:
+                        state: no_saved_brief
+                        value:
+                            change_id: Optio consequuntur.
+                    anyOf:
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - saved_brief
+                            value:
+                                $ref: '#/components/schemas/SavedBrief'
+                          required:
+                            - state
+                            - value
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - no_saved_brief
+                            value:
+                                $ref: '#/components/schemas/NoSavedBrief'
+                          required:
+                            - state
+                            - value
+            description: 'How to reach the original request for a change under review: a brief the person saved, or the request recorded on the Change Card when none was saved.'
+            example:
+                origin:
+                    state: no_saved_brief
+                    value:
+                        change_id: Optio consequuntur.
         PersonQuestionAnswer:
             type: object
             properties:
@@ -69132,6 +69194,18 @@ components:
             required:
                 - layout_json
                 - baseline_layout_dirty
+        SavedBrief:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Change Card identifier the saved brief belongs to.
+                    example: Voluptatem nihil et debitis illo voluptatem.
+            description: 'The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.'
+            example:
+                change_id: Voluptatem nihil et debitis illo voluptatem.
+            required:
+                - change_id
         SendTeamMessagePayload:
             type: object
             properties:
@@ -69354,6 +69428,180 @@ components:
                     yolo: true
             required:
                 - choice
+        SkepticAssignmentOutcome:
+            type: object
+            properties:
+                next_actions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SkepticNextAction'
+                    description: The calls valid from this outcome, computed by the same saved state that derived it.
+                    example:
+                        - report_progress
+                        - report_progress
+                        - report_progress
+                work:
+                    type: object
+                    description: 'Where the Skeptic''s work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.'
+                    example:
+                        state: no_work
+                    anyOf:
+                        - type: object
+                          properties:
+                            change_id:
+                                type: string
+                                description: Change Card identifier of the proposal to review.
+                                example: Voluptas libero sit esse voluptas ut molestiae.
+                            original_brief:
+                                $ref: '#/components/schemas/OriginalBrief'
+                            remaining_owed:
+                                type: integer
+                                description: How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.
+                                example: 4180670265682325731
+                                format: int64
+                                minimum: 0
+                            reviewed_revision:
+                                type: string
+                                description: Exact request_revision to inspect with get_studio_snapshot and submit against.
+                                example: daa062bc37d3b3c10cfd6751445bb081cf949ede0986a2ca7f3876eeb4b408aa
+                                pattern: ^[0-9a-f]{64}$
+                            state:
+                                type: string
+                                enum:
+                                    - review_owed
+                          example:
+                            change_id: Voluptas libero sit esse voluptas ut molestiae.
+                            original_brief:
+                                origin:
+                                    state: no_saved_brief
+                                    value:
+                                        change_id: Optio consequuntur.
+                            remaining_owed: 4180670265682325731
+                            reviewed_revision: daa062bc37d3b3c10cfd6751445bb081cf949ede0986a2ca7f3876eeb4b408aa
+                          required:
+                            - change_id
+                            - reviewed_revision
+                            - remaining_owed
+                            - original_brief
+                            - state
+                        - type: object
+                          properties:
+                            based_on:
+                                type: string
+                                description: Request revision of the Skeptic's latest submitted review on this change — the earlier design these repairs are checked against.
+                                example: 34994c9b03bbe53399a9b7dc67449a8dec8f98374d96fdb6bb9abb3a423eb27b
+                                pattern: ^[0-9a-f]{64}$
+                            change_id:
+                                type: string
+                                description: Change Card identifier of the proposal carrying the repairs.
+                                example: Consectetur eos nulla dolores maiores qui quo.
+                            defect_ids:
+                                type: array
+                                items:
+                                    type: string
+                                    example: Et autem in autem magni.
+                                description: IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.
+                                example:
+                                    - Et autem in autem magni.
+                                    - Deserunt hic minus.
+                                    - Nostrum esse ut et molestias maxime perferendis.
+                            original_brief:
+                                $ref: '#/components/schemas/OriginalBrief'
+                            remaining_owed:
+                                type: integer
+                                description: How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.
+                                example: 7624300515403155780
+                                format: int64
+                                minimum: 0
+                            reviewed_revision:
+                                type: string
+                                description: Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.
+                                example: 3e52e3c607314911cf8d4521aef052c535b8b99f4c26cee6f6a1d39bb7fb7487
+                                pattern: ^[0-9a-f]{64}$
+                            state:
+                                type: string
+                                enum:
+                                    - recheck_owed
+                          example:
+                            based_on: 34994c9b03bbe53399a9b7dc67449a8dec8f98374d96fdb6bb9abb3a423eb27b
+                            change_id: Consectetur eos nulla dolores maiores qui quo.
+                            defect_ids:
+                                - Et autem in autem magni.
+                                - Deserunt hic minus.
+                                - Nostrum esse ut et molestias maxime perferendis.
+                            original_brief:
+                                origin:
+                                    state: no_saved_brief
+                                    value:
+                                        change_id: Optio consequuntur.
+                            remaining_owed: 7624300515403155780
+                            reviewed_revision: 3e52e3c607314911cf8d4521aef052c535b8b99f4c26cee6f6a1d39bb7fb7487
+                          required:
+                            - change_id
+                            - reviewed_revision
+                            - defect_ids
+                            - remaining_owed
+                            - based_on
+                            - original_brief
+                            - state
+                        - type: object
+                          properties:
+                            change_id:
+                                type: string
+                                description: Change Card identifier of the agreed design.
+                                example: Consequatur provident et modi repellat nisi quis.
+                            original_brief:
+                                $ref: '#/components/schemas/OriginalBrief'
+                            proposal_revision:
+                                type: string
+                                description: Exact request_revision of the waived proposal to review, read with get_studio_snapshot.
+                                example: bbcb94794b6871c0f7cff34d1920b575188455af22ec2f496809b34d72c15fae
+                                pattern: ^[0-9a-f]{64}$
+                            remaining_owed:
+                                type: integer
+                                description: How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.
+                                example: 690717971953843229
+                                format: int64
+                                minimum: 0
+                            state:
+                                type: string
+                                enum:
+                                    - early_agreement_owed
+                          example:
+                            change_id: Consequatur provident et modi repellat nisi quis.
+                            original_brief:
+                                origin:
+                                    state: no_saved_brief
+                                    value:
+                                        change_id: Optio consequuntur.
+                            proposal_revision: bbcb94794b6871c0f7cff34d1920b575188455af22ec2f496809b34d72c15fae
+                            remaining_owed: 690717971953843229
+                          required:
+                            - change_id
+                            - proposal_revision
+                            - remaining_owed
+                            - original_brief
+                            - state
+                        - type: object
+                          properties:
+                            state:
+                                type: string
+                                enum:
+                                    - no_work
+                          example: {}
+                          required:
+                            - state
+            description: 'The Skeptic''s current work, derived by Highbay from the caller''s authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.'
+            example:
+                next_actions:
+                    - report_progress
+                    - report_progress
+                    - report_progress
+                work:
+                    state: no_work
+            required:
+                - work
+                - next_actions
         SkepticDissentResponse:
             type: object
             properties:
@@ -69464,6 +69712,17 @@ components:
                 - defect
                 - dissent
                 - needs_decision
+        SkepticNextAction:
+            type: string
+            description: 'One valid next call for the Skeptic, computed by Highbay from the same saved state that derived the work outcome: read the work again, open the proposal snapshot or the original brief, update the progress checklist the person sees, or submit the review.'
+            example: report_progress
+            enum:
+                - get_skeptic_assignment
+                - get_studio_snapshot
+                - get_change
+                - get_brief
+                - report_progress
+                - submit_design_review
         SkepticRecheck:
             type: object
             properties:
@@ -87112,117 +87371,6 @@ components:
                 - reviewed_revision
                 - findings
                 - rechecks
-        SubmitDesignReviewResult:
-            type: object
-            properties:
-                change_id:
-                    type: string
-                    description: Change Card identifier.
-                    example: Sit tempore nihil nemo error.
-                findings:
-                    type: array
-                    items:
-                        $ref: '#/components/schemas/SkepticFinding'
-                    description: Active findings after carry-forward.
-                    example:
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                          id: uiy
-                          kept_as_designed:
-                            reason: 8dh
-                            request_revision: t
-                          kind: defect
-                          rechecks:
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                            - observation: l
-                              outcome: passed
-                              reviewed_revision: nd9
-                          reviewed_revision: mi
-                          skeptic_view: pwf
-                          stale_target: true
-                          target_key: xq
-                          title: c
-                request_revision:
-                    type: string
-                    description: Current latest request_revision on the Change Card.
-                    example: Nulla dolorum nostrum vitae aut debitis.
-                skeptic_status:
-                    type: string
-                    description: Updated skeptic_status.
-                    example: running
-                    enum:
-                        - pending
-                        - running
-                        - reviewed
-                        - same_model_family
-                        - waived_while_running
-                        - did_not_run
-            description: Recorded Skeptic review state and findings on the Change Card.
-            example:
-                change_id: Sit tempore nihil nemo error.
-                findings:
-                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                      id: uiy
-                      kept_as_designed:
-                        reason: 8dh
-                        request_revision: t
-                      kind: defect
-                      rechecks:
-                        - observation: l
-                          outcome: passed
-                          reviewed_revision: nd9
-                        - observation: l
-                          outcome: passed
-                          reviewed_revision: nd9
-                      reviewed_revision: mi
-                      skeptic_view: pwf
-                      stale_target: true
-                      target_key: xq
-                      title: c
-                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                      id: uiy
-                      kept_as_designed:
-                        reason: 8dh
-                        request_revision: t
-                      kind: defect
-                      rechecks:
-                        - observation: l
-                          outcome: passed
-                          reviewed_revision: nd9
-                        - observation: l
-                          outcome: passed
-                          reviewed_revision: nd9
-                      reviewed_revision: mi
-                      skeptic_view: pwf
-                      stale_target: true
-                      target_key: xq
-                      title: c
-                request_revision: Nulla dolorum nostrum vitae aut debitis.
-                skeptic_status: running
-            required:
-                - change_id
-                - request_revision
-                - skeptic_status
-                - findings
         SubmitDesignUpdateRequestBody:
             type: object
             properties:
