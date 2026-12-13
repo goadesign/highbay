@@ -13143,7 +13143,8 @@ type WorkspaceAgentActivityResponseBody struct {
 // types.
 type CurrentAgentActivityResponseBody struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Done means no step is in progress and the entry remains only
+	// for its derived milestone rows.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
@@ -62003,8 +62004,8 @@ func ValidateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -62027,8 +62028,8 @@ func validateCurrentAgentActivityResponseBody(body *CurrentAgentActivityResponse
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
 	}
 	if body.Status != nil {
-		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*body.Status == "starting" || *body.Status == "waiting_to_open" || *body.Status == "reading" || *body.Status == "working" || *body.Status == "between_steps" || *body.Status == "auth" || *body.Status == "permission" || *body.Status == "question" || *body.Status == "silent" || *body.Status == "error" || *body.Status == "input" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
 		}
 	}
 	for _, e := range body.Steps {

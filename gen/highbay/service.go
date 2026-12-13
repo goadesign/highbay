@@ -2245,7 +2245,8 @@ type CreateTerminalTicketPayload struct {
 // A registered agent's current work, waiting state, or need for input.
 type CurrentAgentActivity struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Done means no step is in progress and the entry remains only
+	// for its derived milestone rows.
 	Status string
 	// The latest reported or observed work description when one exists.
 	Headline *string
@@ -11057,7 +11058,8 @@ func validatejsonCopyOffBranchTransport(value *jsonCopyOffBranchTransport) (err 
 // jsonCurrentAgentActivityTransport stores JSON fields until they have been validated.
 type jsonCurrentAgentActivityTransport struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Done means no step is in progress and the entry remains only
+	// for its derived milestone rows.
 	Status *string `json:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `json:"headline,omitempty"`
@@ -11078,8 +11080,8 @@ func validatejsonCurrentAgentActivityTransport(value *jsonCurrentAgentActivityTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
 	}
 	if value.Status != nil {
-		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*value.Status == "starting" || *value.Status == "waiting_to_open" || *value.Status == "reading" || *value.Status == "working" || *value.Status == "between_steps" || *value.Status == "auth" || *value.Status == "permission" || *value.Status == "question" || *value.Status == "silent" || *value.Status == "error" || *value.Status == "input" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -28115,8 +28117,8 @@ func validateCurrentAgentActivityOriginal(value *CurrentAgentActivity) (err erro
 	if value.Steps == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "value"))
 	}
-	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input"}))
+	if !(value.Status == "starting" || value.Status == "waiting_to_open" || value.Status == "reading" || value.Status == "working" || value.Status == "between_steps" || value.Status == "auth" || value.Status == "permission" || value.Status == "question" || value.Status == "silent" || value.Status == "error" || value.Status == "input" || value.Status == "done") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "auth", "permission", "question", "silent", "error", "input", "done"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -108839,7 +108841,7 @@ func validateCurrentAgentActivityJSONValue(path string, value any, description s
 		case "status":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns.",
+				typed[key], "Observed status. Between steps keeps the checklist while the role waits between turns. Done means no step is in progress and the entry remains only for its derived milestone rows.",
 			); err != nil {
 				return err
 			}

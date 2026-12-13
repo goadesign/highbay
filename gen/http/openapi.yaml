@@ -18966,8 +18966,8 @@ definitions:
                 example: Deleniti repellendus.
             status:
                 type: string
-                description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                example: permission
+                description: Observed status. Between steps keeps the checklist while the role waits between turns. Done means no step is in progress and the entry remains only for its derived milestone rows.
+                example: done
                 enum:
                     - starting
                     - waiting_to_open
@@ -18980,6 +18980,7 @@ definitions:
                     - silent
                     - error
                     - input
+                    - done
             steps:
                 type: array
                 items:
@@ -19001,7 +19002,7 @@ definitions:
         description: A registered agent's current work, waiting state, or need for input.
         example:
             headline: Deleniti repellendus.
-            status: permission
+            status: done
             steps:
                 - detail: "12"
                   status: pending
@@ -79158,7 +79159,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -79180,7 +79181,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -79211,7 +79212,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: done
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -79233,7 +79234,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: done
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -79265,7 +79266,7 @@ definitions:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: done
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -79330,7 +79331,7 @@ definitions:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: permission
+                            status: done
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -79415,7 +79416,7 @@ definitions:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: permission
+                        status: done
                         steps:
                             - detail: "12"
                               status: pending
@@ -79459,7 +79460,7 @@ definitions:
                 type: current
                 value:
                     headline: Deleniti repellendus.
-                    status: permission
+                    status: done
                     steps:
                         - detail: "12"
                           status: pending
@@ -79936,7 +79937,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -79958,7 +79959,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -79986,7 +79987,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -80008,7 +80009,7 @@ definitions:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -80284,7 +80285,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -80306,7 +80307,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -80334,7 +80335,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -80356,7 +80357,7 @@ definitions:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending

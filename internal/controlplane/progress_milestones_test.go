@@ -361,7 +361,7 @@ func TestSkepticReviewRetiresChecklist(t *testing.T) {
 	skepticRole := func(progress *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleState {
 		return &genhighbay.TeamRoleState{
 			Role: string(CallerSkeptic), Handle: "skeptic-1", Availability: "unknown",
-			State: "working", Attention: "none", Assignment: "no_work",
+			State: "waiting", Attention: "none", Assignment: "no_work",
 			ActiveChangeID: &cardID, Activity: &skepticActivity, ActivitySince: &skepticActivitySince,
 			Progress: progress,
 		}

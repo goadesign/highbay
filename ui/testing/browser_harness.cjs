@@ -917,6 +917,7 @@ async function runMilestonesScenario(dt, input, facts) {
     slice_check_passed: initialText.includes("Slice check passed"),
     verification_running: initialText.includes("Running"),
     review_submitted: initialText.includes("Review submitted"),
+    skeptic_not_working: !/Skeptic\s*Working\b/.test(initialText),
   };
   await captureBriefScreens(tab, input.capture_directory, "milestones", expandPanel);
 

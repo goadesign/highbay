@@ -301,6 +301,7 @@ function describeAgent(
     reading: "Reading your request",
     working: state.value.headline ?? "Working",
     between_steps: "Between steps",
+    done: "Done",
     auth: "Waiting for sign-in",
     permission: "Waiting for your permission",
     question: "Waiting for you in terminal",

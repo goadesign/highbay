@@ -417,3 +417,57 @@ func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 		},
 	}, id
 }
+
+// TestMilestoneOnlyEntryCarriesNoLiveStatus proves an entry that remains
+// only for its derived milestone rows never claims the role is working: a
+// role that is not working, or whose assignment is complete, reads done.
+// Without derived rows the same roles produce no entry at all.
+func TestMilestoneOnlyEntryCarriesNoLiveStatus(t *testing.T) {
+	t.Parallel()
+	rows := []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
+	tests := []struct {
+		name string
+		role *genhighbay.TeamRoleState
+		want string // "" means no entry
+	}{
+		{"skeptic waiting with a row", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting",
+			Assignment: "no_work", Milestones: rows,
+		}, "done"},
+		{"builder ended with a row", &genhighbay.TeamRoleState{
+			Role: "builder", Handle: "builder-1", Availability: "unknown", State: "ended",
+			Assignment: "nothing_owed", Milestones: rows,
+		}, "done"},
+		{"tester waiting with a row", &genhighbay.TeamRoleState{
+			Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "waiting",
+			Assignment: "nothing_owed", Milestones: rows,
+		}, "done"},
+		{"skeptic working, assignment complete, with a row", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working",
+			Assignment: "no_work", Milestones: rows,
+		}, "done"},
+		{"skeptic waiting without a row", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting",
+			Assignment: "no_work",
+		}, ""},
+		{"skeptic working and owed without a row", &genhighbay.TeamRoleState{
+			Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working",
+			Assignment: "nothing_owed",
+		}, "working"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			work, _ := selectAgentActivity(tt.role, ObservedWorkspaceWork{}, nil, nil, "")
+			if tt.want == "" {
+				assert.Nil(t, work)
+				return
+			}
+			require.NotNil(t, work)
+			current, ok := work.State.AsCurrent()
+			require.True(t, ok)
+			assert.Equal(t, tt.want, current.Status)
+			assert.Nil(t, current.Headline)
+		})
+	}
+}

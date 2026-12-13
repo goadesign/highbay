@@ -44,6 +44,7 @@ type milestoneBrowserFacts struct {
 		VerificationFailed       bool `json:"verification_failed"`
 		VerificationRunningAgain bool `json:"verification_running_again"`
 		ReviewSubmitted          bool `json:"review_submitted"`
+		SkepticNotWorking        bool `json:"skeptic_not_working"`
 	} `json:"milestones"`
 }
 
@@ -94,7 +95,7 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	}
 	team.snapshot.Roles = []*genhighbay.TeamRoleState{
 		{Role: "guide", Handle: "guide-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work"},
-		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "no_work", ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, Progress: skepticProgress},
+		{Role: "skeptic", Handle: "skeptic-1", Availability: "unknown", State: "waiting", Attention: "none", Assignment: "no_work", ActiveChangeID: &reviewChangeID, Activity: &skepticActivity, Progress: skepticProgress},
 		{Role: "builder", Handle: "builder-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed", Activity: &builderActivity},
 		{Role: "test_writer", Handle: "tester-1", Availability: "unknown", State: "working", Attention: "none", Assignment: "nothing_owed"},
 	}
@@ -203,6 +204,7 @@ func TestViewsPageMilestonesInARealBrowser(t *testing.T) {
 	assert.True(t, facts.Milestones.VerificationFailed, "the failed Verification row did not replace the running row")
 	assert.True(t, facts.Milestones.VerificationRunningAgain, "attempt 3 running did not replace the failed row")
 	assert.True(t, facts.Milestones.ReviewSubmitted, "no Review submitted row rendered for the Skeptic")
+	assert.True(t, facts.Milestones.SkepticNotWorking, "the idle Skeptic entry still claims to be working")
 }
 
 // startMilestoneBrowser launches a headless Chromium-family browser and

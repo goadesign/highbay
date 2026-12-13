@@ -13143,7 +13143,8 @@ type WorkspaceAgentActivityResponseBody struct {
 // types.
 type CurrentAgentActivityResponseBody struct {
 	// Observed status. Between steps keeps the checklist while the role waits
-	// between turns.
+	// between turns. Done means no step is in progress and the entry remains only
+	// for its derived milestone rows.
 	Status string `form:"status" json:"status" xml:"status"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`

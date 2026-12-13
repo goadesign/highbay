@@ -227,16 +227,26 @@ func selectAgentActivity(
 	}
 	if current.Status == "working" && current.Headline == nil {
 		// Derived milestone rows keep the entry visible after the role's own
-		// checklist and activity label retire; the rows are saved state.
-		if role.State != "working" && len(role.Milestones) == 0 {
-			return nil, ""
-		}
-		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
-		// A worker can begin a turn before reporting its step or assignment.
-		if headline != "" {
-			current.Headline = &headline
-		} else if role.Assignment == "no_work" && len(role.Milestones) == 0 {
-			return nil, ""
+		// checklist and activity label retire; the rows are saved state. An
+		// entry that remains only for those rows carries no live status:
+		// nothing is in progress once the role is not working, or its
+		// assignment is complete.
+		if role.State != "working" {
+			if len(role.Milestones) == 0 {
+				return nil, ""
+			}
+			current.Status = "done"
+		} else {
+			headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+			// A worker can begin a turn before reporting its step or assignment.
+			if headline != "" {
+				current.Headline = &headline
+			} else if role.Assignment == "no_work" {
+				if len(role.Milestones) == 0 {
+					return nil, ""
+				}
+				current.Status = "done"
+			}
 		}
 	}
 	result.State = genhighbay.NewAgentActivityStateCurrent(current)

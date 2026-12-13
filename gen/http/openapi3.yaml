@@ -3034,7 +3034,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -3056,57 +3056,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -3134,7 +3084,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -3156,7 +3106,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -3184,7 +3134,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -3206,7 +3156,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: done
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -4046,7 +4046,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -4068,7 +4068,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -4096,7 +4096,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -4118,7 +4118,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -12181,7 +12181,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -12203,57 +12203,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
-                                                        steps:
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                                            - detail: "12"
-                                                              status: pending
-                                                              title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                state:
-                                                    type: current
-                                                    value:
-                                                        headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -12281,7 +12231,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -12303,7 +12253,57 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: done
+                                                        steps:
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                                            - detail: "12"
+                                                              status: pending
+                                                              title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                state:
+                                                    type: current
+                                                    value:
+                                                        headline: Deleniti repellendus.
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45456,7 +45456,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45478,7 +45478,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45506,7 +45506,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -45528,7 +45528,7 @@ paths:
                                                     type: current
                                                     value:
                                                         headline: Deleniti repellendus.
-                                                        status: permission
+                                                        status: done
                                                         steps:
                                                             - detail: "12"
                                                               status: pending
@@ -60541,8 +60541,8 @@ components:
                     example: Deleniti repellendus.
                 status:
                     type: string
-                    description: Observed status. Between steps keeps the checklist while the role waits between turns.
-                    example: permission
+                    description: Observed status. Between steps keeps the checklist while the role waits between turns. Done means no step is in progress and the entry remains only for its derived milestone rows.
+                    example: done
                     enum:
                         - starting
                         - waiting_to_open
@@ -60555,6 +60555,7 @@ components:
                         - silent
                         - error
                         - input
+                        - done
                 steps:
                     type: array
                     items:
@@ -60576,7 +60577,7 @@ components:
             description: A registered agent's current work, waiting state, or need for input.
             example:
                 headline: Deleniti repellendus.
-                status: permission
+                status: done
                 steps:
                     - detail: "12"
                       status: pending
@@ -103354,7 +103355,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -103376,7 +103377,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -103407,7 +103408,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -103429,7 +103430,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -103460,7 +103461,7 @@ components:
                                 type: current
                                 value:
                                     headline: Deleniti repellendus.
-                                    status: permission
+                                    status: done
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -103527,7 +103528,7 @@ components:
                             type: current
                             value:
                                 headline: Deleniti repellendus.
-                                status: permission
+                                status: done
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -103610,7 +103611,7 @@ components:
                         type: current
                         value:
                             headline: Deleniti repellendus.
-                            status: permission
+                            status: done
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -103654,7 +103655,7 @@ components:
                     type: current
                     value:
                         headline: Deleniti repellendus.
-                        status: permission
+                        status: done
                         steps:
                             - detail: "12"
                               status: pending
@@ -104124,7 +104125,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: done
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -104146,7 +104147,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: done
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -104174,7 +104175,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: done
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -104196,7 +104197,7 @@ components:
                                         type: current
                                         value:
                                             headline: Deleniti repellendus.
-                                            status: permission
+                                            status: done
                                             steps:
                                                 - detail: "12"
                                                   status: pending
@@ -104472,7 +104473,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -104494,7 +104495,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -104522,7 +104523,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
@@ -104544,7 +104545,7 @@ components:
                                     type: current
                                     value:
                                         headline: Deleniti repellendus.
-                                        status: permission
+                                        status: done
                                         steps:
                                             - detail: "12"
                                               status: pending
