@@ -3,7 +3,7 @@ import type { QuestionDraft } from "./ui";
 import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
-import type { Failure } from "./transport";
+import { retryableRead, type Failure } from "./transport";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
@@ -770,7 +770,7 @@ export async function readSelectedChange(
 ): Promise<
   | { kind: "aborted" }
   | { kind: "outdated" }
-  | { kind: "network"; message: string }
+  | { kind: "retry"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
   | {
     kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
@@ -790,7 +790,7 @@ export async function readSelectedChange(
   ]);
   if (signal.aborted) return { kind: "aborted" };
   const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
-  if (issue?.kind === "network") return { kind: "network", message: issue.message };
+  if (issue !== null && retryableRead(issue)) return { kind: "retry", message: issue.message };
   if (issue?.kind === "session") return { kind: "aborted" };
   if (!briefRead.ok) {
     const subjectError = briefRead.body?.name === "not_found"
@@ -834,6 +834,7 @@ export async function readSelectedChange(
     change_id: current.id, request_revision: requested,
   }, signal);
   if (signal.aborted || (!snapshot.ok && snapshot.kind === "session")) return { kind: "aborted" };
+  if (!snapshot.ok && retryableRead(snapshot)) return { kind: "retry", message: snapshot.message };
   const resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : undefined;
   if (keepDraft()) {
     const earlierDesign = requested === opened?.revision ? resolved : undefined;
