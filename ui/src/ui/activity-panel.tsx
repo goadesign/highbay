@@ -180,30 +180,17 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
   // on agent activity, so the reserve, the phone sheet docking, and this
   // animation all follow the requested open instead. The marker rendered
   // below holds that state across the section's own unmount between load
-  // rounds (activity data briefly absent), releasing after a short settle
-  // delay when activity is gone for good; the person's own close releases
-  // it at once.
+  // rounds (activity data briefly absent, or not yet arrived), so arriving
+  // activity never engages or releases the reserve either: only the
+  // person's own open and close change it.
   // The phone sheet also changes which element scrolls (in flow vs the
   // document), so toggles and phone-width crossings hand the reading offset
   // between the document and the stage and clear the side they leave: a
   // retained stage scroll offset would otherwise resurface later whenever
   // the stage becomes a scrollport again (for example when the dock opens).
-  const [reservedShown, setReservedShown] = useState(requestedExpanded);
-  useEffect(() => {
-    if (!requestedExpanded) {
-      setReservedShown(false);
-      return;
-    }
-    if (row !== undefined) {
-      setReservedShown(true);
-      return;
-    }
-    const settle = window.setTimeout(() => setReservedShown(false), 600);
-    return () => window.clearTimeout(settle);
-  }, [requestedExpanded, row !== undefined]);
   const previousStage = useRef<{ expanded: boolean; left: number } | undefined>(undefined);
   const stageScroll = useRef<{ mainScroll: number; docScroll: number; mainTop: number } | undefined>(undefined);
-  const reservedRef = useRef(reservedShown);
+  const reservedRef = useRef(requestedExpanded);
   const readStageScroll = (main: HTMLElement) => ({
     mainScroll: main.scrollTop,
     docScroll: document.scrollingElement?.scrollTop ?? 0,
@@ -246,18 +233,18 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
     };
   }, [shown]);
   useIsomorphicLayoutEffect(() => {
-    reservedRef.current = reservedShown;
+    reservedRef.current = requestedExpanded;
     const main = panel.current?.parentElement?.querySelector<HTMLElement>(":scope > main");
     if (main === null || main === undefined) return;
     const previous = previousStage.current;
-    if (previous !== undefined && previous.expanded !== reservedShown &&
+    if (previous !== undefined && previous.expanded !== requestedExpanded &&
         window.matchMedia("(max-width: 600px)").matches) {
-      handOffReadingOffset(main, reservedShown);
+      handOffReadingOffset(main, requestedExpanded);
     }
     const settled = main.getBoundingClientRect();
-    previousStage.current = { expanded: reservedShown, left: settled.left };
+    previousStage.current = { expanded: requestedExpanded, left: settled.left };
     stageScroll.current = readStageScroll(main);
-    if (previous === undefined || previous.expanded === reservedShown || previous.left === settled.left) return;
+    if (previous === undefined || previous.expanded === requestedExpanded || previous.left === settled.left) return;
     animateLiveLayout(new Map([[main, previous.left]]), new Map([[main, settled.left]]), main,
       "--dur-medium", "--ease-decel", "x");
   });
@@ -320,14 +307,14 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
   return (
     <>
       <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
-      <span data-activity-reserved={reservedShown || undefined} hidden />
+      <span data-activity-reserved={requestedExpanded || undefined} hidden />
       {row === undefined ? null : (
         <section
           className="workspace-activity-panel"
           ref={panel}
           aria-label="Activity"
           data-expanded={expanded}
-          data-reserved={reservedShown || undefined}
+          data-reserved={requestedExpanded || undefined}
           data-tone={row.tone}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || !expanded) return;
