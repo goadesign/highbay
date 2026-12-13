@@ -298,9 +298,12 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 
 // skepticBoundChangeID returns the change the Skeptic's review binding comes
 // from: the server-observed active change first, then the saved checklist's
-// change. The review row binds to the record the review was saved on, never
-// solely to a change the model named in its checklist, so retiring that
-// checklist (or a Skeptic that never reported one) cannot take the row away.
+// change. The checklist fallback only selects which saved record the retire
+// checks — the row itself is always that record's saved review — and it is
+// the binding actually present on the role entry in the common review flow.
+// Removal condition: when the Skeptic work read derives the Skeptic's bound
+// change from saved state (its owed and submitted reviews), that change
+// deletes this fallback and binds the retire from the same derivation.
 func skepticBoundChangeID(role *genhighbay.TeamRoleState) string {
 	if role.ActiveChangeID != nil {
 		return *role.ActiveChangeID
