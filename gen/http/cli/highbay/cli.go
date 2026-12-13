@@ -3704,7 +3704,7 @@ func highbayAnswerDecisionsUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decisions --body '{\n      \"answers\": [\n         {\n            \"answer\": {\n               \"type\": \"selected_option\",\n               \"value\": \"\U000da5a1\"\n            },\n            \"decision_key\": \"55\"\n         }\n      ],\n      \"request_revision\": \"07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743\"\n   }' --change-id \"is2\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decisions --body '{\n      \"answers\": [\n         {\n            \"answer\": {\n               \"type\": \"resolve_example\",\n               \"value\": {\n                  \"action\": \"accept\"\n               }\n            },\n            \"decision_key\": \"55\"\n         }\n      ],\n      \"request_revision\": \"07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743\"\n   }' --change-id \"is2\"")
 }
 
 func highbayChangeDesignAnswerUsage() {
@@ -3726,7 +3726,7 @@ func highbayChangeDesignAnswerUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay change-design-answer --body '{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"selected_option\",\n            \"value\": \"\U000da5a1\"\n         },\n         \"decision_key\": \"55\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }' --change-id \"9\" --update-id \"nl5\"")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay change-design-answer --body '{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"resolve_example\",\n            \"value\": {\n               \"action\": \"accept\"\n            }\n         },\n         \"decision_key\": \"55\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }' --change-id \"9\" --update-id \"nl5\"")
 }
 
 func highbayExportAgreedDesignViewUsage() {

@@ -1057,17 +1057,19 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	}
 
 	card := &genhighbay.ChangeCard{
-		EarlierAnswerReviews: []*genhighbay.EarlierAnswerReview{},
-		QuestionCarries:      []*genhighbay.QuestionCarry{},
-		ChangeID:             p.ChangeID,
-		Status:               status,
-		Prompt:               brief.Brief,
-		Summary:              p.Analysis.Summary,
-		Ambiguities:          ambiguities,
-		Examples:             examples,
-		PreservedBehaviors:   preserved,
-		Stories:              storySummaryItemsOrNil(snapshot.stories),
-		BasedOn:              revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
+		EarlierAnswerReviews:    []*genhighbay.EarlierAnswerReview{},
+		EarlierExampleReviews:   []*genhighbay.EarlierExampleReview{},
+		EarlierPreservedReviews: []*genhighbay.EarlierPreservedReview{},
+		QuestionCarries:         []*genhighbay.QuestionCarry{},
+		ChangeID:                p.ChangeID,
+		Status:                  status,
+		Prompt:                  brief.Brief,
+		Summary:                 p.Analysis.Summary,
+		Ambiguities:             ambiguities,
+		Examples:                examples,
+		PreservedBehaviors:      preserved,
+		Stories:                 storySummaryItemsOrNil(snapshot.stories),
+		BasedOn:                 revisionReferences(precedingChangeRevisions(snapshot.revisions, p.ChangeID)),
 	}
 	if skepticStatus != "" {
 		s := skepticStatus

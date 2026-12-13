@@ -967,7 +967,7 @@ func TestReviseChangeRecordsTheRevisionNote(t *testing.T) {
 				Summary:       "Refunds up to $60 are instant; legal pre-approves refund rules.",
 				QuestionEdits: []*genhighbay.AmbiguityEdit{},
 				Examples: []*genhighbay.CP1RevisionAnalysisExample{{
-					PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $60.00",
+					PriorID: &kept, Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
 					ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
 				}},
 				RemovedExampleIds: []string{}, PreservedBehaviors: []string{},

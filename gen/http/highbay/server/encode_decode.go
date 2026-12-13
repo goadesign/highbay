@@ -12209,6 +12209,42 @@ func marshalHighbayEarlierAnswerReviewToEarlierAnswerReviewResponseBody(v *highb
 	return res
 }
 
+// marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody builds
+// a value of type *EarlierExampleReviewResponseBody from a value of type
+// *highbay.EarlierExampleReview.
+func marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(v *highbay.EarlierExampleReview) *EarlierExampleReviewResponseBody {
+	res := &EarlierExampleReviewResponseBody{
+		Change: v.Change,
+	}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedExampleToRecordedExampleResponseBody(v.Previous)
+	}
+	if v.Current != nil {
+		res.Current = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(v.Current)
+	}
+
+	return res
+}
+
+// marshalHighbayRecordedExampleToRecordedExampleResponseBody builds a value of
+// type *RecordedExampleResponseBody from a value of type
+// *highbay.RecordedExample.
+func marshalHighbayRecordedExampleToRecordedExampleResponseBody(v *highbay.RecordedExample) *RecordedExampleResponseBody {
+	res := &RecordedExampleResponseBody{
+		ExampleID:        v.ExampleID,
+		Scenario:         v.Scenario,
+		InputSummary:     v.InputSummary,
+		ExpectedOutcome:  v.ExpectedOutcome,
+		VerificationKind: v.VerificationKind,
+		Summary:          v.Summary,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.Source)
+	}
+
+	return res
+}
+
 // marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody builds a
 // value of type *AcceptanceExampleResponseBody from a value of type
 // *highbay.AcceptanceExample.
@@ -12219,6 +12255,41 @@ func marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(v *highbay.A
 		InputSummary:     v.InputSummary,
 		ExpectedOutcome:  v.ExpectedOutcome,
 		VerificationKind: v.VerificationKind,
+	}
+
+	return res
+}
+
+// marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody
+// builds a value of type *EarlierPreservedReviewResponseBody from a value of
+// type *highbay.EarlierPreservedReview.
+func marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(v *highbay.EarlierPreservedReview) *EarlierPreservedReviewResponseBody {
+	res := &EarlierPreservedReviewResponseBody{}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedPreservedBehaviorToRecordedPreservedBehaviorResponseBody(v.Previous)
+	}
+	if v.Current != nil {
+		res.Current = make([]string, len(v.Current))
+		for i, val := range v.Current {
+			res.Current[i] = val
+		}
+	} else {
+		res.Current = []string{}
+	}
+
+	return res
+}
+
+// marshalHighbayRecordedPreservedBehaviorToRecordedPreservedBehaviorResponseBody
+// builds a value of type *RecordedPreservedBehaviorResponseBody from a value
+// of type *highbay.RecordedPreservedBehavior.
+func marshalHighbayRecordedPreservedBehaviorToRecordedPreservedBehaviorResponseBody(v *highbay.RecordedPreservedBehavior) *RecordedPreservedBehaviorResponseBody {
+	res := &RecordedPreservedBehaviorResponseBody{
+		Text:    v.Text,
+		Summary: v.Summary,
+	}
+	if v.Source != nil {
+		res.Source = marshalHighbayChangeRevisionToChangeRevisionResponseBody(v.Source)
 	}
 
 	return res
@@ -12594,6 +12665,30 @@ func marshalHighbayProposedRevisionToProposedRevisionResponseBody(v *highbay.Pro
 	} else {
 		res.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
+	if v.EarlierExampleReviews != nil {
+		res.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(v.EarlierExampleReviews))
+		for i, val := range v.EarlierExampleReviews {
+			if val == nil {
+				res.EarlierExampleReviews[i] = nil
+				continue
+			}
+			res.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		res.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if v.EarlierPreservedReviews != nil {
+		res.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(v.EarlierPreservedReviews))
+		for i, val := range v.EarlierPreservedReviews {
+			if val == nil {
+				res.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			res.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		res.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
+	}
 	if v.Examples != nil {
 		res.Examples = make([]*AcceptanceExampleResponseBody, len(v.Examples))
 		for i, val := range v.Examples {
@@ -12772,6 +12867,24 @@ func marshalHighbayDesignUpdateToDesignUpdateResponseBody(v *highbay.DesignUpdat
 			}
 			u := res.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			res.Input = u
+		case "resolve_example_review":
+			actual, _ := v.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := res.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			res.Input = u
+		case "resolve_preserved_review":
+			actual, _ := v.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := res.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
 			res.Input = u
 		case "restore":
 			actual, _ := v.Input.AsRestore()
@@ -13053,6 +13166,112 @@ func marshalHighbayQuestionAnswerResponseChooseToQuestionAnswerResponseChooseRes
 	res := &QuestionAnswerResponseChooseResponseBody{
 		Answer: v.Answer,
 	}
+
+	return res
+}
+
+// marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody
+// builds a value of type *DesignUpdateEditResolveExampleReviewResponseBody
+// from a value of type *highbay.DesignUpdateEditBranchResolveExampleReview.
+func marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(v *highbay.DesignUpdateEditBranchResolveExampleReview) *DesignUpdateEditResolveExampleReviewResponseBody {
+	res := &DesignUpdateEditResolveExampleReviewResponseBody{}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedExampleToRecordedExampleResponseBody(v.Previous)
+	}
+	if v.Current != nil {
+		res.Current = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(v.Current)
+	}
+	if v.Response.Kind() != "" {
+		switch string(v.Response.Kind()) {
+		case "keep":
+			actual, _ := v.Response.AsKeep()
+			var obj *RetainExampleResponseBody
+			if actual != nil {
+				obj = marshalHighbayRetainExampleToRetainExampleResponseBody(actual)
+			}
+			u := res.Response
+			u.SetKeep((*RetainExampleResponseBody)(obj))
+			res.Response = u
+		case "accept":
+			actual, _ := v.Response.AsAccept()
+			var obj *AcceptExampleChangeResponseBody
+			if actual != nil {
+				obj = marshalHighbayAcceptExampleChangeToAcceptExampleChangeResponseBody(actual)
+			}
+			u := res.Response
+			u.SetAccept((*AcceptExampleChangeResponseBody)(obj))
+			res.Response = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRetainExampleToRetainExampleResponseBody builds a value of
+// type *RetainExampleResponseBody from a value of type *highbay.RetainExample.
+func marshalHighbayRetainExampleToRetainExampleResponseBody(v *highbay.RetainExample) *RetainExampleResponseBody {
+	res := &RetainExampleResponseBody{}
+
+	return res
+}
+
+// marshalHighbayAcceptExampleChangeToAcceptExampleChangeResponseBody builds a
+// value of type *AcceptExampleChangeResponseBody from a value of type
+// *highbay.AcceptExampleChange.
+func marshalHighbayAcceptExampleChangeToAcceptExampleChangeResponseBody(v *highbay.AcceptExampleChange) *AcceptExampleChangeResponseBody {
+	res := &AcceptExampleChangeResponseBody{}
+
+	return res
+}
+
+// marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody
+// builds a value of type *DesignUpdateEditResolvePreservedReviewResponseBody
+// from a value of type *highbay.DesignUpdateEditBranchResolvePreservedReview.
+func marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(v *highbay.DesignUpdateEditBranchResolvePreservedReview) *DesignUpdateEditResolvePreservedReviewResponseBody {
+	res := &DesignUpdateEditResolvePreservedReviewResponseBody{}
+	if v.Previous != nil {
+		res.Previous = marshalHighbayRecordedPreservedBehaviorToRecordedPreservedBehaviorResponseBody(v.Previous)
+	}
+	if v.Response.Kind() != "" {
+		switch string(v.Response.Kind()) {
+		case "keep":
+			actual, _ := v.Response.AsKeep()
+			var obj *RetainPreservedBehaviorResponseBody
+			if actual != nil {
+				obj = marshalHighbayRetainPreservedBehaviorToRetainPreservedBehaviorResponseBody(actual)
+			}
+			u := res.Response
+			u.SetKeep((*RetainPreservedBehaviorResponseBody)(obj))
+			res.Response = u
+		case "accept":
+			actual, _ := v.Response.AsAccept()
+			var obj *AcceptPreservedChangeResponseBody
+			if actual != nil {
+				obj = marshalHighbayAcceptPreservedChangeToAcceptPreservedChangeResponseBody(actual)
+			}
+			u := res.Response
+			u.SetAccept((*AcceptPreservedChangeResponseBody)(obj))
+			res.Response = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayRetainPreservedBehaviorToRetainPreservedBehaviorResponseBody
+// builds a value of type *RetainPreservedBehaviorResponseBody from a value of
+// type *highbay.RetainPreservedBehavior.
+func marshalHighbayRetainPreservedBehaviorToRetainPreservedBehaviorResponseBody(v *highbay.RetainPreservedBehavior) *RetainPreservedBehaviorResponseBody {
+	res := &RetainPreservedBehaviorResponseBody{}
+
+	return res
+}
+
+// marshalHighbayAcceptPreservedChangeToAcceptPreservedChangeResponseBody
+// builds a value of type *AcceptPreservedChangeResponseBody from a value of
+// type *highbay.AcceptPreservedChange.
+func marshalHighbayAcceptPreservedChangeToAcceptPreservedChangeResponseBody(v *highbay.AcceptPreservedChange) *AcceptPreservedChangeResponseBody {
+	res := &AcceptPreservedChangeResponseBody{}
 
 	return res
 }
@@ -19112,6 +19331,24 @@ func unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *Decisi
 		u := res.Answer
 		u.SetResolveRemoval((*highbay.DecisionChoiceBranchResolveRemoval)(obj))
 		res.Answer = u
+	case "resolve_example":
+		actual, _ := v.Answer.AsResolveExample()
+		var obj *highbay.DecisionChoiceBranchResolveExample
+		if actual != nil {
+			obj = unmarshalDecisionChoiceResolveExampleRequestBodyToHighbayDecisionChoiceResolveExample(actual)
+		}
+		u := res.Answer
+		u.SetResolveExample((*highbay.DecisionChoiceBranchResolveExample)(obj))
+		res.Answer = u
+	case "resolve_preserved":
+		actual, _ := v.Answer.AsResolvePreserved()
+		var obj *highbay.DecisionChoiceBranchResolvePreserved
+		if actual != nil {
+			obj = unmarshalDecisionChoiceResolvePreservedRequestBodyToHighbayDecisionChoiceResolvePreserved(actual)
+		}
+		u := res.Answer
+		u.SetResolvePreserved((*highbay.DecisionChoiceBranchResolvePreserved)(obj))
+		res.Answer = u
 	}
 
 	return res
@@ -19122,6 +19359,28 @@ func unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *Decisi
 // value of type *DecisionChoiceResolveRemovalRequestBody.
 func unmarshalDecisionChoiceResolveRemovalRequestBodyToHighbayDecisionChoiceResolveRemoval(v *DecisionChoiceResolveRemovalRequestBody) *highbay.DecisionChoiceBranchResolveRemoval {
 	res := &highbay.DecisionChoiceBranchResolveRemoval{
+		Action: *v.Action,
+	}
+
+	return res
+}
+
+// unmarshalDecisionChoiceResolveExampleRequestBodyToHighbayDecisionChoiceResolveExample
+// builds a value of type *highbay.DecisionChoiceBranchResolveExample from a
+// value of type *DecisionChoiceResolveExampleRequestBody.
+func unmarshalDecisionChoiceResolveExampleRequestBodyToHighbayDecisionChoiceResolveExample(v *DecisionChoiceResolveExampleRequestBody) *highbay.DecisionChoiceBranchResolveExample {
+	res := &highbay.DecisionChoiceBranchResolveExample{
+		Action: *v.Action,
+	}
+
+	return res
+}
+
+// unmarshalDecisionChoiceResolvePreservedRequestBodyToHighbayDecisionChoiceResolvePreserved
+// builds a value of type *highbay.DecisionChoiceBranchResolvePreserved from a
+// value of type *DecisionChoiceResolvePreservedRequestBody.
+func unmarshalDecisionChoiceResolvePreservedRequestBodyToHighbayDecisionChoiceResolvePreserved(v *DecisionChoiceResolvePreservedRequestBody) *highbay.DecisionChoiceBranchResolvePreserved {
+	res := &highbay.DecisionChoiceBranchResolvePreserved{
 		Action: *v.Action,
 	}
 

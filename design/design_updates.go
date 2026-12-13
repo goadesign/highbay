@@ -102,6 +102,26 @@ var DropAnsweredQuestion = Type("DropAnsweredQuestion", func() {
 	Description("Keep the question out of the proposal.")
 })
 
+// RetainExample asks the Architect to restore the earlier acceptance example.
+var RetainExample = Type("RetainExample", func() {
+	Description("Restore the earlier acceptance example exactly as agreed.")
+})
+
+// AcceptExampleChange records the person's approval of the proposal's example change.
+var AcceptExampleChange = Type("AcceptExampleChange", func() {
+	Description("Let the proposal keep its edited example, or keep the agreed example out of the proposal when it drops it.")
+})
+
+// RetainPreservedBehavior asks the Architect to restore the earlier preserved behavior.
+var RetainPreservedBehavior = Type("RetainPreservedBehavior", func() {
+	Description("Restore the earlier preserved behavior exactly as agreed.")
+})
+
+// AcceptPreservedChange records the person's approval to drop the earlier preserved behavior.
+var AcceptPreservedChange = Type("AcceptPreservedChange", func() {
+	Description("Let the proposal leave the earlier preserved behavior out.")
+})
+
 // designUpdateEdits defines the accepted inputs and the kinds shown in activity.
 var designUpdateEdits = []struct {
 	// name is the input kind recorded when a person saves an update.
@@ -145,6 +165,31 @@ var designUpdateEdits = []struct {
 				Attribute("answer", String, "The exact words of the new answer.", func() { Pattern(nonBlank) })
 				Required("answer")
 			})
+		})
+		Required("previous", "response")
+	}},
+	{"resolve_example_review", func() {
+		Description("The response to a proposal that drops or edits an agreed acceptance example.")
+		Attribute("previous", RecordedExample, "The exact agreed example the person reviewed.")
+		Attribute("current", AcceptanceExample, "The proposal's edited example the person accepts; absent when the proposal drops the example.")
+		OneOf("response", "Restore the agreed example, or accept the proposal's edited or dropped example.", func() {
+			TypeName("ExampleReviewResponse")
+			Meta("oneof:json:flatten")
+			Meta("oneof:type:field", "kind")
+			Attribute("keep", RetainExample)
+			Attribute("accept", AcceptExampleChange)
+		})
+		Required("previous", "response")
+	}},
+	{"resolve_preserved_review", func() {
+		Description("The response to a proposal that no longer lists an agreed preserved behavior.")
+		Attribute("previous", RecordedPreservedBehavior, "The exact agreed preserved behavior the person reviewed.")
+		OneOf("response", "Restore the agreed preserved behavior, or accept its removal.", func() {
+			TypeName("PreservedReviewResponse")
+			Meta("oneof:json:flatten")
+			Meta("oneof:type:field", "kind")
+			Attribute("keep", RetainPreservedBehavior)
+			Attribute("accept", AcceptPreservedChange)
 		})
 		Required("previous", "response")
 	}},

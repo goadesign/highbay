@@ -72,6 +72,19 @@ var AmbiguityEdit = Type("AmbiguityEdit", func() {
 	Required("edit")
 })
 
+// AcceptanceExample represents a concrete input/outcome row in a Checkpoint 1 Change Card.
+var AcceptanceExample = Type("AcceptanceExample", func() {
+	Description("Concrete input and expected outcome confirmed at Checkpoint 1.")
+	Attribute("id", String, "Stable example identifier. Default code-assigned IDs use check_01, check_02, ... (valid goa-ai/eval Scenario names). confirm_intent preserves caller-chosen IDs.")
+	Attribute("scenario", String, "Plain-English scenario description.")
+	Attribute("input_summary", String, "Representative user request and domain fixture state.")
+	Attribute("expected_outcome", String, "Expected side effect and response behavior.")
+	Attribute("verification_kind", String, "Evaluator check classification (deterministic or model_judged).", func() {
+		Enum("deterministic", "model_judged")
+	})
+	Required("id", "scenario", "input_summary", "expected_outcome", "verification_kind")
+})
+
 // RecordedQuestionAnswer is the person's earlier answer to a Change Card question.
 var RecordedQuestionAnswer = Type("RecordedQuestionAnswer", func() {
 	Description("The exact answer the person gave to a saved Change Card question and the revision where they gave it.")
@@ -99,6 +112,50 @@ var EarlierAnswerReview = Type("EarlierAnswerReview", func() {
 		Enum("removed", "changed_answer", "new_options")
 	})
 	Required("previous", "change")
+})
+
+// RecordedExample is an acceptance example exactly as an agreed revision saved it.
+var RecordedExample = Type("RecordedExample", func() {
+	Description("The exact acceptance example from the revision in force and the revision where it was agreed.")
+	Extend(DecisionSource)
+	Attribute("example_id", String, "Stable ID of the agreed example.", func() { MinLength(1) })
+	Attribute("scenario", String, "Plain-English scenario description, exactly as agreed.")
+	Attribute("input_summary", String, "Representative user request and domain fixture state, exactly as agreed.")
+	Attribute("expected_outcome", String, "Expected side effect and response behavior, exactly as agreed.")
+	Attribute("verification_kind", String, "Evaluator check classification (deterministic or model_judged), exactly as agreed.", func() {
+		Enum("deterministic", "model_judged")
+	})
+	Required("example_id", "scenario", "input_summary", "expected_outcome", "verification_kind")
+})
+
+// EarlierExampleReview presents an agreed acceptance example that a proposal
+// drops or edits, with the proposal's edited text beside the agreed text.
+var EarlierExampleReview = Type("EarlierExampleReview", func() {
+	Description("An agreed acceptance example the current proposal drops or changes, shown so the person can keep the agreed example or accept the proposal's version.")
+	Attribute("previous", RecordedExample, "The exact agreed example the person can keep.")
+	Attribute("change", String, "Whether the proposal drops the example or edits its text.", func() {
+		Enum("removed", "edited")
+	})
+	Attribute("current", AcceptanceExample, "The proposal's edited example with the same ID; present only when the proposal edits the example.")
+	Required("previous", "change")
+})
+
+// RecordedPreservedBehavior is one preserved behavior exactly as an agreed revision saved it.
+var RecordedPreservedBehavior = Type("RecordedPreservedBehavior", func() {
+	Description("The exact preserved-behavior text from the revision in force and the revision where it was agreed.")
+	Extend(DecisionSource)
+	Attribute("text", String, "The preserved behavior, exactly as agreed.", func() { Pattern(nonBlank) })
+	Required("text")
+})
+
+// EarlierPreservedReview presents a preserved behavior an agreed revision
+// carries that the current proposal no longer lists, beside the behaviors
+// the proposal adds so a rewording reads as a rewording.
+var EarlierPreservedReview = Type("EarlierPreservedReview", func() {
+	Description("A preserved behavior the current proposal drops, shown with the preserved behaviors it adds so the person can keep the agreed behavior or accept its removal.")
+	Attribute("previous", RecordedPreservedBehavior, "The exact agreed preserved behavior the person can keep.")
+	Attribute("current", ArrayOf(String), "Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.")
+	Required("previous", "current")
 })
 
 // CP1AnalysisExample is one acceptance example of a proposal, before Highbay

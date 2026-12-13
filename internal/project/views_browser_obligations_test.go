@@ -1,0 +1,165 @@
+//go:build browser
+
+// This file drives the agreed-obligations step (examples and preserved
+// behaviors a proposal drops or edits) in Chromium at desktop and phone
+// widths in light and dark themes, capturing one-item and five-item
+// revisions for design review.
+package project
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
+)
+
+// checkAgreedObligationsInBrowser seeds two agreed changes whose revisions
+// drop or edit agreed acceptance examples and preserved behaviors, opens
+// each proposal's agreed-obligations step, verifies the heading and rows,
+// and captures the step across viewports and themes when a capture
+// directory is set.
+func checkAgreedObligationsInBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
+	require.NoError(t, err)
+
+	vp := startViewsProject(t, controlplane.Options{})
+	cp := vp.cp.Load()
+	require.NotNil(t, cp)
+	owner := vp.state.Record.Owner
+	guide := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "guide", Kind: controlplane.CallerGuide})
+	user := controlplane.WithPrincipal(context.Background(), controlplane.Principal{ID: owner, CallerID: "user-1", Kind: controlplane.CallerUser})
+
+	oneID, oneRevision := seedObligationsChange(t, cp, guide, user,
+		"Refunds up to $50 are instant.",
+		[]*genhighbay.CP1AnalysisExample{{
+			Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
+			ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
+		}},
+		[]string{"Cross-tenant order lookups return 404 Not Found.", "Refund emails arrive within a minute."},
+		func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis {
+			return &genhighbay.CP1RevisionAnalysis{
+				Summary: "Refunds up to $50 are instant.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
+				Examples:           revisionExamples(agreed, 0),
+				RemovedExampleIds:  []string{},
+				PreservedBehaviors: []string{"Refund emails arrive within a minute.", "Store credit never expires."},
+			}
+		})
+	fiveID, fiveRevision := seedObligationsChange(t, cp, guide, user,
+		"Refunds over $50 need a manager.",
+		[]*genhighbay.CP1AnalysisExample{
+			{
+				Scenario: "Refund at the limit", InputSummary: "Order total $50.00",
+				ExpectedOutcome: "Instant store credit", VerificationKind: "deterministic",
+			},
+			{
+				Scenario: "Refund over the limit", InputSummary: "Order total $50.01",
+				ExpectedOutcome: "Card refund in 3 days", VerificationKind: "deterministic",
+			},
+			{
+				Scenario: "Refund with a gift card", InputSummary: "Gift card $25.00",
+				ExpectedOutcome: "Gift card refund", VerificationKind: "deterministic",
+			},
+		},
+		[]string{
+			"Cross-tenant order lookups return 404 Not Found.",
+			"Refund emails arrive within a minute.",
+			"Manager approvals are recorded for a year.",
+		},
+		func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis {
+			edited := revisionExamples(agreed, 0)[0]
+			edited.ExpectedOutcome = "Instant store credit, emailed to the customer"
+			return &genhighbay.CP1RevisionAnalysis{
+				Summary: "Refunds over $50 need a manager.", QuestionEdits: []*genhighbay.AmbiguityEdit{},
+				Examples:           []*genhighbay.CP1RevisionAnalysisExample{edited},
+				RemovedExampleIds:  []string{agreed.Examples[1].ID, agreed.Examples[2].ID},
+				PreservedBehaviors: []string{"Manager approvals are recorded for a year."},
+			}
+		})
+
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, Obligations: true,
+		ObligationsTargets: []obligationsTargetInput{
+			{Name: "one", ChangeID: oneID, Revision: oneRevision, Heading: "This revision changes 1 thing you agreed to", AnswerLabel: "Accept dropping it"},
+			{Name: "five", ChangeID: fiveID, Revision: fiveRevision, Heading: "This revision changes 5 things you agreed to"},
+		},
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	require.NotNil(t, facts.Obligations)
+	require.Len(t, facts.Obligations.Captures, 2)
+	assert.Equal(t, "This revision changes 1 thing you agreed to", facts.Obligations.Captures[0].Heading)
+	assert.Equal(t, 1, facts.Obligations.Captures[0].Boxes)
+	assert.True(t, facts.Obligations.Captures[0].HasKeep)
+	assert.Equal(t, "This revision changes 5 things you agreed to", facts.Obligations.Captures[1].Heading)
+	assert.Equal(t, 5, facts.Obligations.Captures[1].Boxes)
+	assert.True(t, facts.Obligations.Captures[1].HasKeep)
+	require.Len(t, facts.Obligations.Answered, 1)
+	assert.Equal(t, "one", facts.Obligations.Answered[0].Name)
+	assert.Equal(t, 0, facts.Obligations.Answered[0].Boxes, "accepting the only obligation settles the step")
+	assert.False(t, facts.Obligations.Answered[0].HasKeep)
+	browser.stopAndCheck(t)
+}
+
+// seedObligationsChange agrees one change from brief, examples, and preserved
+// behaviors, then proposes the revision build returns. It returns the change
+// ID and the proposed revision to open.
+func seedObligationsChange(
+	t *testing.T, cp *controlplane.ControlPlane, guide, user context.Context,
+	brief string, examples []*genhighbay.CP1AnalysisExample, preserved []string,
+	build func(agreed *genhighbay.ChangeCard) *genhighbay.CP1RevisionAnalysis,
+) (string, string) {
+	t.Helper()
+	begun, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: brief})
+	require.NoError(t, err)
+	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
+		ChangeID: begun.ChangeID,
+		Analysis: &genhighbay.CP1Analysis{
+			Summary: brief, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples: examples, PreservedBehaviors: preserved,
+		},
+	})
+	require.NoError(t, err)
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: begun.ChangeID, RequestRevision: proposed.RequestRevision,
+		Answers: map[string]string{}, Examples: proposed.Examples,
+	})
+	require.NoError(t, err)
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID: begun.ChangeID, RequestRevision: agreed.RequestRevision, Prompt: brief,
+		RevisionNote: "Drop behavior the agreed revision carries.",
+		Analysis:     build(agreed),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, revised.ProposedRevision)
+	return begun.ChangeID, revised.ProposedRevision.RequestRevision
+}
+
+// revisionExamples copies the agreed examples at indexes as kept revision
+// examples under their agreed IDs.
+func revisionExamples(agreed *genhighbay.ChangeCard, indexes ...int) []*genhighbay.CP1RevisionAnalysisExample {
+	examples := make([]*genhighbay.CP1RevisionAnalysisExample, 0, len(indexes))
+	for _, index := range indexes {
+		example := agreed.Examples[index]
+		id := example.ID
+		examples = append(examples, &genhighbay.CP1RevisionAnalysisExample{
+			PriorID: &id, Scenario: example.Scenario, InputSummary: example.InputSummary,
+			ExpectedOutcome: example.ExpectedOutcome, VerificationKind: example.VerificationKind,
+		})
+	}
+	return examples
+}

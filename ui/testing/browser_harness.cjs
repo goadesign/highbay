@@ -958,6 +958,7 @@ async function main() {
     else if (input.test_repair) await runTestRepairScenario(dt, input, facts);
     else if (input.adoption_guide) await runRepositoryAdoptionScenario(dt, input, facts);
     else if (input.brief_guide) await runFirstBriefScenario(dt, input, facts);
+    else if (input.obligations) await runObligationsScenario(dt, input, facts);
     else await runSessionAndSecurityScenario(dt, input, facts);
     process.stdout.write(JSON.stringify(facts));
   } finally {
@@ -2188,6 +2189,59 @@ const BRIEF_VIEWPORTS = [
   [320, 844, "small-phone"],
   [390, 844, "phone"],
 ];
+
+// runObligationsScenario opens each seeded proposal's agreed-obligations
+// step, records its heading and rows, and captures it across viewports and
+// themes when a capture directory is set. A target with an answer label
+// also clicks that response and captures the settled step afterwards.
+async function runObligationsScenario(dt, input, facts) {
+  const tab = await openTab(dt);
+  await setViewport(tab, 1440, 900);
+  await navigate(tab, input.origin + "/views?view=document#link=" + input.link);
+  await until(tab, WORKSPACE_READY);
+  facts.obligations = { captures: [], answered: [] };
+  for (const target of input.obligations_targets || []) {
+    await navigate(tab, input.origin + "/views?change=" + target.change_id + "&revision=" + target.revision + "&decision=earlier-agreements");
+    await until(tab, `document.querySelector(".decision-stepper h2")?.textContent === ${JSON.stringify(target.heading)}`);
+    const seen = await evaluate(tab, `(() => {
+      const text = document.querySelector(".decision-stepper")?.textContent ?? "";
+      return {
+        boxes: document.querySelectorAll(".decision-stepper .ui-question-box").length,
+        hasKeep: text.includes("Keep this example") || text.includes("Keep this behavior"),
+      };
+    })()`);
+    facts.obligations.captures.push({
+      name: target.name, heading: target.heading, boxes: seen.boxes, has_keep: seen.hasKeep,
+    });
+    if (input.capture_directory) {
+      await captureBriefScreens(tab, input.capture_directory, "obligations-" + target.name, null);
+    }
+    if (target.answer_label) {
+      await setViewport(tab, 1440, 900);
+      await evaluate(tab, `document.querySelector(".decision-stepper")?.scrollIntoView()`);
+      const clicked = await evaluate(tab, `(() => {
+        const button = [...document.querySelectorAll(".decision-stepper button")]
+          .find((candidate) => candidate.textContent.trim() === ${JSON.stringify(target.answer_label)});
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      if (!clicked) throw new Error("obligations answer button not found: " + target.answer_label);
+      await until(tab, `!document.querySelector(".decision-stepper")?.textContent?.includes(${JSON.stringify(target.answer_label)})`);
+      const settled = await evaluate(tab, `(() => {
+        const text = document.querySelector(".decision-stepper")?.textContent ?? "";
+        return {
+          boxes: document.querySelectorAll(".decision-stepper .ui-question-box").length,
+          hasKeep: text.includes("Keep this example") || text.includes("Keep this behavior"),
+        };
+      })()`);
+      facts.obligations.answered.push({ name: target.name, boxes: settled.boxes, has_keep: settled.hasKeep });
+      if (input.capture_directory) {
+        await captureBriefScreens(tab, input.capture_directory, "obligations-" + target.name + "-answered", null);
+      }
+    }
+  }
+}
 
 async function captureBriefScreens(tab, directory, name, prepare) {
   if (!directory) return;

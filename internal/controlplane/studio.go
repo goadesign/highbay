@@ -227,6 +227,9 @@ func prepareDecisionSubmission(
 	if submission == nil {
 		return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
 	}
+	if prepared, handled, err := prepareEarlierObligationAnswer(record, submission); handled {
+		return prepared, err
+	}
 	if review := record.earlierQuestionReview(submission.DecisionKey); review != nil {
 		return prepareEarlierQuestionAnswer(revision.card, review, submission.Answer)
 	}

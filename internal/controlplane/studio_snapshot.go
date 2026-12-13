@@ -492,7 +492,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 			refreshState,
 			res.Diagnostics,
 			skepticStatus,
-			cmp.Or(record.designUpdateAgreementBlocker(), record.earlierAnswerAgreementBlocker()),
+			cmp.Or(record.designUpdateAgreementBlocker(), record.agreedObligationBlocker()),
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)

@@ -1407,6 +1407,7 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	refreshed = seedArchitectureRefreshForTest(t, second, guide, "shipping")
 	writeWorkspaceFiles(t, filepath.Join(project, draftFolderName), map[string]string{"design/design.go": "not Go"})
 	next := revisionPayload(card.ChangeID, kept.ProposedRevision.RequestRevision, "Route shipping refunds with review", kept.ProposedRevision.Examples[0].ID)
+	next.Analysis.PreservedBehaviors = card.PreservedBehaviors
 	next.StoryRefreshOpID = refreshed.OpID
 	revised, err := second.ReviseChange(guide, next)
 	require.NoError(t, err)

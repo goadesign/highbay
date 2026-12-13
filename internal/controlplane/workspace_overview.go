@@ -327,6 +327,15 @@ func (c *ControlPlane) appendProposalRequests(
 			question(review.Previous.QuestionID, "Keep the earlier choice or remove this question? "+review.Previous.Question)
 		}
 	}
+	if record.agreedObligationCount() > 0 {
+		questionBlocksAgreement = true
+	}
+	for _, review := range record.earlierExampleReviews() {
+		question(review.Previous.ExampleID, "Keep the earlier example or accept this proposal's version? "+review.Previous.Scenario)
+	}
+	for _, review := range record.earlierPreservedReviews() {
+		question(review.Previous.Text, "Keep the earlier preserved behavior or accept its removal? "+review.Previous.Text)
+	}
 	accepted, pending := record.answers.views(card.Ambiguities)
 	for _, ambiguity := range card.Ambiguities {
 		if _, answered := accepted[ambiguity.ID]; answered {

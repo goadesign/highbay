@@ -539,7 +539,8 @@ func TestViewsPageAsksBeforeDroppingAChosenQuestion(t *testing.T) {
 		ChangeID: card.ChangeID, RequestRevision: proposal.RequestRevision, Examples: proposal.Examples,
 		Answers: map[string]string{payout: payoutDraft},
 	})
-	assert.ErrorContains(t, err, "earlier choice")
+	assert.ErrorContains(t, err, "1 earlier agreement")
+	assert.ErrorContains(t, err, "Needs you")
 
 	page := startPageServer(t, cp)
 	runPageScript(t, page, map[string]any{
