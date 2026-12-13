@@ -40,6 +40,11 @@ type milestoneContext struct {
 	runs []verifyrun.Run
 	// records maps change ID to its saved Change Card for bound roles.
 	records map[string]storedChangeCard
+	// skepticRecords holds every saved card, loaded only when a Skeptic
+	// role without a checklist needs its binding selected from the full
+	// set. It stays separate from records: the full set must never widen
+	// the bound-ID facts other roles' milestone rows derive from.
+	skepticRecords map[string]storedChangeCard
 }
 
 // derivedProgressMilestones maps one exact assignment to its recorded
@@ -62,7 +67,14 @@ func (c *ControlPlane) derivedProgressMilestones(
 	case string(CallerBuilder):
 		return c.builderProgressMilestones(handle, facts)
 	case string(CallerSkeptic):
-		if record, ok := facts.records[changeID]; ok && skepticReviewComplete(record) {
+		// The bound change may have been selected from the full saved
+		// set (no saved checklist), so consult that set beside the
+		// bound-ID facts.
+		record, ok := facts.records[changeID]
+		if !ok {
+			record, ok = facts.skepticRecords[changeID]
+		}
+		if ok && skepticReviewComplete(record) {
 			return []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
 		}
 	case string(CallerGuide):
@@ -264,22 +276,6 @@ func (c *ControlPlane) progressMilestoneFacts(
 			facts.records[id] = record
 		}
 	}
-	// The Skeptic entry without a checklist binds to the change of its
-	// latest complete review, selected from every saved card, so load the
-	// owner's full set beside the bound IDs above. A scan failure keeps the
-	// per-ID facts already loaded and records the error on a span.
-	if scanned, _, scanErr := c.cards.scan(); scanErr == nil {
-		for _, record := range scanned {
-			if record.owner == c.team.Owner && record.card != nil {
-				facts.records[record.card.ChangeID] = record
-			}
-		}
-	} else {
-		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_milestones")
-		span.RecordError(scanErr)
-		span.SetStatus(codes.Error, "scan Change Cards for progress milestones")
-		span.End()
-	}
 	return facts
 }
 
@@ -302,7 +298,7 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 		}
 		changeID := boundProgressChangeID(role)
 		if role.Role == string(CallerSkeptic) {
-			changeID = skepticBoundChangeID(role, facts.records)
+			changeID = skepticBoundChangeID(role, facts.skepticRecords)
 		}
 		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
 		if len(rows) == 0 {
@@ -391,5 +387,33 @@ func (c *ControlPlane) composeProgressMilestonesForSnapshot(
 		}
 	}
 	facts := c.progressMilestoneFacts(ctx, build, found, bound...)
+	// A Skeptic role with no saved checklist binds to the change of its
+	// latest complete review, selected from every saved card. Load that
+	// full set only for the binding, into skepticRecords, so other
+	// roles keep deriving from the bound-ID facts alone. A scan failure
+	// keeps the bound-ID facts and leaves the Skeptic unbound.
+	needsReviewBinding := false
+	for _, role := range snapshot.Roles {
+		if role != nil && role.Role == string(CallerSkeptic) &&
+			(role.Progress == nil || role.Progress.ChangeID == nil) {
+			needsReviewBinding = true
+			break
+		}
+	}
+	if needsReviewBinding {
+		if scanned, _, scanErr := c.cards.scan(); scanErr == nil {
+			facts.skepticRecords = make(map[string]storedChangeCard, len(scanned))
+			for _, record := range scanned {
+				if record.owner == c.team.Owner && record.card != nil {
+					facts.skepticRecords[record.card.ChangeID] = record
+				}
+			}
+		} else {
+			_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_milestones")
+			span.RecordError(scanErr)
+			span.SetStatus(codes.Error, "scan Change Cards for progress milestones")
+			span.End()
+		}
+	}
 	c.composeProgressMilestoneEntries(snapshot, facts)
 }

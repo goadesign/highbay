@@ -212,20 +212,23 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     else subject.presented.push(item);
   }
   const shownGroups = expanded ? [...bySubject.values()] : groups;
-  // A settled entry carrying only derived completed rows (an idle
-  // Skeptic's submitted review) never decides the panel's resting form:
-  // beside exactly one live entry it leaves the presented set entirely,
-  // so the groups, the status line, and the size all derive from the
-  // live entry alone and it renders as the calm one-line pill exactly
-  // as when the settled entry is absent. A focused open, or any state
-  // with zero or several live entries, lists it.
+  // A settled entry (the server's idle state: only derived completed
+  // rows, such as a submitted Skeptic review) never decides the panel's
+  // resting form. At rest the presented set is live entries only, at
+  // every live count, so groups, the status line, and size match the
+  // panel with no settled entry present. Settled entries join the
+  // presented set only when the person opens the panel: beside several
+  // live entries, or focused on that entry. Beside exactly one live
+  // entry an opened-by-preference panel still rests as the one-line
+  // pill (the panel's summary form overrides the preference, as on
+  // main), so there the settled entry waits for the focused open.
   const liveCount = shownGroups.reduce((count, group) =>
-    count + group.presented.filter(({ role }) => !isSettledRowOnly(role)).length, 0);
+    count + group.presented.filter(({ role }) => !role.settled).length, 0);
+  const includeSettled = focusHandle !== null || (expanded && liveCount !== 1);
   const panelGroups = shownGroups
     .map((group) => ({
       ...group,
-      presented: group.presented.filter(({ role }) =>
-        liveCount !== 1 || focusHandle !== null || !isSettledRowOnly(role)),
+      presented: group.presented.filter(({ role }) => includeSettled || !role.settled),
     }))
     .filter((group) => group.presented.length > 0);
   const selectedGroup = panelGroups[0];
@@ -274,16 +277,6 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
       }}
     />
   </>;
-}
-
-// isSettledRowOnly reports whether a panel entry carries only derived
-// completed milestone rows: the role is not working, has no checklist
-// steps of its own, and shows no error. Recent-message links and panel
-// actions do not make it live work. Such an entry is also marked settled
-// on its role view so the panel exposes data-settled on its card.
-function isSettledRowOnly(role: ActivityPanelRole): boolean {
-  return role.working !== true && role.error == null &&
-    (role.steps?.length ?? 0) === 0 && (role.milestones?.length ?? 0) > 0;
 }
 
 // describeSubject labels the server's subject while keeping its identity as the display key.
@@ -382,9 +375,10 @@ function describeAgent(
       announcement: tone === "working" ? `${name} has work in progress`
         : detail === "" ? `${name}.` : `${name}. ${detail}`,
     },
-    // A settled entry (only derived completed rows) is marked so its
-    // later completion path is never mistaken for lost live work.
-    role: { ...roleView, settled: isSettledRowOnly(roleView) },
+    // A settled entry is the server's idle state (not working, surviving
+    // only on derived completed rows); marking it keeps its later
+    // completion path from being mistaken for lost live work.
+    role: { ...roleView, settled: state.type === "idle" && roleView.error == null },
   };
 }
 
