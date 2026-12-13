@@ -103,6 +103,13 @@ func (s testWriterWorkSnapshot) carriesAssignment() bool {
 	return s.kind == genhighbay.TestWriterWorkKindAssigned || s.kind == genhighbay.TestWriterWorkKindFindings
 }
 
+// needsOutcomeRead identifies a stopped outcome that this cycle still owes
+// the Tester, even if its assignment was read before work stopped.
+func (s testWriterWorkSnapshot) needsOutcomeRead() bool {
+	return !s.cycle.outcomeRead &&
+		(s.kind == genhighbay.TestWriterWorkKindCouldNotRun || s.kind == genhighbay.TestWriterWorkKindDropped)
+}
+
 // fingerprint names the outcome's facts so serving can tell whether the
 // build moved while it read material. It is compared only inside one call
 // and never leaves the server.
@@ -379,10 +386,9 @@ func (c *ControlPlane) serveTestWriterWork(
 			// A dropped or could_not_run outcome served for the first time
 			// also records that this outcome was served, so its repeats
 			// wait (see waiting) even when the material was read earlier.
-			terminal := snap.kind == genhighbay.TestWriterWorkKindCouldNotRun ||
-				snap.kind == genhighbay.TestWriterWorkKindDropped
-			if !snap.cycle.read || (terminal && !snap.cycle.outcomeRead) {
-				marked, err := c.markTestWriterCycleRead(snap.cycle, terminal)
+			needsOutcomeRead := snap.needsOutcomeRead()
+			if !snap.cycle.read || needsOutcomeRead {
+				marked, err := c.markTestWriterCycleRead(snap.cycle, needsOutcomeRead)
 				if err != nil {
 					return nil, err
 				}

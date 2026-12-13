@@ -185,24 +185,37 @@ func (c *ControlPlane) startNumberedBuild(
 	)
 }
 
-// saveBuildPreparation preserves a report made while generation ran. A verdict
-// changes only this start's still-assigned report generation, under the lock;
-// the saved file, including any assignment read, is always the update's base.
+// saveBuildPreparation serves the current outcome after generation. A drop or
+// a report made during generation takes precedence over a preparation failure.
+// The verdict and its read marker are saved before admitted work can finish.
 func (c *ControlPlane) saveBuildPreparation(
 	ctx context.Context, saved buildFile, prepareErr error,
-) (heldBuild, error) {
+) (heldBuild, testWriterWorkSnapshot, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return heldBuild{}, err
+		return heldBuild{}, testWriterWorkSnapshot{}, err
 	}
-	if !found || current.ChangeID != saved.ChangeID {
-		return heldBuild{}, errors.New("the saved build was replaced during preparation")
+	current := state.Current
+	if current == nil || current.ChangeID != saved.ChangeID || current.RequestRevision != saved.RequestRevision ||
+		!current.StartedAt.Equal(saved.StartedAt) {
+		return heldBuild{}, testWriterWorkSnapshot{}, errors.New("the saved build was replaced during preparation")
 	}
-	if prepareErr != nil && current.RequestRevision == saved.RequestRevision &&
-		current.StartedAt.Equal(saved.StartedAt) && current.ReportNumber == saved.ReportNumber &&
-		current.TestWriter.State == testsAssigned {
+	provenance, hasProvenance, err := c.cards.loadMadeFrom()
+	if err != nil {
+		return heldBuild{}, testWriterWorkSnapshot{}, err
+	}
+	record, ok, err := c.cards.load(saved.ChangeID)
+	if err != nil {
+		return heldBuild{}, testWriterWorkSnapshot{}, err
+	}
+	if !ok {
+		return heldBuild{}, testWriterWorkSnapshot{}, fmt.Errorf("unknown change_id %q", saved.ChangeID)
+	}
+	changed := false
+	if prepareErr != nil && !buildDropped(provenance, *current) &&
+		current.ReportNumber == saved.ReportNumber && current.TestWriter.State == testsAssigned {
 		tw := &current.TestWriter
 		tw.CheckedAt = time.Now().UTC()
 		var author *testwriter.AuthorError
@@ -218,18 +231,21 @@ func (c *ControlPlane) saveBuildPreparation(
 			reason, step := preparationFailure(ctx, prepareErr)
 			tw.Reason, tw.Step = boundedBuildReason(reason), step
 		}
-		if err := c.cards.saveOpenBuild(current); err != nil {
-			return heldBuild{}, err
+		changed = true
+	}
+	work := c.testWriterWork(state, provenance, hasProvenance)
+	if work.needsOutcomeRead() {
+		current.TestWriter.OutcomeRead = true
+		work.cycle.outcomeRead = true
+		changed = true
+	}
+	if changed {
+		if err := c.cards.saveProjectBuilds(state); err != nil {
+			return heldBuild{}, testWriterWorkSnapshot{}, err
 		}
 	}
-	record, ok, err := c.cards.load(saved.ChangeID)
-	if err != nil {
-		return heldBuild{}, err
-	}
-	if !ok {
-		return heldBuild{}, fmt.Errorf("unknown change_id %q", saved.ChangeID)
-	}
-	return heldBuild{file: current, inForce: buildInForce(current, record), storedEvaluator: c.storedEvaluator()}, nil
+	held := heldBuild{file: *current, inForce: buildInForce(*current, record), storedEvaluator: c.storedEvaluator()}
+	return held, work, nil
 }
 
 // confirmedAnswers pairs each question of the confirmed card with the answer
