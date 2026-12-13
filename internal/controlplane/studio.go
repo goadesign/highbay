@@ -565,7 +565,7 @@ func applyRevisionStudioTransitions(
 		updatedAnswers = append(updatedAnswers, ans)
 		if ans.Commitment == nil || ans.Status == decisionStatusOptionsUpdated {
 			if ans.Commitment == nil && ans.Status != decisionStatusOptionsUpdated && refreshed &&
-				hasFinalizedDecisionOption(nextDec) &&
+				hasFinalizedDecisionOption(nextDec) && appliedFinalizedOption(nextDec, ans) == nil &&
 				(appliedAnswers[ans.DecisionKey] || !sameDecisionOptions(prior.systemEval, ans.DecisionKey, nextDec)) {
 				ans.Status = decisionStatusOptionsUpdated
 				ans.VerifiedAtRevision = nil
@@ -868,46 +868,6 @@ func findDecision(decisions []*genhighbay.StudioDecision, key string) *genhighba
 		}
 	}
 	return nil
-}
-
-// findDecisionOption returns the StudioDecisionOption matching label, or nil.
-func findDecisionOption(
-	options []*genhighbay.StudioDecisionOption,
-	label string,
-) *genhighbay.StudioDecisionOption {
-	for _, o := range options {
-		if o != nil && o.Label == label {
-			return o
-		}
-	}
-	return nil
-}
-
-// optionWithCommitment finds the option that carries the exact authorized
-// promise, independent of its label and how the draft implements it.
-func optionWithCommitment(
-	decision *genhighbay.StudioDecision, commitment string,
-) *genhighbay.StudioDecisionOption {
-	for _, opt := range decision.Options {
-		if opt.Commitment != nil && *opt.Commitment == commitment {
-			return opt
-		}
-	}
-	return nil
-}
-
-// hasFinalizedDecisionOption reports whether decision offers at least one
-// non-draft option with a concrete Commitment the person can authorize.
-func hasFinalizedDecisionOption(decision *genhighbay.StudioDecision) bool {
-	if decision == nil {
-		return false
-	}
-	for _, opt := range decision.Options {
-		if opt != nil && !opt.Draft && opt.Commitment != nil {
-			return true
-		}
-	}
-	return false
 }
 
 // sameDecisionOptions reports whether priorEval already contained decisionKey

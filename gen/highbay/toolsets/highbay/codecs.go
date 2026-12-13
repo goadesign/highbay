@@ -28495,17 +28495,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "Finish the turn or read again while waiting, as the launch record of this client decides.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "reported",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "Highbay checked the reported tests and found problems the test writer must fix before reporting again. The assignment carries the findings text, the working folder, and the agreed material to fix against.",
@@ -29737,7 +29726,7 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, so while_waiting says how to wait instead of reading again at once.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -29812,20 +29801,9 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, so while_waiting says how to wait instead of reading again at once.",
+		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -29859,17 +29837,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
 		JSONType:    "integer",
 		Description: "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -29980,17 +29947,6 @@ var getTestWriterAssignmentResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reason")},
 		JSONType:    "string",
 		Description: "Why there is no work.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "no_work",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "Finish the turn or read again while waiting, as the launch record of this client decides.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -38356,17 +38312,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "Finish the turn or read again while waiting, as the launch record of this client decides.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "reported",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
 		Description: "Highbay checked the reported tests and found problems the test writer must fix before reporting again. The assignment carries the findings text, the working folder, and the agreed material to fix against.",
@@ -39598,7 +39543,7 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, so while_waiting says how to wait instead of reading again at once.",
+		Description: "Highbay's check of the reported tests could not run, for a cause the test writer cannot fix; the user's step makes it possible. Once this verdict has been read, further reads wait server-side for the next news (a new build) and repeat this outcome, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39673,20 +39618,9 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "could_not_run",
-			},
-		},
-	},
-	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
 		JSONType:    "object",
-		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, so while_waiting says how to wait instead of reading again at once.",
+		Description: "The user dropped this build: Highbay builds nothing on it, the test writer makes no more edits or commits for it, and the user starts builds on the views page. The build's branches keep whatever was committed. Once this outcome has been read, further reads wait server-side for the next news (a new build) and repeat it, and next_actions is empty.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39720,17 +39654,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("report")},
 		JSONType:    "integer",
 		Description: "Number of the test writer's latest report of the dropped build: 0 when it never reported.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "dropped",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -39841,17 +39764,6 @@ var reportTestsFinishedResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reason")},
 		JSONType:    "string",
 		Description: "Why there is no work.",
-		Branches: []tools.UnionBranch{
-			tools.TaggedUnionBranch{
-				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
-				Value:         "no_work",
-			},
-		},
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("while_waiting")},
-		JSONType:    "string",
-		Description: "Finish the turn or read again while waiting, as the launch record of this client decides.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
@@ -75074,19 +74986,11 @@ func validateGetTestWriterAssignmentResultTestWriterReportedTransportJSONValue(p
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"report",
 				"request_revision",
-				"while_waiting",
 			})
 		}
 	}
@@ -75259,13 +75163,6 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
@@ -75274,7 +75171,6 @@ func validateGetTestWriterAssignmentResultTestWriterCouldNotRunTransportJSONValu
 				"report",
 				"request_revision",
 				"step",
-				"while_waiting",
 			})
 		}
 	}
@@ -75322,19 +75218,11 @@ func validateGetTestWriterAssignmentResultTestWriterDroppedTransportJSONValue(pa
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "How this session waits: finish_turn (Chorus wakes it for the next news) or read_again (call get_test_writer_assignment again; the read waits server-side before repeating this outcome).",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"report",
 				"request_revision",
-				"while_waiting",
 			})
 		}
 	}
@@ -75472,17 +75360,9 @@ func validateGetTestWriterAssignmentResultTestWriterNoWorkTransportJSONValue(pat
 			); err != nil {
 				return err
 			}
-		case "while_waiting":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Finish the turn or read again while waiting, as the launch record of this client decides.",
-			); err != nil {
-				return err
-			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"reason",
-				"while_waiting",
 			})
 		}
 	}
@@ -87801,7 +87681,6 @@ func decodeTestWriterReportedTransportToTestWriterReported(v *toolhttp.TestWrite
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -87831,7 +87710,6 @@ func decodeTestWriterCouldNotRunTransportToTestWriterCouldNotRun(v *toolhttp.Tes
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -87841,7 +87719,6 @@ func decodeTestWriterDroppedTransportToTestWriterDropped(v *toolhttp.TestWriterD
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
-		WhileWaiting:    WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -87866,8 +87743,7 @@ func decodeTestWriterWaitingTransportToTestWriterWaiting(v *toolhttp.TestWriterW
 }
 func decodeTestWriterNoWorkTransportToTestWriterNoWork(v *toolhttp.TestWriterNoWorkTransport) *TestWriterNoWork {
 	res := &TestWriterNoWork{
-		Reason:       *v.Reason,
-		WhileWaiting: WaitingInstruction(*v.WhileWaiting),
+		Reason: *v.Reason,
 	}
 
 	return res
@@ -87944,8 +87820,6 @@ func encodeTestWriterReportedToTestWriterReportedTransport(v *TestWriterReported
 		RequestRevision: &v.RequestRevision,
 		Report:          &v.Report,
 	}
-	whileWaiting := toolhttp.WaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -87975,8 +87849,6 @@ func encodeTestWriterCouldNotRunToTestWriterCouldNotRunTransport(v *TestWriterCo
 		Step:            &v.Step,
 		CheckedAt:       &v.CheckedAt,
 	}
-	whileWaiting := toolhttp.WaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -87986,8 +87858,6 @@ func encodeTestWriterDroppedToTestWriterDroppedTransport(v *TestWriterDropped) *
 		RequestRevision: &v.RequestRevision,
 		Report:          &v.Report,
 	}
-	whileWaiting := toolhttp.WaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -88013,8 +87883,6 @@ func encodeTestWriterNoWorkToTestWriterNoWorkTransport(v *TestWriterNoWork) *too
 	res := &toolhttp.TestWriterNoWorkTransport{
 		Reason: &v.Reason,
 	}
-	whileWaiting := toolhttp.WaitingInstructionTransport(v.WhileWaiting)
-	res.WhileWaiting = &whileWaiting
 
 	return res
 }

@@ -14609,9 +14609,6 @@ type TestWriterReportedResponseBody struct {
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 	// Number of the test writer's latest report of this build.
 	Report int `form:"report" json:"report" xml:"report"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // TestWriterFindingsResponseBody is used to define fields on response body
@@ -14652,10 +14649,6 @@ type TestWriterCouldNotRunResponseBody struct {
 	Step string `form:"step" json:"step" xml:"step"`
 	// When Highbay's check stopped.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // TestWriterDroppedResponseBody is used to define fields on response body
@@ -14668,10 +14661,6 @@ type TestWriterDroppedResponseBody struct {
 	// Number of the test writer's latest report of the dropped build: 0 when it
 	// never reported.
 	Report int `form:"report" json:"report" xml:"report"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // TestWriterReplacedResponseBody is used to define fields on response body
@@ -14703,9 +14692,6 @@ type TestWriterWaitingResponseBody struct {
 type TestWriterNoWorkResponseBody struct {
 	// Why there is no work.
 	Reason string `form:"reason" json:"reason" xml:"reason"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body

@@ -443,7 +443,7 @@ func (j *wholeJourney) reportTests(
 	reported, ok := outcome.Work.AsReported()
 	require.True(t, ok, "a report returns at once with its reported outcome, got %q", outcome.Work.Kind())
 	require.Equal(t, report, reported.Report)
-	require.NotEmpty(t, reported.WhileWaiting, "the reported outcome says what to do while waiting")
+	require.Empty(t, outcome.NextActions, "the Tester waits for the verdict in Project channel")
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 	for {

@@ -270,6 +270,26 @@ func productionBuildGit(t *testing.T, repo string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+// waitForGitRef waits for an asynchronously synthesized branch ref to appear
+// and returns its commit hash. Build start launches base synthesis in the
+// background, so a test that reads the base ref right after starting a build
+// must wait for the ref instead of assuming synthesis has already finished.
+func waitForGitRef(t *testing.T, repo string, ref string) string {
+	t.Helper()
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		cmd := exec.CommandContext(t.Context(), "git", "-C", repo, "rev-parse", ref)
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			return strings.TrimSpace(string(out))
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for git ref %s in %s: %v: %s", ref, repo, err, out)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // reviewProject makes a production project and control plane for assignment and report tests.
 func reviewProject(t *testing.T, opts Options) (string, string, *ControlPlane) {
 	t.Helper()

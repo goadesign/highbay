@@ -92,6 +92,16 @@ function earlierStanding({ standing }: DecisionAssessment): EarlierStanding | un
   return undefined;
 }
 
+// appliedFinalizedPromise returns the commitment the draft finalized for an
+// exploratory answer, when an option with the answer's exact label is in
+// draft with a concrete commitment.
+export function appliedFinalizedPromise(item: ProposalQuestionItem): string | undefined {
+  if (item.answer === undefined || item.decision === undefined) return undefined;
+  return item.decision.options.find(
+    (opt) => opt.label === item.answer && opt.in_draft && !opt.draft && opt.commitment,
+  )?.commitment;
+}
+
 // EarlierDecision shows the recorded choice or opens the proposal that needs one.
 export function EarlierDecision({ decisionKey, standing, implemented, onNavigate }: {
   decisionKey: string;
@@ -123,19 +133,6 @@ function RecordedChoiceLink({ choice, onNavigate }: {
     kind: "change", id: choice.source.change_id,
     proposal: { revision: choice.source.request_revision, saved: true, design: { kind: "overview" } },
   }} onNavigate={onNavigate}>“{choice.summary}”</WorkspaceLink>;
-}
-
-// confirmableDraftOption returns the finalized in-draft option matching a
-// reopened prior answer (options_updated or superseded) so the owner can review
-// its newly modeled commitment and confirm it in one click.
-function confirmableDraftOption(
-  item: ProposalQuestionItem | undefined,
-): RevisionOption | undefined {
-  if (item === undefined || item.decision === undefined || item.answer === undefined) return undefined;
-  if (item.answerStatus !== "options_updated" && item.answerStatus !== "superseded") return undefined;
-  return item.decision.options.find(
-    (opt) => opt.label === item.answer && opt.in_draft && !opt.draft && opt.commitment !== undefined,
-  );
 }
 
 // formatOptionDetail shows both the option summary and its concrete commitment
@@ -288,7 +285,6 @@ export function DecisionStepper({
       </section>
     );
   }
-  const recommended = confirmableDraftOption(active);
   const changedChoice = standing?.kind === "changed_commitment" || earlierAnswer !== undefined;
   const answerNotice = standing?.kind === "changed_commitment"
     ? <>You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} />{sentenceEnd(standing.summary)}{" "}
@@ -296,8 +292,6 @@ export function DecisionStepper({
     : earlierAnswer !== undefined
     ? <>You chose <strong>{earlierAnswer.previous.answer}</strong> in “{earlierAnswer.previous.summary}”{sentenceEnd(earlierAnswer.previous.summary)}
       {earlierAnswer.change === "new_options" ? " This proposal offers new options." : " This proposal changes that choice."}</>
-    : recommended !== undefined && active.answer !== undefined
-    ? <>Your earlier choice (<strong>{active.answer}</strong>) is now modeled in this draft. Choose it to confirm, or choose a different option.</>
     : (active.answerStatus === "options_updated" || active.answerStatus === "superseded") && active.answer !== undefined
       ? <>Your earlier choice (<strong>{active.answer}</strong>) changed in this revision. Choose an option below to continue.</>
       : undefined;

@@ -431,8 +431,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	if !saved.TestWriter.Read && saved.ReportNumber == 0 && saved.TestWriter.State == testsAssigned {
 		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment for %s.",
-			saved.ChangeID, saved.ChangeID,
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			saved.ChangeID,
 		)), "check assignment read")
 	}
 
@@ -457,8 +457,8 @@ func (c *ControlPlane) ReportTestsFinished(
 		ownBranch := testwriter.TestsRole.Branch(saved.Number)
 		if !copyBranchExists(work, repo, ownBranch) {
 			return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-				"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment for %s.",
-				saved.ChangeID, saved.ChangeID,
+				"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+				saved.ChangeID,
 			)), "check assignment read")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
@@ -486,8 +486,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	if !held.file.StartedAt.Equal(saved.StartedAt) {
 		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment for %s.",
-			held.file.ChangeID, held.file.ChangeID,
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			held.file.ChangeID,
 		)), "check assignment read")
 	}
 	if held.file.Roles != buildRolesBuilderAndTestWriter && held.file.Roles != buildRolesTestWriterOnly {
@@ -504,8 +504,8 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	if !held.file.TestWriter.Read && held.file.ReportNumber == 0 && held.file.TestWriter.State == testsAssigned {
 		return nil, recordBuildError(span, genhighbay.MakeAssignmentUnread(fmt.Errorf(
-			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment for %s.",
-			held.file.ChangeID, held.file.ChangeID,
+			"Change %s's build started after your last read: stop your current work, then call get_test_writer_assignment.",
+			held.file.ChangeID,
 		)), "check assignment read")
 	}
 	candidates, err := coverageCandidates(held.file)
@@ -530,7 +530,7 @@ func (c *ControlPlane) ReportTestsFinished(
 	}
 	span.SetAttributes(attribute.String("highbay.tests_state", held.file.TestWriter.State), attribute.Int("highbay.report_number", held.file.ReportNumber))
 	snap := testWriterWorkSnapshot{kind: genhighbay.TestWriterWorkKindReported, cycle: cycleFromBuild(held.file)}
-	return c.testWriterOutcome(principal, snap, nil), nil
+	return snap.outcome(nil), nil
 }
 
 // workerOwnedBuild loads the build of the caller's change changeID for worker
