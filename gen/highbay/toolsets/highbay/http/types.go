@@ -1108,8 +1108,8 @@ type (
 	GetTestWriterAssignmentResultTransport struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1727,8 +1727,8 @@ type (
 	ReportTestsFinishedResultTransport struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work *TestWriterWork `json:"work"`
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -5366,6 +5366,16 @@ type (
 		// Finish the turn or read again while waiting, as the launch record of this
 		// client decides.
 		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
+	}
+	// TestWriterWaitingTransport is the internal JSON transport type for TestWriterWaitingTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterWaitingTransport struct {
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready.
+		Reason *string `json:"reason"`
 	}
 	// TestsAcceptedTransport is the internal JSON transport type for TestsAcceptedTransport.
 	// It lives in the toolset-local http package and is used only for JSON

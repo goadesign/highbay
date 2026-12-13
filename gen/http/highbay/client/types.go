@@ -2615,8 +2615,8 @@ type GetBuilderAssignmentResponseBody struct {
 type GetTestWriterAssignmentResponseBody struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work *TestWriterWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -2628,8 +2628,8 @@ type GetTestWriterAssignmentResponseBody struct {
 type ReportTestsFinishedResponseBody struct {
 	// Where the test writer's work stands: assigned with its assignment in full,
 	// reported while Highbay's check runs, findings with its assignment in full,
-	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-	// while waiting for a build.
+	// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+	// the build cannot serve material, or no_work while waiting for a build.
 	Work *TestWriterWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 	// The calls valid from this outcome, computed by the same transition code that
 	// validates calls.
@@ -14690,6 +14690,15 @@ type TestWriterReplacedResponseBody struct {
 	ReplacementRequestRevision *string `form:"replacement_request_revision,omitempty" json:"replacement_request_revision,omitempty" xml:"replacement_request_revision,omitempty"`
 }
 
+// TestWriterWaitingResponseBody is used to define fields on response body
+// types.
+type TestWriterWaitingResponseBody struct {
+	// owner means the person paused the build and must resume it. target_setup
+	// means Highbay can serve the assignment when target setup makes the working
+	// copy ready.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
 // TestWriterNoWorkResponseBody is used to define fields on response body types.
 type TestWriterNoWorkResponseBody struct {
 	// Why there is no work.
@@ -26207,6 +26216,7 @@ type TestWriterWorkResponseBody struct {
 	couldNotRun *TestWriterCouldNotRunResponseBody
 	dropped     *TestWriterDroppedResponseBody
 	replaced    *TestWriterReplacedResponseBody
+	waiting     *TestWriterWaitingResponseBody
 	noWork      *TestWriterNoWorkResponseBody
 }
 
@@ -26228,6 +26238,8 @@ const (
 	TestWriterWorkResponseBodyKindDropped TestWriterWorkResponseBodyKind = "dropped"
 	// TestWriterWorkResponseBodyKindReplaced identifies the replaced branch.
 	TestWriterWorkResponseBodyKindReplaced TestWriterWorkResponseBodyKind = "replaced"
+	// TestWriterWorkResponseBodyKindWaiting identifies the waiting branch.
+	TestWriterWorkResponseBodyKindWaiting TestWriterWorkResponseBodyKind = "waiting"
 	// TestWriterWorkResponseBodyKindNoWork identifies the no_work branch.
 	TestWriterWorkResponseBodyKindNoWork TestWriterWorkResponseBodyKind = "no_work"
 )
@@ -26405,6 +26417,30 @@ func (u *TestWriterWorkResponseBody) SetReplaced(v *TestWriterReplacedResponseBo
 	}
 }
 
+// NewTestWriterWorkResponseBodyWaiting constructs TestWriterWorkResponseBody with the waiting branch set.
+func NewTestWriterWorkResponseBodyWaiting(v *TestWriterWaitingResponseBody) TestWriterWorkResponseBody {
+	return TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
+// AsWaiting returns the value when the waiting branch is selected.
+func (u TestWriterWorkResponseBody) AsWaiting() (_ *TestWriterWaitingResponseBody, ok bool) {
+	if u.kind != TestWriterWorkResponseBodyKindWaiting {
+		return
+	}
+	return u.waiting, true
+}
+
+// SetWaiting selects the waiting branch and stores v.
+func (u *TestWriterWorkResponseBody) SetWaiting(v *TestWriterWaitingResponseBody) {
+	*u = TestWriterWorkResponseBody{
+		kind:    TestWriterWorkResponseBodyKindWaiting,
+		waiting: v,
+	}
+}
+
 // NewTestWriterWorkResponseBodyNoWork constructs TestWriterWorkResponseBody with the no_work branch set.
 func NewTestWriterWorkResponseBodyNoWork(v *TestWriterNoWorkResponseBody) TestWriterWorkResponseBody {
 	return TestWriterWorkResponseBody{
@@ -26448,6 +26484,7 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
 			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
 		})
 	case TestWriterWorkResponseBodyKindAssigned:
@@ -26485,6 +26522,11 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
 		}
 		return u.replaced, nil
+	case TestWriterWorkResponseBodyKindWaiting:
+		if u.waiting == nil {
+			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
+		}
+		return u.waiting, nil
 	case TestWriterWorkResponseBodyKindNoWork:
 		if u.noWork == nil {
 			return nil, goa.MissingFieldError("value", "TestWriterWorkResponseBody")
@@ -26499,6 +26541,7 @@ func (u TestWriterWorkResponseBody) Value() (any, error) {
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
 			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
 		})
 	}
@@ -26601,6 +26644,12 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetReplaced(v)
+	case string(TestWriterWorkResponseBodyKindWaiting):
+		var v *TestWriterWaitingResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWaiting(v)
 	case string(TestWriterWorkResponseBodyKindNoWork):
 		var v *TestWriterNoWorkResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -26619,6 +26668,7 @@ func (u *TestWriterWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(TestWriterWorkResponseBodyKindCouldNotRun),
 			string(TestWriterWorkResponseBodyKindDropped),
 			string(TestWriterWorkResponseBodyKindReplaced),
+			string(TestWriterWorkResponseBodyKindWaiting),
 			string(TestWriterWorkResponseBodyKindNoWork),
 		})
 	}
@@ -36937,6 +36987,15 @@ func NewGetTestWriterAssignmentTestWriterAssignmentOutcomeOK(body *GetTestWriter
 		u := v.Work
 		u.SetReplaced((*highbay.TestWriterReplaced)(obj))
 		v.Work = u
+	case "waiting":
+		actual, _ := body.Work.AsWaiting()
+		var obj *highbay.TestWriterWaiting
+		if actual != nil {
+			obj = unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting(actual)
+		}
+		u := v.Work
+		u.SetWaiting((*highbay.TestWriterWaiting)(obj))
+		v.Work = u
 	case "no_work":
 		actual, _ := body.Work.AsNoWork()
 		var obj *highbay.TestWriterNoWork
@@ -37086,6 +37145,15 @@ func NewReportTestsFinishedTestWriterAssignmentOutcomeOK(body *ReportTestsFinish
 		}
 		u := v.Work
 		u.SetReplaced((*highbay.TestWriterReplaced)(obj))
+		v.Work = u
+	case "waiting":
+		actual, _ := body.Work.AsWaiting()
+		var obj *highbay.TestWriterWaiting
+		if actual != nil {
+			obj = unmarshalTestWriterWaitingResponseBodyToHighbayTestWriterWaiting(actual)
+		}
+		u := v.Work
+		u.SetWaiting((*highbay.TestWriterWaiting)(obj))
 		v.Work = u
 	case "no_work":
 		actual, _ := body.Work.AsNoWork()
@@ -44979,6 +45047,13 @@ func ValidateGetTestWriterAssignmentResponseBody(body *GetTestWriterAssignmentRe
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "waiting":
+				actual, _ := body.Work.AsWaiting()
+				if actual != nil {
+					if err2 := validateTestWriterWaitingResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "no_work":
 				actual, _ := body.Work.AsNoWork()
 				if actual != nil {
@@ -45064,6 +45139,13 @@ func ValidateReportTestsFinishedResponseBody(body *ReportTestsFinishedResponseBo
 				actual, _ := body.Work.AsReplaced()
 				if actual != nil {
 					if err2 := validateTestWriterReplacedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "waiting":
+				actual, _ := body.Work.AsWaiting()
+				if actual != nil {
+					if err2 := validateTestWriterWaitingResponseBody(actual, "body.work.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -70822,6 +70904,34 @@ func validateTestWriterReplacedResponseBody(body *TestWriterReplacedResponseBody
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateTestWriterWaitingResponseBody runs the validations defined on
+// TestWriterWaiting
+func ValidateTestWriterWaitingResponseBody(body *TestWriterWaitingResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "owner" || *body.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"owner", "target_setup"}))
+		}
+	}
+	return
+}
+
+// validateTestWriterWaitingResponseBody checks TestWriterWaiting and reports
+// errors using the path supplied by its caller
+func validateTestWriterWaitingResponseBody(body *TestWriterWaitingResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "owner" || *body.Reason == "target_setup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"owner", "target_setup"}))
 		}
 	}
 	return

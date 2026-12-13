@@ -970,8 +970,8 @@ type (
 	GetTestWriterAssignmentResult = struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -1493,8 +1493,8 @@ type (
 	ReportTestsFinishedResult = struct {
 		// Where the test writer's work stands: assigned with its assignment in full,
 		// reported while Highbay's check runs, findings with its assignment in full,
-		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
-		// while waiting for a build.
+		// accepted, could_not_run, dropped, replaced by a newer build, waiting while
+		// the build cannot serve material, or no_work while waiting for a build.
 		Work TestWriterWork
 		// The calls valid from this outcome, computed by the same transition code that
 		// validates calls.
@@ -4391,6 +4391,13 @@ type (
 		// Finish the turn or read again while waiting, as the launch record of this
 		// client decides.
 		WhileWaiting WaitingInstruction
+	}
+	// TestWriterWaiting is a nested type used by the generated JSON contract.
+	TestWriterWaiting = struct {
+		// owner means the person paused the build and must resume it. target_setup
+		// means Highbay can serve the assignment when target setup makes the working
+		// copy ready.
+		Reason string
 	}
 	// TestsAccepted is a nested type used by the generated JSON contract.
 	TestsAccepted = struct {

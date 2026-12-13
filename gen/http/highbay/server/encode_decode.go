@@ -17542,6 +17542,17 @@ func marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody(v *highbay
 	return res
 }
 
+// marshalHighbayTestWriterWaitingToTestWriterWaitingResponseBody builds a
+// value of type *TestWriterWaitingResponseBody from a value of type
+// *highbay.TestWriterWaiting.
+func marshalHighbayTestWriterWaitingToTestWriterWaitingResponseBody(v *highbay.TestWriterWaiting) *TestWriterWaitingResponseBody {
+	res := &TestWriterWaitingResponseBody{
+		Reason: v.Reason,
+	}
+
+	return res
+}
+
 // marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody builds a value
 // of type *TestWriterNoWorkResponseBody from a value of type
 // *highbay.TestWriterNoWork.
