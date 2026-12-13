@@ -1178,6 +1178,9 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 
 	t.Run("applied_answer_with_unchanged_finalized_options_reopens", func(t *testing.T) {
 		t.Parallel()
+		const optionLabel = "Dashboard banner"
+		const originalWords = "Keep the dashboard banner with clear wording."
+		const laterWords = "Send alerts by email instead."
 		cp := pageControlPlane(t, Options{
 			Team:          &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}},
 			BuildCacheDir: os.Getenv("HIGHBAY_TEST_BUILD_CACHE"),
@@ -1188,10 +1191,11 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		makeEval := func() *designeval.SystemEvaluation {
 			ev := baseStudioSystemEval()
 			ev.Decisions = []*genhighbay.StudioDecision{{
-				Key:    decisionKey,
-				Prompt: "How should alerts arrive?",
+				Key:     decisionKey,
+				FlowKey: ev.Flows[0].Key,
+				Prompt:  "How should alerts arrive?",
 				Options: []*genhighbay.StudioDecisionOption{{
-					Label:              "Dashboard banner",
+					Label:              optionLabel,
 					NoStructuralChange: true,
 					Draft:              false,
 					Commitment:         new("Show alerts as a dashboard banner."),
@@ -1209,7 +1213,7 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			Answers: []*genhighbay.DecisionSubmission{{
 				DecisionKey: decisionKey,
-				Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Keep the dashboard banner with clear wording."),
+				Answer:      genhighbay.NewDecisionChoiceCustomAnswer(originalWords),
 			}},
 		})
 		require.NoError(t, err)
@@ -1232,6 +1236,67 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		ans := findAnswerByKey(snap.DecisionAnswers, decisionKey)
 		require.NotNil(t, ans)
 		assert.Equal(t, decisionStatusOptionsUpdated, ans.Status, "applied DesignUpdate with unchanged finalized options must reopen for confirmation")
+		assert.Equal(t, originalWords, ans.Answer)
+
+		// The explicit choice names what the draft implements. Its earlier
+		// custom Design update owns the words, not the option marker.
+		_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: revised.ChangeID, RequestRevision: revised.RequestRevision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(optionLabel),
+			}},
+		})
+		require.NoError(t, err)
+		confirmed := readDecisionSnapshot(t, cp, user, revised.ChangeID, revised.RequestRevision)
+		require.Len(t, confirmed.Decisions, 1)
+		require.Len(t, confirmed.Decisions[0].Options, 1)
+		assert.True(t, confirmed.Decisions[0].Options[0].InDraft, "the confirmed option belongs to this draft")
+
+		// A later custom answer cannot change this revision while queued.
+		// After applying the update, the new revision reflects the new answer.
+		_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: revised.ChangeID, RequestRevision: revised.RequestRevision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer(laterWords),
+			}},
+		})
+		require.NoError(t, err)
+		queued := readDecisionSnapshot(t, cp, user, revised.ChangeID, revised.RequestRevision)
+		assert.True(t, queued.Decisions[0].Options[0].InDraft, "a queued custom answer leaves the current draft marker")
+		taken, err = cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: revised.ChangeID})
+		require.NoError(t, err)
+		later, ok := taken.Work.AsApplying()
+		require.True(t, ok)
+		op3 := seedGuardOp(t, cp, strings.Repeat("5", 32), "unchanged-opts-3", makeEval())
+		current, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: revised.ChangeID, RequestRevision: later.RequestRevision, Prompt: revised.Prompt,
+			RevisionNote:     "Offer a choice after receiving the new custom answer.",
+			StoryRefreshOpID: &op3, DesignUpdateID: &later.UpdateID, Analysis: studioCP1RevisionAnalysis(revised.Examples),
+		})
+		require.NoError(t, err)
+		updated := readDecisionSnapshot(t, cp, user, current.ChangeID, current.RequestRevision)
+		assert.False(t, updated.Decisions[0].Options[0].InDraft, "the later applied custom answer names no option")
+		savedLater := findAnswerByKey(updated.DecisionAnswers, decisionKey)
+		require.NotNil(t, savedLater)
+		assert.Equal(t, laterWords, savedLater.Answer)
+		assert.Nil(t, savedLater.Commitment)
+		assert.Equal(t, "blocked", updated.Agreement.State)
+		workspace, err := cp.GetWorkspace(user)
+		require.NoError(t, err)
+		assert.True(t, slices.ContainsFunc(workspace.Waiting, func(entry *genhighbay.WorkspaceAttention) bool {
+			question, ok := entry.Request.AsQuestion()
+			return ok && question.DecisionKey == decisionKey && question.RequestRevision == current.RequestRevision
+		}), "Needs you lists the question from the later answer's revision")
+		archived := readDecisionSnapshot(t, cp, user, revised.ChangeID, revised.RequestRevision)
+		assert.True(t, archived.Decisions[0].Options[0].InDraft, "the earlier draft retains its confirmed choice")
+		change, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: current.ChangeID})
+		require.NoError(t, err)
+		require.Len(t, change.DesignUpdates.Items, 2)
+		assert.Equal(t, applying.UpdateID, change.DesignUpdates.Items[0].UpdateID)
+		original, ok := change.DesignUpdates.Items[0].Input.AsAnswer()
+		require.True(t, ok)
+		require.Len(t, original.Choices, 1)
+		assert.Equal(t, originalWords, original.Choices[0].Answer)
 	})
 }
 
