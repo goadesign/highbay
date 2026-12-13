@@ -285,7 +285,7 @@ func retireSettledDesignWork(
 			continue
 		}
 		if role.Role == "skeptic" {
-			boundID := skepticBoundChangeID(role)
+			boundID := skepticBoundChangeID(role, byID)
 			if record, ok := byID[boundID]; ok && skepticReviewComplete(record) {
 				role.Progress = nil
 				role.Milestones = []*genhighbay.ProgressMilestone{reviewSubmittedMilestone()}
@@ -320,7 +320,9 @@ func retireSettledDesignWork(
 
 // retireSettledDesignWorkForRoles applies retireSettledDesignWork for GetTeam
 // and ProjectStatus by loading only the distinct change IDs currently bound to
-// Architect or Skeptic roles instead of scanning the entire card store.
+// Architect or Skeptic roles. The one exception is a Skeptic role with no
+// checklist: its binding is the latest complete review's change, selected
+// from every saved card, so that case scans the owner's full set.
 // Unreadable card errors are recorded on OpenTelemetry spans without failing
 // the whole team read, matching GetWorkspace's unreadable-card isolation so
 // live team controls stay available when one Change Card file is damaged.
@@ -331,13 +333,18 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 		return
 	}
 	var ids []string
+	scanForReview := false
 	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
 		}
 		if role.Role == "skeptic" {
-			if id := skepticBoundChangeID(role); id != "" && !slices.Contains(ids, id) {
-				ids = append(ids, id)
+			if role.Progress != nil && role.Progress.ChangeID != nil {
+				if id := *role.Progress.ChangeID; id != "" && !slices.Contains(ids, id) {
+					ids = append(ids, id)
+				}
+			} else {
+				scanForReview = true
 			}
 		}
 		if role.Progress != nil &&
@@ -356,7 +363,7 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 			}
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && !scanForReview {
 		return
 	}
 	type cardReadFailure struct {
@@ -366,6 +373,7 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 	var readFailures []cardReadFailure
 	c.mu.RLock()
 	records := make([]storedChangeCard, 0, len(ids))
+	loaded := make(map[string]bool, len(ids))
 	for _, id := range ids {
 		record, exists, err := c.cards.load(id)
 		if err != nil {
@@ -374,9 +382,29 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(
 		}
 		if exists && record.owner == c.team.Owner {
 			records = append(records, record)
+			loaded[id] = true
+		}
+	}
+	var scanErr error
+	if scanForReview {
+		var scanned []storedChangeCard
+		scanned, _, scanErr = c.cards.scan()
+		if scanErr == nil {
+			for _, record := range scanned {
+				if record.owner == c.team.Owner && record.card != nil && !loaded[record.card.ChangeID] {
+					records = append(records, record)
+					loaded[record.card.ChangeID] = true
+				}
+			}
 		}
 	}
 	c.mu.RUnlock()
+	if scanErr != nil {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_roles")
+		span.RecordError(scanErr)
+		span.SetStatus(codes.Error, "scan Change Cards for team design status")
+		span.End()
+	}
 	for _, failure := range readFailures {
 		_, span := c.tracer("highbay/controlplane").Start(
 			ctx,

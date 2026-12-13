@@ -7,6 +7,7 @@
 package controlplane
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -263,14 +264,32 @@ func (c *ControlPlane) progressMilestoneFacts(
 			facts.records[id] = record
 		}
 	}
+	// The Skeptic entry without a checklist binds to the change of its
+	// latest complete review, selected from every saved card, so load the
+	// owner's full set beside the bound IDs above. A scan failure keeps the
+	// per-ID facts already loaded and records the error on a span.
+	if scanned, _, scanErr := c.cards.scan(); scanErr == nil {
+		for _, record := range scanned {
+			if record.owner == c.team.Owner && record.card != nil {
+				facts.records[record.card.ChangeID] = record
+			}
+		}
+	} else {
+		_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.scan_cards_for_milestones")
+		span.RecordError(scanErr)
+		span.SetStatus(codes.Error, "scan Change Cards for progress milestones")
+		span.End()
+	}
 	return facts
 }
 
 // composeProgressMilestoneEntries derives milestones for every snapshot role
 // and attaches them to the role entry, and to the role's progress checklist
 // when it has one. Binding identity comes fresh from saved facts: the open
-// build by handle for Builder and Tester roles, and the bound change (the
-// progress change, else the active change) for guide and skeptic roles.
+// build by handle for Builder and Tester roles, the bound change (the
+// progress change, else the active change) for guide roles, and the
+// Skeptic checklist's own change (else its latest complete review's
+// change) for the skeptic role.
 func (c *ControlPlane) composeProgressMilestoneEntries(
 	snapshot *genhighbay.TeamSnapshot, facts milestoneContext,
 ) {
@@ -283,7 +302,7 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 		}
 		changeID := boundProgressChangeID(role)
 		if role.Role == string(CallerSkeptic) {
-			changeID = skepticBoundChangeID(role)
+			changeID = skepticBoundChangeID(role, facts.records)
 		}
 		rows := c.derivedProgressMilestones(role.Role, role.Handle, changeID, nil, facts)
 		if len(rows) == 0 {
@@ -296,22 +315,37 @@ func (c *ControlPlane) composeProgressMilestoneEntries(
 	}
 }
 
-// skepticBoundChangeID returns the change the Skeptic entry itself is
-// bound to: the server-observed active change first, then the saved
-// checklist's change. This selects which card the entry's milestones and
-// checklist retirement are about. What the Skeptic owes next is a
-// different selection (deriveSkepticOwed, oldest owed first): the two
-// differ when a review completed on an older card while a newer review
-// is owed, and binding the entry to the owed card would retire the
-// completed card's checklist at the wrong time.
-func skepticBoundChangeID(role *genhighbay.TeamRoleState) string {
-	if role.ActiveChangeID != nil {
-		return *role.ActiveChangeID
-	}
+// skepticBoundChangeID returns the Change Card the Skeptic entry's
+// milestones and checklist retirement are about. A saved checklist names
+// its change: report_progress validated that change as the caller's own
+// when the checklist was saved, so whether the checklist retires is a
+// question about that change — is the review it describes complete? With
+// no checklist, the binding is the change of the latest complete review
+// in saved state. The server-observed active change is never a source:
+// it can name a third card that neither the checklist nor any review is
+// about. What the Skeptic owes next is a different selection
+// (deriveSkepticOwed, oldest owed first) answering what to do next; this
+// binding answers which card the entry's own record is about, so the two
+// cannot disagree about the checklist.
+func skepticBoundChangeID(
+	role *genhighbay.TeamRoleState, records map[string]storedChangeCard,
+) string {
 	if role.Progress != nil && role.Progress.ChangeID != nil {
 		return *role.Progress.ChangeID
 	}
-	return ""
+	bound := ""
+	var boundSeq uint64
+	for _, rec := range records {
+		if rec.card == nil || !skepticReviewComplete(rec) {
+			continue
+		}
+		latest := rec.latest()
+		seq := cmp.Or(latest.skepticPass.DraftSeq, latest.draftSeq)
+		if bound == "" || seq > boundSeq || (seq == boundSeq && rec.card.ChangeID < bound) {
+			bound, boundSeq = rec.card.ChangeID, seq
+		}
+	}
+	return bound
 }
 
 // boundProgressChangeID returns the change a role's checklist or activity is
@@ -351,9 +385,6 @@ func (c *ControlPlane) composeProgressMilestonesForSnapshot(
 	for _, role := range snapshot.Roles {
 		if role != nil {
 			bound = append(bound, boundProgressChangeID(role))
-			if role.Role == string(CallerSkeptic) {
-				bound = append(bound, skepticBoundChangeID(role))
-			}
 		}
 	}
 	facts := c.progressMilestoneFacts(ctx, build, found, bound...)
