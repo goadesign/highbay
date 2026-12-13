@@ -203,10 +203,17 @@ func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
 		&genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: verdictTime(saved.StartedAt)})
 	require.NoError(t, err)
 
+	// The first dropped read must serve the news at once, not after waiting
+	// out its bound. Give that one read a long bound and assert it returns
+	// within seconds: a read that wrongly waits fails clearly, and a correct
+	// read passes with a wide margin even on a loaded runner. Repeat reads
+	// keep the short bound above.
+	cp.assignmentWait = 30 * time.Second
 	start := time.Now()
 	first := testWriterOutcome(t, cp, writer)
 	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, first.Work.Kind())
-	assert.Less(t, time.Since(start), 350*time.Millisecond, "the first dropped read serves the news at once")
+	assert.Less(t, time.Since(start), 5*time.Second, "the first dropped read serves the news at once")
+	cp.assignmentWait = 400 * time.Millisecond
 	dropped, ok := first.Work.AsDropped()
 	require.True(t, ok)
 	assert.Equal(t, waitingReadAgain, dropped.WhileWaiting)
