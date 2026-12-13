@@ -270,10 +270,15 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"analysis": map[string]any{
 			"summary":        "Give VIP customers instant store credit up to $200 including tax and shipping.",
 			"question_edits": []map[string]any{},
+			// The example is carried with its agreed words unchanged on
+			// purpose: editing an agreed example opens a review the person
+			// must answer before confirm_intent can adopt the revision.
+			// That gate is owned and tested in internal/controlplane; this
+			// test is about server ownership across restarts.
 			"examples": []map[string]any{{
 				"prior_id":          priorID,
-				"scenario":          "VIP refund under $200 limit",
-				"input_summary":     "VIP customer, $180.00 order with tax and shipping",
+				"scenario":          "VIP refund under limit",
+				"input_summary":     "VIP customer, $120.00 order",
 				"expected_outcome":  "Instant store credit",
 				"verification_kind": "deterministic",
 			}},

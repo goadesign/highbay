@@ -5,6 +5,7 @@ import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } fr
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
 import { needsYouLabel } from "../../domain/roles";
+import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel } from "../../workspace-route";
 import { Badge, Button, LinkButton, ModalDialog, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
@@ -98,6 +99,8 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path)
     : input.kind === "resolve_removal" || input.kind === "resolve_question_answer" ? "Earlier choice"
+    : input.kind === "resolve_example_review" ? "Earlier example"
+    : input.kind === "resolve_preserved_review" ? "Earlier preserved behavior"
     : input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update";
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
@@ -136,6 +139,18 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           {input.response.kind === "choose" ? renderMessageMarkdown(input.response.answer, { softBreak: "space" }) : (
             <><strong>{decisionRemovalLabel[input.response.kind]}</strong> · {input.previous.answer}</>
           )}
+        </blockquote>
+      )}
+      {input.kind !== "resolve_example_review" ? null : (
+        <blockquote className="request-answer-quote">
+          <strong>{input.response.kind === "keep" ? exampleReviewLabel.keep
+            : input.current === undefined ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept}</strong>
+          {" · "}{input.previous.scenario}: {input.previous.expected_outcome}
+        </blockquote>
+      )}
+      {input.kind !== "resolve_preserved_review" ? null : (
+        <blockquote className="request-answer-quote">
+          <strong>{preservedReviewLabel[input.response.kind]}</strong> · {input.previous.text}
         </blockquote>
       )}
       {item.reply === undefined ? null : (

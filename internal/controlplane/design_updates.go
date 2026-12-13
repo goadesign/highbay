@@ -190,7 +190,7 @@ func (c *ControlPlane) addDesignUpdate(
 		return &saved, false, nil
 	}
 	latest := record.latest()
-	if latest.designCommit == "" && item.Input.Kind() != genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+	if latest.designCommit == "" && !cardOnlyDesignUpdate(item.Input.Kind()) {
 		return nil, false, genhighbay.MakeConflict(errors.New("the change has no evaluated design to update"))
 	}
 	switch item.Input.Kind() {
@@ -221,8 +221,13 @@ func (c *ControlPlane) addDesignUpdate(
 		if target.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplied {
 			return nil, false, genhighbay.MakeConflict(errors.New("only an applied Design update can be undone"))
 		}
-		if target.Item.Input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+		switch target.Item.Input.Kind() {
+		case genhighbay.DesignUpdateEditKindResolveQuestionAnswer:
 			return nil, false, genhighbay.MakeUnprocessable(errors.New("revise the Change Card to revisit this earlier answer"))
+		case genhighbay.DesignUpdateEditKindResolveExampleReview:
+			return nil, false, genhighbay.MakeUnprocessable(errors.New("revise the Change Card to revisit this earlier example"))
+		case genhighbay.DesignUpdateEditKindResolvePreservedReview:
+			return nil, false, genhighbay.MakeUnprocessable(errors.New("revise the Change Card to revisit this earlier preserved behavior"))
 		}
 		item.Base = designRevisionBase(latest.card.RequestRevision)
 	}
@@ -475,8 +480,13 @@ func (c *ControlPlane) acceptEarlierChoice(
 			if base.RequestRevision == revision && reflect.DeepEqual(prior, input) {
 				return update.Item.UpdateID, false, nil
 			}
-			if input.Kind() == genhighbay.DesignUpdateEditKindResolveQuestionAnswer {
+			switch input.Kind() {
+			case genhighbay.DesignUpdateEditKindResolveQuestionAnswer:
 				return "", false, genhighbay.MakeConflict(errors.New("this question already has a saved response; reopen it to change your answer"))
+			case genhighbay.DesignUpdateEditKindResolveExampleReview:
+				return "", false, genhighbay.MakeConflict(errors.New("this example already has a saved response; reopen it to change your answer"))
+			case genhighbay.DesignUpdateEditKindResolvePreservedReview:
+				return "", false, genhighbay.MakeConflict(errors.New("this preserved behavior already has a saved response; reopen it to change your answer"))
 			}
 		}
 		break
@@ -488,17 +498,6 @@ func (c *ControlPlane) acceptEarlierChoice(
 		return "", false, err
 	}
 	return update.UpdateID, added, nil
-}
-
-// earlierChoiceKey locates the earlier question affected by a queued response.
-func earlierChoiceKey(input genhighbay.DesignUpdateEdit) string {
-	if response, ok := input.AsResolveQuestionAnswer(); ok {
-		return response.Previous.QuestionID
-	}
-	if response, ok := input.AsResolveRemoval(); ok {
-		return response.DecisionKey
-	}
-	return ""
 }
 
 // acceptDecisionUpdate returns the exact update that accepted a choice. New

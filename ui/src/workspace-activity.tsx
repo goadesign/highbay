@@ -135,6 +135,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
           answer: receipt?.kind === "update" && receipt.updateID !== update_id ? "More saved answers" : "Saved answers",
           resolve_removal: "Earlier choice",
           resolve_question_answer: "Earlier choice",
+          resolve_example_review: "Earlier example",
+          resolve_preserved_review: "Earlier preserved behavior",
           document_edit: "Document edit",
           undo: "Undo",
           restore: "Restore",

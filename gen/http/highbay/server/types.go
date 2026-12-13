@@ -705,6 +705,12 @@ type ProposeChangeResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -814,6 +820,12 @@ type ReviseChangeResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -923,6 +935,12 @@ type ConfirmIntentResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1032,6 +1050,12 @@ type GetChangeResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1141,6 +1165,12 @@ type DeclineRevisionResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -1403,6 +1433,12 @@ type ApproveMergeResponseBody struct {
 	// Earlier answers the unconfirmed revision changes or drops. A pending
 	// proposal reports its reviews inside proposed_revision.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples the unconfirmed revision drops or edits. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Agreed preserved behaviors the unconfirmed revision no longer lists. A
+	// pending proposal reports its reviews inside proposed_revision.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Owner-confirmed answers keyed by ambiguity question ID when status is
 	// confirmed and ambiguities is non-empty (empty when a confirmed card has no
 	// ambiguity questions). Each answer equals one of its question's declared
@@ -11702,6 +11738,37 @@ type EarlierAnswerReviewResponseBody struct {
 	Change string `form:"change" json:"change" xml:"change"`
 }
 
+// EarlierExampleReviewResponseBody is used to define fields on response body
+// types.
+type EarlierExampleReviewResponseBody struct {
+	// The exact agreed example the person can keep.
+	Previous *RecordedExampleResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Whether the proposal drops the example or edits its text.
+	Change string `form:"change" json:"change" xml:"change"`
+	// The proposal's edited example with the same ID; present only when the
+	// proposal edits the example.
+	Current *AcceptanceExampleResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+}
+
+// RecordedExampleResponseBody is used to define fields on response body types.
+type RecordedExampleResponseBody struct {
+	// Stable ID of the agreed example.
+	ExampleID string `form:"example_id" json:"example_id" xml:"example_id"`
+	// Plain-English scenario description, exactly as agreed.
+	Scenario string `form:"scenario" json:"scenario" xml:"scenario"`
+	// Representative user request and domain fixture state, exactly as agreed.
+	InputSummary string `form:"input_summary" json:"input_summary" xml:"input_summary"`
+	// Expected side effect and response behavior, exactly as agreed.
+	ExpectedOutcome string `form:"expected_outcome" json:"expected_outcome" xml:"expected_outcome"`
+	// Evaluator check classification (deterministic or model_judged), exactly as
+	// agreed.
+	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+}
+
 // AcceptanceExampleResponseBody is used to define fields on response body
 // types.
 type AcceptanceExampleResponseBody struct {
@@ -11717,6 +11784,27 @@ type AcceptanceExampleResponseBody struct {
 	ExpectedOutcome string `form:"expected_outcome" json:"expected_outcome" xml:"expected_outcome"`
 	// Evaluator check classification (deterministic or model_judged).
 	VerificationKind string `form:"verification_kind" json:"verification_kind" xml:"verification_kind"`
+}
+
+// EarlierPreservedReviewResponseBody is used to define fields on response body
+// types.
+type EarlierPreservedReviewResponseBody struct {
+	// The exact agreed preserved behavior the person can keep.
+	Previous *RecordedPreservedBehaviorResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Preserved behaviors this proposal lists that the agreed revision did not, in
+	// proposal order; empty when the proposal adds none.
+	Current []string `form:"current" json:"current" xml:"current"`
+}
+
+// RecordedPreservedBehaviorResponseBody is used to define fields on response
+// body types.
+type RecordedPreservedBehaviorResponseBody struct {
+	// The preserved behavior, exactly as agreed.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Saved change and revision that recorded the choice.
+	Source *ChangeRevisionResponseBody `form:"source" json:"source" xml:"source"`
+	// Name of the change where this Decision belongs.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
 }
 
 // StorySummaryResponseBody is used to define fields on response body types.
@@ -11946,6 +12034,15 @@ type ProposedRevisionResponseBody struct {
 	// Earlier answers this proposal changes or drops, in the order of the
 	// questions. Empty when they all carry forward.
 	EarlierAnswerReviews []*EarlierAnswerReviewResponseBody `form:"earlier_answer_reviews" json:"earlier_answer_reviews" xml:"earlier_answer_reviews"`
+	// Agreed acceptance examples this proposal drops or edits, in agreed-example
+	// order, each with the exact agreed text. Empty when they all carry forward
+	// unchanged. Studio proposals report none: their flow examples are reviewed
+	// with the Stories.
+	EarlierExampleReviews []*EarlierExampleReviewResponseBody `form:"earlier_example_reviews" json:"earlier_example_reviews" xml:"earlier_example_reviews"`
+	// Preserved behaviors the agreed revision carries that this proposal no longer
+	// lists, in agreed order, each beside the behaviors this proposal adds. Empty
+	// when every agreed preserved behavior carries forward.
+	EarlierPreservedReviews []*EarlierPreservedReviewResponseBody `form:"earlier_preserved_reviews" json:"earlier_preserved_reviews" xml:"earlier_preserved_reviews"`
 	// Concrete examples mapped to evaluator checks.
 	Examples []*AcceptanceExampleResponseBody `form:"examples" json:"examples" xml:"examples"`
 	// Existing contract invariants preserved by this change.
@@ -12133,6 +12230,47 @@ type DropAnsweredQuestionResponseBody struct {
 type QuestionAnswerResponseChooseResponseBody struct {
 	// The exact words of the new answer.
 	Answer string `form:"answer" json:"answer" xml:"answer"`
+}
+
+// DesignUpdateEditResolveExampleReviewResponseBody is used to define fields on
+// response body types.
+type DesignUpdateEditResolveExampleReviewResponseBody struct {
+	// The exact agreed example the person reviewed.
+	Previous *RecordedExampleResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// The proposal's edited example the person accepts; absent when the proposal
+	// drops the example.
+	Current *AcceptanceExampleResponseBody `form:"current,omitempty" json:"current,omitempty" xml:"current,omitempty"`
+	// Restore the agreed example, or accept the proposal's edited or dropped
+	// example.
+	Response ExampleReviewResponseResponseBody `form:"response" json:"response" xml:"response"`
+}
+
+// RetainExampleResponseBody is used to define fields on response body types.
+type RetainExampleResponseBody struct {
+}
+
+// AcceptExampleChangeResponseBody is used to define fields on response body
+// types.
+type AcceptExampleChangeResponseBody struct {
+}
+
+// DesignUpdateEditResolvePreservedReviewResponseBody is used to define fields
+// on response body types.
+type DesignUpdateEditResolvePreservedReviewResponseBody struct {
+	// The exact agreed preserved behavior the person reviewed.
+	Previous *RecordedPreservedBehaviorResponseBody `form:"previous" json:"previous" xml:"previous"`
+	// Restore the agreed preserved behavior, or accept its removal.
+	Response PreservedReviewResponseResponseBody `form:"response" json:"response" xml:"response"`
+}
+
+// RetainPreservedBehaviorResponseBody is used to define fields on response
+// body types.
+type RetainPreservedBehaviorResponseBody struct {
+}
+
+// AcceptPreservedChangeResponseBody is used to define fields on response body
+// types.
+type AcceptPreservedChangeResponseBody struct {
 }
 
 // DesignUpdateEditRestoreResponseBody is used to define fields on response
@@ -16019,6 +16157,21 @@ type DecisionChoiceResolveRemovalRequestBody struct {
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
+// DecisionChoiceResolveExampleRequestBody is used to define fields on request
+// body types.
+type DecisionChoiceResolveExampleRequestBody struct {
+	// Restore the agreed example, or accept the proposal's edited or dropped
+	// example.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// DecisionChoiceResolvePreservedRequestBody is used to define fields on
+// request body types.
+type DecisionChoiceResolvePreservedRequestBody struct {
+	// Restore the agreed preserved behavior, or accept its removal.
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
 // ReportedSkepticFindingRequestBody is used to define fields on request body
 // types.
 type ReportedSkepticFindingRequestBody struct {
@@ -19710,10 +19863,12 @@ func (u *DecisionAnswerDestinationResponseBody) UnmarshalJSON(data []byte) error
 
 // DecisionChoiceRequestBody holds exactly one of its branch values.
 type DecisionChoiceRequestBody struct {
-	kind           DecisionChoiceRequestBodyKind
-	selectedOption string
-	customAnswer   string
-	resolveRemoval *DecisionChoiceResolveRemovalRequestBody
+	kind             DecisionChoiceRequestBodyKind
+	selectedOption   string
+	customAnswer     string
+	resolveRemoval   *DecisionChoiceResolveRemovalRequestBody
+	resolveExample   *DecisionChoiceResolveExampleRequestBody
+	resolvePreserved *DecisionChoiceResolvePreservedRequestBody
 }
 
 // DecisionChoiceRequestBodyKind records which DecisionChoiceRequestBody branch is selected.
@@ -19726,6 +19881,10 @@ const (
 	DecisionChoiceRequestBodyKindCustomAnswer DecisionChoiceRequestBodyKind = "custom_answer"
 	// DecisionChoiceRequestBodyKindResolveRemoval identifies the resolve_removal branch.
 	DecisionChoiceRequestBodyKindResolveRemoval DecisionChoiceRequestBodyKind = "resolve_removal"
+	// DecisionChoiceRequestBodyKindResolveExample identifies the resolve_example branch.
+	DecisionChoiceRequestBodyKindResolveExample DecisionChoiceRequestBodyKind = "resolve_example"
+	// DecisionChoiceRequestBodyKindResolvePreserved identifies the resolve_preserved branch.
+	DecisionChoiceRequestBodyKindResolvePreserved DecisionChoiceRequestBodyKind = "resolve_preserved"
 )
 
 // Kind returns the selected branch.
@@ -19805,6 +19964,54 @@ func (u *DecisionChoiceRequestBody) SetResolveRemoval(v *DecisionChoiceResolveRe
 	}
 }
 
+// NewDecisionChoiceRequestBodyResolveExample constructs DecisionChoiceRequestBody with the resolve_example branch set.
+func NewDecisionChoiceRequestBodyResolveExample(v *DecisionChoiceResolveExampleRequestBody) DecisionChoiceRequestBody {
+	return DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindResolveExample,
+		resolveExample: v,
+	}
+}
+
+// AsResolveExample returns the value when the resolve_example branch is selected.
+func (u DecisionChoiceRequestBody) AsResolveExample() (_ *DecisionChoiceResolveExampleRequestBody, ok bool) {
+	if u.kind != DecisionChoiceRequestBodyKindResolveExample {
+		return
+	}
+	return u.resolveExample, true
+}
+
+// SetResolveExample selects the resolve_example branch and stores v.
+func (u *DecisionChoiceRequestBody) SetResolveExample(v *DecisionChoiceResolveExampleRequestBody) {
+	*u = DecisionChoiceRequestBody{
+		kind:           DecisionChoiceRequestBodyKindResolveExample,
+		resolveExample: v,
+	}
+}
+
+// NewDecisionChoiceRequestBodyResolvePreserved constructs DecisionChoiceRequestBody with the resolve_preserved branch set.
+func NewDecisionChoiceRequestBodyResolvePreserved(v *DecisionChoiceResolvePreservedRequestBody) DecisionChoiceRequestBody {
+	return DecisionChoiceRequestBody{
+		kind:             DecisionChoiceRequestBodyKindResolvePreserved,
+		resolvePreserved: v,
+	}
+}
+
+// AsResolvePreserved returns the value when the resolve_preserved branch is selected.
+func (u DecisionChoiceRequestBody) AsResolvePreserved() (_ *DecisionChoiceResolvePreservedRequestBody, ok bool) {
+	if u.kind != DecisionChoiceRequestBodyKindResolvePreserved {
+		return
+	}
+	return u.resolvePreserved, true
+}
+
+// SetResolvePreserved selects the resolve_preserved branch and stores v.
+func (u *DecisionChoiceRequestBody) SetResolvePreserved(v *DecisionChoiceResolvePreservedRequestBody) {
+	*u = DecisionChoiceRequestBody{
+		kind:             DecisionChoiceRequestBodyKindResolvePreserved,
+		resolvePreserved: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u DecisionChoiceRequestBody) Validate() error {
 	_, err := u.Value()
@@ -19820,6 +20027,8 @@ func (u DecisionChoiceRequestBody) Value() (any, error) {
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
 			string(DecisionChoiceRequestBodyKindResolveRemoval),
+			string(DecisionChoiceRequestBodyKindResolveExample),
+			string(DecisionChoiceRequestBodyKindResolvePreserved),
 		})
 	case DecisionChoiceRequestBodyKindSelectedOption:
 		return u.selectedOption, nil
@@ -19830,11 +20039,23 @@ func (u DecisionChoiceRequestBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DecisionChoiceRequestBody")
 		}
 		return u.resolveRemoval, nil
+	case DecisionChoiceRequestBodyKindResolveExample:
+		if u.resolveExample == nil {
+			return nil, goa.MissingFieldError("value", "DecisionChoiceRequestBody")
+		}
+		return u.resolveExample, nil
+	case DecisionChoiceRequestBodyKindResolvePreserved:
+		if u.resolvePreserved == nil {
+			return nil, goa.MissingFieldError("value", "DecisionChoiceRequestBody")
+		}
+		return u.resolvePreserved, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
 			string(DecisionChoiceRequestBodyKindResolveRemoval),
+			string(DecisionChoiceRequestBodyKindResolveExample),
+			string(DecisionChoiceRequestBodyKindResolvePreserved),
 		})
 	}
 }
@@ -19888,6 +20109,18 @@ func (u *DecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetResolveRemoval(v)
+	case string(DecisionChoiceRequestBodyKindResolveExample):
+		var v *DecisionChoiceResolveExampleRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveExample(v)
+	case string(DecisionChoiceRequestBodyKindResolvePreserved):
+		var v *DecisionChoiceResolvePreservedRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolvePreserved(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "DecisionChoiceRequestBody")
@@ -19896,6 +20129,8 @@ func (u *DecisionChoiceRequestBody) UnmarshalJSON(data []byte) error {
 			string(DecisionChoiceRequestBodyKindSelectedOption),
 			string(DecisionChoiceRequestBodyKindCustomAnswer),
 			string(DecisionChoiceRequestBodyKindResolveRemoval),
+			string(DecisionChoiceRequestBodyKindResolveExample),
+			string(DecisionChoiceRequestBodyKindResolvePreserved),
 		})
 	}
 	return nil
@@ -20613,13 +20848,15 @@ func (u *DesignTextSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // DesignUpdateEditResponseBody holds exactly one of its branch values.
 type DesignUpdateEditResponseBody struct {
-	kind                  DesignUpdateEditResponseBodyKind
-	documentEdit          *DesignUpdateEditDocumentEditResponseBody
-	answer                *DesignUpdateEditAnswerResponseBody
-	resolveRemoval        *DesignUpdateEditResolveRemovalResponseBody
-	resolveQuestionAnswer *DesignUpdateEditResolveQuestionAnswerResponseBody
-	restore               *DesignUpdateEditRestoreResponseBody
-	undo                  *DesignUpdateEditUndoResponseBody
+	kind                   DesignUpdateEditResponseBodyKind
+	documentEdit           *DesignUpdateEditDocumentEditResponseBody
+	answer                 *DesignUpdateEditAnswerResponseBody
+	resolveRemoval         *DesignUpdateEditResolveRemovalResponseBody
+	resolveQuestionAnswer  *DesignUpdateEditResolveQuestionAnswerResponseBody
+	resolveExampleReview   *DesignUpdateEditResolveExampleReviewResponseBody
+	resolvePreservedReview *DesignUpdateEditResolvePreservedReviewResponseBody
+	restore                *DesignUpdateEditRestoreResponseBody
+	undo                   *DesignUpdateEditUndoResponseBody
 }
 
 // DesignUpdateEditResponseBodyKind records which DesignUpdateEditResponseBody branch is selected.
@@ -20634,6 +20871,10 @@ const (
 	DesignUpdateEditResponseBodyKindResolveRemoval DesignUpdateEditResponseBodyKind = "resolve_removal"
 	// DesignUpdateEditResponseBodyKindResolveQuestionAnswer identifies the resolve_question_answer branch.
 	DesignUpdateEditResponseBodyKindResolveQuestionAnswer DesignUpdateEditResponseBodyKind = "resolve_question_answer"
+	// DesignUpdateEditResponseBodyKindResolveExampleReview identifies the resolve_example_review branch.
+	DesignUpdateEditResponseBodyKindResolveExampleReview DesignUpdateEditResponseBodyKind = "resolve_example_review"
+	// DesignUpdateEditResponseBodyKindResolvePreservedReview identifies the resolve_preserved_review branch.
+	DesignUpdateEditResponseBodyKindResolvePreservedReview DesignUpdateEditResponseBodyKind = "resolve_preserved_review"
 	// DesignUpdateEditResponseBodyKindRestore identifies the restore branch.
 	DesignUpdateEditResponseBodyKindRestore DesignUpdateEditResponseBodyKind = "restore"
 	// DesignUpdateEditResponseBodyKindUndo identifies the undo branch.
@@ -20741,6 +20982,54 @@ func (u *DesignUpdateEditResponseBody) SetResolveQuestionAnswer(v *DesignUpdateE
 	}
 }
 
+// NewDesignUpdateEditResponseBodyResolveExampleReview constructs DesignUpdateEditResponseBody with the resolve_example_review branch set.
+func NewDesignUpdateEditResponseBodyResolveExampleReview(v *DesignUpdateEditResolveExampleReviewResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:                 DesignUpdateEditResponseBodyKindResolveExampleReview,
+		resolveExampleReview: v,
+	}
+}
+
+// AsResolveExampleReview returns the value when the resolve_example_review branch is selected.
+func (u DesignUpdateEditResponseBody) AsResolveExampleReview() (_ *DesignUpdateEditResolveExampleReviewResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindResolveExampleReview {
+		return
+	}
+	return u.resolveExampleReview, true
+}
+
+// SetResolveExampleReview selects the resolve_example_review branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetResolveExampleReview(v *DesignUpdateEditResolveExampleReviewResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:                 DesignUpdateEditResponseBodyKindResolveExampleReview,
+		resolveExampleReview: v,
+	}
+}
+
+// NewDesignUpdateEditResponseBodyResolvePreservedReview constructs DesignUpdateEditResponseBody with the resolve_preserved_review branch set.
+func NewDesignUpdateEditResponseBodyResolvePreservedReview(v *DesignUpdateEditResolvePreservedReviewResponseBody) DesignUpdateEditResponseBody {
+	return DesignUpdateEditResponseBody{
+		kind:                   DesignUpdateEditResponseBodyKindResolvePreservedReview,
+		resolvePreservedReview: v,
+	}
+}
+
+// AsResolvePreservedReview returns the value when the resolve_preserved_review branch is selected.
+func (u DesignUpdateEditResponseBody) AsResolvePreservedReview() (_ *DesignUpdateEditResolvePreservedReviewResponseBody, ok bool) {
+	if u.kind != DesignUpdateEditResponseBodyKindResolvePreservedReview {
+		return
+	}
+	return u.resolvePreservedReview, true
+}
+
+// SetResolvePreservedReview selects the resolve_preserved_review branch and stores v.
+func (u *DesignUpdateEditResponseBody) SetResolvePreservedReview(v *DesignUpdateEditResolvePreservedReviewResponseBody) {
+	*u = DesignUpdateEditResponseBody{
+		kind:                   DesignUpdateEditResponseBodyKindResolvePreservedReview,
+		resolvePreservedReview: v,
+	}
+}
+
 // NewDesignUpdateEditResponseBodyRestore constructs DesignUpdateEditResponseBody with the restore branch set.
 func NewDesignUpdateEditResponseBodyRestore(v *DesignUpdateEditRestoreResponseBody) DesignUpdateEditResponseBody {
 	return DesignUpdateEditResponseBody{
@@ -20805,6 +21094,8 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
+			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -20828,6 +21119,16 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
 		}
 		return u.resolveQuestionAnswer, nil
+	case DesignUpdateEditResponseBodyKindResolveExampleReview:
+		if u.resolveExampleReview == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.resolveExampleReview, nil
+	case DesignUpdateEditResponseBodyKindResolvePreservedReview:
+		if u.resolvePreservedReview == nil {
+			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
+		}
+		return u.resolvePreservedReview, nil
 	case DesignUpdateEditResponseBodyKindRestore:
 		if u.restore == nil {
 			return nil, goa.MissingFieldError("value", "DesignUpdateEditResponseBody")
@@ -20844,6 +21145,8 @@ func (u DesignUpdateEditResponseBody) Value() (any, error) {
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
+			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -20929,6 +21232,18 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetResolveQuestionAnswer(v)
+	case string(DesignUpdateEditResponseBodyKindResolveExampleReview):
+		var v *DesignUpdateEditResolveExampleReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolveExampleReview(v)
+	case string(DesignUpdateEditResponseBodyKindResolvePreservedReview):
+		var v *DesignUpdateEditResolvePreservedReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetResolvePreservedReview(v)
 	case string(DesignUpdateEditResponseBodyKindRestore):
 		var v *DesignUpdateEditRestoreResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -20950,6 +21265,8 @@ func (u *DesignUpdateEditResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateEditResponseBodyKindAnswer),
 			string(DesignUpdateEditResponseBodyKindResolveRemoval),
 			string(DesignUpdateEditResponseBodyKindResolveQuestionAnswer),
+			string(DesignUpdateEditResponseBodyKindResolveExampleReview),
+			string(DesignUpdateEditResponseBodyKindResolvePreservedReview),
 			string(DesignUpdateEditResponseBodyKindRestore),
 			string(DesignUpdateEditResponseBodyKindUndo),
 		})
@@ -21744,6 +22061,188 @@ func (u *DesignUpdateWorkResponseBody) UnmarshalJSON(data []byte) error {
 			string(DesignUpdateWorkResponseBodyKindIdle),
 			string(DesignUpdateWorkResponseBodyKindWaiting),
 			string(DesignUpdateWorkResponseBodyKindApplying),
+		})
+	}
+	return nil
+}
+
+// ExampleReviewResponseResponseBody holds exactly one of its branch values.
+type ExampleReviewResponseResponseBody struct {
+	kind   ExampleReviewResponseResponseBodyKind
+	keep   *RetainExampleResponseBody
+	accept *AcceptExampleChangeResponseBody
+}
+
+// ExampleReviewResponseResponseBodyKind records which ExampleReviewResponseResponseBody branch is selected.
+type ExampleReviewResponseResponseBodyKind string
+
+const (
+	// ExampleReviewResponseResponseBodyKindKeep identifies the keep branch.
+	ExampleReviewResponseResponseBodyKindKeep ExampleReviewResponseResponseBodyKind = "keep"
+	// ExampleReviewResponseResponseBodyKindAccept identifies the accept branch.
+	ExampleReviewResponseResponseBodyKindAccept ExampleReviewResponseResponseBodyKind = "accept"
+)
+
+// Kind returns the selected branch.
+func (u ExampleReviewResponseResponseBody) Kind() ExampleReviewResponseResponseBodyKind {
+	return u.kind
+}
+
+// NewExampleReviewResponseResponseBodyKeep constructs ExampleReviewResponseResponseBody with the keep branch set.
+func NewExampleReviewResponseResponseBodyKeep(v *RetainExampleResponseBody) ExampleReviewResponseResponseBody {
+	return ExampleReviewResponseResponseBody{
+		kind: ExampleReviewResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u ExampleReviewResponseResponseBody) AsKeep() (_ *RetainExampleResponseBody, ok bool) {
+	if u.kind != ExampleReviewResponseResponseBodyKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *ExampleReviewResponseResponseBody) SetKeep(v *RetainExampleResponseBody) {
+	*u = ExampleReviewResponseResponseBody{
+		kind: ExampleReviewResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// NewExampleReviewResponseResponseBodyAccept constructs ExampleReviewResponseResponseBody with the accept branch set.
+func NewExampleReviewResponseResponseBodyAccept(v *AcceptExampleChangeResponseBody) ExampleReviewResponseResponseBody {
+	return ExampleReviewResponseResponseBody{
+		kind:   ExampleReviewResponseResponseBodyKindAccept,
+		accept: v,
+	}
+}
+
+// AsAccept returns the value when the accept branch is selected.
+func (u ExampleReviewResponseResponseBody) AsAccept() (_ *AcceptExampleChangeResponseBody, ok bool) {
+	if u.kind != ExampleReviewResponseResponseBodyKindAccept {
+		return
+	}
+	return u.accept, true
+}
+
+// SetAccept selects the accept branch and stores v.
+func (u *ExampleReviewResponseResponseBody) SetAccept(v *AcceptExampleChangeResponseBody) {
+	*u = ExampleReviewResponseResponseBody{
+		kind:   ExampleReviewResponseResponseBodyKindAccept,
+		accept: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u ExampleReviewResponseResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u ExampleReviewResponseResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(ExampleReviewResponseResponseBodyKindKeep),
+			string(ExampleReviewResponseResponseBodyKindAccept),
+		})
+	case ExampleReviewResponseResponseBodyKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "ExampleReviewResponseResponseBody")
+		}
+		return u.keep, nil
+	case ExampleReviewResponseResponseBodyKindAccept:
+		if u.accept == nil {
+			return nil, goa.MissingFieldError("value", "ExampleReviewResponseResponseBody")
+		}
+		return u.accept, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(ExampleReviewResponseResponseBodyKindKeep),
+			string(ExampleReviewResponseResponseBodyKindAccept),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u ExampleReviewResponseResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("ExampleReviewResponseResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *ExampleReviewResponseResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "ExampleReviewResponseResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(ExampleReviewResponseResponseBodyKindKeep):
+		var v *RetainExampleResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(ExampleReviewResponseResponseBodyKindAccept):
+		var v *AcceptExampleChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccept(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "ExampleReviewResponseResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(ExampleReviewResponseResponseBodyKindKeep),
+			string(ExampleReviewResponseResponseBodyKindAccept),
 		})
 	}
 	return nil
@@ -22928,6 +23427,188 @@ func (u *OriginalBriefOriginResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(OriginalBriefOriginResponseBodyKindSavedBrief),
 			string(OriginalBriefOriginResponseBodyKindNoSavedBrief),
+		})
+	}
+	return nil
+}
+
+// PreservedReviewResponseResponseBody holds exactly one of its branch values.
+type PreservedReviewResponseResponseBody struct {
+	kind   PreservedReviewResponseResponseBodyKind
+	keep   *RetainPreservedBehaviorResponseBody
+	accept *AcceptPreservedChangeResponseBody
+}
+
+// PreservedReviewResponseResponseBodyKind records which PreservedReviewResponseResponseBody branch is selected.
+type PreservedReviewResponseResponseBodyKind string
+
+const (
+	// PreservedReviewResponseResponseBodyKindKeep identifies the keep branch.
+	PreservedReviewResponseResponseBodyKindKeep PreservedReviewResponseResponseBodyKind = "keep"
+	// PreservedReviewResponseResponseBodyKindAccept identifies the accept branch.
+	PreservedReviewResponseResponseBodyKindAccept PreservedReviewResponseResponseBodyKind = "accept"
+)
+
+// Kind returns the selected branch.
+func (u PreservedReviewResponseResponseBody) Kind() PreservedReviewResponseResponseBodyKind {
+	return u.kind
+}
+
+// NewPreservedReviewResponseResponseBodyKeep constructs PreservedReviewResponseResponseBody with the keep branch set.
+func NewPreservedReviewResponseResponseBodyKeep(v *RetainPreservedBehaviorResponseBody) PreservedReviewResponseResponseBody {
+	return PreservedReviewResponseResponseBody{
+		kind: PreservedReviewResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// AsKeep returns the value when the keep branch is selected.
+func (u PreservedReviewResponseResponseBody) AsKeep() (_ *RetainPreservedBehaviorResponseBody, ok bool) {
+	if u.kind != PreservedReviewResponseResponseBodyKindKeep {
+		return
+	}
+	return u.keep, true
+}
+
+// SetKeep selects the keep branch and stores v.
+func (u *PreservedReviewResponseResponseBody) SetKeep(v *RetainPreservedBehaviorResponseBody) {
+	*u = PreservedReviewResponseResponseBody{
+		kind: PreservedReviewResponseResponseBodyKindKeep,
+		keep: v,
+	}
+}
+
+// NewPreservedReviewResponseResponseBodyAccept constructs PreservedReviewResponseResponseBody with the accept branch set.
+func NewPreservedReviewResponseResponseBodyAccept(v *AcceptPreservedChangeResponseBody) PreservedReviewResponseResponseBody {
+	return PreservedReviewResponseResponseBody{
+		kind:   PreservedReviewResponseResponseBodyKindAccept,
+		accept: v,
+	}
+}
+
+// AsAccept returns the value when the accept branch is selected.
+func (u PreservedReviewResponseResponseBody) AsAccept() (_ *AcceptPreservedChangeResponseBody, ok bool) {
+	if u.kind != PreservedReviewResponseResponseBodyKindAccept {
+		return
+	}
+	return u.accept, true
+}
+
+// SetAccept selects the accept branch and stores v.
+func (u *PreservedReviewResponseResponseBody) SetAccept(v *AcceptPreservedChangeResponseBody) {
+	*u = PreservedReviewResponseResponseBody{
+		kind:   PreservedReviewResponseResponseBodyKindAccept,
+		accept: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u PreservedReviewResponseResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u PreservedReviewResponseResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(PreservedReviewResponseResponseBodyKindKeep),
+			string(PreservedReviewResponseResponseBodyKindAccept),
+		})
+	case PreservedReviewResponseResponseBodyKindKeep:
+		if u.keep == nil {
+			return nil, goa.MissingFieldError("value", "PreservedReviewResponseResponseBody")
+		}
+		return u.keep, nil
+	case PreservedReviewResponseResponseBodyKindAccept:
+		if u.accept == nil {
+			return nil, goa.MissingFieldError("value", "PreservedReviewResponseResponseBody")
+		}
+		return u.accept, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(PreservedReviewResponseResponseBodyKindKeep),
+			string(PreservedReviewResponseResponseBodyKindAccept),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u PreservedReviewResponseResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("PreservedReviewResponseResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *PreservedReviewResponseResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "PreservedReviewResponseResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(PreservedReviewResponseResponseBodyKindKeep):
+		var v *RetainPreservedBehaviorResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetKeep(v)
+	case string(PreservedReviewResponseResponseBodyKindAccept):
+		var v *AcceptPreservedChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAccept(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "PreservedReviewResponseResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(PreservedReviewResponseResponseBodyKindKeep),
+			string(PreservedReviewResponseResponseBodyKindAccept),
 		})
 	}
 	return nil
@@ -28780,6 +29461,30 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCard) *ProposeChangeRespons
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -28926,6 +29631,30 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCard) *ReviseChangeResponseB
 		}
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -29074,6 +29803,30 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCard) *ConfirmIntentRespons
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -29221,6 +29974,30 @@ func NewGetChangeResponseBody(res *highbay.ChangeCard) *GetChangeResponseBody {
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
 	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
+	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
 		for key, val := range res.Answers {
@@ -29367,6 +30144,30 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCard) *DeclineRevisionRes
 		}
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -29847,6 +30648,30 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCard) *ApproveMergeResponseB
 		}
 	} else {
 		body.EarlierAnswerReviews = []*EarlierAnswerReviewResponseBody{}
+	}
+	if res.EarlierExampleReviews != nil {
+		body.EarlierExampleReviews = make([]*EarlierExampleReviewResponseBody, len(res.EarlierExampleReviews))
+		for i, val := range res.EarlierExampleReviews {
+			if val == nil {
+				body.EarlierExampleReviews[i] = nil
+				continue
+			}
+			body.EarlierExampleReviews[i] = marshalHighbayEarlierExampleReviewToEarlierExampleReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierExampleReviews = []*EarlierExampleReviewResponseBody{}
+	}
+	if res.EarlierPreservedReviews != nil {
+		body.EarlierPreservedReviews = make([]*EarlierPreservedReviewResponseBody, len(res.EarlierPreservedReviews))
+		for i, val := range res.EarlierPreservedReviews {
+			if val == nil {
+				body.EarlierPreservedReviews[i] = nil
+				continue
+			}
+			body.EarlierPreservedReviews[i] = marshalHighbayEarlierPreservedReviewToEarlierPreservedReviewResponseBody(val)
+		}
+	} else {
+		body.EarlierPreservedReviews = []*EarlierPreservedReviewResponseBody{}
 	}
 	if res.Answers != nil {
 		body.Answers = make(map[string]string, len(res.Answers))
@@ -33454,6 +34279,24 @@ func NewChangeDesignAnswerResponseBody(res *highbay.DesignUpdate) *ChangeDesignA
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -33757,6 +34600,24 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignU
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -33902,6 +34763,24 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignU
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -34034,6 +34913,24 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesig
 			}
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
@@ -34168,6 +35065,24 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdat
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
 			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
+			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
 			var obj *DesignUpdateEditRestoreResponseBody
@@ -34300,6 +35215,24 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDes
 			}
 			u := body.Input
 			u.SetResolveQuestionAnswer((*DesignUpdateEditResolveQuestionAnswerResponseBody)(obj))
+			body.Input = u
+		case "resolve_example_review":
+			actual, _ := res.Input.AsResolveExampleReview()
+			var obj *DesignUpdateEditResolveExampleReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolveExampleReviewToDesignUpdateEditResolveExampleReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolveExampleReview((*DesignUpdateEditResolveExampleReviewResponseBody)(obj))
+			body.Input = u
+		case "resolve_preserved_review":
+			actual, _ := res.Input.AsResolvePreservedReview()
+			var obj *DesignUpdateEditResolvePreservedReviewResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditResolvePreservedReviewToDesignUpdateEditResolvePreservedReviewResponseBody(actual)
+			}
+			u := body.Input
+			u.SetResolvePreservedReview((*DesignUpdateEditResolvePreservedReviewResponseBody)(obj))
 			body.Input = u
 		case "restore":
 			actual, _ := res.Input.AsRestore()
@@ -45712,6 +46645,20 @@ func ValidateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody) 
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_example":
+				actual, _ := body.Answer.AsResolveExample()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolveExampleRequestBody(actual, "body.answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_preserved":
+				actual, _ := body.Answer.AsResolvePreserved()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolvePreservedRequestBody(actual, "body.answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -45752,6 +46699,20 @@ func validateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody, 
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "resolve_example":
+				actual, _ := body.Answer.AsResolveExample()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolveExampleRequestBody(actual, path+".answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "resolve_preserved":
+				actual, _ := body.Answer.AsResolvePreserved()
+				if actual != nil {
+					if err2 := validateDecisionChoiceResolvePreservedRequestBody(actual, path+".answer.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -45783,6 +46744,64 @@ func validateDecisionChoiceResolveRemovalRequestBody(body *DecisionChoiceResolve
 	if body.Action != nil {
 		if !(*body.Action == "remove" || *body.Action == "keep") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"remove", "keep"}))
+		}
+	}
+	return
+}
+
+// ValidateDecisionChoiceResolveExampleRequestBody runs the validations defined
+// on DecisionChoiceResolve_example
+func ValidateDecisionChoiceResolveExampleRequestBody(body *DecisionChoiceResolveExampleRequestBody) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "keep" || *body.Action == "accept") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"keep", "accept"}))
+		}
+	}
+	return
+}
+
+// validateDecisionChoiceResolveExampleRequestBody checks
+// DecisionChoiceResolve_example and reports errors using the path supplied by
+// its caller
+func validateDecisionChoiceResolveExampleRequestBody(body *DecisionChoiceResolveExampleRequestBody, path string) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "keep" || *body.Action == "accept") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"keep", "accept"}))
+		}
+	}
+	return
+}
+
+// ValidateDecisionChoiceResolvePreservedRequestBody runs the validations
+// defined on DecisionChoiceResolve_preserved
+func ValidateDecisionChoiceResolvePreservedRequestBody(body *DecisionChoiceResolvePreservedRequestBody) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "keep" || *body.Action == "accept") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"keep", "accept"}))
+		}
+	}
+	return
+}
+
+// validateDecisionChoiceResolvePreservedRequestBody checks
+// DecisionChoiceResolve_preserved and reports errors using the path supplied
+// by its caller
+func validateDecisionChoiceResolvePreservedRequestBody(body *DecisionChoiceResolvePreservedRequestBody, path string) (err error) {
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", path))
+	}
+	if body.Action != nil {
+		if !(*body.Action == "keep" || *body.Action == "accept") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"keep", "accept"}))
 		}
 	}
 	return

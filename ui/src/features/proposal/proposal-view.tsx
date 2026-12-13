@@ -173,6 +173,8 @@ export function ProposalView({
     for (const answer of savedUpdateAnswers(update)) savedAnswers.set(answer.decision_key, update.status.state);
     if (update.input.kind === "resolve_removal") savedAnswers.set(update.input.decision_key, update.status.state);
     if (update.input.kind === "resolve_question_answer") savedAnswers.set(update.input.previous.question_id, update.status.state);
+    if (update.input.kind === "resolve_example_review") savedAnswers.set(update.input.previous.example_id, update.status.state);
+    if (update.input.kind === "resolve_preserved_review") savedAnswers.set(update.input.previous.text, update.status.state);
   }
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     const state = item.target_key === undefined ? undefined : savedAnswers.get(item.target_key);

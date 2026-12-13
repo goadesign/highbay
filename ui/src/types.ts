@@ -271,6 +271,8 @@ export interface ChangeCard {
   design_updates?: DesignUpdates;
   draft_answers?: Record<string, string>;
   earlier_answer_reviews: EarlierAnswerReview[];
+  earlier_example_reviews: EarlierExampleReview[];
+  earlier_preserved_reviews: EarlierPreservedReview[];
   early_agreement_review?: EarlyAgreementReview;
   examples: AcceptanceExample[];
   landed_approval?: PromotionApproval;
@@ -365,6 +367,10 @@ export interface DecisionAssessment {
   standing: ({ "kind": "open" } | { "kind": "recorded_here" } | { "commitment": string; "kind": "recorded_in_proposal"; "option": string; "source": ChangeRevision; "summary": string } | { "commitment": string; "kind": "settled_in_predecessor"; "option": string; "source": ChangeRevision; "summary": string } | { "commitment": string; "kind": "changed_commitment"; "option": string; "source": ChangeRevision; "summary": string } | { "kind": "decide_in_predecessor"; "source": ChangeRevision; "summary": string });
 }
 
+export interface DecisionChoiceResolveExample {
+  action: "keep" | "accept";
+}
+
 export interface DecisionChoiceResolveRemoval {
   action: "remove" | "keep";
 }
@@ -377,7 +383,7 @@ export interface DecisionRemoval {
 }
 
 export interface DecisionSubmission {
-  answer: ({ "type": "selected_option"; "value": string } | { "type": "custom_answer"; "value": string } | { "type": "resolve_removal"; "value": DecisionChoiceResolveRemoval });
+  answer: ({ "type": "selected_option"; "value": string } | { "type": "custom_answer"; "value": string } | { "type": "resolve_removal"; "value": DecisionChoiceResolveRemoval } | { "type": "resolve_example"; "value": DecisionChoiceResolveExample } | { "type": "resolve_preserved"; "value": DecisionChoiceResolveExample });
   decision_key: string;
 }
 
@@ -400,7 +406,7 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "action": "remove" | "keep"; "decision_key": string; "kind": "resolve_removal"; "previous": RecordedCommitment } | { "kind": "resolve_question_answer"; "previous": RecordedQuestionAnswer; "response": ({ "kind": "keep" } | { "kind": "remove" } | { "answer": string; "kind": "choose" }) } | { "current"?: AcceptanceExample; "kind": "resolve_example_review"; "previous": RecordedExample; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "resolve_preserved_review"; "previous": RecordedPreservedBehavior; "response": ({ "kind": "keep" } | { "kind": "accept" }) } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
   reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
@@ -422,6 +428,17 @@ export interface DraftAmbiguityAnswers {
 export interface EarlierAnswerReview {
   change: "removed" | "changed_answer" | "new_options";
   previous: RecordedQuestionAnswer;
+}
+
+export interface EarlierExampleReview {
+  change: "removed" | "edited";
+  current?: AcceptanceExample;
+  previous: RecordedExample;
+}
+
+export interface EarlierPreservedReview {
+  current: string[];
+  previous: RecordedPreservedBehavior;
 }
 
 export interface EarlyAgreementReview {
@@ -679,6 +696,8 @@ export interface ProposedRevision {
   changed_design_files: string[];
   draft_answers?: Record<string, string>;
   earlier_answer_reviews: EarlierAnswerReview[];
+  earlier_example_reviews: EarlierExampleReview[];
+  earlier_preserved_reviews: EarlierPreservedReview[];
   examples: AcceptanceExample[];
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
@@ -708,6 +727,22 @@ export interface RecordedCommitment {
   option: string;
   source: ChangeRevision;
   summary: string;
+}
+
+export interface RecordedExample {
+  example_id: string;
+  expected_outcome: string;
+  input_summary: string;
+  scenario: string;
+  source: ChangeRevision;
+  summary: string;
+  verification_kind: "deterministic" | "model_judged";
+}
+
+export interface RecordedPreservedBehavior {
+  source: ChangeRevision;
+  summary: string;
+  text: string;
 }
 
 export interface RecordedQuestionAnswer {
@@ -1783,7 +1818,7 @@ export interface WorkspaceDesignUpdate {
 
 export interface WorkspaceDesignUpdateActivity {
   has_answers: boolean;
-  kind: "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "restore" | "undo";
+  kind: "document_edit" | "answer" | "resolve_removal" | "resolve_question_answer" | "resolve_example_review" | "resolve_preserved_review" | "restore" | "undo";
   phase: "pending" | "applying";
   request_revision: string;
   update_id: string;
@@ -4607,6 +4642,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "summary",
       "question_carries",
       "earlier_answer_reviews",
+      "earlier_example_reviews",
+      "earlier_preserved_reviews",
       "examples",
       "preserved_behaviors",
       "based_on",
@@ -4653,6 +4690,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/EarlierAnswerReview"
+        }
+      },
+      "earlier_example_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierExampleReview"
+        }
+      },
+      "earlier_preserved_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierPreservedReview"
         }
       },
       "early_agreement_review": {
@@ -5225,6 +5274,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DecisionChoiceResolveExample": {
+    "type": "object",
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "keep",
+          "accept"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "DecisionChoiceResolveRemoval": {
     "type": "object",
     "required": [
@@ -5328,6 +5393,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               },
               "value": {
                 "$ref": "#/$defs/DecisionChoiceResolveRemoval"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "resolve_example"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DecisionChoiceResolveExample"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "resolve_preserved"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/DecisionChoiceResolveExample"
               }
             },
             "additionalProperties": false
@@ -5597,6 +5700,119 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                         "type": "string",
                         "enum": [
                           "choose"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "previous",
+              "response",
+              "kind"
+            ],
+            "properties": {
+              "current": {
+                "$ref": "#/$defs/AcceptanceExample"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "resolve_example_review"
+                ]
+              },
+              "previous": {
+                "$ref": "#/$defs/RecordedExample"
+              },
+              "response": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "keep"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "accept"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "previous",
+              "response",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "resolve_preserved_review"
+                ]
+              },
+              "previous": {
+                "$ref": "#/$defs/RecordedPreservedBehavior"
+              },
+              "response": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "keep"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "accept"
                         ]
                       }
                     },
@@ -5923,6 +6139,48 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "previous": {
         "$ref": "#/$defs/RecordedQuestionAnswer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "EarlierExampleReview": {
+    "type": "object",
+    "required": [
+      "previous",
+      "change"
+    ],
+    "properties": {
+      "change": {
+        "type": "string",
+        "enum": [
+          "removed",
+          "edited"
+        ]
+      },
+      "current": {
+        "$ref": "#/$defs/AcceptanceExample"
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedExample"
+      }
+    },
+    "additionalProperties": false
+  },
+  "EarlierPreservedReview": {
+    "type": "object",
+    "required": [
+      "previous",
+      "current"
+    ],
+    "properties": {
+      "current": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "previous": {
+        "$ref": "#/$defs/RecordedPreservedBehavior"
       }
     },
     "additionalProperties": false
@@ -7324,6 +7582,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "summary",
       "question_carries",
       "earlier_answer_reviews",
+      "earlier_example_reviews",
+      "earlier_preserved_reviews",
       "examples",
       "preserved_behaviors",
       "based_on",
@@ -7359,6 +7619,18 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "array",
         "items": {
           "$ref": "#/$defs/EarlierAnswerReview"
+        }
+      },
+      "earlier_example_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierExampleReview"
+        }
+      },
+      "earlier_preserved_reviews": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/EarlierPreservedReview"
         }
       },
       "examples": {
@@ -7474,6 +7746,66 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "$ref": "#/$defs/ChangeRevision"
       },
       "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RecordedExample": {
+    "type": "object",
+    "required": [
+      "example_id",
+      "scenario",
+      "input_summary",
+      "expected_outcome",
+      "verification_kind",
+      "source",
+      "summary"
+    ],
+    "properties": {
+      "example_id": {
+        "type": "string"
+      },
+      "expected_outcome": {
+        "type": "string"
+      },
+      "input_summary": {
+        "type": "string"
+      },
+      "scenario": {
+        "type": "string"
+      },
+      "source": {
+        "$ref": "#/$defs/ChangeRevision"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "verification_kind": {
+        "type": "string",
+        "enum": [
+          "deterministic",
+          "model_judged"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "RecordedPreservedBehavior": {
+    "type": "object",
+    "required": [
+      "text",
+      "source",
+      "summary"
+    ],
+    "properties": {
+      "source": {
+        "$ref": "#/$defs/ChangeRevision"
+      },
+      "summary": {
+        "type": "string"
+      },
+      "text": {
         "type": "string"
       }
     },
@@ -13498,6 +13830,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "answer",
           "resolve_removal",
           "resolve_question_answer",
+          "resolve_example_review",
+          "resolve_preserved_review",
           "restore",
           "undo"
         ]

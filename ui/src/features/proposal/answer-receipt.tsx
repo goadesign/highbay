@@ -6,6 +6,7 @@ import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { saveStoredValue } from "../../browser-storage";
+import { exampleReviewLabel, preservedReviewLabel } from "../../review-labels";
 import { decisionRemovalLabel, proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
@@ -54,6 +55,23 @@ export function savedReceiptChoices(
         key: previous.question_id, seenRevision: base.from.request_revision, updateID: update.update_id,
         removal: true, question: previous.question,
         answer: response.kind === "choose" ? response.answer : decisionRemovalLabel[response.kind],
+      });
+    }
+    if (input.kind === "resolve_example_review" && base.from.kind === "revision") {
+      const { previous, current, response } = input;
+      choices.set(previous.example_id, {
+        key: previous.example_id, seenRevision: base.from.request_revision, updateID: update.update_id,
+        removal: true, question: previous.scenario,
+        answer: response.kind === "keep" ? exampleReviewLabel.keep
+          : current === undefined ? exampleReviewLabel.acceptRemoval : exampleReviewLabel.accept,
+      });
+    }
+    if (input.kind === "resolve_preserved_review" && base.from.kind === "revision") {
+      const { previous, response } = input;
+      choices.set(previous.text, {
+        key: previous.text, seenRevision: base.from.request_revision, updateID: update.update_id,
+        removal: true, question: previous.text,
+        answer: preservedReviewLabel[response.kind],
       });
     }
     for (const choice of savedUpdateAnswers(update)) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);

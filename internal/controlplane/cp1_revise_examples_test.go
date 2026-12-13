@@ -527,12 +527,23 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 	assert.Equal(t, " check_01 ", r2.Examples[0].ID, "kept example preserves exact whitespace-padded ID")
 	assert.Equal(t, "check_02", r2.Examples[1].ID, "allocator reserves trimmed 'check_01' so new row gets 'check_02'")
 
-	// Confirm R2 with the returned table unchanged: must succeed without a trimmed-ID duplicate error.
-	confirmedR2, err := cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
+	// Confirming R2 is refused while its edited and removed examples are
+	// unresolved; after the person accepts both, confirming the returned
+	// table unchanged succeeds without a trimmed-ID duplicate error.
+	_, err = cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID:        "chg-ws-ids",
 		RequestRevision: r2.RequestRevision,
 		Answers:         map[string]string{},
 		Examples:        r2.Examples,
+	})
+	require.ErrorContains(t, err, "2 earlier agreements")
+	settled := acceptAllObligations(t, cp, aliceCtx, "chg-ws-ids")
+	require.NotNil(t, settled.ProposedRevision)
+	confirmedR2, err := cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
+		ChangeID:        "chg-ws-ids",
+		RequestRevision: settled.ProposedRevision.RequestRevision,
+		Answers:         map[string]string{},
+		Examples:        settled.ProposedRevision.Examples,
 	})
 	require.NoError(t, err)
 	assert.Equal(t, StatusConfirmed, confirmedR2.Status)

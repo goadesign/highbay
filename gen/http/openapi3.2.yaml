@@ -4512,8 +4512,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -4529,8 +4546,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -4546,8 +4580,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -4589,6 +4640,99 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -4771,6 +4915,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -9428,8 +9628,9 @@ paths:
                         example:
                             answers:
                                 - answer:
-                                    type: selected_option
-                                    value: "\U000DA5A1"
+                                    type: resolve_example
+                                    value:
+                                        action: accept
                                   decision_key: "55"
                             request_revision: 07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743
             responses:
@@ -10779,16 +10980,9 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    action: keep
-                                    decision_key: 2r
-                                    kind: resolve_removal
-                                    previous:
-                                        commitment: u
-                                        option: a
-                                        source:
-                                            change_id: q
-                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Corrupti fugit aut eos ea consectetur.
+                                    kind: document_edit
+                                    markdown: Pariatur optio error et iure.
+                                    path: Qui voluptates sint omnis odio itaque.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -10888,8 +11082,9 @@ paths:
                         example:
                             answer:
                                 answer:
-                                    type: selected_option
-                                    value: "\U000DA5A1"
+                                    type: resolve_example
+                                    value:
+                                        action: accept
                                 decision_key: "55"
                             request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
             responses:
@@ -10906,18 +11101,15 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: resolve_question_answer
+                                    kind: resolve_preserved_review
                                     previous:
-                                        answer: 2i
-                                        question: Suscipit in.
-                                        question_id: pl3
                                         source:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
-                                        summary: Voluptatum dolore aut.
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                     response:
-                                        answer: "\U000BCDE3"
-                                        kind: choose
+                                        kind: accept
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -11135,20 +11327,8 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    choices:
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                        - answer: "\U000D860F"
-                                          decision_key: szs
-                                          seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
-                                          selection: custom_answer
-                                    kind: answer
+                                    kind: undo
+                                    target_update_id: Fugit porro ut quam iure perspiciatis.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -11265,9 +11445,8 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: document_edit
-                                    markdown: Pariatur optio error et iure.
-                                    path: Qui voluptates sint omnis odio itaque.
+                                    kind: restore
+                                    target_revision: Dolorem dignissimos explicabo.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -11404,8 +11583,9 @@ paths:
                                         kind: update
                                         update_id: e
                                 input:
-                                    kind: restore
-                                    target_revision: Dolorem dignissimos explicabo.
+                                    kind: document_edit
+                                    markdown: Pariatur optio error et iure.
+                                    path: Qui voluptates sint omnis odio itaque.
                                 reply:
                                     answer: "\U000D860F"
                                     decision_key: szs
@@ -12245,8 +12425,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -12262,8 +12459,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -12279,8 +12493,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -12313,6 +12544,96 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -12505,6 +12826,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -17209,8 +17586,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -17226,8 +17620,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -17243,8 +17654,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -17285,6 +17713,116 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -17477,6 +18015,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -22140,8 +22734,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -22157,8 +22768,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -22174,8 +22802,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -22217,6 +22862,106 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -22400,6 +23145,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -25978,8 +26779,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -25995,8 +26813,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -26012,8 +26847,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -26056,6 +26908,82 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -26252,6 +27180,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -29560,8 +30544,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -29577,8 +30578,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -29594,8 +30612,25 @@ paths:
                                                 kind: update
                                                 update_id: e
                                           input:
-                                            kind: restore
-                                            target_revision: Dolorem dignissimos explicabo.
+                                            current:
+                                                expected_outcome: A maiores impedit odio et nisi.
+                                                id: Beatae est quisquam sed nisi quia.
+                                                input_summary: Quod eum iste autem unde.
+                                                scenario: Ut blanditiis tempora.
+                                                verification_kind: deterministic
+                                            kind: resolve_example_review
+                                            previous:
+                                                example_id: 8f
+                                                expected_outcome: Veritatis voluptate.
+                                                input_summary: Velit eius.
+                                                scenario: Quis esse.
+                                                source:
+                                                    change_id: q
+                                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                                summary: Illo qui reprehenderit officiis autem.
+                                                verification_kind: deterministic
+                                            response:
+                                                kind: keep
                                           reply:
                                             answer: "\U000D860F"
                                             decision_key: szs
@@ -29647,6 +30682,116 @@ paths:
                                             change_id: q
                                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                         summary: Voluptatum dolore aut.
+                                earlier_example_reviews:
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                    - change: removed
+                                      current:
+                                        expected_outcome: A maiores impedit odio et nisi.
+                                        id: Beatae est quisquam sed nisi quia.
+                                        input_summary: Quod eum iste autem unde.
+                                        scenario: Ut blanditiis tempora.
+                                        verification_kind: deterministic
+                                      previous:
+                                        example_id: 8f
+                                        expected_outcome: Veritatis voluptate.
+                                        input_summary: Velit eius.
+                                        scenario: Quis esse.
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Illo qui reprehenderit officiis autem.
+                                        verification_kind: deterministic
+                                earlier_preserved_reviews:
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
+                                    - current:
+                                        - Deserunt et et dolorem deserunt mollitia.
+                                        - Aut quia et.
+                                        - Quae eos ab modi.
+                                      previous:
+                                        source:
+                                            change_id: q
+                                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                        text: "\U000A65ED"
                                 early_agreement_review:
                                     late_findings:
                                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -29840,6 +30985,62 @@ paths:
                                                 change_id: q
                                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                                             summary: Voluptatum dolore aut.
+                                    earlier_example_reviews:
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                        - change: removed
+                                          current:
+                                            expected_outcome: A maiores impedit odio et nisi.
+                                            id: Beatae est quisquam sed nisi quia.
+                                            input_summary: Quod eum iste autem unde.
+                                            scenario: Ut blanditiis tempora.
+                                            verification_kind: deterministic
+                                          previous:
+                                            example_id: 8f
+                                            expected_outcome: Veritatis voluptate.
+                                            input_summary: Velit eius.
+                                            scenario: Quis esse.
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Illo qui reprehenderit officiis autem.
+                                            verification_kind: deterministic
+                                    earlier_preserved_reviews:
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
+                                        - current:
+                                            - Deserunt et et dolorem deserunt mollitia.
+                                            - Aut quia et.
+                                            - Quae eos ab modi.
+                                          previous:
+                                            source:
+                                                change_id: q
+                                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                            text: "\U000A65ED"
                                     examples:
                                         - expected_outcome: A maiores impedit odio et nisi.
                                           id: Beatae est quisquam sed nisi quia.
@@ -47467,8 +48668,9 @@ components:
                     description: Distinct decisions or earlier questions answered together on request_revision.
                     example:
                         - answer:
-                            type: selected_option
-                            value: "\U000DA5A1"
+                            type: resolve_example
+                            value:
+                                action: accept
                           decision_key: "55"
                     minItems: 1
                 request_revision:
@@ -47480,8 +48682,9 @@ components:
             example:
                 answers:
                     - answer:
-                        type: selected_option
-                        value: "\U000DA5A1"
+                        type: resolve_example
+                        value:
+                            action: accept
                       decision_key: "55"
                 request_revision: 07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743
             required:
@@ -53015,6 +54218,92 @@ components:
                                 change_id: q
                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                             summary: Voluptatum dolore aut.
+                earlier_example_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierExampleReview'
+                    description: Agreed acceptance examples the unconfirmed revision drops or edits. A pending proposal reports its reviews inside proposed_revision.
+                    example:
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                earlier_preserved_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierPreservedReview'
+                    description: Agreed preserved behaviors the unconfirmed revision no longer lists. A pending proposal reports its reviews inside proposed_revision.
+                    example:
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
                 early_agreement_review:
                     $ref: '#/components/schemas/EarlyAgreementReview'
                 examples:
@@ -54698,8 +55987,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -54715,8 +56021,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -54732,8 +56055,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -54776,6 +56116,82 @@ components:
                             change_id: q
                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                         summary: Voluptatum dolore aut.
+                earlier_example_reviews:
+                    - change: removed
+                      current:
+                        expected_outcome: A maiores impedit odio et nisi.
+                        id: Beatae est quisquam sed nisi quia.
+                        input_summary: Quod eum iste autem unde.
+                        scenario: Ut blanditiis tempora.
+                        verification_kind: deterministic
+                      previous:
+                        example_id: 8f
+                        expected_outcome: Veritatis voluptate.
+                        input_summary: Velit eius.
+                        scenario: Quis esse.
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Illo qui reprehenderit officiis autem.
+                        verification_kind: deterministic
+                    - change: removed
+                      current:
+                        expected_outcome: A maiores impedit odio et nisi.
+                        id: Beatae est quisquam sed nisi quia.
+                        input_summary: Quod eum iste autem unde.
+                        scenario: Ut blanditiis tempora.
+                        verification_kind: deterministic
+                      previous:
+                        example_id: 8f
+                        expected_outcome: Veritatis voluptate.
+                        input_summary: Velit eius.
+                        scenario: Quis esse.
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Illo qui reprehenderit officiis autem.
+                        verification_kind: deterministic
+                earlier_preserved_reviews:
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
                 early_agreement_review:
                     late_findings:
                         - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
@@ -54972,6 +56388,62 @@ components:
                                 change_id: q
                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                             summary: Voluptatum dolore aut.
+                    earlier_example_reviews:
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                    earlier_preserved_reviews:
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
                     examples:
                         - expected_outcome: A maiores impedit odio et nisi.
                           id: Beatae est quisquam sed nisi quia.
@@ -58073,6 +59545,8 @@ components:
                 - summary
                 - question_carries
                 - earlier_answer_reviews
+                - earlier_example_reviews
+                - earlier_preserved_reviews
                 - examples
                 - preserved_behaviors
                 - based_on
@@ -58091,8 +59565,9 @@ components:
             example:
                 answer:
                     answer:
-                        type: selected_option
-                        value: "\U000DA5A1"
+                        type: resolve_example
+                        value:
+                            action: accept
                     decision_key: "55"
                 request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
             required:
@@ -59273,6 +60748,21 @@ components:
                     summary: Corrupti fugit aut eos ea consectetur.
             required:
                 - standing
+        DecisionChoiceResolveExample:
+            type: object
+            properties:
+                action:
+                    type: string
+                    description: Restore the agreed example, or accept the proposal's edited or dropped example.
+                    example: accept
+                    enum:
+                        - keep
+                        - accept
+            description: The person's response to a proposal that drops or edits an agreed acceptance example named by decision_key.
+            example:
+                action: accept
+            required:
+                - action
         DecisionChoiceResolveRemoval:
             type: object
             properties:
@@ -59341,8 +60831,9 @@ components:
                     type: object
                     description: Select an option, answer in the person's own words, or respond to a proposed removal.
                     example:
-                        type: selected_option
-                        value: "\U000DA5A1"
+                        type: resolve_example
+                        value:
+                            action: accept
                     anyOf:
                         - type: object
                           properties:
@@ -59377,6 +60868,28 @@ components:
                           required:
                             - type
                             - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - resolve_example
+                            value:
+                                $ref: '#/components/schemas/DecisionChoiceResolveExample'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - resolve_preserved
+                            value:
+                                $ref: '#/components/schemas/DecisionChoiceResolveExample'
+                          required:
+                            - type
+                            - value
                 decision_key:
                     type: string
                     description: Answered Decision key.
@@ -59385,8 +60898,9 @@ components:
             description: One Decision key paired with the person's selected option or custom answer.
             example:
                 answer:
-                    type: selected_option
-                    value: "\U000DA5A1"
+                    type: resolve_example
+                    value:
+                        action: accept
                 decision_key: "55"
             required:
                 - decision_key
@@ -59529,8 +61043,25 @@ components:
                     type: object
                     description: The exact request Highbay accepted from the person.
                     example:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                        kind: resolve_example_review
+                        previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        response:
+                            kind: keep
                     anyOf:
                         - type: object
                           properties:
@@ -59696,6 +61227,110 @@ components:
                             response:
                                 answer: "\U000BCDE3"
                                 kind: choose
+                          required:
+                            - previous
+                            - response
+                            - kind
+                        - type: object
+                          properties:
+                            current:
+                                $ref: '#/components/schemas/AcceptanceExample'
+                            kind:
+                                type: string
+                                enum:
+                                    - resolve_example_review
+                            previous:
+                                $ref: '#/components/schemas/RecordedExample'
+                            response:
+                                type: object
+                                description: Restore the agreed example, or accept the proposal's edited or dropped example.
+                                example:
+                                    kind: accept
+                                anyOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - keep
+                                      example: {}
+                                      required:
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - accept
+                                      example: {}
+                                      required:
+                                        - kind
+                          description: The response to a proposal that drops or edits an agreed acceptance example.
+                          example:
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: accept
+                          required:
+                            - previous
+                            - response
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - resolve_preserved_review
+                            previous:
+                                $ref: '#/components/schemas/RecordedPreservedBehavior'
+                            response:
+                                type: object
+                                description: Restore the agreed preserved behavior, or accept its removal.
+                                example:
+                                    kind: keep
+                                anyOf:
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - keep
+                                      example: {}
+                                      required:
+                                        - kind
+                                    - type: object
+                                      properties:
+                                        kind:
+                                            type: string
+                                            enum:
+                                                - accept
+                                      example: {}
+                                      required:
+                                        - kind
+                          description: The response to a proposal that no longer lists an agreed preserved behavior.
+                          example:
+                            previous:
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                                text: "\U000A65ED"
+                            response:
+                                kind: keep
                           required:
                             - previous
                             - response
@@ -59955,8 +61590,25 @@ components:
                         kind: update
                         update_id: e
                 input:
-                    kind: restore
-                    target_revision: Dolorem dignissimos explicabo.
+                    current:
+                        expected_outcome: A maiores impedit odio et nisi.
+                        id: Beatae est quisquam sed nisi quia.
+                        input_summary: Quod eum iste autem unde.
+                        scenario: Ut blanditiis tempora.
+                        verification_kind: deterministic
+                    kind: resolve_example_review
+                    previous:
+                        example_id: 8f
+                        expected_outcome: Veritatis voluptate.
+                        input_summary: Velit eius.
+                        scenario: Quis esse.
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Illo qui reprehenderit officiis autem.
+                        verification_kind: deterministic
+                    response:
+                        kind: keep
                 reply:
                     answer: "\U000D860F"
                     decision_key: szs
@@ -60088,8 +61740,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60105,8 +61774,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60122,8 +61808,25 @@ components:
                                 kind: update
                                 update_id: e
                           input:
-                            kind: restore
-                            target_revision: Dolorem dignissimos explicabo.
+                            current:
+                                expected_outcome: A maiores impedit odio et nisi.
+                                id: Beatae est quisquam sed nisi quia.
+                                input_summary: Quod eum iste autem unde.
+                                scenario: Ut blanditiis tempora.
+                                verification_kind: deterministic
+                            kind: resolve_example_review
+                            previous:
+                                example_id: 8f
+                                expected_outcome: Veritatis voluptate.
+                                input_summary: Velit eius.
+                                scenario: Quis esse.
+                                source:
+                                    change_id: q
+                                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                                summary: Illo qui reprehenderit officiis autem.
+                                verification_kind: deterministic
+                            response:
+                                kind: keep
                           reply:
                             answer: "\U000D860F"
                             decision_key: szs
@@ -60149,8 +61852,25 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                        kind: resolve_example_review
+                        previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        response:
+                            kind: keep
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60166,8 +61886,25 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                        kind: resolve_example_review
+                        previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        response:
+                            kind: keep
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60183,8 +61920,25 @@ components:
                             kind: update
                             update_id: e
                       input:
-                        kind: restore
-                        target_revision: Dolorem dignissimos explicabo.
+                        current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                        kind: resolve_example_review
+                        previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        response:
+                            kind: keep
                       reply:
                         answer: "\U000D860F"
                         decision_key: szs
@@ -60586,6 +62340,72 @@ components:
             required:
                 - previous
                 - change
+        EarlierExampleReview:
+            type: object
+            properties:
+                change:
+                    type: string
+                    description: Whether the proposal drops the example or edits its text.
+                    example: removed
+                    enum:
+                        - removed
+                        - edited
+                current:
+                    $ref: '#/components/schemas/AcceptanceExample'
+                previous:
+                    $ref: '#/components/schemas/RecordedExample'
+            description: An agreed acceptance example the current proposal drops or changes, shown so the person can keep the agreed example or accept the proposal's version.
+            example:
+                change: removed
+                current:
+                    expected_outcome: A maiores impedit odio et nisi.
+                    id: Beatae est quisquam sed nisi quia.
+                    input_summary: Quod eum iste autem unde.
+                    scenario: Ut blanditiis tempora.
+                    verification_kind: deterministic
+                previous:
+                    example_id: 8f
+                    expected_outcome: Veritatis voluptate.
+                    input_summary: Velit eius.
+                    scenario: Quis esse.
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Illo qui reprehenderit officiis autem.
+                    verification_kind: deterministic
+            required:
+                - previous
+                - change
+        EarlierPreservedReview:
+            type: object
+            properties:
+                current:
+                    type: array
+                    items:
+                        type: string
+                        example: Deserunt et et dolorem deserunt mollitia.
+                    description: Preserved behaviors this proposal lists that the agreed revision did not, in proposal order; empty when the proposal adds none.
+                    example:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                previous:
+                    $ref: '#/components/schemas/RecordedPreservedBehavior'
+            description: A preserved behavior the current proposal drops, shown with the preserved behaviors it adds so the person can keep the agreed behavior or accept its removal.
+            example:
+                current:
+                    - Deserunt et et dolorem deserunt mollitia.
+                    - Aut quia et.
+                    - Quae eos ab modi.
+                previous:
+                    source:
+                        change_id: q
+                        request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                    summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                    text: "\U000A65ED"
+            required:
+                - previous
+                - current
         EarlyAgreementReview:
             type: object
             properties:
@@ -64563,6 +66383,72 @@ components:
                                 change_id: q
                                 request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                             summary: Voluptatum dolore aut.
+                earlier_example_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierExampleReview'
+                    description: 'Agreed acceptance examples this proposal drops or edits, in agreed-example order, each with the exact agreed text. Empty when they all carry forward unchanged. Studio proposals report none: their flow examples are reviewed with the Stories.'
+                    example:
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                        - change: removed
+                          current:
+                            expected_outcome: A maiores impedit odio et nisi.
+                            id: Beatae est quisquam sed nisi quia.
+                            input_summary: Quod eum iste autem unde.
+                            scenario: Ut blanditiis tempora.
+                            verification_kind: deterministic
+                          previous:
+                            example_id: 8f
+                            expected_outcome: Veritatis voluptate.
+                            input_summary: Velit eius.
+                            scenario: Quis esse.
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Illo qui reprehenderit officiis autem.
+                            verification_kind: deterministic
+                earlier_preserved_reviews:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EarlierPreservedReview'
+                    description: Preserved behaviors the agreed revision carries that this proposal no longer lists, in agreed order, each beside the behaviors this proposal adds. Empty when every agreed preserved behavior carries forward.
+                    example:
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
+                        - current:
+                            - Deserunt et et dolorem deserunt mollitia.
+                            - Aut quia et.
+                            - Quae eos ab modi.
+                          previous:
+                            source:
+                                change_id: q
+                                request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                            summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                            text: "\U000A65ED"
                 examples:
                     type: array
                     items:
@@ -66242,6 +68128,62 @@ components:
                             change_id: q
                             request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
                         summary: Voluptatum dolore aut.
+                earlier_example_reviews:
+                    - change: removed
+                      current:
+                        expected_outcome: A maiores impedit odio et nisi.
+                        id: Beatae est quisquam sed nisi quia.
+                        input_summary: Quod eum iste autem unde.
+                        scenario: Ut blanditiis tempora.
+                        verification_kind: deterministic
+                      previous:
+                        example_id: 8f
+                        expected_outcome: Veritatis voluptate.
+                        input_summary: Velit eius.
+                        scenario: Quis esse.
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Illo qui reprehenderit officiis autem.
+                        verification_kind: deterministic
+                    - change: removed
+                      current:
+                        expected_outcome: A maiores impedit odio et nisi.
+                        id: Beatae est quisquam sed nisi quia.
+                        input_summary: Quod eum iste autem unde.
+                        scenario: Ut blanditiis tempora.
+                        verification_kind: deterministic
+                      previous:
+                        example_id: 8f
+                        expected_outcome: Veritatis voluptate.
+                        input_summary: Velit eius.
+                        scenario: Quis esse.
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Illo qui reprehenderit officiis autem.
+                        verification_kind: deterministic
+                earlier_preserved_reviews:
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
+                    - current:
+                        - Deserunt et et dolorem deserunt mollitia.
+                        - Aut quia et.
+                        - Quae eos ab modi.
+                      previous:
+                        source:
+                            change_id: q
+                            request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                        summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                        text: "\U000A65ED"
                 examples:
                     - expected_outcome: A maiores impedit odio et nisi.
                       id: Beatae est quisquam sed nisi quia.
@@ -67798,6 +69740,8 @@ components:
                 - summary
                 - question_carries
                 - earlier_answer_reviews
+                - earlier_example_reviews
+                - earlier_preserved_reviews
                 - examples
                 - preserved_behaviors
                 - based_on
@@ -67938,6 +69882,83 @@ components:
             required:
                 - option
                 - commitment
+                - source
+                - summary
+        RecordedExample:
+            type: object
+            properties:
+                example_id:
+                    type: string
+                    description: Stable ID of the agreed example.
+                    example: 8f
+                    minLength: 1
+                expected_outcome:
+                    type: string
+                    description: Expected side effect and response behavior, exactly as agreed.
+                    example: Veritatis voluptate.
+                input_summary:
+                    type: string
+                    description: Representative user request and domain fixture state, exactly as agreed.
+                    example: Velit eius.
+                scenario:
+                    type: string
+                    description: Plain-English scenario description, exactly as agreed.
+                    example: Quis esse.
+                source:
+                    $ref: '#/components/schemas/ChangeRevision'
+                summary:
+                    type: string
+                    description: Name of the change where this Decision belongs.
+                    example: Illo qui reprehenderit officiis autem.
+                verification_kind:
+                    type: string
+                    description: Evaluator check classification (deterministic or model_judged), exactly as agreed.
+                    example: deterministic
+                    enum:
+                        - deterministic
+                        - model_judged
+            description: The exact acceptance example from the revision in force and the revision where it was agreed.
+            example:
+                example_id: 8f
+                expected_outcome: Veritatis voluptate.
+                input_summary: Velit eius.
+                scenario: Quis esse.
+                source:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                summary: Illo qui reprehenderit officiis autem.
+                verification_kind: deterministic
+            required:
+                - example_id
+                - scenario
+                - input_summary
+                - expected_outcome
+                - verification_kind
+                - source
+                - summary
+        RecordedPreservedBehavior:
+            type: object
+            properties:
+                source:
+                    $ref: '#/components/schemas/ChangeRevision'
+                summary:
+                    type: string
+                    description: Name of the change where this Decision belongs.
+                    example: Tenetur dignissimos voluptatem ad ut labore dolores.
+                text:
+                    type: string
+                    description: The preserved behavior, exactly as agreed.
+                    example: "\U000A65ED"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            description: The exact preserved-behavior text from the revision in force and the revision where it was agreed.
+            example:
+                source:
+                    change_id: q
+                    request_revision: b88406d23155c6c4d75b58079f47c2349ca5de61ac97984db65be1b1325d7d59
+                summary: Tenetur dignissimos voluptatem ad ut labore dolores.
+                text: "\U000A65ED"
+            required:
+                - text
                 - source
                 - summary
         RecordedQuestionAnswer:
@@ -107113,12 +109134,14 @@ components:
                 kind:
                     type: string
                     description: What the person asked the Architect to apply.
-                    example: resolve_removal
+                    example: restore
                     enum:
                         - document_edit
                         - answer
                         - resolve_removal
                         - resolve_question_answer
+                        - resolve_example_review
+                        - resolve_preserved_review
                         - restore
                         - undo
                 phase:
@@ -107141,7 +109164,7 @@ components:
             description: A saved Design update waiting for the Architect or already taken for application.
             example:
                 has_answers: false
-                kind: resolve_removal
+                kind: restore
                 phase: pending
                 request_revision: xwm
                 update_id: xgm

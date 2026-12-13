@@ -55,6 +55,21 @@ type (
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
 		Migration        bool     `json:"migration,omitempty"`
+		Obligations      bool     `json:"obligations,omitempty"`
+		// ObligationsTargets names the seeded proposals whose agreed-obligation
+		// step the scenario opens, in capture order.
+		ObligationsTargets []obligationsTargetInput `json:"obligations_targets,omitempty"`
+	}
+
+	// obligationsTargetInput names one seeded proposal for the agreed-obligations scenario.
+	obligationsTargetInput struct {
+		Name     string `json:"name"`
+		ChangeID string `json:"change_id"`
+		Revision string `json:"revision"`
+		Heading  string `json:"heading"`
+		// AnswerLabel, when set, is the response button the scenario clicks
+		// after capturing the step, then captures the settled step.
+		AnswerLabel string `json:"answer_label,omitempty"`
 	}
 
 	// browserFacts mirrors browser_harness.cjs stdout with DisallowUnknownFields.
@@ -64,19 +79,42 @@ type (
 			Protocol  string `json:"protocol"`
 			UserAgent string `json:"user_agent"`
 		} `json:"browser"`
-		Views        viewsFacts              `json:"views,omitempty"`
-		Framing      framingFacts            `json:"framing,omitempty"`
-		OtherPages   []otherPageFacts        `json:"other_pages,omitempty"`
-		Selected     selectedChangeFacts     `json:"selected,omitempty"`
-		Responsive   []responsiveWidthFacts  `json:"responsive,omitempty"`
-		Reload       reloadFacts             `json:"reload,omitempty"`
-		LinkRecovery linkRecoveryFacts       `json:"link_recovery,omitempty"`
-		Brief        *briefBrowserFacts      `json:"brief,omitempty"`
-		GoaSource    bool                    `json:"goa_source,omitempty"`
-		Diagram      *diagramBrowserFacts    `json:"diagram,omitempty"`
-		Adoption     *adoptionBrowserFacts   `json:"adoption,omitempty"`
-		TestRepair   *testRepairBrowserFacts `json:"test_repair,omitempty"`
-		Migration    *migrationBrowserFacts  `json:"migration,omitempty"`
+		Views        viewsFacts               `json:"views,omitempty"`
+		Framing      framingFacts             `json:"framing,omitempty"`
+		OtherPages   []otherPageFacts         `json:"other_pages,omitempty"`
+		Selected     selectedChangeFacts      `json:"selected,omitempty"`
+		Responsive   []responsiveWidthFacts   `json:"responsive,omitempty"`
+		Reload       reloadFacts              `json:"reload,omitempty"`
+		LinkRecovery linkRecoveryFacts        `json:"link_recovery,omitempty"`
+		Brief        *briefBrowserFacts       `json:"brief,omitempty"`
+		GoaSource    bool                     `json:"goa_source,omitempty"`
+		Diagram      *diagramBrowserFacts     `json:"diagram,omitempty"`
+		Adoption     *adoptionBrowserFacts    `json:"adoption,omitempty"`
+		TestRepair   *testRepairBrowserFacts  `json:"test_repair,omitempty"`
+		Migration    *migrationBrowserFacts   `json:"migration,omitempty"`
+		Obligations  *obligationsBrowserFacts `json:"obligations,omitempty"`
+	}
+
+	// obligationsBrowserFacts records what Chromium observed on each agreed-obligations step.
+	obligationsBrowserFacts struct {
+		Captures []obligationsCaptureFacts  `json:"captures"`
+		Answered []obligationsAnsweredFacts `json:"answered"`
+	}
+
+	// obligationsCaptureFacts records one opened agreed-obligations step.
+	obligationsCaptureFacts struct {
+		Name    string `json:"name"`
+		Heading string `json:"heading"`
+		Boxes   int    `json:"boxes"`
+		HasKeep bool   `json:"has_keep"`
+	}
+
+	// obligationsAnsweredFacts records one agreed-obligations step after its
+	// response was chosen: the remaining rows and whether Keep still shows.
+	obligationsAnsweredFacts struct {
+		Name    string `json:"name"`
+		Boxes   int    `json:"boxes"`
+		HasKeep bool   `json:"has_keep"`
 	}
 
 	// migrationBrowserFacts records what Chromium observed across migrate-first adoption.
@@ -286,6 +324,7 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
+	t.Run("agreed obligations", checkAgreedObligationsInBrowser)
 }
 
 // checkGoaSourceInBrowser reads a committed project through the normal

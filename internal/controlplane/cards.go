@@ -214,19 +214,6 @@ type (
 		AnswerDraft *savedAnswerDraft `json:"answer_draft,omitempty"`
 	}
 
-	// savedAnswerDraft is the saved form of an answerDraft.
-	savedAnswerDraft struct {
-		// BaseRevision is the request_revision the answers were chosen on,
-		// always the change's latest revision.
-		BaseRevision string `json:"base_revision"`
-		// Answers maps that revision's question IDs to the user's answer.
-		Answers map[string]string `json:"answers"`
-		// Earlier holds draft choices the current proposal changes or removes.
-		Earlier []earlierDraftAnswer `json:"earlier,omitempty"`
-		// Removals binds authorized removals to the current proposal.
-		Removals []string `json:"removals,omitempty"`
-	}
-
 	// proposedFile saves the evaluated facts and design of a waiting or historical revision.
 	proposedFile struct {
 		// Card is the revision the person read.
@@ -509,48 +496,6 @@ func baselineCommitMatchesDraft(commit string, draft *madeFromSnapshot) bool {
 	return commit == "" || (draft != nil && (commit == draft.projectCommit() || commit == draft.Start.ProjectCommit))
 }
 
-// withSavedAnswerDraft returns record with the answers saved beside it, after
-// checking that they belong to its latest revision: they name that revision,
-// answer only its questions, and none is blank.
-func withSavedAnswerDraft(
-	label string, record storedChangeCard, saved *savedAnswerDraft,
-) (storedChangeCard, error) {
-	if saved == nil {
-		return record, nil
-	}
-	latest := record.latest().card
-	if saved.BaseRevision != latest.RequestRevision || len(saved.Answers)+len(saved.Earlier)+len(saved.Removals) == 0 {
-		return storedChangeCard{}, fmt.Errorf("change card %q has recorded answers that are not for its latest revision", label)
-	}
-	for id, answer := range saved.Answers {
-		if questionByID(latest.Ambiguities, id) == nil || strings.TrimSpace(answer) == "" {
-			return storedChangeCard{}, fmt.Errorf("change card %q has a recorded answer its latest revision does not ask for", label)
-		}
-	}
-	for _, previous := range saved.Earlier {
-		if previous.Question == nil || previous.Source.ChangeID != latest.ChangeID ||
-			!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) ||
-			!acceptsAnswer(previous.Question, previous.Answer) || saved.Answers[previous.Question.ID] != "" ||
-			earlierQuestionChange(previous.Question, questionByID(latest.Ambiguities, previous.Question.ID), previous.Answer) == "" {
-			return storedChangeCard{}, fmt.Errorf("change card %q has an invalid earlier question answer", label)
-		}
-	}
-	for _, updateID := range saved.Removals {
-		update := record.designUpdate(updateID)
-		if update == nil || update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindApplied {
-			return storedChangeCard{}, fmt.Errorf("change card %q has an unrecorded removal response", label)
-		}
-		choice, ok := update.Item.Input.AsResolveQuestionAnswer()
-		if !ok || choice.Response.Kind() != genhighbay.QuestionAnswerResponseKindRemove {
-			return storedChangeCard{}, fmt.Errorf("change card %q has an invalid removal response", label)
-		}
-	}
-	record.answers = &answerDraft{
-		baseRevision: saved.BaseRevision, answers: saved.Answers, earlier: saved.Earlier, removals: saved.Removals,
-	}
-	return record, nil
-}
-
 // decodeRevision turns one saved revision into its Change Card and Stories,
 // checking its status and that it matches its own request_revision, which is
 // the digest of its content, owner, design commit, and any transitive DesignDeps.
@@ -682,6 +627,8 @@ func (s *cardStore) save(record storedChangeCard) error {
 	if a := record.answers; a != nil {
 		file.AnswerDraft = &savedAnswerDraft{
 			BaseRevision: a.baseRevision, Answers: a.answers, Earlier: a.earlier, Removals: a.removals,
+			KeptExamples: a.keptExamples, ExampleAccepts: a.exampleAccepts,
+			KeptPreserved: a.keptPreserved, PreservedAccepts: a.preservedAccepts,
 		}
 	}
 	data, err := json.Marshal(file)
