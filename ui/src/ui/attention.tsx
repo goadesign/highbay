@@ -21,13 +21,6 @@ import { WorkspaceLink } from "./workspace-bar";
 
 const ARRIVAL_TOAST_DURATION_MS = 7000;
 
-// questionPreview returns a question's first paragraph: the tray and toast
-// preview one paragraph, and Project channel holds the full text.
-function questionPreview(question: string): string {
-  const paragraph = question.split(/\n{2,}/).find((part) => part.trim() !== "");
-  return paragraph === undefined ? question : paragraph.trim();
-}
-
 const agentRequestLabels: Readonly<Record<WorkspaceAgentRequest["kind"], string>> = {
   auth: "Sign-in",
   permission: "Permission",
@@ -231,7 +224,7 @@ export function NeedsYouTray({
                           {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                         </div>
                         <div className="needs-you-tray-summary">
-                          <p>{renderProseWithMentions(questionPreview(question.question), loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
+                          <p>{renderProseWithMentions(question.question, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
                         </div>
                         {ref === undefined ? null : (
                           <div className="needs-you-tray-open">
@@ -505,7 +498,6 @@ export function ArrivalToast({
 
   const ref = request.message;
   const name = formatSenderName(request.role, request.service_key, serviceTitles, singleServiceKey);
-  const preview = questionPreview(request.question);
 
   return (
     <aside
@@ -540,7 +532,7 @@ export function ArrivalToast({
         </button>
       </div>
       <p className="arrival-toast-body">
-        {renderProseWithMentions(preview, message?.mentions ?? [], serviceTitles, singleServiceKey)}
+        {renderProseWithMentions(request.question, message?.mentions ?? [], serviceTitles, singleServiceKey)}
       </p>
       {dismissError === null ? null : (
         <p className="workspace-error arrival-toast-error" role="alert">{dismissError}</p>

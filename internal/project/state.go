@@ -92,6 +92,7 @@ type (
 		ServiceKey string     `json:"service_key,omitempty"`
 		ChangeID   string     `json:"change_id,omitempty"`
 		Question   string     `json:"question"`
+		Context    string     `json:"context"`
 		State      string     `json:"state"`
 		Seq        int        `json:"seq,omitempty"`
 		SentAtMs   int64      `json:"sent_at_ms,omitempty"`

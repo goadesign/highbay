@@ -41,7 +41,8 @@ func (c *ControlPlane) AskPerson(
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.ask_person")
 	defer span.End()
 	result, err := team.AskPersonQuestion(
-		ctx, string(principal.Kind), principal.CallerID, strings.TrimSpace(p.Question), subject)
+		ctx, string(principal.Kind), principal.CallerID,
+		strings.TrimSpace(p.Question), strings.TrimSpace(p.Context), subject)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "ask person")

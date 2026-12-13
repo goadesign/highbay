@@ -2669,7 +2669,7 @@ func highbayAskPersonUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay ask-person --body '{\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay ask-person --body '{\n      \"context\": \"46k\",\n      \"question\": \"rh\",\n      \"subject\": {\n         \"subject\": {\n            \"type\": \"change_id\",\n            \"value\": \"axc\"\n         }\n      }\n   }'")
 }
 
 func highbayWithdrawQuestionUsage() {

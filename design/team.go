@@ -240,22 +240,25 @@ var PersonQuestionRequest = Type("PersonQuestionRequest", func() {
 	Attribute("handle", String, "Chorus handle that asked the question.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder asked from a service slice.")
 	Attribute("subject", PersonQuestionSubject, "Saved change or whole project the question is about.")
-	Attribute("question", String, "The exact question the agent asked.")
-	Attribute("message", TeamMessageRef, "Exact Project channel service post carrying the question.")
+	Attribute("question", String, "The exact question the agent asked, with none of its context: Needs you shows this text.")
+	Attribute("message", TeamMessageRef, "Exact Project channel service post carrying the context and the question.")
 	Attribute("asked_at", String, "When the agent asked the question.", func() { Format(FormatDateTime) })
 	Required("question_id", "role", "handle", "subject", "question", "message", "asked_at")
 })
 
 // AskPersonPayload is one agent's question to the project owner.
 var AskPersonPayload = Type("AskPersonPayload", func() {
-	Description("One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.")
-	Attribute("question", String, "The exact question to ask the person, in Markdown.", func() {
+	Description("One question an agent asks the project owner, with any background it needs. Highbay saves both parts, posts the context (when any) and then the question to Project channel, and shows only the question in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.")
+	Attribute("question", String, "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.", func() {
 		MinLength(1)
-		MaxLength(3500)
+		MaxLength(300)
 		Pattern(nonBlank)
 	})
+	Attribute("context", String, "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.", func() {
+		MaxLength(3698)
+	})
 	Attribute("subject", PersonQuestionSubject, "What the question is about. Required from the Architect; refused from every other role, whose subject Highbay derives.")
-	Required("question")
+	Required("question", "context")
 })
 
 // AskPersonResult reports one saved person question and the answers awaiting the asking agent.
@@ -803,7 +806,7 @@ func teamMethods() {
 	})
 	Method("ask_person", func() {
 		Description("Ask the project owner one question. Highbay derives the asking role and handle from authentication, saves the question, posts it to Project channel as a service message attributed to the asking role, and shows it in Needs you. The result names the saved question_id and carries every answer to this agent's earlier questions that no earlier result delivered, so an answer still reaches the agent when its Chorus wake was missed.")
-		Tool("ask_person", "Ask the person one question you cannot decide yourself. Highbay posts it in Project channel and shows it in Needs you, and returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next work read (get_builder_assignment, get_test_writer_assignment, get_skeptic_assignment, or take_design_update), ask_person, or withdraw_question result, whichever comes first. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal.")
+		Tool("ask_person", "Ask the person one question you cannot decide yourself. Put only the decision itself in question (at most 300 characters): Needs you shows exactly that text. Put background the person needs first in context, posted before the question in Project channel; use an empty string when there is none. Highbay returns its question_id. The Architect supplies subject (the change_id it is about, or the project); every other role omits subject and Highbay derives it from the assignment. The person's answer arrives in Project channel and in the answers list of your next work read (get_builder_assignment, get_test_writer_assignment, get_skeptic_assignment, or take_design_update), ask_person, or withdraw_question result, whichever comes first. Do not use ask_person for a design Decision the person answers in Design; those stay in the proposal.")
 		Payload(AskPersonPayload)
 		Result(AskPersonResult)
 		Error("not_found", ErrorResult, "The Architect's subject change_id names no saved Change Card or brief owned by the caller.")

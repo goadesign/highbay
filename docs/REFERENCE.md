@@ -1616,7 +1616,8 @@ active repair/cleanup), and `error` (a failed session that still owes active
 work). A `person_question` request is an open question an agent saved with
 [`ask_person`](#ask_person): it carries `question_id`, the asking agent's
 `role`, `handle`, and optional `service_key`, the `subject` (the change the
-question is about, or the project), the `question` text, the Project channel
+question is about, or the project), the typed `question` text without its
+context, the Project channel
 post saved with it via `message` (`TeamMessageRef`: `channel`, `seq`,
 `sent_at_ms`), and `asked_at`. It leaves **Needs you** when you reply to its
 post in Project channel — the reply is recorded as the answer and wakes the
@@ -4145,8 +4146,11 @@ report remains available.
 
 `POST /team/questions` or MCP tool `ask_person`, callable by registered
 project agents (`guide`, `skeptic`, `builder`, `test_writer`, `test_repair`,
-and `legacy_cleanup`). **Input:** `question` (1–3,500 non-blank characters)
-and optional `subject`. The Architect (`guide`) must supply `subject`: the
+and `legacy_cleanup`). **Input:** `question` (1–300 non-blank characters:
+only the decision itself, with no background before it), `context`
+(0–3,698 characters: background in Markdown, posted before the question in
+Project channel and never shown in **Needs you**; empty when there is
+none), and optional `subject`. The Architect (`guide`) must supply `subject`: the
 `change_id` the question is about, or the project. Every other role must
 omit `subject`; Highbay derives it from the caller's assignment — the open
 build's change for Builder and Tester, the oldest owed review's change for
@@ -4158,8 +4162,9 @@ this agent's earlier questions that no earlier result delivered, each with
 
 Highbay posts the question to Project channel as a service message whose
 author is the asking role — the channel shows that role as the post's
-author and the body is the question itself — without mentioning the asking
-agent. It then saves the question record with that post's identity. If the
+author and the body is the context (when any) and then the question —
+without mentioning the asking agent. **Needs you** shows only the
+`question`. It then saves the question record with that post's identity. If the
 post fails, nothing is saved.
 The person answers by replying to that post in Project channel; replying
 through Highbay records the answer on the saved question and wakes the

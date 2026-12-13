@@ -149,8 +149,17 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	AskPersonPayloadTransport struct {
-		// The exact question to ask the person, in Markdown.
+		// The question the person must answer, in Markdown, with no background before
+		// it: Needs you shows exactly this text. One short decision, at most 300
+		// characters; for example: "Should all three branches use one pickup window?"
+		// Background belongs in context.
 		Question *string `json:"question"`
+		// Background the person needs before the question, in Markdown, posted before
+		// the question in Project channel and never shown in Needs you. Empty string
+		// when the question needs none. At its 3698-character maximum, context plus a
+		// maximum question and their blank-line separator exactly fill one
+		// 4000-character Project channel post.
+		Context *string `json:"context"`
 		// What the question is about. Required from the Architect; refused from every
 		// other role, whose subject Highbay derives.
 		Subject *PersonQuestionSubjectTransport `json:"subject,omitempty"`

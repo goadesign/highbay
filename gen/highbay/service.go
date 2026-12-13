@@ -1174,8 +1174,17 @@ type ArchitecturePreviewResult struct {
 // AskPersonPayload is the payload type of the highbay service ask_person
 // method.
 type AskPersonPayload struct {
-	// The exact question to ask the person, in Markdown.
+	// The question the person must answer, in Markdown, with no background before
+	// it: Needs you shows exactly this text. One short decision, at most 300
+	// characters; for example: "Should all three branches use one pickup window?"
+	// Background belongs in context.
 	Question string
+	// Background the person needs before the question, in Markdown, posted before
+	// the question in Project channel and never shown in Needs you. Empty string
+	// when the question needs none. At its 3698-character maximum, context plus a
+	// maximum question and their blank-line separator exactly fill one
+	// 4000-character Project channel post.
+	Context string
 	// What the question is about. Required from the Architect; refused from every
 	// other role, whose subject Highbay derives.
 	Subject *PersonQuestionSubject
@@ -3706,9 +3715,10 @@ type PersonQuestionRequest struct {
 	ServiceKey *string
 	// Saved change or whole project the question is about.
 	Subject *PersonQuestionSubject
-	// The exact question the agent asked.
+	// The exact question the agent asked, with none of its context: Needs you
+	// shows this text.
 	Question string
-	// Exact Project channel service post carrying the question.
+	// Exact Project channel service post carrying the context and the question.
 	Message *TeamMessageRef
 	// When the agent asked the question.
 	AskedAt string
@@ -8861,8 +8871,17 @@ func validatejsonArchitecturePreviewResultTransport(value *jsonArchitecturePrevi
 
 // jsonAskPersonPayloadTransport stores JSON fields until they have been validated.
 type jsonAskPersonPayloadTransport struct {
-	// The exact question to ask the person, in Markdown.
+	// The question the person must answer, in Markdown, with no background before
+	// it: Needs you shows exactly this text. One short decision, at most 300
+	// characters; for example: "Should all three branches use one pickup window?"
+	// Background belongs in context.
 	Question *string `json:"question"`
+	// Background the person needs before the question, in Markdown, posted before
+	// the question in Project channel and never shown in Needs you. Empty string
+	// when the question needs none. At its 3698-character maximum, context plus a
+	// maximum question and their blank-line separator exactly fill one
+	// 4000-character Project channel post.
+	Context *string `json:"context"`
 	// What the question is about. Required from the Architect; refused from every
 	// other role, whose subject Highbay derives.
 	Subject *jsonPersonQuestionSubjectTransport `json:"subject,omitempty"`
@@ -8876,13 +8895,21 @@ func validatejsonAskPersonPayloadTransport(value *jsonAskPersonPayloadTransport)
 	if value.Question == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
 	}
+	if value.Context == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("context", "body"))
+	}
 	if value.Question != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if utf8.RuneCountInString(*value.Question) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
 		}
-		if utf8.RuneCountInString(*value.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 3500, false))
+		if utf8.RuneCountInString(*value.Question) > 300 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 300, false))
+		}
+	}
+	if value.Context != nil {
+		if utf8.RuneCountInString(*value.Context) > 3698 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.context", *value.Context, utf8.RuneCountInString(*value.Context), 3698, false))
 		}
 	}
 	if value.Subject != nil {
@@ -15995,9 +16022,10 @@ type jsonPersonQuestionRequestTransport struct {
 	ServiceKey *string `json:"service_key,omitempty"`
 	// Saved change or whole project the question is about.
 	Subject *jsonPersonQuestionSubjectTransport `json:"subject"`
-	// The exact question the agent asked.
+	// The exact question the agent asked, with none of its context: Needs you
+	// shows this text.
 	Question *string `json:"question"`
-	// Exact Project channel service post carrying the question.
+	// Exact Project channel service post carrying the context and the question.
 	Message *jsonTeamMessageRefTransport `json:"message"`
 	// When the agent asked the question.
 	AskedAt *string `json:"asked_at"`
@@ -28251,8 +28279,11 @@ func validateAskPersonPayloadOriginal(value *AskPersonPayload) (err error) {
 	if utf8.RuneCountInString(value.Question) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 1, true))
 	}
-	if utf8.RuneCountInString(value.Question) > 3500 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 3500, false))
+	if utf8.RuneCountInString(value.Question) > 300 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.question", value.Question, utf8.RuneCountInString(value.Question), 300, false))
+	}
+	if utf8.RuneCountInString(value.Context) > 3698 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.context", value.Context, utf8.RuneCountInString(value.Context), 3698, false))
 	}
 	if value.Subject != nil {
 		if err2 := validatePersonQuestionSubjectOriginal(value.Subject); err2 != nil {
@@ -48125,6 +48156,7 @@ func EncodeAskPersonPayload(in *AskPersonPayload) ([]byte, error) {
 	{
 		body = &jsonAskPersonPayloadTransport{
 			Question: &in.Question,
+			Context:  &in.Context,
 		}
 		if in.Subject != nil {
 			body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
@@ -48159,6 +48191,7 @@ func ValidateAskPersonPayloadValue(in *AskPersonPayload) error {
 	{
 		body = &jsonAskPersonPayloadTransport{
 			Question: &in.Question,
+			Context:  &in.Context,
 		}
 		if in.Subject != nil {
 			body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
@@ -48197,6 +48230,7 @@ func DecodeAskPersonPayload(data []byte) (out *AskPersonPayload, err error) {
 	{
 		out = &AskPersonPayload{
 			Question: *body.Question,
+			Context:  *body.Context,
 		}
 		if body.Subject != nil {
 			out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
@@ -66177,7 +66211,7 @@ func EncodePersonQuestionRequest(in *PersonQuestionRequest) ([]byte, error) {
 			AskedAt:    &in.AskedAt,
 		}
 		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
-		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport2(in.Message)
 	}
 	if err := validatejsonPersonQuestionRequestTransport(body); err != nil {
 		return nil, fmt.Errorf("validate PersonQuestionRequest JSON: %w", err)
@@ -66215,7 +66249,7 @@ func ValidatePersonQuestionRequestValue(in *PersonQuestionRequest) error {
 			AskedAt:    &in.AskedAt,
 		}
 		body.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(in.Subject)
-		body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
+		body.Message = encodeTeamMessageRefToTeamMessageRefTransport2(in.Message)
 	}
 	if err := validatejsonPersonQuestionRequestTransport(body); err != nil {
 		return fmt.Errorf("validate PersonQuestionRequest value: %w", err)
@@ -102381,7 +102415,7 @@ func encodePersonQuestionRequestToPersonQuestionRequestTransport(v *PersonQuesti
 		AskedAt:    &v.AskedAt,
 	}
 	res.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport3(v.Subject)
-	res.Message = encodeTeamMessageRefToTeamMessageRefTransport(v.Message)
+	res.Message = encodeTeamMessageRefToTeamMessageRefTransport2(v.Message)
 
 	return res
 }
@@ -105802,6 +105836,18 @@ func encodeTeamMessageMentionToTeamMessageMentionTransport(v *TeamMessageMention
 }
 
 func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *jsonTeamMessageRefTransport {
+	res := &jsonTeamMessageRefTransport{
+		Channel: &v.Channel,
+	}
+	seq := askPersonResultIntTransport(v.Seq)
+	res.Seq = &seq
+	sentAtMs := askPersonResultInt64Transport(v.SentAtMs)
+	res.SentAtMs = &sentAtMs
+
+	return res
+}
+
+func encodeTeamMessageRefToTeamMessageRefTransport2(v *TeamMessageRef) *jsonTeamMessageRefTransport {
 	res := &jsonTeamMessageRefTransport{
 		Channel: &v.Channel,
 	}
@@ -110519,10 +110565,17 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "context":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.",
+			); err != nil {
+				return err
+			}
 		case "question":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact question to ask the person, in Markdown.",
+				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should all three branches use one pickup window?\" Background belongs in context.",
 			); err != nil {
 				return err
 			}
@@ -110535,6 +110588,7 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"context",
 				"question",
 				"subject",
 			})
@@ -126704,14 +126758,14 @@ func validatePersonQuestionRequestJSONValue(path string, value any, description 
 		case "message":
 			if err := validateAskPersonResultJSONValue4(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact Project channel service post carrying the question.",
+				typed[key], "Exact Project channel service post carrying the context and the question.",
 			); err != nil {
 				return err
 			}
 		case "question":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact question the agent asked.",
+				typed[key], "The exact question the agent asked, with none of its context: Needs you shows this text.",
 			); err != nil {
 				return err
 			}
@@ -141997,6 +142051,9 @@ func checkAskPersonPayloadAskPersonPayloadValue(in *AskPersonPayload, field stri
 	if in != nil {
 		if !utf8.ValidString(string(in.Question)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "question", false))
+		}
+		if !utf8.ValidString(string(in.Context)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "context", false))
 		}
 		if err := checkAskPersonPayloadPersonQuestionSubjectValue(in.Subject, generatedJSONChildPath(field, "subject", false), active); err != nil {
 			return err
