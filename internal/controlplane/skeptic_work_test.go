@@ -1,0 +1,252 @@
+// This file proves the Skeptic work derivation: which review, recheck, or
+// waived early-agreement review is owed, how owed items order, what
+// based_on names, and that the served outcome and the submit result carry
+// the next owed work from saved state alone.
+package controlplane
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// skepticTestCard builds one saved revision card for derivation fixtures.
+func skepticTestCard(changeID, revision, status string) *genhighbay.ChangeCard {
+	return &genhighbay.ChangeCard{ChangeID: changeID, RequestRevision: revision, Status: status}
+}
+
+// TestDeriveSkepticOwed proves the pure derivation over saved records:
+// fresh review, carried-defect recheck with based_on at the latest
+// submitted review, waived early agreement, completed review, ordering,
+// and bound-change selection.
+func TestDeriveSkepticOwed(t *testing.T) {
+	t.Parallel()
+	r1 := strings.Repeat("a", 64)
+	r2 := strings.Repeat("b", 64)
+	r3 := strings.Repeat("c", 64)
+
+	reviewRecord := storedChangeCard{
+		card:          skepticTestCard("chg-review", r1, StatusConfirmed),
+		owner:         studioOwner,
+		revisionOrder: []string{r1},
+		proposed: &storedRevision{
+			card:          skepticTestCard("chg-review", r1, StatusNeedsConfirmation),
+			systemEval:    baseStudioSystemEval(),
+			skepticStatus: skepticStatusPending,
+			skepticPass:   savedSkepticPass{DraftSeq: 7},
+			draftSeq:      7,
+		},
+	}
+	owed := deriveSkepticOwed([]storedChangeCard{reviewRecord})
+	require.Len(t, owed, 1)
+	assert.Equal(t, genhighbay.SkepticWorkKindReviewOwed, owed[0].kind)
+	assert.Equal(t, "chg-review", owed[0].changeID)
+	assert.Equal(t, r1, owed[0].reviewedRevision)
+	assert.Empty(t, owed[0].basedOn, "a first review has no earlier submitted review to compare against")
+	assert.Empty(t, owed[0].defectIDs)
+
+	// Fable's based_on case: review at r1, failed recheck at r2, pending
+	// r3 carrying the still-open defect owes a recheck based on r2.
+	recheckRecord := storedChangeCard{
+		card:          skepticTestCard("chg-recheck", r1, StatusConfirmed),
+		owner:         studioOwner,
+		revisionOrder: []string{r1, r2, r3},
+		proposed: &storedRevision{
+			card:          skepticTestCard("chg-recheck", r3, StatusNeedsConfirmation),
+			systemEval:    baseStudioSystemEval(),
+			skepticStatus: skepticStatusPending,
+			skepticPass:   savedSkepticPass{DraftSeq: 9},
+			draftSeq:      9,
+			skepticFindings: []*genhighbay.SkepticFinding{{
+				ID:               "finding-1",
+				Kind:             "defect",
+				ReviewedRevision: r1,
+				Rechecks:         []*genhighbay.SkepticRecheck{{ReviewedRevision: r2, Outcome: "failed"}},
+			}},
+		},
+	}
+	owed = deriveSkepticOwed([]storedChangeCard{recheckRecord})
+	require.Len(t, owed, 1)
+	assert.Equal(t, genhighbay.SkepticWorkKindRecheckOwed, owed[0].kind)
+	assert.Equal(t, []string{"finding-1"}, owed[0].defectIDs)
+	assert.Equal(t, r2, owed[0].basedOn, "based_on is the latest submitted review, not the first")
+
+	earlyRecord := storedChangeCard{
+		card:                 skepticTestCard("chg-early", r1, StatusConfirmed),
+		owner:                studioOwner,
+		revisionOrder:        []string{r1},
+		earlyAgreementReview: savedEarlyAgreementReview{ProposalRevision: r1},
+	}
+	owed = deriveSkepticOwed([]storedChangeCard{earlyRecord})
+	require.Len(t, owed, 1)
+	assert.Equal(t, genhighbay.SkepticWorkKindEarlyAgreementOwed, owed[0].kind)
+	assert.Equal(t, r1, owed[0].reviewedRevision)
+
+	doneRecord := storedChangeCard{
+		card:          skepticTestCard("chg-done", r1, StatusConfirmed),
+		owner:         studioOwner,
+		revisionOrder: []string{r1},
+		systemEval:    baseStudioSystemEval(),
+		skepticStatus: skepticStatusReviewed,
+		draftSeq:      3,
+	}
+	assert.Empty(t, deriveSkepticOwed([]storedChangeCard{doneRecord}), "a completed review owes nothing")
+
+	// Ordering is newest draft first; the snapshot counts what waits behind.
+	both := deriveSkepticOwed([]storedChangeCard{reviewRecord, recheckRecord})
+	require.Len(t, both, 2)
+	assert.Equal(t, "chg-recheck", both[0].changeID)
+	snap := skepticSnapshotFromRecords([]storedChangeCard{reviewRecord, recheckRecord})
+	require.NotNil(t, snap.owed)
+	assert.Equal(t, 1, snap.remainingOwed)
+
+	// Bound selection: owed first, else the completed-review change, else none.
+	assert.Equal(t, "chg-review", skepticBoundChangeIDFromRecords([]storedChangeCard{reviewRecord, doneRecord}))
+	assert.Equal(t, "chg-done", skepticBoundChangeIDFromRecords([]storedChangeCard{doneRecord}))
+	assert.Equal(t, "", skepticBoundChangeIDFromRecords(nil))
+}
+
+// TestGetSkepticAssignmentOutcomes proves the served read and the submit
+// envelope over the live review lifecycle: review owed, defect submitted,
+// repair owed as recheck, verdict submitted, then no work; plus the
+// no-saved-brief original and the waiting instruction per client kind.
+func TestGetSkepticAssignmentOutcomes(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(studioOwner, CallerGuide)
+	skeptic := asCaller(studioOwner, CallerSkeptic)
+	user := asCaller(studioOwner, CallerUser)
+	// Owed outcomes return as soon as one derivation completes, so the
+	// bound only needs to cover a derivation over the saved cards.
+	cp.assignmentWait, cp.assignmentPoll = 10*time.Second, 5*time.Millisecond
+
+	design := baseStudioSystemEval()
+	design.Decisions = nil
+	op1 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("1", 32), "1", design, map[string]string{
+		"docs/design/commander.md": "# Approval\nA late response can approve the rollback.\n",
+	})
+	card, err := proposeWithBriefFixture(t, cp, guide, "An approval must expire before a rollback can run late.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-skeptic-work",
+		StoryRefreshOpID: &op1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	outcome, err := cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	reviewOwed, ok := outcome.Work.AsReviewOwed()
+	require.True(t, ok, "a pending complete proposal owes a review")
+	assert.Equal(t, card.ChangeID, reviewOwed.ChangeID)
+	assert.Equal(t, card.RequestRevision, reviewOwed.ReviewedRevision)
+	assert.Zero(t, reviewOwed.RemainingOwed)
+	savedBrief, ok := reviewOwed.OriginalBrief.Origin.AsSavedBrief()
+	require.True(t, ok, "the fixture saved a brief")
+	assert.Equal(t, card.ChangeID, savedBrief.ChangeID)
+	assert.Contains(t, outcome.NextActions, genhighbay.SkepticNextAction("get_brief"))
+	assert.Contains(t, outcome.NextActions, genhighbay.SkepticNextAction("submit_design_review"))
+
+	submitted, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: card.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{{
+			TargetKey:   "commander",
+			Kind:        "defect",
+			Title:       "A late response can approve a rollback",
+			SkepticView: "An approval delivered after expiry still reaches the deploy controller.",
+		}},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	})
+	require.NoError(t, err)
+	_, noWork := submitted.Work.AsNoWork()
+	assert.True(t, noWork, "after the only review is submitted, the envelope says no work")
+
+	defectID := savedSkepticFindings(t, cp, user, card.ChangeID, "")[0].ID
+
+	op2 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("2", 32), "2", design, map[string]string{
+		"docs/design/commander.md": "# Approval\nThe receiver rejects expired approvals.\n",
+	})
+	revised, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  card.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Reject expired approvals at the receiver",
+		StoryRefreshOpID: &op2,
+		Analysis:         studioCP1RevisionAnalysis(card.Examples),
+	})
+	require.NoError(t, err)
+
+	outcome, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	recheckOwed, ok := outcome.Work.AsRecheckOwed()
+	require.True(t, ok, "the repaired proposal owes a defect verdict")
+	assert.Equal(t, []string{defectID}, recheckOwed.DefectIds)
+	assert.Equal(t, revised.RequestRevision, recheckOwed.ReviewedRevision)
+	assert.Equal(t, card.RequestRevision, recheckOwed.BasedOn)
+
+	// The no-work-to-recheck exit creates a Skeptic assignment generation,
+	// which is what makes the supervisor post a notice (fable #8004 proof).
+	assignments, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.True(t, assignments.SkepticHasWork)
+	require.NotEmpty(t, assignments.Unread)
+	assert.Equal(t, "skeptic", assignments.Unread[0].Role)
+
+	verdict, err := cp.SubmitDesignReview(skeptic, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID:         card.ChangeID,
+		ReviewedRevision: revised.RequestRevision,
+		Findings:         []*genhighbay.ReportedSkepticFinding{},
+		Rechecks: []*genhighbay.ReportedSkepticRecheck{{
+			FindingID: defectID, Outcome: "passed", Observation: "The receiver rejected the expired approval.",
+		}},
+	})
+	require.NoError(t, err)
+	_, noWork = verdict.Work.AsNoWork()
+	assert.True(t, noWork, "a passed recheck completes the owed work")
+
+	// A change whose brief was never saved (a record from before saved
+	// briefs) names the request recorded on the Change Card itself.
+	op3 := seedStudioAuthoredRefreshOp(t, cp, studioOwner, strings.Repeat("3", 32), "3", design, map[string]string{
+		"docs/design/commander.md": "# Approval\nCheck expiry again before sending.\n",
+	})
+	plain, err := proposeWithBriefFixture(t, cp, guide, "Check expiry before sending.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-skeptic-work-plain",
+		StoryRefreshOpID: &op3,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	require.NoError(t, os.RemoveAll(filepath.Join(
+		cp.cards.dir, briefsDirectory, briefDirectoryName(plain.ChangeID),
+	)))
+	outcome, err = cp.GetSkepticAssignment(skeptic)
+	require.NoError(t, err)
+	plainOwed, ok := outcome.Work.AsReviewOwed()
+	require.True(t, ok)
+	assert.Equal(t, plain.ChangeID, plainOwed.ChangeID)
+	noBrief, ok := plainOwed.OriginalBrief.Origin.AsNoSavedBrief()
+	require.True(t, ok, "no brief was saved for this change")
+	assert.Equal(t, plain.ChangeID, noBrief.ChangeID)
+	assert.Contains(t, outcome.NextActions, genhighbay.SkepticNextAction("get_change"))
+	assert.NotContains(t, outcome.NextActions, genhighbay.SkepticNextAction("get_brief"))
+}
+
+// TestGetSkepticAssignmentNoWorkIsBare proves the waiting read returns the
+// bare truthful outcome after its bounded wait: no waiting instruction, and
+// the read itself (kept as recovery) as the only next action.
+func TestGetSkepticAssignmentNoWorkIsBare(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	cp.assignmentWait, cp.assignmentPoll = 10*time.Second, 5*time.Millisecond
+
+	outcome, err := cp.GetSkepticAssignment(asCaller(studioOwner, CallerSkeptic))
+	require.NoError(t, err)
+	_, ok := outcome.Work.AsNoWork()
+	require.True(t, ok)
+	assert.Equal(t, []genhighbay.SkepticNextAction{nextGetSkepticAssignment}, outcome.NextActions)
+}

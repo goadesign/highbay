@@ -145,6 +145,7 @@ var operationRoles = map[string][]CallerKind{
 	"change_design_answer":      {CallerUser},
 	"export_agreed_design_view": {CallerUser},
 	"submit_design_review":      {CallerSkeptic},
+	"get_skeptic_assignment":    {CallerSkeptic},
 	"record_dissent_response":   {CallerGuide},
 	"save_diagram_layout":       {CallerUser}, "write_baseline_layout": {CallerUser},
 }
@@ -311,6 +312,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ChangeDesignAnswer = wrap("change_design_answer", e.ChangeDesignAnswer)
 	e.ExportAgreedDesignView = wrap("export_agreed_design_view", e.ExportAgreedDesignView)
 	e.SubmitDesignReview = wrap("submit_design_review", e.SubmitDesignReview)
+	e.GetSkepticAssignment = wrap("get_skeptic_assignment", e.GetSkepticAssignment)
 	e.RecordDissentResponse = wrap("record_dissent_response", e.RecordDissentResponse)
 	e.SaveDiagramLayout = wrap("save_diagram_layout", e.SaveDiagramLayout)
 	e.WriteBaselineLayout = wrap("write_baseline_layout", e.WriteBaselineLayout)
