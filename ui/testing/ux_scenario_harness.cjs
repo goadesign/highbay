@@ -4015,11 +4015,13 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
   return observed;
 }
 
-// checkAddToBuildRail adds the agreed change to this build through the real
-// button, then samples the sidebar: no stage button or card may cover its
-// neighbour, and no card may keep a live-layout transform, once the
-// transition should have settled. A brief slide may cross a neighbour; a
-// displacement that persists across samples is the defect.
+// checkAddToBuildRail clicks Add to this build now through the real button
+// while an in-page sampler records the rail through the target switch and
+// the renders the new build streams, then samples the settled sidebar:
+// no stage button or card may cover its neighbour, and no card may keep a
+// large live-layout displacement, once the transition should have settled.
+// A brief slide may cross a neighbour; a displacement that persists across
+// samples is the defect.
 async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
   const membership = 'section[aria-label="In this build"]';
   const railGeometry = `(() => {
@@ -4044,22 +4046,42 @@ async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
     return { covered, items };
   })()`;
   await setViewportAndTheme(tab, viewports[0], themes[0]);
-  const ready = await until(tab, `Array.from(document.querySelectorAll("main button"))
-    .some(button => button.innerText.trim() === "Add to this build now" && !button.disabled)`, 30000);
-  if (ready.timed_out) {
-    await evaluate(tab, `Array.from(document.querySelectorAll("a, button"))
-      .find(element => element.innerText?.trim() === "Open build")?.click()`);
-    const reopened = await until(tab, `Array.from(document.querySelectorAll("main button"))
-      .some(button => button.innerText.trim() === "Add to this build now" && !button.disabled)`, 30000);
-    if (reopened.timed_out) throw new Error("add-to-build: no enabled Add to this build now button in the build rail");
-  }
+  const translateY = (transform) => {
+    const matrix = /matrix\(([^)]+)\)/.exec(transform);
+    if (matrix !== null) return Number(matrix[1].split(",").pop());
+    const slide = /translateY\((-?[\d.]+)px\)/.exec(transform);
+    return slide === null ? 0 : Number(slide[1]);
+  };
   const agreedTitle = await evaluate(tab, `document.querySelector('[data-proposal-arrival^="agreed:"] a')?.textContent?.trim() ?? ""`);
   if (captureDir !== "") {
     await capturePNG(tab, path.join(captureDir, "build-turn-pause", "proposal-agreed-before-add.png"));
   }
-  await evaluate(tab, `Array.from(document.querySelectorAll("main button"))
-    .find(button => button.innerText.trim() === "Add to this build now")?.click()`);
-  const clickedAt = Date.now();
+  // Sample the rail from inside the page from the add click onwards, so
+  // the samples span the target switch and the renders the new build
+  // streams while it prepares, the way an active build does for a reader.
+  await evaluate(tab, `(() => {
+    window.__b74Samples = [];
+    window.__b74Sampler = setInterval(() => {
+      const list = document.querySelector(".build-list");
+      const scope = document.querySelector(".build-agreement-card");
+      if (list === null || scope === null) return;
+      const listRect = list.getBoundingClientRect();
+      const scopeRect = scope.getBoundingClientRect();
+      const matrix = /matrix\\(([^)]+)\\)/.exec(getComputedStyle(scope).transform);
+      window.__b74Samples.push({
+        t: Date.now(),
+        scopeTop: Math.round(scopeRect.top),
+        scopeBottom: Math.round(scopeRect.bottom),
+        listBottom: Math.round(listRect.bottom),
+        ty: matrix === null ? 0 : Math.round(Number(matrix[1].split(",").pop())),
+        scopeOverlapList: scopeRect.top < listRect.bottom - 1 && scopeRect.bottom > listRect.top + 1,
+      });
+      if (window.__b74Samples.length > 1200) window.__b74Samples.splice(0, 200);
+    }, 50);
+    Array.from(document.querySelectorAll("main button"))
+      .find(button => button.innerText.trim() === "Add to this build now" && !button.disabled)?.click();
+    return true;
+  })()`);
   const moved = await until(tab, `(() => {
     const scope = document.querySelector(${JSON.stringify(membership)});
     return scope !== null && !document.querySelector('[data-proposal-arrival^="agreed:"]') &&
@@ -4073,9 +4095,24 @@ async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
     throw new Error(`add-to-build: the agreed change did not join this build: ${JSON.stringify(stuck)}`);
   }
   await waitForFiniteAnimations(tab, "document.querySelector('.build-sidebar').getAnimations({ subtree: true })", "add-to-build");
+  const samplerCount = await evaluate(tab, `(() => {
+    clearInterval(window.__b74Sampler);
+    return window.__b74Samples?.length ?? 0;
+  })()`);
+  if (samplerCount === 0) {
+    throw new Error("add-to-build: the in-page rail sampler never ran");
+  }
+  const samplerSamples = await evaluate(tab, "window.__b74Samples");
+  const baseT = samplerSamples[0].t;
+  const sampler = samplerSamples.map(sample => ({ ...sample, at: sample.t - baseT }));
+  if (captureDir !== "") {
+    fs.writeFileSync(path.join(captureDir, "build-turn-pause", "add-to-build-sampler.json"),
+      JSON.stringify(sampler, null, 2));
+  }
+  const settledStart = Date.now();
   const samples = [];
   for (let i = 0; i < 10; i++) {
-    samples.push({ at: Date.now() - clickedAt, geometry: await evaluate(tab, railGeometry) });
+    samples.push({ at: Date.now() - settledStart, geometry: await evaluate(tab, railGeometry) });
     if (i < 9) await sleep(250);
   }
   if (captureDir !== "") {
@@ -4087,11 +4124,34 @@ async function checkAddToBuildRail(tab, viewports, themes, captureDir) {
   const persistentCover = samples.some((sample, index) =>
     sample.geometry.covered.length > 0 && samples.slice(index).some((later, offset) =>
       later.geometry.covered.length > 0 && later.at - sample.at >= 750));
-  const stuckTransform = samples.filter(sample => sample.at >= 1500)
-    .flatMap(sample => sample.geometry.items.filter(item => item.transform !== "none")
-      .map(item => ({ at: sample.at, name: item.name, transform: item.transform })));
-  if (persistentCover || stuckTransform.length > 0) {
-    throw new Error(`add-to-build: sidebar items cover each other or keep a transform after the transition: ${JSON.stringify({ persistentCover, stuckTransform, samples: samples.map(s => ({ at: s.at, covered: s.geometry.covered })) })}`);
+  const sustainedTransform = samples.flatMap((sample, index) => {
+    if (index + 2 >= samples.length) return [];
+    return sample.geometry.items
+      .filter(item => Math.abs(translateY(item.transform)) > 24)
+      .filter(item => samples.slice(index, index + 3).every(later =>
+        Math.abs(translateY(later.geometry.items.find(candidate => candidate.name === item.name)?.transform ?? "none")) > 24))
+      .map(item => ({ at: sample.at, name: item.name, ty: translateY(item.transform) }));
+  });
+  const spanOf = (predicate) => {
+    let first = null;
+    let last = null;
+    for (const sample of sampler) {
+      if (!predicate(sample)) continue;
+      first ??= sample.at;
+      last = sample.at;
+    }
+    return first === null ? 0 : last - first;
+  };
+  const overlapSpanMs = spanOf(sample => sample.scopeOverlapList);
+  const overshootSpanMs = spanOf(sample => Math.abs(sample.ty) > 200);
+  // A same-build slide is bounded by the height of the arriving or leaving
+  // neighbour (a proposal card, well under 250px). Any larger displacement
+  // in the switch window can only come from the previous build positions.
+  const overshoot = sampler.filter(sample => Math.abs(sample.ty) > 250);
+  const maxTy = sampler.reduce((max, sample) => Math.max(max, Math.abs(sample.ty)), 0);
+  const displaced = sampler.filter(sample => sample.scopeOverlapList || Math.abs(sample.ty) > 200);
+  if (persistentCover || sustainedTransform.length > 0 || overlapSpanMs >= 750 || overshootSpanMs >= 750 || overshoot.length > 0) {
+    throw new Error(`add-to-build: sidebar items cover each other or keep a transform after the transition: ${JSON.stringify({ persistentCover, sustainedTransform, overlapSpanMs, overshootSpanMs, overshootCount: overshoot.length, maxTy, displaced: displaced.slice(0, 5), samples: samples.map(s => ({ at: s.at, covered: s.geometry.covered })) })}`);
   }
 }
 

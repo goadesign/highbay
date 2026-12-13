@@ -65,6 +65,7 @@ export function WorkspaceBuildStage({
     if (pendingAgreements.length > 0) {
       return (
         <BuildView
+          targetID={openBuild?.change_id}
           heading="Preparing the build"
           phase="preparing"
           services={[]}
