@@ -326,6 +326,22 @@ func GetLiveTargetResultCodec() tools.JSONCodec[*GetLiveTargetResult] {
 	}
 }
 
+// GetSkepticAssignmentPayloadCodec returns a fresh codec for *GetSkepticAssignmentPayload.
+func GetSkepticAssignmentPayloadCodec() tools.JSONCodec[*GetSkepticAssignmentPayload] {
+	return tools.JSONCodec[*GetSkepticAssignmentPayload]{
+		ToJSON:   MarshalGetSkepticAssignmentPayload,
+		FromJSON: UnmarshalGetSkepticAssignmentPayload,
+	}
+}
+
+// GetSkepticAssignmentResultCodec returns a fresh codec for *GetSkepticAssignmentResult.
+func GetSkepticAssignmentResultCodec() tools.JSONCodec[*GetSkepticAssignmentResult] {
+	return tools.JSONCodec[*GetSkepticAssignmentResult]{
+		ToJSON:   MarshalGetSkepticAssignmentResult,
+		FromJSON: UnmarshalGetSkepticAssignmentResult,
+	}
+}
+
 // GetStoryRefreshPayloadCodec returns a fresh codec for *GetStoryRefreshPayload.
 func GetStoryRefreshPayloadCodec() tools.JSONCodec[*GetStoryRefreshPayload] {
 	return tools.JSONCodec[*GetStoryRefreshPayload]{
@@ -1315,6 +1331,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalGetLiveTargetResult(data)
+		},
+	}
+	// getSkepticAssignmentPayloadCodec provides an untyped codec for *GetSkepticAssignmentPayload.
+	getSkepticAssignmentPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetSkepticAssignmentPayload); ok {
+				return MarshalGetSkepticAssignmentPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetSkepticAssignmentPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetSkepticAssignmentPayload(data)
+		},
+	}
+	// getSkepticAssignmentResultCodec provides an untyped codec for *GetSkepticAssignmentResult.
+	getSkepticAssignmentResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*GetSkepticAssignmentResult); ok {
+				return MarshalGetSkepticAssignmentResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *GetSkepticAssignmentResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalGetSkepticAssignmentResult(data)
 		},
 	}
 	// getStoryRefreshPayloadCodec provides an untyped codec for *GetStoryRefreshPayload.
@@ -18278,6 +18320,506 @@ var getLiveTargetResultFields = []tools.FieldMetadata{
 				Value:         "ended",
 			},
 		},
+	},
+}
+var getSkepticAssignmentPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+}
+var getSkepticAssignmentResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"review_owed",
+			"recheck_owed",
+			"early_agreement_owed",
+			"no_work",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Skeptic owes a review of this proposal revision: no submitted review covers it, and no carried defect repair from an earlier review awaits a verdict on it. Inspect the whole revision and submit the review for exactly that revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier of the proposal to review.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Exact request_revision to inspect with get_studio_snapshot and submit against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
+		JSONType:    "object",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Skeptic owes verdicts on carried defect repairs: defects from an earlier review were repaired into this proposal revision, and each defect in defect_ids needs exactly one passed or failed recheck in the submission for reviewed_revision. New findings from inspecting the revision ride in the same submission.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier of the proposal carrying the repairs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("defect_ids")},
+		JSONType:    "array",
+		Description: "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("defect_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("based_on")},
+		JSONType:    "string",
+		Description: "Request revision of the Skeptic's latest submitted review on this change — the earlier design these repairs are checked against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
+		JSONType:    "object",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The design was agreed while its review was waived; the Skeptic still owes that review. Inspect proposal_revision and submit the review for exactly that revision with empty rechecks. It stays owed while a newer proposal waits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier of the agreed design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("proposal_revision")},
+		JSONType:    "string",
+		Description: "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
+		JSONType:    "object",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "No Skeptic work is owed: every open proposal has its submitted review (or none is open), and no waived review or defect recheck waits. This is a waiting outcome, not an error: the bounded read already waited for work to appear, and Highbay's assignment notice wakes this session when a review becomes owed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "no_work",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions")},
+		JSONType:    "array",
+		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
 	},
 }
 var getStoryRefreshPayloadFields = []tools.FieldMetadata{
@@ -41993,112 +42535,496 @@ var submitDesignReviewPayloadFields = []tools.FieldMetadata{
 var submitDesignReviewResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Recorded Skeptic review state and findings on the Change Card.",
+		Description: "The Skeptic's current work, derived by Highbay from the caller's authenticated Skeptic session: exactly one outcome applies, and next_actions names the calls valid from it, so the next step follows from this result alone. Reading it records nothing; the saved proposals and submitted reviews alone decide the outcome.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"review_owed",
+			"recheck_owed",
+			"early_agreement_owed",
+			"no_work",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Skeptic owes a review of this proposal revision: no submitted review covers it, and no carried defect repair from an earlier review awaits a verdict on it. Inspect the whole revision and submit the review for exactly that revision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Change Card identifier.",
+		Description: "Change Card identifier of the proposal to review.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("request_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reviewed_revision")},
 		JSONType:    "string",
-		Description: "Current latest request_revision on the Change Card.",
+		Description: "Exact request_revision to inspect with get_studio_snapshot and submit against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("skeptic_status")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
+		JSONType:    "object",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Updated skeptic_status.",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "review_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The Skeptic owes verdicts on carried defect repairs: defects from an earlier review were repaired into this proposal revision, and each defect in defect_ids needs exactly one passed or failed recheck in the submission for reviewed_revision. New findings from inspecting the revision ride in the same submission.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier of the proposal carrying the repairs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("reviewed_revision")},
+		JSONType:    "string",
+		Description: "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("defect_ids")},
 		JSONType:    "array",
-		Description: "Active findings after carry-forward.",
+		Description: "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("defect_ids"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("based_on")},
+		JSONType:    "string",
+		Description: "Request revision of the Skeptic's latest submitted review on this change — the earlier design these repairs are checked against.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
 		JSONType:    "object",
-		Description: "Active findings after carry-forward.",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Server-assigned identifier that follows the finding across proposal revisions.",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("target_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Key of the targeted Flow, Step, Decision, Area, Service, Container, Relationship, Stream, or Pool.",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "recheck_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kind")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "The design was agreed while its review was waived; the Skeptic still owes that review. Inspect proposal_revision and submit the review for exactly that revision with empty rechecks. It stays owed while a newer proposal waits.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "What the Skeptic first observed and who acts on it.",
+		Description: "Change Card identifier of the agreed design.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("title")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("proposal_revision")},
 		JSONType:    "string",
-		Description: "A short title that names the consequence in everyday product language.",
+		Description: "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("skeptic_view")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("remaining_owed")},
+		JSONType:    "integer",
+		Description: "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief")},
+		JSONType:    "object",
+		Description: "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin")},
+		JSONType:    "object",
+		Description: "Where the original request for this change lives.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+		},
+		DiscriminatorValues: []string{
+			"saved_brief",
+			"no_saved_brief",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The person saved a brief for this change: open it with get_brief for the original request and its attachments before reviewing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Plain-English failure scenario or review note.",
+		Description: "Change Card identifier the saved brief belongs to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "saved_brief",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "No brief was saved for this change: the original request is the one recorded on the Change Card itself, read with get_change.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("value"), tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "request_revision the Skeptic originally inspected.",
+		Description: "Change Card identifier whose recorded request to read.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "early_agreement_owed",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("original_brief"), tools.FixedField("origin"), tools.FixedField("state")},
+				Value:         "no_saved_brief",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("addressed_by_decision_key")},
-		JSONType:    "string",
-		Description: "Decision key whose AddressesFinding(id) links to this finding, when present.",
+		Path:        []tools.FieldPathSegment{tools.FixedField("work")},
+		JSONType:    "object",
+		Description: "No Skeptic work is owed: every open proposal has its submitted review (or none is open), and no waived review or defect recheck waits. This is a waiting outcome, not an error: the bounded read already waited for work to appear, and Highbay's assignment notice wakes this session when a review becomes owed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("work"), tools.FixedField("state")},
+				Value:         "no_work",
+			},
+		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions")},
 		JSONType:    "array",
-		Description: "Results checked against the original defect, in the order the server saved them.",
+		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}},
-		JSONType:    "object",
-		Description: "Results checked against the original defect, in the order the server saved them.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("reviewed_revision")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_actions"), tools.DynamicField{}},
 		JSONType:    "string",
-		Description: "Proposal revision inspected by the Skeptic.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("outcome")},
-		JSONType:    "string",
-		Description: "Whether the repair addressed the defect.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("rechecks"), tools.DynamicField{}, tools.FixedField("observation")},
-		JSONType:    "string",
-		Description: "What the Skeptic verified or what still failed.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed")},
-		JSONType:    "object",
-		Description: "The Architect's recorded reason for keeping the design in response to this dissent.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("request_revision")},
-		JSONType:    "string",
-		Description: "Proposal revision the Architect decided to keep.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("kept_as_designed"), tools.FixedField("reason")},
-		JSONType:    "string",
-		Description: "Why the Architect kept the proposal.",
-	},
-	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("findings"), tools.DynamicField{}, tools.FixedField("stale_target")},
-		JSONType:    "boolean",
-		Description: "True when carry-forward detected that target_key was modified or removed after reviewed_revision.",
+		Description: "The calls valid from this outcome, computed by the same saved state that derived it.",
 	},
 }
 var takeDesignUpdatePayloadFields = []tools.FieldMetadata{
@@ -43692,6 +44618,23 @@ func enrichGetLiveTargetResultValidationError(err error) error {
 	m := make(map[string]string)
 	for _, is := range issues {
 		if field, ok := tools.LookupFieldMetadata(getLiveTargetResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichGetSkepticAssignmentResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(getSkepticAssignmentResultFields, is.Field); ok && field.Description != "" {
 			m[is.Field] = field.Description
 		}
 	}
@@ -45722,6 +46665,68 @@ func invalidGetLiveTargetResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(getLiveTargetResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetSkepticAssignmentPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetSkepticAssignmentPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getSkepticAssignmentPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidGetSkepticAssignmentResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "GetSkepticAssignmentResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(getSkepticAssignmentResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -50621,6 +51626,162 @@ func UnmarshalGetLiveTargetResult(data []byte) (*GetLiveTargetResult, error) {
 	return out, nil
 }
 
+// MarshalGetSkepticAssignmentPayload serializes *GetSkepticAssignmentPayload into JSON.
+func MarshalGetSkepticAssignmentPayload(v *GetSkepticAssignmentPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getSkepticAssignmentPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetSkepticAssignmentPayloadTransport
+	out = &toolhttp.GetSkepticAssignmentPayloadTransport{}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetSkepticAssignmentPayload deserializes JSON into *GetSkepticAssignmentPayload.
+func UnmarshalGetSkepticAssignmentPayload(data []byte) (*GetSkepticAssignmentPayload, error) {
+	if len(data) == 0 {
+		var v *GetSkepticAssignmentPayload
+		return v, nil
+	}
+	var tv toolhttp.GetSkepticAssignmentPayloadTransport
+	if err := validateGetLiveTargetPayloadJSON(data); err != nil {
+		return nil, invalidGetSkepticAssignmentPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetSkepticAssignmentPayloadFieldTypeError(err)
+	}
+	in := &tv
+	_ = in
+	var out *GetSkepticAssignmentPayload
+	out = &GetSkepticAssignmentPayload{}
+	return out, nil
+}
+
+// MarshalGetSkepticAssignmentResult serializes *GetSkepticAssignmentResult into JSON.
+func MarshalGetSkepticAssignmentResult(v *GetSkepticAssignmentResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("getSkepticAssignmentResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.GetSkepticAssignmentResultTransport
+	out = &toolhttp.GetSkepticAssignmentResultTransport{}
+	var workValue toolhttp.SkepticWork
+	switch string(in.Work.Kind()) {
+	case "review_owed":
+		actual, _ := in.Work.AsReviewOwed()
+		var obj *toolhttp.SkepticReviewOwedTransport
+		if actual != nil {
+			obj = encodeSkepticReviewOwedToSkepticReviewOwedTransport(actual)
+		}
+		u := workValue
+		u.SetReviewOwed((*toolhttp.SkepticReviewOwedTransport)(obj))
+		workValue = u
+	case "recheck_owed":
+		actual, _ := in.Work.AsRecheckOwed()
+		var obj *toolhttp.SkepticRecheckOwedTransport
+		if actual != nil {
+			obj = encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(actual)
+		}
+		u := workValue
+		u.SetRecheckOwed((*toolhttp.SkepticRecheckOwedTransport)(obj))
+		workValue = u
+	case "early_agreement_owed":
+		actual, _ := in.Work.AsEarlyAgreementOwed()
+		var obj *toolhttp.SkepticEarlyAgreementOwedTransport
+		if actual != nil {
+			obj = encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(actual)
+		}
+		u := workValue
+		u.SetEarlyAgreementOwed((*toolhttp.SkepticEarlyAgreementOwedTransport)(obj))
+		workValue = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *toolhttp.SkepticNoWorkTransport
+		if actual != nil {
+			obj = encodeSkepticNoWorkToSkepticNoWorkTransport(actual)
+		}
+		u := workValue
+		u.SetNoWork((*toolhttp.SkepticNoWorkTransport)(obj))
+		workValue = u
+	}
+	out.Work = &workValue
+	out.NextActions = make([]*toolhttp.SkepticNextActionTransport, len(in.NextActions))
+	for i, val := range in.NextActions {
+		var transformed toolhttp.SkepticNextActionTransport
+		transformed = toolhttp.SkepticNextActionTransport(val)
+		out.NextActions[i] = &transformed
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalGetSkepticAssignmentResult deserializes JSON into *GetSkepticAssignmentResult.
+func UnmarshalGetSkepticAssignmentResult(data []byte) (*GetSkepticAssignmentResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("getSkepticAssignmentResult JSON is empty")
+	}
+	var tv toolhttp.GetSkepticAssignmentResultTransport
+	if err := validateGetSkepticAssignmentResultJSON(data); err != nil {
+		return nil, invalidGetSkepticAssignmentResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidGetSkepticAssignmentResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateGetSkepticAssignmentResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichGetSkepticAssignmentResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *GetSkepticAssignmentResult
+	out = &GetSkepticAssignmentResult{}
+	switch string(in.Work.Kind()) {
+	case "review_owed":
+		actual, _ := in.Work.AsReviewOwed()
+		var obj *SkepticReviewOwed
+		if actual != nil {
+			obj = decodeSkepticReviewOwedTransportToSkepticReviewOwed(actual)
+		}
+		u := out.Work
+		u.SetReviewOwed((*SkepticReviewOwed)(obj))
+		out.Work = u
+	case "recheck_owed":
+		actual, _ := in.Work.AsRecheckOwed()
+		var obj *SkepticRecheckOwed
+		if actual != nil {
+			obj = decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(actual)
+		}
+		u := out.Work
+		u.SetRecheckOwed((*SkepticRecheckOwed)(obj))
+		out.Work = u
+	case "early_agreement_owed":
+		actual, _ := in.Work.AsEarlyAgreementOwed()
+		var obj *SkepticEarlyAgreementOwed
+		if actual != nil {
+			obj = decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(actual)
+		}
+		u := out.Work
+		u.SetEarlyAgreementOwed((*SkepticEarlyAgreementOwed)(obj))
+		out.Work = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *SkepticNoWork
+		if actual != nil {
+			obj = decodeSkepticNoWorkTransportToSkepticNoWork(actual)
+		}
+		u := out.Work
+		u.SetNoWork((*SkepticNoWork)(obj))
+		out.Work = u
+	}
+	out.NextActions = make([]SkepticNextAction, len(in.NextActions))
+	for i, val := range in.NextActions {
+		out.NextActions[i] = SkepticNextAction(*val)
+	}
+	return out, nil
+}
+
 // MarshalGetStoryRefreshPayload serializes *GetStoryRefreshPayload into JSON.
 func MarshalGetStoryRefreshPayload(v *GetStoryRefreshPayload) ([]byte, error) {
 	if v == nil {
@@ -54501,18 +55662,52 @@ func MarshalSubmitDesignReviewResult(v *SubmitDesignReviewResult) ([]byte, error
 	in := v
 	_ = in
 	var out *toolhttp.SubmitDesignReviewResultTransport
-	out = &toolhttp.SubmitDesignReviewResultTransport{
-		ChangeID:        &in.ChangeID,
-		RequestRevision: &in.RequestRevision,
-		SkepticStatus:   &in.SkepticStatus,
-	}
-	out.Findings = make([]*toolhttp.SkepticFindingTransport, len(in.Findings))
-	for i, val := range in.Findings {
-		if val == nil {
-			out.Findings[i] = nil
-			continue
+	out = &toolhttp.SubmitDesignReviewResultTransport{}
+	var workValue toolhttp.SkepticWork
+	switch string(in.Work.Kind()) {
+	case "review_owed":
+		actual, _ := in.Work.AsReviewOwed()
+		var obj *toolhttp.SkepticReviewOwedTransport
+		if actual != nil {
+			obj = encodeSkepticReviewOwedToSkepticReviewOwedTransport(actual)
 		}
-		out.Findings[i] = encodeSkepticFindingToSkepticFindingTransport(val)
+		u := workValue
+		u.SetReviewOwed((*toolhttp.SkepticReviewOwedTransport)(obj))
+		workValue = u
+	case "recheck_owed":
+		actual, _ := in.Work.AsRecheckOwed()
+		var obj *toolhttp.SkepticRecheckOwedTransport
+		if actual != nil {
+			obj = encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(actual)
+		}
+		u := workValue
+		u.SetRecheckOwed((*toolhttp.SkepticRecheckOwedTransport)(obj))
+		workValue = u
+	case "early_agreement_owed":
+		actual, _ := in.Work.AsEarlyAgreementOwed()
+		var obj *toolhttp.SkepticEarlyAgreementOwedTransport
+		if actual != nil {
+			obj = encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(actual)
+		}
+		u := workValue
+		u.SetEarlyAgreementOwed((*toolhttp.SkepticEarlyAgreementOwedTransport)(obj))
+		workValue = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *toolhttp.SkepticNoWorkTransport
+		if actual != nil {
+			obj = encodeSkepticNoWorkToSkepticNoWorkTransport(actual)
+		}
+		u := workValue
+		u.SetNoWork((*toolhttp.SkepticNoWorkTransport)(obj))
+		workValue = u
+	}
+	out.Work = &workValue
+	out.NextActions = make([]*toolhttp.SkepticNextActionTransport, len(in.NextActions))
+	for i, val := range in.NextActions {
+		var transformed toolhttp.SkepticNextActionTransport
+		transformed = toolhttp.SkepticNextActionTransport(val)
+		out.NextActions[i] = &transformed
 	}
 	return json.Marshal(out)
 }
@@ -54523,7 +55718,7 @@ func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, 
 		return nil, fmt.Errorf("submitDesignReviewResult JSON is empty")
 	}
 	var tv toolhttp.SubmitDesignReviewResultTransport
-	if err := validateSubmitDesignReviewResultJSON(data); err != nil {
+	if err := validateGetSkepticAssignmentResultJSON(data); err != nil {
 		return nil, invalidSubmitDesignReviewResultFieldTypeError(err)
 	}
 	if err := json.Unmarshal(data, &tv); err != nil {
@@ -54537,18 +55732,48 @@ func UnmarshalSubmitDesignReviewResult(data []byte) (*SubmitDesignReviewResult, 
 	in := &tv
 	_ = in
 	var out *SubmitDesignReviewResult
-	out = &SubmitDesignReviewResult{
-		ChangeID:        *in.ChangeID,
-		RequestRevision: *in.RequestRevision,
-		SkepticStatus:   *in.SkepticStatus,
-	}
-	out.Findings = make([]*SkepticFinding, len(in.Findings))
-	for i, val := range in.Findings {
-		if val == nil {
-			out.Findings[i] = nil
-			continue
+	out = &SubmitDesignReviewResult{}
+	switch string(in.Work.Kind()) {
+	case "review_owed":
+		actual, _ := in.Work.AsReviewOwed()
+		var obj *SkepticReviewOwed
+		if actual != nil {
+			obj = decodeSkepticReviewOwedTransportToSkepticReviewOwed(actual)
 		}
-		out.Findings[i] = decodeSkepticFindingTransportToSkepticFinding(val)
+		u := out.Work
+		u.SetReviewOwed((*SkepticReviewOwed)(obj))
+		out.Work = u
+	case "recheck_owed":
+		actual, _ := in.Work.AsRecheckOwed()
+		var obj *SkepticRecheckOwed
+		if actual != nil {
+			obj = decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(actual)
+		}
+		u := out.Work
+		u.SetRecheckOwed((*SkepticRecheckOwed)(obj))
+		out.Work = u
+	case "early_agreement_owed":
+		actual, _ := in.Work.AsEarlyAgreementOwed()
+		var obj *SkepticEarlyAgreementOwed
+		if actual != nil {
+			obj = decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(actual)
+		}
+		u := out.Work
+		u.SetEarlyAgreementOwed((*SkepticEarlyAgreementOwed)(obj))
+		out.Work = u
+	case "no_work":
+		actual, _ := in.Work.AsNoWork()
+		var obj *SkepticNoWork
+		if actual != nil {
+			obj = decodeSkepticNoWorkTransportToSkepticNoWork(actual)
+		}
+		u := out.Work
+		u.SetNoWork((*SkepticNoWork)(obj))
+		out.Work = u
+	}
+	out.NextActions = make([]SkepticNextAction, len(in.NextActions))
+	for i, val := range in.NextActions {
+		out.NextActions[i] = SkepticNextAction(*val)
 	}
 	return out, nil
 }
@@ -55948,6 +57173,16 @@ func validateGetStudioSnapshotResultJSON(data []byte) error {
 	return validateGetStudioSnapshotResultJSONValue("", root, "")
 }
 
+// validateGetSkepticAssignmentResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateGetSkepticAssignmentResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateGetSkepticAssignmentResultJSONValue("", root, "")
+}
+
 // validateSubmitDesignReviewPayloadJSON parses one JSON document and checks the exact value
 // shapes known from this generated Goa type.
 func validateSubmitDesignReviewPayloadJSON(data []byte) error {
@@ -55956,16 +57191,6 @@ func validateSubmitDesignReviewPayloadJSON(data []byte) error {
 		return err
 	}
 	return validateSubmitDesignReviewPayloadJSONValue("", root, "")
-}
-
-// validateSubmitDesignReviewResultJSON parses one JSON document and checks the exact value
-// shapes known from this generated Goa type.
-func validateSubmitDesignReviewResultJSON(data []byte) error {
-	root, err := readStrictToolJSON(data)
-	if err != nil {
-		return err
-	}
-	return validateSubmitDesignReviewResultJSONValue("", root, "")
 }
 
 // validateRecordDissentResponsePayloadJSON parses one JSON document and checks the exact value
@@ -75688,6 +76913,429 @@ func validateGetStudioSnapshotResultTraceStepCueTransportJSONValue(path string, 
 	return nil
 }
 
+// validateGetSkepticAssignmentResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "next_actions":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The calls valid from this outcome, computed by the same saved state that derived it.",
+			); err != nil {
+				return err
+			}
+		case "work":
+			if err := validateGetSkepticAssignmentResultRootWorkJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the Skeptic's work stands: a review owed on a proposal revision, verdicts owed on carried defect repairs, a waived early-agreement review still owed, or no_work while waiting for the next proposal.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"next_actions",
+				"work",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultRootWorkJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultRootWorkJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"review_owed", "recheck_owed", "early_agreement_owed", "no_work"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "state" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "review_owed":
+		return validateGetSkepticAssignmentResultSkepticReviewOwedTransportJSONValue(path, branch, "")
+	case "recheck_owed":
+		return validateGetSkepticAssignmentResultSkepticRecheckOwedTransportJSONValue(path, branch, "")
+	case "early_agreement_owed":
+		return validateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransportJSONValue(path, branch, "")
+	case "no_work":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"review_owed", "recheck_owed", "early_agreement_owed", "no_work"})
+	}
+}
+
+// validateGetSkepticAssignmentResultSkepticReviewOwedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultSkepticReviewOwedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the proposal to review.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateGetSkepticAssignmentResultOriginalBriefTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision to inspect with get_studio_snapshot and submit against.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"original_brief",
+				"remaining_owed",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultOriginalBriefTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultOriginalBriefTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "origin":
+			if err := validateGetSkepticAssignmentResultOriginalBriefTransportOriginJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Where the original request for this change lives.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"origin",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultOriginalBriefTransportOriginJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultOriginalBriefTransportOriginJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "state" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"state", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["state"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"saved_brief", "no_saved_brief"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "saved_brief":
+		return validateGetSkepticAssignmentResultSavedBriefTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "no_saved_brief":
+		return validateGetSkepticAssignmentResultNoSavedBriefTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"saved_brief", "no_saved_brief"})
+	}
+}
+
+// validateGetSkepticAssignmentResultSavedBriefTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultSavedBriefTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier the saved brief belongs to.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultNoSavedBriefTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultNoSavedBriefTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier whose recorded request to read.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultSkepticRecheckOwedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultSkepticRecheckOwedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "based_on":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Request revision of the Skeptic's latest submitted review on this change — the earlier design these repairs are checked against.",
+			); err != nil {
+				return err
+			}
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the proposal carrying the repairs.",
+			); err != nil {
+				return err
+			}
+		case "defect_ids":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "IDs of the open defects to recheck, in the order Highbay recorded them. The submission must carry one recheck result for each.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateGetSkepticAssignmentResultOriginalBriefTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		case "reviewed_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision carrying the repairs, inspected with get_studio_snapshot and submitted against.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"based_on",
+				"change_id",
+				"defect_ids",
+				"original_brief",
+				"remaining_owed",
+				"reviewed_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetSkepticAssignmentResultSkepticEarlyAgreementOwedTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier of the agreed design.",
+			); err != nil {
+				return err
+			}
+		case "original_brief":
+			if err := validateGetSkepticAssignmentResultOriginalBriefTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How to reach the original request for this change: a saved brief, or the request recorded on the Change Card.",
+			); err != nil {
+				return err
+			}
+		case "proposal_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact request_revision of the waived proposal to review, read with get_studio_snapshot.",
+			); err != nil {
+				return err
+			}
+		case "remaining_owed":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How many other owed reviews, defect rechecks, and early-agreement reviews wait behind this one across the project. Zero when this is the only owed work.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"original_brief",
+				"proposal_revision",
+				"remaining_owed",
+			})
+		}
+	}
+	return nil
+}
+
 // validateSubmitDesignReviewPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateSubmitDesignReviewPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -75902,66 +77550,6 @@ func validateSubmitDesignReviewPayloadReportedSkepticRecheckTransportJSONValue(p
 				"finding_id",
 				"observation",
 				"outcome",
-			})
-		}
-	}
-	return nil
-}
-
-// validateSubmitDesignReviewResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateSubmitDesignReviewResultJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "change_id":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card identifier.",
-			); err != nil {
-				return err
-			}
-		case "findings":
-			if err := validateProposeChangeResultEarlyAgreementReviewTransportLateFindingsJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Active findings after carry-forward.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Current latest request_revision on the Change Card.",
-			); err != nil {
-				return err
-			}
-		case "skeptic_status":
-			if err := validateStringJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Updated skeptic_status.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"change_id",
-				"findings",
-				"request_revision",
-				"skeptic_status",
 			})
 		}
 	}
@@ -80585,6 +82173,172 @@ func encodeLiveTargetEndedToLiveTargetEndedTransport(v *LiveTargetEnded) *toolht
 		EndedAt:         &v.EndedAt,
 		Message:         &v.Message,
 	}
+
+	return res
+}
+func decodeSkepticReviewOwedTransportToSkepticReviewOwed(v *toolhttp.SkepticReviewOwedTransport) *SkepticReviewOwed {
+	res := &SkepticReviewOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    *v.RemainingOwed,
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+func decodeOriginalBriefTransportToOriginalBrief(v *toolhttp.OriginalBriefTransport) *OriginalBrief {
+	res := &OriginalBrief{}
+	if v.Origin != nil {
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SavedBrief
+			if actual != nil {
+				obj = decodeSavedBriefTransportToSavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetSavedBrief((*SavedBrief)(obj))
+			res.Origin = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *NoSavedBrief
+			if actual != nil {
+				obj = decodeNoSavedBriefTransportToNoSavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetNoSavedBrief((*NoSavedBrief)(obj))
+			res.Origin = u
+		}
+	}
+
+	return res
+}
+func decodeSavedBriefTransportToSavedBrief(v *toolhttp.SavedBriefTransport) *SavedBrief {
+	res := &SavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+func decodeNoSavedBriefTransportToNoSavedBrief(v *toolhttp.NoSavedBriefTransport) *NoSavedBrief {
+	res := &NoSavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+func decodeSkepticRecheckOwedTransportToSkepticRecheckOwed(v *toolhttp.SkepticRecheckOwedTransport) *SkepticRecheckOwed {
+	res := &SkepticRecheckOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    *v.RemainingOwed,
+		BasedOn:          *v.BasedOn,
+	}
+	res.DefectIds = make([]string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		res.DefectIds[i] = *val
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+func decodeSkepticEarlyAgreementOwedTransportToSkepticEarlyAgreementOwed(v *toolhttp.SkepticEarlyAgreementOwedTransport) *SkepticEarlyAgreementOwed {
+	res := &SkepticEarlyAgreementOwed{
+		ChangeID:         *v.ChangeID,
+		ProposalRevision: *v.ProposalRevision,
+		RemainingOwed:    *v.RemainingOwed,
+	}
+	res.OriginalBrief = decodeOriginalBriefTransportToOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+func decodeSkepticNoWorkTransportToSkepticNoWork(v *toolhttp.SkepticNoWorkTransport) *SkepticNoWork {
+	res := &SkepticNoWork{}
+
+	return res
+}
+func encodeSkepticReviewOwedToSkepticReviewOwedTransport(v *SkepticReviewOwed) *toolhttp.SkepticReviewOwedTransport {
+	res := &toolhttp.SkepticReviewOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		RemainingOwed:    &v.RemainingOwed,
+	}
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+func encodeOriginalBriefToOriginalBriefTransport(v *OriginalBrief) *toolhttp.OriginalBriefTransport {
+	res := &toolhttp.OriginalBriefTransport{}
+	if v.Origin.Kind() != "" {
+		var originValue toolhttp.OriginalBriefOrigin
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *toolhttp.SavedBriefTransport
+			if actual != nil {
+				obj = encodeSavedBriefToSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*toolhttp.SavedBriefTransport)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *toolhttp.NoSavedBriefTransport
+			if actual != nil {
+				obj = encodeNoSavedBriefToNoSavedBriefTransport(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*toolhttp.NoSavedBriefTransport)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+func encodeSavedBriefToSavedBriefTransport(v *SavedBrief) *toolhttp.SavedBriefTransport {
+	res := &toolhttp.SavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+func encodeNoSavedBriefToNoSavedBriefTransport(v *NoSavedBrief) *toolhttp.NoSavedBriefTransport {
+	res := &toolhttp.NoSavedBriefTransport{
+		ChangeID: &v.ChangeID,
+	}
+
+	return res
+}
+func encodeSkepticRecheckOwedToSkepticRecheckOwedTransport(v *SkepticRecheckOwed) *toolhttp.SkepticRecheckOwedTransport {
+	res := &toolhttp.SkepticRecheckOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ReviewedRevision: &v.ReviewedRevision,
+		RemainingOwed:    &v.RemainingOwed,
+		BasedOn:          &v.BasedOn,
+	}
+	res.DefectIds = make([]*string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		var transformed string
+		transformed = val
+		res.DefectIds[i] = &transformed
+	}
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+func encodeSkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedTransport(v *SkepticEarlyAgreementOwed) *toolhttp.SkepticEarlyAgreementOwedTransport {
+	res := &toolhttp.SkepticEarlyAgreementOwedTransport{
+		ChangeID:         &v.ChangeID,
+		ProposalRevision: &v.ProposalRevision,
+		RemainingOwed:    &v.RemainingOwed,
+	}
+	res.OriginalBrief = encodeOriginalBriefToOriginalBriefTransport(v.OriginalBrief)
+
+	return res
+}
+func encodeSkepticNoWorkToSkepticNoWorkTransport(v *SkepticNoWork) *toolhttp.SkepticNoWorkTransport {
+	res := &toolhttp.SkepticNoWorkTransport{}
 
 	return res
 }

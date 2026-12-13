@@ -14929,6 +14929,91 @@ func DecodeExportAgreedDesignViewResponse(decoder func(*http.Response) goahttp.D
 	}
 }
 
+// BuildGetSkepticAssignmentRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "get_skeptic_assignment"
+// endpoint
+func (c *Client) BuildGetSkepticAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetSkepticAssignmentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_skeptic_assignment", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeGetSkepticAssignmentResponse returns a decoder for responses returned
+// by the highbay get_skeptic_assignment endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeGetSkepticAssignmentResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetSkepticAssignmentResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetSkepticAssignmentResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			err = ValidateGetSkepticAssignmentResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_skeptic_assignment", err)
+			}
+			res := NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(&body)
+			return res, nil
+		case http.StatusForbidden:
+			var (
+				body GetSkepticAssignmentForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			err = ValidateGetSkepticAssignmentForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_skeptic_assignment", err)
+			}
+			return nil, NewGetSkepticAssignmentForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_skeptic_assignment", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_skeptic_assignment", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSubmitDesignReviewRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "submit_design_review"
 // endpoint
@@ -15020,7 +15105,7 @@ func DecodeSubmitDesignReviewResponse(decoder func(*http.Response) goahttp.Decod
 			if err != nil {
 				return nil, goahttp.ErrValidationError("highbay", "submit_design_review", err)
 			}
-			res := NewSubmitDesignReviewResultOK(&body)
+			res := NewSubmitDesignReviewSkepticAssignmentOutcomeOK(&body)
 			return res, nil
 		case http.StatusNotFound:
 			var (
@@ -23882,6 +23967,111 @@ func unmarshalDecisionAnswerDestinationQueuedResponseBodyToHighbayDecisionAnswer
 	res := &highbay.DecisionAnswerDestinationBranchQueued{
 		UpdateID: *v.UpdateID,
 	}
+
+	return res
+}
+
+// unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed builds a
+// value of type *highbay.SkepticReviewOwed from a value of type
+// *SkepticReviewOwedResponseBody.
+func unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed(v *SkepticReviewOwedResponseBody) *highbay.SkepticReviewOwed {
+	res := &highbay.SkepticReviewOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    *v.RemainingOwed,
+	}
+	res.OriginalBrief = unmarshalOriginalBriefResponseBodyToHighbayOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+
+// unmarshalOriginalBriefResponseBodyToHighbayOriginalBrief builds a value of
+// type *highbay.OriginalBrief from a value of type *OriginalBriefResponseBody.
+func unmarshalOriginalBriefResponseBodyToHighbayOriginalBrief(v *OriginalBriefResponseBody) *highbay.OriginalBrief {
+	res := &highbay.OriginalBrief{}
+	if v.Origin != nil {
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *highbay.SavedBrief
+			if actual != nil {
+				obj = unmarshalSavedBriefResponseBodyToHighbaySavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetSavedBrief((*highbay.SavedBrief)(obj))
+			res.Origin = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *highbay.NoSavedBrief
+			if actual != nil {
+				obj = unmarshalNoSavedBriefResponseBodyToHighbayNoSavedBrief(actual)
+			}
+			u := res.Origin
+			u.SetNoSavedBrief((*highbay.NoSavedBrief)(obj))
+			res.Origin = u
+		}
+	}
+
+	return res
+}
+
+// unmarshalSavedBriefResponseBodyToHighbaySavedBrief builds a value of type
+// *highbay.SavedBrief from a value of type *SavedBriefResponseBody.
+func unmarshalSavedBriefResponseBodyToHighbaySavedBrief(v *SavedBriefResponseBody) *highbay.SavedBrief {
+	res := &highbay.SavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalNoSavedBriefResponseBodyToHighbayNoSavedBrief builds a value of
+// type *highbay.NoSavedBrief from a value of type *NoSavedBriefResponseBody.
+func unmarshalNoSavedBriefResponseBodyToHighbayNoSavedBrief(v *NoSavedBriefResponseBody) *highbay.NoSavedBrief {
+	res := &highbay.NoSavedBrief{
+		ChangeID: *v.ChangeID,
+	}
+
+	return res
+}
+
+// unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed builds a
+// value of type *highbay.SkepticRecheckOwed from a value of type
+// *SkepticRecheckOwedResponseBody.
+func unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(v *SkepticRecheckOwedResponseBody) *highbay.SkepticRecheckOwed {
+	res := &highbay.SkepticRecheckOwed{
+		ChangeID:         *v.ChangeID,
+		ReviewedRevision: *v.ReviewedRevision,
+		RemainingOwed:    *v.RemainingOwed,
+		BasedOn:          *v.BasedOn,
+	}
+	res.DefectIds = make([]string, len(v.DefectIds))
+	for i, val := range v.DefectIds {
+		res.DefectIds[i] = *val
+	}
+	res.OriginalBrief = unmarshalOriginalBriefResponseBodyToHighbayOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+
+// unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed
+// builds a value of type *highbay.SkepticEarlyAgreementOwed from a value of
+// type *SkepticEarlyAgreementOwedResponseBody.
+func unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed(v *SkepticEarlyAgreementOwedResponseBody) *highbay.SkepticEarlyAgreementOwed {
+	res := &highbay.SkepticEarlyAgreementOwed{
+		ChangeID:         *v.ChangeID,
+		ProposalRevision: *v.ProposalRevision,
+		RemainingOwed:    *v.RemainingOwed,
+	}
+	res.OriginalBrief = unmarshalOriginalBriefResponseBodyToHighbayOriginalBrief(v.OriginalBrief)
+
+	return res
+}
+
+// unmarshalSkepticNoWorkResponseBodyToHighbaySkepticNoWork builds a value of
+// type *highbay.SkepticNoWork from a value of type *SkepticNoWorkResponseBody.
+func unmarshalSkepticNoWorkResponseBodyToHighbaySkepticNoWork(v *SkepticNoWorkResponseBody) *highbay.SkepticNoWork {
+	res := &highbay.SkepticNoWork{}
 
 	return res
 }

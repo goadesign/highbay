@@ -10688,11 +10688,52 @@ func EncodeExportAgreedDesignViewError(encoder func(context.Context, http.Respon
 	}
 }
 
+// EncodeGetSkepticAssignmentResponse returns an encoder for responses returned
+// by the highbay get_skeptic_assignment endpoint.
+func EncodeGetSkepticAssignmentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.SkepticAssignmentOutcome)
+		enc := encoder(ctx, w)
+		body := NewGetSkepticAssignmentResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeGetSkepticAssignmentError returns an encoder for errors returned by
+// the get_skeptic_assignment highbay endpoint.
+func EncodeGetSkepticAssignmentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetSkepticAssignmentForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeSubmitDesignReviewResponse returns an encoder for responses returned
 // by the highbay submit_design_review endpoint.
 func EncodeSubmitDesignReviewResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.SubmitDesignReviewResult)
+		res, _ := v.(*highbay.SkepticAssignmentOutcome)
 		enc := encoder(ctx, w)
 		body := NewSubmitDesignReviewResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -19168,6 +19209,123 @@ func marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQue
 	res := &DecisionAnswerDestinationQueuedResponseBody{
 		UpdateID: v.UpdateID,
 	}
+
+	return res
+}
+
+// marshalHighbaySkepticReviewOwedToSkepticReviewOwedResponseBody builds a
+// value of type *SkepticReviewOwedResponseBody from a value of type
+// *highbay.SkepticReviewOwed.
+func marshalHighbaySkepticReviewOwedToSkepticReviewOwedResponseBody(v *highbay.SkepticReviewOwed) *SkepticReviewOwedResponseBody {
+	res := &SkepticReviewOwedResponseBody{
+		ChangeID:         v.ChangeID,
+		ReviewedRevision: v.ReviewedRevision,
+		RemainingOwed:    v.RemainingOwed,
+	}
+	if v.OriginalBrief != nil {
+		res.OriginalBrief = marshalHighbayOriginalBriefToOriginalBriefResponseBody(v.OriginalBrief)
+	}
+
+	return res
+}
+
+// marshalHighbayOriginalBriefToOriginalBriefResponseBody builds a value of
+// type *OriginalBriefResponseBody from a value of type *highbay.OriginalBrief.
+func marshalHighbayOriginalBriefToOriginalBriefResponseBody(v *highbay.OriginalBrief) *OriginalBriefResponseBody {
+	res := &OriginalBriefResponseBody{}
+	if v.Origin.Kind() != "" {
+		var originValue OriginalBriefOriginResponseBody
+		switch string(v.Origin.Kind()) {
+		case "saved_brief":
+			actual, _ := v.Origin.AsSavedBrief()
+			var obj *SavedBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbaySavedBriefToSavedBriefResponseBody(actual)
+			}
+			u := originValue
+			u.SetSavedBrief((*SavedBriefResponseBody)(obj))
+			originValue = u
+		case "no_saved_brief":
+			actual, _ := v.Origin.AsNoSavedBrief()
+			var obj *NoSavedBriefResponseBody
+			if actual != nil {
+				obj = marshalHighbayNoSavedBriefToNoSavedBriefResponseBody(actual)
+			}
+			u := originValue
+			u.SetNoSavedBrief((*NoSavedBriefResponseBody)(obj))
+			originValue = u
+		}
+		res.Origin = &originValue
+	}
+
+	return res
+}
+
+// marshalHighbaySavedBriefToSavedBriefResponseBody builds a value of type
+// *SavedBriefResponseBody from a value of type *highbay.SavedBrief.
+func marshalHighbaySavedBriefToSavedBriefResponseBody(v *highbay.SavedBrief) *SavedBriefResponseBody {
+	res := &SavedBriefResponseBody{
+		ChangeID: v.ChangeID,
+	}
+
+	return res
+}
+
+// marshalHighbayNoSavedBriefToNoSavedBriefResponseBody builds a value of type
+// *NoSavedBriefResponseBody from a value of type *highbay.NoSavedBrief.
+func marshalHighbayNoSavedBriefToNoSavedBriefResponseBody(v *highbay.NoSavedBrief) *NoSavedBriefResponseBody {
+	res := &NoSavedBriefResponseBody{
+		ChangeID: v.ChangeID,
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticRecheckOwedToSkepticRecheckOwedResponseBody builds a
+// value of type *SkepticRecheckOwedResponseBody from a value of type
+// *highbay.SkepticRecheckOwed.
+func marshalHighbaySkepticRecheckOwedToSkepticRecheckOwedResponseBody(v *highbay.SkepticRecheckOwed) *SkepticRecheckOwedResponseBody {
+	res := &SkepticRecheckOwedResponseBody{
+		ChangeID:         v.ChangeID,
+		ReviewedRevision: v.ReviewedRevision,
+		RemainingOwed:    v.RemainingOwed,
+		BasedOn:          v.BasedOn,
+	}
+	if v.DefectIds != nil {
+		res.DefectIds = make([]string, len(v.DefectIds))
+		for i, val := range v.DefectIds {
+			res.DefectIds[i] = val
+		}
+	} else {
+		res.DefectIds = []string{}
+	}
+	if v.OriginalBrief != nil {
+		res.OriginalBrief = marshalHighbayOriginalBriefToOriginalBriefResponseBody(v.OriginalBrief)
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedResponseBody
+// builds a value of type *SkepticEarlyAgreementOwedResponseBody from a value
+// of type *highbay.SkepticEarlyAgreementOwed.
+func marshalHighbaySkepticEarlyAgreementOwedToSkepticEarlyAgreementOwedResponseBody(v *highbay.SkepticEarlyAgreementOwed) *SkepticEarlyAgreementOwedResponseBody {
+	res := &SkepticEarlyAgreementOwedResponseBody{
+		ChangeID:         v.ChangeID,
+		ProposalRevision: v.ProposalRevision,
+		RemainingOwed:    v.RemainingOwed,
+	}
+	if v.OriginalBrief != nil {
+		res.OriginalBrief = marshalHighbayOriginalBriefToOriginalBriefResponseBody(v.OriginalBrief)
+	}
+
+	return res
+}
+
+// marshalHighbaySkepticNoWorkToSkepticNoWorkResponseBody builds a value of
+// type *SkepticNoWorkResponseBody from a value of type *highbay.SkepticNoWork.
+func marshalHighbaySkepticNoWorkToSkepticNoWorkResponseBody(v *highbay.SkepticNoWork) *SkepticNoWorkResponseBody {
+	res := &SkepticNoWorkResponseBody{}
 
 	return res
 }

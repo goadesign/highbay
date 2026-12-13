@@ -122,6 +122,7 @@ type Server struct {
 	AnswerDecisions             http.Handler
 	ChangeDesignAnswer          http.Handler
 	ExportAgreedDesignView      http.Handler
+	GetSkepticAssignment        http.Handler
 	SubmitDesignReview          http.Handler
 	RecordDissentResponse       http.Handler
 	SaveDiagramLayout           http.Handler
@@ -271,6 +272,7 @@ func New(
 			{"AnswerDecisions", "POST", "/changes/{change_id}/decisions/answers"},
 			{"ChangeDesignAnswer", "POST", "/changes/{change_id}/design-updates/{update_id}/answer"},
 			{"ExportAgreedDesignView", "POST", "/studio/diagram/export"},
+			{"GetSkepticAssignment", "GET", "/assignments/skeptic"},
 			{"SubmitDesignReview", "POST", "/changes/{change_id}/design-review"},
 			{"RecordDissentResponse", "POST", "/changes/{change_id}/design-review/{finding_id}/response"},
 			{"SaveDiagramLayout", "POST", "/studio/layout"},
@@ -387,6 +389,7 @@ func New(
 		AnswerDecisions:             NewAnswerDecisionsHandler(e.AnswerDecisions, mux, decoder, encoder, errhandler, formatter),
 		ChangeDesignAnswer:          NewChangeDesignAnswerHandler(e.ChangeDesignAnswer, mux, decoder, encoder, errhandler, formatter),
 		ExportAgreedDesignView:      NewExportAgreedDesignViewHandler(e.ExportAgreedDesignView, mux, decoder, encoder, errhandler, formatter),
+		GetSkepticAssignment:        NewGetSkepticAssignmentHandler(e.GetSkepticAssignment, mux, decoder, encoder, errhandler, formatter),
 		SubmitDesignReview:          NewSubmitDesignReviewHandler(e.SubmitDesignReview, mux, decoder, encoder, errhandler, formatter),
 		RecordDissentResponse:       NewRecordDissentResponseHandler(e.RecordDissentResponse, mux, decoder, encoder, errhandler, formatter),
 		SaveDiagramLayout:           NewSaveDiagramLayoutHandler(e.SaveDiagramLayout, mux, decoder, encoder, errhandler, formatter),
@@ -510,6 +513,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AnswerDecisions = m(s.AnswerDecisions)
 	s.ChangeDesignAnswer = m(s.ChangeDesignAnswer)
 	s.ExportAgreedDesignView = m(s.ExportAgreedDesignView)
+	s.GetSkepticAssignment = m(s.GetSkepticAssignment)
 	s.SubmitDesignReview = m(s.SubmitDesignReview)
 	s.RecordDissentResponse = m(s.RecordDissentResponse)
 	s.SaveDiagramLayout = m(s.SaveDiagramLayout)
@@ -632,6 +636,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAnswerDecisionsHandler(mux, h.AnswerDecisions)
 	MountChangeDesignAnswerHandler(mux, h.ChangeDesignAnswer)
 	MountExportAgreedDesignViewHandler(mux, h.ExportAgreedDesignView)
+	MountGetSkepticAssignmentHandler(mux, h.GetSkepticAssignment)
 	MountSubmitDesignReviewHandler(mux, h.SubmitDesignReview)
 	MountRecordDissentResponseHandler(mux, h.RecordDissentResponse)
 	MountSaveDiagramLayoutHandler(mux, h.SaveDiagramLayout)
@@ -5977,6 +5982,52 @@ func NewExportAgreedDesignViewHandler(
 			return
 		}
 		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetSkepticAssignmentHandler configures the mux to serve the "highbay"
+// service "get_skeptic_assignment" endpoint.
+func MountGetSkepticAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/assignments/skeptic", f)
+}
+
+// NewGetSkepticAssignmentHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_skeptic_assignment" endpoint.
+func NewGetSkepticAssignmentHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeGetSkepticAssignmentResponse(encoder)
+		encodeError    = EncodeGetSkepticAssignmentError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_skeptic_assignment")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

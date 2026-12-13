@@ -3267,17 +3267,28 @@ type ExportAgreedDesignViewResponseBody struct {
 	Svg *string `form:"svg,omitempty" json:"svg,omitempty" xml:"svg,omitempty"`
 }
 
+// GetSkepticAssignmentResponseBody is the type of the "highbay" service
+// "get_skeptic_assignment" endpoint HTTP response body.
+type GetSkepticAssignmentResponseBody struct {
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work *SkepticWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
+}
+
 // SubmitDesignReviewResponseBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP response body.
 type SubmitDesignReviewResponseBody struct {
-	// Change Card identifier.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Current latest request_revision on the Change Card.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Updated skeptic_status.
-	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
-	// Active findings after carry-forward.
-	Findings []*SkepticFindingResponseBody `form:"findings,omitempty" json:"findings,omitempty" xml:"findings,omitempty"`
+	// Where the Skeptic's work stands: a review owed on a proposal revision,
+	// verdicts owed on carried defect repairs, a waived early-agreement review
+	// still owed, or no_work while waiting for the next proposal.
+	Work *SkepticWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
+	// The calls valid from this outcome, computed by the same saved state that
+	// derived it.
+	NextActions []*string `form:"next_actions,omitempty" json:"next_actions,omitempty" xml:"next_actions,omitempty"`
 }
 
 // RecordDissentResponseResponseBody is the type of the "highbay" service
@@ -10881,6 +10892,25 @@ type ExportAgreedDesignViewForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// GetSkepticAssignmentForbiddenResponseBody is the type of the "highbay"
+// service "get_skeptic_assignment" endpoint HTTP response body for the
+// "forbidden" error.
+type GetSkepticAssignmentForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // SubmitDesignReviewNotFoundResponseBody is the type of the "highbay" service
 // "submit_design_review" endpoint HTTP response body for the "not_found" error.
 type SubmitDesignReviewNotFoundResponseBody struct {
@@ -15472,6 +15502,85 @@ type DecisionAnswerReceiptResponseBody struct {
 type DecisionAnswerDestinationQueuedResponseBody struct {
 	// Design update to reopen for the outcome.
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
+}
+
+// SkepticReviewOwedResponseBody is used to define fields on response body
+// types.
+type SkepticReviewOwedResponseBody struct {
+	// Change Card identifier of the proposal to review.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact request_revision to inspect with get_studio_snapshot and submit
+	// against.
+	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `form:"remaining_owed,omitempty" json:"remaining_owed,omitempty" xml:"remaining_owed,omitempty"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBriefResponseBody `form:"original_brief,omitempty" json:"original_brief,omitempty" xml:"original_brief,omitempty"`
+}
+
+// OriginalBriefResponseBody is used to define fields on response body types.
+type OriginalBriefResponseBody struct {
+	// Where the original request for this change lives.
+	Origin *OriginalBriefOriginResponseBody `form:"origin,omitempty" json:"origin,omitempty" xml:"origin,omitempty"`
+}
+
+// SavedBriefResponseBody is used to define fields on response body types.
+type SavedBriefResponseBody struct {
+	// Change Card identifier the saved brief belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// NoSavedBriefResponseBody is used to define fields on response body types.
+type NoSavedBriefResponseBody struct {
+	// Change Card identifier whose recorded request to read.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+}
+
+// SkepticRecheckOwedResponseBody is used to define fields on response body
+// types.
+type SkepticRecheckOwedResponseBody struct {
+	// Change Card identifier of the proposal carrying the repairs.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact request_revision carrying the repairs, inspected with
+	// get_studio_snapshot and submitted against.
+	ReviewedRevision *string `form:"reviewed_revision,omitempty" json:"reviewed_revision,omitempty" xml:"reviewed_revision,omitempty"`
+	// IDs of the open defects to recheck, in the order Highbay recorded them. The
+	// submission must carry one recheck result for each.
+	DefectIds []*string `form:"defect_ids,omitempty" json:"defect_ids,omitempty" xml:"defect_ids,omitempty"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `form:"remaining_owed,omitempty" json:"remaining_owed,omitempty" xml:"remaining_owed,omitempty"`
+	// Request revision of the Skeptic's latest submitted review on this change —
+	// the earlier design these repairs are checked against.
+	BasedOn *string `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBriefResponseBody `form:"original_brief,omitempty" json:"original_brief,omitempty" xml:"original_brief,omitempty"`
+}
+
+// SkepticEarlyAgreementOwedResponseBody is used to define fields on response
+// body types.
+type SkepticEarlyAgreementOwedResponseBody struct {
+	// Change Card identifier of the agreed design.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact request_revision of the waived proposal to review, read with
+	// get_studio_snapshot.
+	ProposalRevision *string `form:"proposal_revision,omitempty" json:"proposal_revision,omitempty" xml:"proposal_revision,omitempty"`
+	// How many other owed reviews, defect rechecks, and early-agreement reviews
+	// wait behind this one across the project. Zero when this is the only owed
+	// work.
+	RemainingOwed *int `form:"remaining_owed,omitempty" json:"remaining_owed,omitempty" xml:"remaining_owed,omitempty"`
+	// How to reach the original request for this change: a saved brief, or the
+	// request recorded on the Change Card.
+	OriginalBrief *OriginalBriefResponseBody `form:"original_brief,omitempty" json:"original_brief,omitempty" xml:"original_brief,omitempty"`
+}
+
+// SkepticNoWorkResponseBody is used to define fields on response body types.
+type SkepticNoWorkResponseBody struct {
 }
 
 // DesignUpdateAssignmentIdleResponseBody is used to define fields on response
@@ -22309,6 +22418,164 @@ func (u *ModelEndpointResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// OriginalBriefOriginResponseBody holds exactly one of its branch values.
+type OriginalBriefOriginResponseBody struct {
+	kind         OriginalBriefOriginResponseBodyKind
+	savedBrief   *SavedBriefResponseBody
+	noSavedBrief *NoSavedBriefResponseBody
+}
+
+// OriginalBriefOriginResponseBodyKind records which OriginalBriefOriginResponseBody branch is selected.
+type OriginalBriefOriginResponseBodyKind string
+
+const (
+	// OriginalBriefOriginResponseBodyKindSavedBrief identifies the saved_brief branch.
+	OriginalBriefOriginResponseBodyKindSavedBrief OriginalBriefOriginResponseBodyKind = "saved_brief"
+	// OriginalBriefOriginResponseBodyKindNoSavedBrief identifies the no_saved_brief branch.
+	OriginalBriefOriginResponseBodyKindNoSavedBrief OriginalBriefOriginResponseBodyKind = "no_saved_brief"
+)
+
+// Kind returns the selected branch.
+func (u OriginalBriefOriginResponseBody) Kind() OriginalBriefOriginResponseBodyKind {
+	return u.kind
+}
+
+// NewOriginalBriefOriginResponseBodySavedBrief constructs OriginalBriefOriginResponseBody with the saved_brief branch set.
+func NewOriginalBriefOriginResponseBodySavedBrief(v *SavedBriefResponseBody) OriginalBriefOriginResponseBody {
+	return OriginalBriefOriginResponseBody{
+		kind:       OriginalBriefOriginResponseBodyKindSavedBrief,
+		savedBrief: v,
+	}
+}
+
+// AsSavedBrief returns the value when the saved_brief branch is selected.
+func (u OriginalBriefOriginResponseBody) AsSavedBrief() (_ *SavedBriefResponseBody, ok bool) {
+	if u.kind != OriginalBriefOriginResponseBodyKindSavedBrief {
+		return
+	}
+	return u.savedBrief, true
+}
+
+// SetSavedBrief selects the saved_brief branch and stores v.
+func (u *OriginalBriefOriginResponseBody) SetSavedBrief(v *SavedBriefResponseBody) {
+	*u = OriginalBriefOriginResponseBody{
+		kind:       OriginalBriefOriginResponseBodyKindSavedBrief,
+		savedBrief: v,
+	}
+}
+
+// NewOriginalBriefOriginResponseBodyNoSavedBrief constructs OriginalBriefOriginResponseBody with the no_saved_brief branch set.
+func NewOriginalBriefOriginResponseBodyNoSavedBrief(v *NoSavedBriefResponseBody) OriginalBriefOriginResponseBody {
+	return OriginalBriefOriginResponseBody{
+		kind:         OriginalBriefOriginResponseBodyKindNoSavedBrief,
+		noSavedBrief: v,
+	}
+}
+
+// AsNoSavedBrief returns the value when the no_saved_brief branch is selected.
+func (u OriginalBriefOriginResponseBody) AsNoSavedBrief() (_ *NoSavedBriefResponseBody, ok bool) {
+	if u.kind != OriginalBriefOriginResponseBodyKindNoSavedBrief {
+		return
+	}
+	return u.noSavedBrief, true
+}
+
+// SetNoSavedBrief selects the no_saved_brief branch and stores v.
+func (u *OriginalBriefOriginResponseBody) SetNoSavedBrief(v *NoSavedBriefResponseBody) {
+	*u = OriginalBriefOriginResponseBody{
+		kind:         OriginalBriefOriginResponseBodyKindNoSavedBrief,
+		noSavedBrief: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u OriginalBriefOriginResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u OriginalBriefOriginResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(OriginalBriefOriginResponseBodyKindSavedBrief),
+			string(OriginalBriefOriginResponseBodyKindNoSavedBrief),
+		})
+	case OriginalBriefOriginResponseBodyKindSavedBrief:
+		if u.savedBrief == nil {
+			return nil, goa.MissingFieldError("value", "OriginalBriefOriginResponseBody")
+		}
+		return u.savedBrief, nil
+	case OriginalBriefOriginResponseBodyKindNoSavedBrief:
+		if u.noSavedBrief == nil {
+			return nil, goa.MissingFieldError("value", "OriginalBriefOriginResponseBody")
+		}
+		return u.noSavedBrief, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(OriginalBriefOriginResponseBodyKindSavedBrief),
+			string(OriginalBriefOriginResponseBodyKindNoSavedBrief),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u OriginalBriefOriginResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"state"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *OriginalBriefOriginResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"state"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "OriginalBriefOriginResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(OriginalBriefOriginResponseBodyKindSavedBrief):
+		var v *SavedBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetSavedBrief(v)
+	case string(OriginalBriefOriginResponseBodyKindNoSavedBrief):
+		var v *NoSavedBriefResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoSavedBrief(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "OriginalBriefOriginResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(OriginalBriefOriginResponseBodyKindSavedBrief),
+			string(OriginalBriefOriginResponseBodyKindNoSavedBrief),
+		})
+	}
+	return nil
+}
+
 // ProjectCheckOutcomeResponseBody holds exactly one of its branch values.
 type ProjectCheckOutcomeResponseBody struct {
 	kind      ProjectCheckOutcomeResponseBodyKind
@@ -24433,6 +24700,270 @@ func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
 			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// SkepticWorkResponseBody holds exactly one of its branch values.
+type SkepticWorkResponseBody struct {
+	kind               SkepticWorkResponseBodyKind
+	reviewOwed         *SkepticReviewOwedResponseBody
+	recheckOwed        *SkepticRecheckOwedResponseBody
+	earlyAgreementOwed *SkepticEarlyAgreementOwedResponseBody
+	noWork             *SkepticNoWorkResponseBody
+}
+
+// SkepticWorkResponseBodyKind records which SkepticWorkResponseBody branch is selected.
+type SkepticWorkResponseBodyKind string
+
+const (
+	// SkepticWorkResponseBodyKindReviewOwed identifies the review_owed branch.
+	SkepticWorkResponseBodyKindReviewOwed SkepticWorkResponseBodyKind = "review_owed"
+	// SkepticWorkResponseBodyKindRecheckOwed identifies the recheck_owed branch.
+	SkepticWorkResponseBodyKindRecheckOwed SkepticWorkResponseBodyKind = "recheck_owed"
+	// SkepticWorkResponseBodyKindEarlyAgreementOwed identifies the early_agreement_owed branch.
+	SkepticWorkResponseBodyKindEarlyAgreementOwed SkepticWorkResponseBodyKind = "early_agreement_owed"
+	// SkepticWorkResponseBodyKindNoWork identifies the no_work branch.
+	SkepticWorkResponseBodyKindNoWork SkepticWorkResponseBodyKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u SkepticWorkResponseBody) Kind() SkepticWorkResponseBodyKind {
+	return u.kind
+}
+
+// NewSkepticWorkResponseBodyReviewOwed constructs SkepticWorkResponseBody with the review_owed branch set.
+func NewSkepticWorkResponseBodyReviewOwed(v *SkepticReviewOwedResponseBody) SkepticWorkResponseBody {
+	return SkepticWorkResponseBody{
+		kind:       SkepticWorkResponseBodyKindReviewOwed,
+		reviewOwed: v,
+	}
+}
+
+// AsReviewOwed returns the value when the review_owed branch is selected.
+func (u SkepticWorkResponseBody) AsReviewOwed() (_ *SkepticReviewOwedResponseBody, ok bool) {
+	if u.kind != SkepticWorkResponseBodyKindReviewOwed {
+		return
+	}
+	return u.reviewOwed, true
+}
+
+// SetReviewOwed selects the review_owed branch and stores v.
+func (u *SkepticWorkResponseBody) SetReviewOwed(v *SkepticReviewOwedResponseBody) {
+	*u = SkepticWorkResponseBody{
+		kind:       SkepticWorkResponseBodyKindReviewOwed,
+		reviewOwed: v,
+	}
+}
+
+// NewSkepticWorkResponseBodyRecheckOwed constructs SkepticWorkResponseBody with the recheck_owed branch set.
+func NewSkepticWorkResponseBodyRecheckOwed(v *SkepticRecheckOwedResponseBody) SkepticWorkResponseBody {
+	return SkepticWorkResponseBody{
+		kind:        SkepticWorkResponseBodyKindRecheckOwed,
+		recheckOwed: v,
+	}
+}
+
+// AsRecheckOwed returns the value when the recheck_owed branch is selected.
+func (u SkepticWorkResponseBody) AsRecheckOwed() (_ *SkepticRecheckOwedResponseBody, ok bool) {
+	if u.kind != SkepticWorkResponseBodyKindRecheckOwed {
+		return
+	}
+	return u.recheckOwed, true
+}
+
+// SetRecheckOwed selects the recheck_owed branch and stores v.
+func (u *SkepticWorkResponseBody) SetRecheckOwed(v *SkepticRecheckOwedResponseBody) {
+	*u = SkepticWorkResponseBody{
+		kind:        SkepticWorkResponseBodyKindRecheckOwed,
+		recheckOwed: v,
+	}
+}
+
+// NewSkepticWorkResponseBodyEarlyAgreementOwed constructs SkepticWorkResponseBody with the early_agreement_owed branch set.
+func NewSkepticWorkResponseBodyEarlyAgreementOwed(v *SkepticEarlyAgreementOwedResponseBody) SkepticWorkResponseBody {
+	return SkepticWorkResponseBody{
+		kind:               SkepticWorkResponseBodyKindEarlyAgreementOwed,
+		earlyAgreementOwed: v,
+	}
+}
+
+// AsEarlyAgreementOwed returns the value when the early_agreement_owed branch is selected.
+func (u SkepticWorkResponseBody) AsEarlyAgreementOwed() (_ *SkepticEarlyAgreementOwedResponseBody, ok bool) {
+	if u.kind != SkepticWorkResponseBodyKindEarlyAgreementOwed {
+		return
+	}
+	return u.earlyAgreementOwed, true
+}
+
+// SetEarlyAgreementOwed selects the early_agreement_owed branch and stores v.
+func (u *SkepticWorkResponseBody) SetEarlyAgreementOwed(v *SkepticEarlyAgreementOwedResponseBody) {
+	*u = SkepticWorkResponseBody{
+		kind:               SkepticWorkResponseBodyKindEarlyAgreementOwed,
+		earlyAgreementOwed: v,
+	}
+}
+
+// NewSkepticWorkResponseBodyNoWork constructs SkepticWorkResponseBody with the no_work branch set.
+func NewSkepticWorkResponseBodyNoWork(v *SkepticNoWorkResponseBody) SkepticWorkResponseBody {
+	return SkepticWorkResponseBody{
+		kind:   SkepticWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// AsNoWork returns the value when the no_work branch is selected.
+func (u SkepticWorkResponseBody) AsNoWork() (_ *SkepticNoWorkResponseBody, ok bool) {
+	if u.kind != SkepticWorkResponseBodyKindNoWork {
+		return
+	}
+	return u.noWork, true
+}
+
+// SetNoWork selects the no_work branch and stores v.
+func (u *SkepticWorkResponseBody) SetNoWork(v *SkepticNoWorkResponseBody) {
+	*u = SkepticWorkResponseBody{
+		kind:   SkepticWorkResponseBodyKindNoWork,
+		noWork: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u SkepticWorkResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u SkepticWorkResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("state", "", []any{
+			string(SkepticWorkResponseBodyKindReviewOwed),
+			string(SkepticWorkResponseBodyKindRecheckOwed),
+			string(SkepticWorkResponseBodyKindEarlyAgreementOwed),
+			string(SkepticWorkResponseBodyKindNoWork),
+		})
+	case SkepticWorkResponseBodyKindReviewOwed:
+		if u.reviewOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWorkResponseBody")
+		}
+		return u.reviewOwed, nil
+	case SkepticWorkResponseBodyKindRecheckOwed:
+		if u.recheckOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWorkResponseBody")
+		}
+		return u.recheckOwed, nil
+	case SkepticWorkResponseBodyKindEarlyAgreementOwed:
+		if u.earlyAgreementOwed == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWorkResponseBody")
+		}
+		return u.earlyAgreementOwed, nil
+	case SkepticWorkResponseBodyKindNoWork:
+		if u.noWork == nil {
+			return nil, goa.MissingFieldError("value", "SkepticWorkResponseBody")
+		}
+		return u.noWork, nil
+	default:
+		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
+			string(SkepticWorkResponseBodyKindReviewOwed),
+			string(SkepticWorkResponseBodyKindRecheckOwed),
+			string(SkepticWorkResponseBodyKindEarlyAgreementOwed),
+			string(SkepticWorkResponseBodyKindNoWork),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u SkepticWorkResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("SkepticWorkResponseBody branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *SkepticWorkResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["state"]
+	if !exists {
+		return goa.MissingFieldError("state", "SkepticWorkResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("state", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "state")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(SkepticWorkResponseBodyKindReviewOwed):
+		var v *SkepticReviewOwedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetReviewOwed(v)
+	case string(SkepticWorkResponseBodyKindRecheckOwed):
+		var v *SkepticRecheckOwedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecheckOwed(v)
+	case string(SkepticWorkResponseBodyKindEarlyAgreementOwed):
+		var v *SkepticEarlyAgreementOwedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEarlyAgreementOwed(v)
+	case string(SkepticWorkResponseBodyKindNoWork):
+		var v *SkepticNoWorkResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNoWork(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("state", "SkepticWorkResponseBody")
+		}
+		return goa.InvalidEnumValueError("state", raw.Type, []any{
+			string(SkepticWorkResponseBodyKindReviewOwed),
+			string(SkepticWorkResponseBodyKindRecheckOwed),
+			string(SkepticWorkResponseBodyKindEarlyAgreementOwed),
+			string(SkepticWorkResponseBodyKindNoWork),
 		})
 	}
 	return nil
@@ -38996,21 +39527,116 @@ func NewExportAgreedDesignViewForbidden(body *ExportAgreedDesignViewForbiddenRes
 	return v
 }
 
-// NewSubmitDesignReviewResultOK builds a "highbay" service
-// "submit_design_review" endpoint result from a HTTP "OK" response.
-func NewSubmitDesignReviewResultOK(body *SubmitDesignReviewResponseBody) *highbay.SubmitDesignReviewResult {
-	v := &highbay.SubmitDesignReviewResult{
-		ChangeID:        *body.ChangeID,
-		RequestRevision: *body.RequestRevision,
-		SkepticStatus:   *body.SkepticStatus,
-	}
-	v.Findings = make([]*highbay.SkepticFinding, len(body.Findings))
-	for i, val := range body.Findings {
-		if val == nil {
-			v.Findings[i] = nil
-			continue
+// NewGetSkepticAssignmentSkepticAssignmentOutcomeOK builds a "highbay" service
+// "get_skeptic_assignment" endpoint result from a HTTP "OK" response.
+func NewGetSkepticAssignmentSkepticAssignmentOutcomeOK(body *GetSkepticAssignmentResponseBody) *highbay.SkepticAssignmentOutcome {
+	v := &highbay.SkepticAssignmentOutcome{}
+	switch string(body.Work.Kind()) {
+	case "review_owed":
+		actual, _ := body.Work.AsReviewOwed()
+		var obj *highbay.SkepticReviewOwed
+		if actual != nil {
+			obj = unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed(actual)
 		}
-		v.Findings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
+		u := v.Work
+		u.SetReviewOwed((*highbay.SkepticReviewOwed)(obj))
+		v.Work = u
+	case "recheck_owed":
+		actual, _ := body.Work.AsRecheckOwed()
+		var obj *highbay.SkepticRecheckOwed
+		if actual != nil {
+			obj = unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(actual)
+		}
+		u := v.Work
+		u.SetRecheckOwed((*highbay.SkepticRecheckOwed)(obj))
+		v.Work = u
+	case "early_agreement_owed":
+		actual, _ := body.Work.AsEarlyAgreementOwed()
+		var obj *highbay.SkepticEarlyAgreementOwed
+		if actual != nil {
+			obj = unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed(actual)
+		}
+		u := v.Work
+		u.SetEarlyAgreementOwed((*highbay.SkepticEarlyAgreementOwed)(obj))
+		v.Work = u
+	case "no_work":
+		actual, _ := body.Work.AsNoWork()
+		var obj *highbay.SkepticNoWork
+		if actual != nil {
+			obj = unmarshalSkepticNoWorkResponseBodyToHighbaySkepticNoWork(actual)
+		}
+		u := v.Work
+		u.SetNoWork((*highbay.SkepticNoWork)(obj))
+		v.Work = u
+	}
+	v.NextActions = make([]highbay.SkepticNextAction, len(body.NextActions))
+	for i, val := range body.NextActions {
+		v.NextActions[i] = highbay.SkepticNextAction(*val)
+	}
+
+	return v
+}
+
+// NewGetSkepticAssignmentForbidden builds a highbay service
+// get_skeptic_assignment endpoint forbidden error.
+func NewGetSkepticAssignmentForbidden(body *GetSkepticAssignmentForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewSubmitDesignReviewSkepticAssignmentOutcomeOK builds a "highbay" service
+// "submit_design_review" endpoint result from a HTTP "OK" response.
+func NewSubmitDesignReviewSkepticAssignmentOutcomeOK(body *SubmitDesignReviewResponseBody) *highbay.SkepticAssignmentOutcome {
+	v := &highbay.SkepticAssignmentOutcome{}
+	switch string(body.Work.Kind()) {
+	case "review_owed":
+		actual, _ := body.Work.AsReviewOwed()
+		var obj *highbay.SkepticReviewOwed
+		if actual != nil {
+			obj = unmarshalSkepticReviewOwedResponseBodyToHighbaySkepticReviewOwed(actual)
+		}
+		u := v.Work
+		u.SetReviewOwed((*highbay.SkepticReviewOwed)(obj))
+		v.Work = u
+	case "recheck_owed":
+		actual, _ := body.Work.AsRecheckOwed()
+		var obj *highbay.SkepticRecheckOwed
+		if actual != nil {
+			obj = unmarshalSkepticRecheckOwedResponseBodyToHighbaySkepticRecheckOwed(actual)
+		}
+		u := v.Work
+		u.SetRecheckOwed((*highbay.SkepticRecheckOwed)(obj))
+		v.Work = u
+	case "early_agreement_owed":
+		actual, _ := body.Work.AsEarlyAgreementOwed()
+		var obj *highbay.SkepticEarlyAgreementOwed
+		if actual != nil {
+			obj = unmarshalSkepticEarlyAgreementOwedResponseBodyToHighbaySkepticEarlyAgreementOwed(actual)
+		}
+		u := v.Work
+		u.SetEarlyAgreementOwed((*highbay.SkepticEarlyAgreementOwed)(obj))
+		v.Work = u
+	case "no_work":
+		actual, _ := body.Work.AsNoWork()
+		var obj *highbay.SkepticNoWork
+		if actual != nil {
+			obj = unmarshalSkepticNoWorkResponseBodyToHighbaySkepticNoWork(actual)
+		}
+		u := v.Work
+		u.SetNoWork((*highbay.SkepticNoWork)(obj))
+		v.Work = u
+	}
+	v.NextActions = make([]highbay.SkepticNextAction, len(body.NextActions))
+	for i, val := range body.NextActions {
+		v.NextActions[i] = highbay.SkepticNextAction(*val)
 	}
 
 	return v
@@ -45835,30 +46461,106 @@ func ValidateExportAgreedDesignViewResponseBody(body *ExportAgreedDesignViewResp
 	return
 }
 
+// ValidateGetSkepticAssignmentResponseBody runs the validations defined on
+// GetSkepticAssignmentResponseBody
+func ValidateGetSkepticAssignmentResponseBody(body *GetSkepticAssignmentResponseBody) (err error) {
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
+	}
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "review_owed":
+				actual, _ := body.Work.AsReviewOwed()
+				if actual != nil {
+					if err2 := validateSkepticReviewOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_owed":
+				actual, _ := body.Work.AsRecheckOwed()
+				if actual != nil {
+					if err2 := validateSkepticRecheckOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "early_agreement_owed":
+				actual, _ := body.Work.AsEarlyAgreementOwed()
+				if actual != nil {
+					if err2 := validateSkepticEarlyAgreementOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
+			}
+		}
+	}
+	return
+}
+
 // ValidateSubmitDesignReviewResponseBody runs the validations defined on
 // SubmitDesignReviewResponseBody
 func ValidateSubmitDesignReviewResponseBody(body *SubmitDesignReviewResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if body.SkepticStatus == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
-	}
-	if body.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
-	}
-	if body.SkepticStatus != nil {
-		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "review_owed":
+				actual, _ := body.Work.AsReviewOwed()
+				if actual != nil {
+					if err2 := validateSkepticReviewOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "recheck_owed":
+				actual, _ := body.Work.AsRecheckOwed()
+				if actual != nil {
+					if err2 := validateSkepticRecheckOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "early_agreement_owed":
+				actual, _ := body.Work.AsEarlyAgreementOwed()
+				if actual != nil {
+					if err2 := validateSkepticEarlyAgreementOwedResponseBody(actual, "body.work.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
+
 	}
-	for _, e := range body.Findings {
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
 		if e != nil {
-			if err2 := validateSkepticFindingResponseBody(e, "body.findings[*]"); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+			if !(*e == "get_skeptic_assignment" || *e == "get_studio_snapshot" || *e == "get_change" || *e == "get_brief" || *e == "report_progress" || *e == "submit_design_review") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", *e, []any{"get_skeptic_assignment", "get_studio_snapshot", "get_change", "get_brief", "report_progress", "submit_design_review"}))
 			}
 		}
 	}
@@ -56271,6 +56973,30 @@ func ValidateExportAgreedDesignViewUnavailableResponseBody(body *ExportAgreedDes
 // ValidateExportAgreedDesignViewForbiddenResponseBody runs the validations
 // defined on ExportAgreedDesignViewForbiddenResponseBody
 func ValidateExportAgreedDesignViewForbiddenResponseBody(body *ExportAgreedDesignViewForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetSkepticAssignmentForbiddenResponseBody runs the validations
+// defined on GetSkepticAssignmentForbiddenResponseBody
+func ValidateGetSkepticAssignmentForbiddenResponseBody(body *GetSkepticAssignmentForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -73301,6 +74027,315 @@ func validateDecisionAnswerDestinationQueuedResponseBody(body *DecisionAnswerDes
 	if body.UpdateID != nil {
 		if utf8.RuneCountInString(*body.UpdateID) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".update_id", *body.UpdateID, utf8.RuneCountInString(*body.UpdateID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateSkepticReviewOwedResponseBody runs the validations defined on
+// SkepticReviewOwed
+func ValidateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, "body.original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateSkepticReviewOwedResponseBody checks SkepticReviewOwed and reports
+// errors using the path supplied by its caller
+func validateSkepticReviewOwedResponseBody(body *SkepticReviewOwedResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", path))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", path))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, path+".original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateOriginalBriefResponseBody runs the validations defined on
+// OriginalBrief
+func ValidateOriginalBriefResponseBody(body *OriginalBriefResponseBody) (err error) {
+	if body.Origin != nil {
+
+		if err2 := body.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := body.Origin.AsSavedBrief()
+				if actual != nil {
+					if err2 := validateSavedBriefResponseBody(actual, "body.origin.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_saved_brief":
+				actual, _ := body.Origin.AsNoSavedBrief()
+				if actual != nil {
+					if err2 := validateNoSavedBriefResponseBody(actual, "body.origin.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateOriginalBriefResponseBody checks OriginalBrief and reports errors
+// using the path supplied by its caller
+func validateOriginalBriefResponseBody(body *OriginalBriefResponseBody, path string) (err error) {
+	if body.Origin != nil {
+
+		if err2 := body.Origin.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Origin.Kind()) {
+			case "saved_brief":
+				actual, _ := body.Origin.AsSavedBrief()
+				if actual != nil {
+					if err2 := validateSavedBriefResponseBody(actual, path+".origin.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_saved_brief":
+				actual, _ := body.Origin.AsNoSavedBrief()
+				if actual != nil {
+					if err2 := validateNoSavedBriefResponseBody(actual, path+".origin.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateSavedBriefResponseBody runs the validations defined on SavedBrief
+func ValidateSavedBriefResponseBody(body *SavedBriefResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return
+}
+
+// validateSavedBriefResponseBody checks SavedBrief and reports errors using
+// the path supplied by its caller
+func validateSavedBriefResponseBody(body *SavedBriefResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	return
+}
+
+// ValidateNoSavedBriefResponseBody runs the validations defined on NoSavedBrief
+func ValidateNoSavedBriefResponseBody(body *NoSavedBriefResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	return
+}
+
+// validateNoSavedBriefResponseBody checks NoSavedBrief and reports errors
+// using the path supplied by its caller
+func validateNoSavedBriefResponseBody(body *NoSavedBriefResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	return
+}
+
+// ValidateSkepticRecheckOwedResponseBody runs the validations defined on
+// SkepticRecheckOwed
+func ValidateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", "body"))
+	}
+	if body.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", "body"))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if body.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range body.DefectIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.defect_ids", "[*]"))
+		}
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.BasedOn != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.based_on", *body.BasedOn, "^[0-9a-f]{64}$"))
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, "body.original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateSkepticRecheckOwedResponseBody checks SkepticRecheckOwed and reports
+// errors using the path supplied by its caller
+func validateSkepticRecheckOwedResponseBody(body *SkepticRecheckOwedResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ReviewedRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reviewed_revision", path))
+	}
+	if body.DefectIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defect_ids", path))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", path))
+	}
+	if body.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", path))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ReviewedRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".reviewed_revision", *body.ReviewedRevision, "^[0-9a-f]{64}$"))
+	}
+	for _, e := range body.DefectIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError(path+".defect_ids", "[*]"))
+		}
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.BasedOn != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".based_on", *body.BasedOn, "^[0-9a-f]{64}$"))
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, path+".original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateSkepticEarlyAgreementOwedResponseBody runs the validations defined
+// on SkepticEarlyAgreementOwed
+func ValidateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOwedResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", "body"))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", "body"))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", "body"))
+	}
+	if body.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, "body.original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateSkepticEarlyAgreementOwedResponseBody checks
+// SkepticEarlyAgreementOwed and reports errors using the path supplied by its
+// caller
+func validateSkepticEarlyAgreementOwedResponseBody(body *SkepticEarlyAgreementOwedResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.ProposalRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_revision", path))
+	}
+	if body.RemainingOwed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining_owed", path))
+	}
+	if body.OriginalBrief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("original_brief", path))
+	}
+	if body.ProposalRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".proposal_revision", *body.ProposalRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.RemainingOwed != nil {
+		if *body.RemainingOwed < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".remaining_owed", *body.RemainingOwed, 0, true))
+		}
+	}
+	if body.OriginalBrief != nil {
+		if err2 := validateOriginalBriefResponseBody(body.OriginalBrief, path+".original_brief"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
