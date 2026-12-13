@@ -25,13 +25,16 @@ import (
 func TestTestWriterWorkWaitingInstructionFollowsTheClient(t *testing.T) {
 	cp := newBuildControlPlane(t, Options{})
 	for _, tc := range []struct {
-		client string
-		want   genhighbay.WaitingInstruction
+		client   string
+		want     genhighbay.WaitingInstruction
+		wantNext []genhighbay.TestWriterNextAction
 	}{
-		{client: "codex", want: waitingFinishTurn},
-		{client: "claude", want: waitingFinishTurn},
-		{client: "cursor", want: waitingReadAgain},
-		{client: "", want: waitingReadAgain},
+		// A finish_turn session is never told to read again: the read would
+		// return the same waiting outcome every 30 seconds.
+		{client: "codex", want: waitingFinishTurn, wantNext: []genhighbay.TestWriterNextAction{}},
+		{client: "claude", want: waitingFinishTurn, wantNext: []genhighbay.TestWriterNextAction{}},
+		{client: "cursor", want: waitingReadAgain, wantNext: []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}},
+		{client: "", want: waitingReadAgain, wantNext: []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}},
 	} {
 		ctx := WithPrincipal(context.Background(), Principal{
 			ID: "alice@example.com", CallerID: string(CallerTestWriter),
@@ -43,8 +46,7 @@ func TestTestWriterWorkWaitingInstructionFollowsTheClient(t *testing.T) {
 		noWork, ok := outcome.Work.AsNoWork()
 		require.True(t, ok, "client %q", tc.client)
 		assert.Equal(t, tc.want, noWork.WhileWaiting, "client %q", tc.client)
-		assert.Equal(t, []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment},
-			outcome.NextActions, "client %q", tc.client)
+		assert.Equal(t, tc.wantNext, outcome.NextActions, "client %q", tc.client)
 	}
 }
 
@@ -157,7 +159,119 @@ func TestReportRefusesIDOutsideScenarioCandidates(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, 1, reported.Report)
 	assert.Equal(t, waitingFinishTurn, reported.WhileWaiting)
+	// A finish_turn reporter is not told to read again for the verdict;
+	// Chorus wakes it. The same report from a read_again session names
+	// the read, which then waits server-side for the verdict.
+	assert.Equal(t,
+		[]genhighbay.TestWriterNextAction{nextReportProgress},
+		outcome.NextActions)
+
+	again, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter),
+		&genhighbay.ReportTestsFinishedPayload{
+			ChangeID: basis.ChangeID, RequestRevision: revision,
+			CoverageStatements: []*genhighbay.TestCoverageStatement{statement},
+		})
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindReported, again.Work.Kind())
+	againReported, ok := again.Work.AsReported()
+	require.True(t, ok)
+	assert.Equal(t, waitingReadAgain, againReported.WhileWaiting)
+	assert.Equal(t,
+		[]genhighbay.TestWriterNextAction{nextGetTestWriterAssignment, nextReportProgress},
+		again.NextActions)
+}
+
+// TestTestWriterWorkReadDroppedWaitsOnceRead proves a dropped cycle cannot
+// spin a read_again session: the first dropped read serves the news at
+// once, and reads after it wait server-side for the next build instead of
+// repeating instantly. A finish_turn session waits the same way and is
+// never told to read again.
+func TestTestWriterWorkReadDroppedWaitsOnceRead(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{})
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
+	card := buildableChange(t, cp, "chg")
+	saved := saveAssignedBuildFixture(t, cp, card)
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	native := WithPrincipal(context.Background(), Principal{
+		ID: "alice@example.com", CallerID: string(CallerTestWriter),
+		Kind: CallerTestWriter, Client: "codex",
+	})
+
+	require.Equal(t, genhighbay.TestWriterWorkKindAssigned,
+		testWriterOutcome(t, cp, writer).Work.Kind())
+	_, err := cp.DropBuild(asCaller("alice@example.com", CallerUser),
+		&genhighbay.DropBuildPayload{ChangeID: card.ChangeID, StartedAt: verdictTime(saved.StartedAt)})
+	require.NoError(t, err)
+
+	start := time.Now()
+	first := testWriterOutcome(t, cp, writer)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, first.Work.Kind())
+	assert.Less(t, time.Since(start), 350*time.Millisecond, "the first dropped read serves the news at once")
+	dropped, ok := first.Work.AsDropped()
+	require.True(t, ok)
+	assert.Equal(t, waitingReadAgain, dropped.WhileWaiting)
+	assert.Equal(t, []genhighbay.TestWriterNextAction{nextGetTestWriterAssignment}, first.NextActions)
+
+	start = time.Now()
+	second := testWriterOutcome(t, cp, writer)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, second.Work.Kind())
+	assert.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond,
+		"a dropped cycle already read waits for the next news instead of spinning")
+
+	start = time.Now()
+	third := testWriterOutcome(t, cp, native)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, third.Work.Kind())
+	assert.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond,
+		"a finish_turn session's repeat read waits too")
+	nativeDropped, ok := third.Work.AsDropped()
+	require.True(t, ok)
+	assert.Equal(t, waitingFinishTurn, nativeDropped.WhileWaiting)
+	assert.Empty(t, third.NextActions, "a finish_turn session is not told to read again")
+}
+
+// TestTestWriterWorkCouldNotRunWaitsOnceRead proves the same waiting rule
+// for a check that could not run: once the verdict has been read, reads
+// wait server-side for the next news, and next_actions follow the client's
+// waiting instruction.
+func TestTestWriterWorkCouldNotRunWaitsOnceRead(t *testing.T) {
+	cp := newBuildControlPlane(t, Options{})
+	cp.assignmentWait, cp.assignmentPoll = 400*time.Millisecond, 20*time.Millisecond
+	card := buildableChange(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, card)
+
+	saved := mustOpenBuildFile(t, cp)
+	saved.ReportNumber = 1
+	saved.TestWriter = testWriterAssignment{
+		State: testsCouldNotRun, Read: true, OutcomeRead: true,
+		Reason: "The check helper could not start.", Step: "Ask the person to fix the check setup.",
+		CheckedAt: time.Now().UTC(),
+	}
+	cp.mu.Lock()
+	require.NoError(t, cp.cards.saveOpenBuild(saved))
+	cp.mu.Unlock()
+
+	writer := asCaller("alice@example.com", CallerTestWriter)
+	start := time.Now()
+	outcome := testWriterOutcome(t, cp, writer)
+	assert.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond,
+		"a could_not_run verdict already read waits for the next news")
+	assert.Equal(t, genhighbay.TestWriterWorkKindCouldNotRun, outcome.Work.Kind())
+	couldNotRun, ok := outcome.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, waitingReadAgain, couldNotRun.WhileWaiting)
 	assert.Equal(t,
 		[]genhighbay.TestWriterNextAction{nextGetTestWriterAssignment, nextReportProgress},
 		outcome.NextActions)
+
+	native := WithPrincipal(context.Background(), Principal{
+		ID: "alice@example.com", CallerID: string(CallerTestWriter),
+		Kind: CallerTestWriter, Client: "codex",
+	})
+	start = time.Now()
+	nativeOutcome := testWriterOutcome(t, cp, native)
+	assert.GreaterOrEqual(t, time.Since(start), 350*time.Millisecond)
+	nativeVerdict, ok := nativeOutcome.Work.AsCouldNotRun()
+	require.True(t, ok)
+	assert.Equal(t, waitingFinishTurn, nativeVerdict.WhileWaiting)
+	assert.Equal(t, []genhighbay.TestWriterNextAction{nextReportProgress}, nativeOutcome.NextActions)
 }

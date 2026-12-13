@@ -14514,6 +14514,10 @@ type TestWriterCouldNotRunResponseBody struct {
 	Step string `form:"step" json:"step" xml:"step"`
 	// When Highbay's check stopped.
 	CheckedAt string `form:"checked_at" json:"checked_at" xml:"checked_at"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // TestWriterDroppedResponseBody is used to define fields on response body
@@ -14526,6 +14530,10 @@ type TestWriterDroppedResponseBody struct {
 	// Number of the test writer's latest report of the dropped build: 0 when it
 	// never reported.
 	Report int `form:"report" json:"report" xml:"report"`
+	// How this session waits: finish_turn (Chorus wakes it for the next news) or
+	// read_again (call get_test_writer_assignment again; the read waits
+	// server-side before repeating this outcome).
+	WhileWaiting string `form:"while_waiting" json:"while_waiting" xml:"while_waiting"`
 }
 
 // TestWriterReplacedResponseBody is used to define fields on response body

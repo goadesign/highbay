@@ -97301,6 +97301,8 @@ components:
                                 example: 0sr
                                 minLength: 1
                                 maxLength: 512
+                            while_waiting:
+                                $ref: '#/components/schemas/WaitingInstruction'
                           example:
                             change_id: Pariatur mollitia dolor ipsa expedita blanditiis ipsum.
                             checked_at: "1980-10-26T04:29:41Z"
@@ -97308,6 +97310,7 @@ components:
                             report: 50285731138760163
                             request_revision: Possimus repudiandae.
                             step: 0sr
+                            while_waiting: finish_turn
                           required:
                             - change_id
                             - request_revision
@@ -97315,6 +97318,7 @@ components:
                             - reason
                             - step
                             - checked_at
+                            - while_waiting
                             - state
                         - type: object
                           properties:
@@ -97336,14 +97340,18 @@ components:
                                 type: string
                                 enum:
                                     - dropped
+                            while_waiting:
+                                $ref: '#/components/schemas/WaitingInstruction'
                           example:
                             change_id: Dolore molestiae atque sapiente.
                             report: 8357328531549277005
                             request_revision: Perspiciatis et omnis assumenda pariatur pariatur odit.
+                            while_waiting: finish_turn
                           required:
                             - change_id
                             - request_revision
                             - report
+                            - while_waiting
                             - state
                         - type: object
                           properties:

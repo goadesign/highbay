@@ -5009,6 +5009,10 @@ type (
 		Step *string `json:"step"`
 		// When Highbay's check stopped.
 		CheckedAt *string `json:"checked_at"`
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterDroppedTransport is the internal JSON transport type for TestWriterDroppedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5022,6 +5026,10 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report *int `json:"report"`
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterFindingsTransport is the internal JSON transport type for TestWriterFindingsTransport.
 	// It lives in the toolset-local http package and is used only for JSON

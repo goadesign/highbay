@@ -22105,6 +22105,7 @@ func unmarshalTestWriterCouldNotRunResponseBodyToHighbayTestWriterCouldNotRun(v 
 		Reason:          *v.Reason,
 		Step:            *v.Step,
 		CheckedAt:       *v.CheckedAt,
+		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res
@@ -22118,6 +22119,7 @@ func unmarshalTestWriterDroppedResponseBodyToHighbayTestWriterDropped(v *TestWri
 		ChangeID:        *v.ChangeID,
 		RequestRevision: *v.RequestRevision,
 		Report:          *v.Report,
+		WhileWaiting:    highbay.WaitingInstruction(*v.WhileWaiting),
 	}
 
 	return res

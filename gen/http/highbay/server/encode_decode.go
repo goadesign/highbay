@@ -17288,6 +17288,7 @@ func marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(v *h
 		Reason:          v.Reason,
 		Step:            v.Step,
 		CheckedAt:       v.CheckedAt,
+		WhileWaiting:    string(v.WhileWaiting),
 	}
 
 	return res
@@ -17301,6 +17302,7 @@ func marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(v *highbay.T
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 		Report:          v.Report,
+		WhileWaiting:    string(v.WhileWaiting),
 	}
 
 	return res

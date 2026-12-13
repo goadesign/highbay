@@ -3670,21 +3670,24 @@ read returns at once when the outcome needs the Tester (unread work or a
 verdict); otherwise it waits up to 30 seconds for work to arrive or a
 verdict to land, then returns the newest outcome (`next_actions` and
 `while_waiting` describe what to do next). A `reported` outcome whose
-report this session already read, and a `no_work` outcome, carry
-`while_waiting`: `finish_turn` for sessions Highbay launched with codex or
-claude (Chorus wakes them for the next verdict), `read_again` for every
-other session.
+report this session already read, a `could_not_run` or `dropped` outcome
+this session already read, and a `no_work` outcome carry `while_waiting`:
+`finish_turn` for sessions Highbay launched with codex or claude (Chorus
+wakes them for the next news), `read_again` for every other session. A
+`finish_turn` session's `next_actions` never name the read itself; a
+`read_again` session's repeat reads wait server-side before repeating the
+outcome, so no session spins.
 
 | `work.state` | Meaning |
 | --- | --- |
 | `assigned` | New assignment material in `work.assignment`. `next_actions`: `report_tests_finished`, `report_progress`. |
 | `findings` | The assignment material again, with `progress` `needs_changes` and the findings text. Same `next_actions` as `assigned`. |
-| `reported` | This session's latest report (`report`) is recorded. No material. `next_actions`: `get_test_writer_assignment`, `report_progress`. |
+| `reported` | This session's latest report (`report`) is recorded. No material. `next_actions`: `report_progress`, plus the read for a `read_again` session. |
 | `accepted` | The check accepted the tests: `commit` and `checked_at`. `next_actions`: `report_progress`. |
-| `could_not_run` | The check could not run: `reason`, `step`, `checked_at`. `next_actions`: `report_progress`. |
-| `dropped` | The build was dropped before a verdict. No `next_actions`; the cycle is over. |
+| `could_not_run` | The check could not run: `reason`, `step`, `checked_at`, `while_waiting`. `next_actions`: `report_progress`, plus the read for a `read_again` session. Once read, repeat reads wait for the next news. |
+| `dropped` | The build was dropped before a verdict: `while_waiting`. `next_actions`: none for a `finish_turn` session, the read for a `read_again` session. Once read, repeat reads wait for the next news (a new build). |
 | `replaced` | This cycle was superseded by a newer build (`replacement_change_id`, `replacement_request_revision`) before its verdict was read. `next_actions`: `get_test_writer_assignment`. |
-| `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: `get_test_writer_assignment`. |
+| `no_work` | Nothing for this session yet (`reason` `none_yet`). `next_actions`: the read for a `read_again` session, none for a `finish_turn` session. |
 
 Only `assigned` and `findings` carry material, in `work.assignment`
 (a `TestWriterAssignment`):

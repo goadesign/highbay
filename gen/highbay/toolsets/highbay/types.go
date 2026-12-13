@@ -4115,6 +4115,10 @@ type (
 		Step string
 		// When Highbay's check stopped.
 		CheckedAt string
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting WaitingInstruction
 	}
 	// TestWriterDropped is a nested type used by the generated JSON contract.
 	TestWriterDropped = struct {
@@ -4125,6 +4129,10 @@ type (
 		// Number of the test writer's latest report of the dropped build: 0 when it
 		// never reported.
 		Report int
+		// How this session waits: finish_turn (Chorus wakes it for the next news) or
+		// read_again (call get_test_writer_assignment again; the read waits
+		// server-side before repeating this outcome).
+		WhileWaiting WaitingInstruction
 	}
 	// TestWriterFindings is a nested type used by the generated JSON contract.
 	TestWriterFindings = struct {
