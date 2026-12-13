@@ -596,8 +596,7 @@ func (j *wholeJourney) sendBackOutsideChange(t *testing.T) {
 	for role, client := range map[string]*genmcphighbay.Client{"guide": j.guide, "builder": j.builder} {
 		raw := trustedSuiteCall(t, ctx, client, "get_build", journeyChangeArgs(j.changeID))
 		assert.NotContains(t, string(raw), "README.md", "the %s's build holds no finding text", role)
-		refused := journeyRefusal(t, ctx, client, "get_test_writer_assignment",
-			journeyChangeArgs(j.changeID))
+		refused := journeyRefusal(t, ctx, client, "get_test_writer_assignment", []byte(`{}`))
 		assert.Contains(t, refused, "caller may not call get_test_writer_assignment", "the %s", role)
 		_, err := client.ToolsCall(ctx, &genmcphighbay.ToolsCallPayload{
 			Name: "get_test_findings", Arguments: journeyChangeArgs(j.changeID),
