@@ -658,21 +658,16 @@ func TestRoleServiceHandlesFitChorusLimits(t *testing.T) {
 // Builder's question post still shows the Builder as its author after the
 // build ended and no Builder is registered any more: the per-service
 // sender is recognized by its shape, not through the live roster, so the
-// channel never shows the raw service handle as author. The shared
-// sender earlier Builder questions posted from keeps its label too.
+// channel never shows the raw service handle as author.
 func TestBuilderQuestionPostKeepsAuthorAfterBuilderRetires(t *testing.T) {
 	server, _ := teamServer(t)
 	record, _ := server.currentTeam()
-	for _, sender := range []string{
-		builderServiceHandle(record, "loans"),
-		teamName("highbay-builder", record.ID),
-	} {
-		labelled := teamMessage("#"+record.Team, &genchorus.Message{
-			Seq: 9, Sender: sender, Human: new(false), Text: "Which limit applies to loans?",
-		}, record, nil)
-		assert.Equal(t, "builder", labelled.SenderRole,
-			"sender %q still reads as the Builder with no Builder registered", sender)
-	}
+	labelled := teamMessage("#"+record.Team, &genchorus.Message{
+		Seq: 9, Sender: builderServiceHandle(record, "loans"), Human: new(false),
+		Text: "Which limit applies to loans?",
+	}, record, nil)
+	assert.Equal(t, "builder", labelled.SenderRole,
+		"the post still reads as the Builder with no Builder registered")
 }
 
 // TestOpenQuestionSurvivesRetentionGap verifies an open question is

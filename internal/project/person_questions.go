@@ -231,7 +231,15 @@ func roleServiceHandle(record Record, role, serviceKey string) string {
 // author must map back to its service.
 func builderServiceHandle(record Record, serviceKey string) string {
 	sum := sha256.Sum256([]byte(serviceKey))
-	return "highbay-builder-" + record.ID[:min(8, len(record.ID))] + "-" + hex.EncodeToString(sum[:])[:6]
+	return builderServicePrefix(record) + hex.EncodeToString(sum[:])[:6]
+}
+
+// builderServicePrefix is the fixed opening every per-service Builder
+// sender for this project carries: highbay-builder-<id prefix>-. The
+// sender builder and the shape check in isBuilderServiceSender share it
+// so the two cannot drift.
+func builderServicePrefix(record Record) string {
+	return "highbay-builder-" + record.ID[:min(8, len(record.ID))] + "-"
 }
 
 // serviceSenderRole maps a Highbay service sender handle back to the role
@@ -258,16 +266,10 @@ func serviceSenderRole(record Record, sender string) (string, bool) {
 }
 
 // isBuilderServiceSender reports whether sender has a Builder service
-// sender's shape for this project: highbay-builder-<id prefix>-<6 hex
-// digest>, or the one shared Builder sender question posts carried before
-// each service had its own, so posts from before that change keep their
-// author label too.
+// sender's shape for this project: builderServicePrefix followed by the
+// 6-hex service digest.
 func isBuilderServiceSender(record Record, sender string) bool {
-	if sender == teamName("highbay-builder", record.ID) {
-		return true
-	}
-	prefix := "highbay-builder-" + record.ID[:min(8, len(record.ID))] + "-"
-	digest, ok := strings.CutPrefix(sender, prefix)
+	digest, ok := strings.CutPrefix(sender, builderServicePrefix(record))
 	if !ok || len(digest) != 6 {
 		return false
 	}
