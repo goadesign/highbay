@@ -203,13 +203,17 @@ func (s *Server) postPersonQuestion(
 }
 
 // roleServiceHandle returns the Highbay-owned Chorus sender one role's
-// person questions post from: the project's Highbay handle plus the role's
-// suffix. One fixed sender per role, so a question post's author lives in
-// the post itself for exactly as long as the post does, with no stored
-// state. Agent handles never carry the Highbay prefix, so these cannot
-// collide with them.
+// person questions post from, derived per project the same way the plain
+// Highbay handle is (teamName("highbay", id)): for example
+// teamName("highbay-architect", id) for the Architect. One fixed sender
+// per role per project, so a question post's author lives in the post
+// itself for exactly as long as the post does, with no stored state.
+// teamName bounds every handle to Chorus's 32-character limit by
+// construction. Agent handles never carry the highbay- prefix, so these
+// cannot collide with them.
 func roleServiceHandle(record Record, role string) string {
-	return highbayHandle(record) + "-" + strings.ReplaceAll(role, "_", "-")
+	slug := strings.ReplaceAll(strings.ToLower(roleTitle(role)), " ", "-")
+	return teamName("highbay-"+slug, record.ID)
 }
 
 // serviceSenderRole maps a Highbay service sender handle back to the role
@@ -217,16 +221,11 @@ func roleServiceHandle(record Record, role string) string {
 // a per-role handle is that role. The second result is false for every
 // other sender.
 func serviceSenderRole(record Record, sender string) (string, bool) {
-	handle := highbayHandle(record)
-	if sender == handle {
+	if sender == highbayHandle(record) {
 		return "service", true
 	}
-	suffix, ok := strings.CutPrefix(sender, handle+"-")
-	if !ok {
-		return "", false
-	}
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"} {
-		if strings.ReplaceAll(role, "_", "-") == suffix {
+		if roleServiceHandle(record, role) == sender {
 			return role, true
 		}
 	}

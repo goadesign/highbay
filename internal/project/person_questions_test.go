@@ -7,6 +7,7 @@ package project
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,8 +60,8 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 1)
 	assert.Equal(t, "service", posts[0].Kind)
-	assert.Equal(t, highbayHandle(record)+"-guide", posts[0].Sender,
-		"the post comes from the Architect role's own Highbay service sender, never the plain Highbay sender")
+	assert.Equal(t, teamName("highbay-architect", record.ID), posts[0].Sender,
+		"the post comes from the Architect role's own per-project Highbay service sender, never the plain Highbay sender")
 	assert.Equal(t, "Which amount is allowed?", posts[0].Text, "the body is the bare question, with no role prefix")
 	require.NotNil(t, posts[0].Role)
 	assert.Equal(t, "Architect", *posts[0].Role, "the post's author role is the asking role")
@@ -378,6 +379,19 @@ func TestQuestionAuthorSurvivesDeliveryAndReopen(t *testing.T) {
 	}, reloaded.Record, nil)
 	assert.Equal(t, "guide", labelled.SenderRole,
 		"after delivery and reopen the post still shows the Architect as its author")
+
+	workspace, err := server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	for _, role := range workspace.Snapshot.Roles {
+		assert.NotEqual(t, roleServiceHandle(reloaded.Record, "guide"), role.Handle,
+			"a per-role service sender is not an agent role in the workspace")
+	}
+	for _, role := range []string{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"} {
+		assert.LessOrEqual(t, len(roleServiceHandle(reloaded.Record, role)), 32,
+			"every role service handle fits Chorus's 32-character limit")
+		assert.LessOrEqual(t, len(roleServiceHandle(Record{ID: strings.Repeat("a", 64)}, role)), 32,
+			"including for a long project ID")
+	}
 }
 
 // TestOpenQuestionSurvivesRetentionGap verifies an open question is
