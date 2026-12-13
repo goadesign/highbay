@@ -288,6 +288,18 @@ async function waitForPaint(tab) {
   await evaluate(tab, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
 }
 
+// Wait for finite transitions before a still capture without waiting on live status indicators.
+async function waitForFiniteAnimations(tab, animations, label) {
+  const finite = `${animations}.filter(animation => animation.effect?.getTiming().iterations !== Infinity)`;
+  const finished = await until(tab, `${finite}.every(animation => animation.playState === "finished")`, 10000);
+  if (finished.timed_out) {
+    const running = await evaluate(tab, `${finite}
+      .filter(animation => animation.playState !== "finished")
+      .map(animation => animation.id || animation.animationName || animation.transitionProperty || "animation")`);
+    throw new Error(`${label}: animations still running at capture: ${JSON.stringify(running)}`);
+  }
+}
+
 async function drainCSPViolations(tab) {
   const current = await evaluate(tab, "(window.__highbayViolations || []).slice()");
   for (const v of current || []) {
@@ -4620,6 +4632,8 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
 // checkActivityShrinksOnDesign moves the Architect's checklist out of the open
 // Activity panel and checks the space released beside the stage.
 async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
+  const panelAnimations = `document.querySelector(".workspace-activity-panel[data-expanded=true]")
+    .getAnimations({ subtree: true })`;
   const geometry = `(() => {
     const panel = document.querySelector(".workspace-activity-panel[data-expanded=true]");
     const list = panel?.querySelector(".activity-panel-details");
@@ -4630,10 +4644,13 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
       margin: stage && parseFloat(getComputedStyle(stage).marginBlockEnd),
       spare: list && last && list.clientHeight - last.offsetTop - last.offsetHeight -
         parseFloat(getComputedStyle(list).paddingBlockEnd),
+      transformedRows: Array.from(list?.querySelectorAll(".activity-panel-role") ?? [], role => getComputedStyle(role).transform)
+        .filter(transform => transform !== "none"),
     };
   })()`;
   const diagnostics = [];
   for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 1440)) {
+    const captureSuffix = `${viewport.name}-${theme}`;
     await setViewportAndTheme(tab, viewport, theme);
     await evaluate(tab, 'document.querySelector(".workspace-where > a").click()');
     const work = await until(tab, 'document.querySelector("main[data-view=project]") !== null');
@@ -4643,8 +4660,9 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
     const opened = await until(tab, `document.querySelectorAll(".activity-panel-role").length === 2 &&
       document.querySelector(".activity-panel-checklist") !== null`);
     if (opened.timed_out) throw new Error("Activity shrink: Work must show both agents and the Architect's checklist");
+    await waitForFiniteAnimations(tab, "document.getAnimations()", `Activity on Work (${captureSuffix})`);
     const before = await evaluate(tab, geometry);
-    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-work-${viewport.name}.png`));
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-work-${captureSuffix}.png`));
 
     const link = `Array.from(document.querySelectorAll(".project-band a")).find(link => link.textContent.includes("Question open"))`;
     const design = await until(tab, `Boolean(${link})`);
@@ -4658,16 +4676,19 @@ async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
     })()`);
     if (inline.timed_out) throw new Error("Activity shrink: Design did not move the Architect into the stage beside the starting Skeptic");
     await waitForPaint(tab);
+    await waitForFiniteAnimations(tab, panelAnimations, `Activity on Design (${captureSuffix})`);
     const after = await evaluate(tab, geometry);
-    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-design-${viewport.name}.png`));
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-design-${captureSuffix}.png`));
+    if (after.transformedRows.length !== 0) {
+      throw new Error(`Activity on Design (${captureSuffix}): rows still transformed at capture: ${JSON.stringify(after.transformedRows)}`);
+    }
     if (!(after.height < before.height) || Math.abs(after.spare) > 1 || after.margin !== after.height) {
-      diagnostics.push({ viewport: viewport.name, before, after });
+      diagnostics.push({ viewport: viewport.name, theme, before, after });
     }
   }
   if (diagnostics.length > 0) {
     throw new Error(`Activity shrink: the panel must fit the lone Skeptic and release its stage clearance: ${JSON.stringify(diagnostics)}`);
   }
-  await setViewportAndTheme(tab, viewports[0], theme);
 }
 
 // checkPhoneQuestionEntries publishes once to independent readers, then follows
@@ -4714,7 +4735,10 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
     await prepare(tab, brief(origin + "/views"));
     await advanceStep(origin, "answer-receipt/skeptic-starting");
     await checkQuestionArrival(tab, "live publication on desktop", true);
-    await checkActivityShrinksOnDesign(tab, viewports, themes[0], captureDir);
+    for (const theme of themes) {
+      await checkActivityShrinksOnDesign(tab, viewports, theme, captureDir);
+    }
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
     const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
     await waitForRenderedVersion(tab, origin, "the reviewed proposal");
     for (const { reader, viewport } of phones) {
@@ -4888,17 +4912,7 @@ async function captureFinalizedAnswers(tab, viewports, themes, captureDir) {
       if (opened) {
         const dialog = await until(tab, `document.getElementById("workspace-proposal-answers")?.open === true`);
         if (!dialog.timed_out) {
-          const finite = `document.getAnimations().filter(animation =>
-            animation.effect?.getTiming().iterations !== Infinity)`;
-          const finished = await until(tab,
-            `${finite}.every(animation => animation.playState === "finished")`, 10000);
-          if (finished.timed_out) {
-            const running = await evaluate(tab, `${finite}
-              .filter(animation => animation.playState !== "finished")
-              .map(animation => animation.animationName || animation.transitionProperty ||
-                animation.effect?.getTiming()?.id || "animation")`);
-            throw new Error(`answer-receipt: animations still running at capture: ${JSON.stringify(running)}`);
-          }
+          await waitForFiniteAnimations(tab, "document.getAnimations()", "answer-receipt");
           if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `finalized-answers-${viewport.name}-${theme}.png`));
           await evaluate(tab, `document.getElementById("workspace-proposal-answers")?.close()`);
         }
