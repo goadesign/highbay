@@ -221,8 +221,9 @@ func (c *ControlPlane) readProjectChanges(
 		}
 		if err != nil {
 			unreadable = append(unreadable, unreadableChangeFile{
-				name: filepath.Base(c.cards.path(id)),
-				err:  fmt.Errorf("read original brief for change %q: %w", id, err),
+				name:     filepath.Base(c.cards.path(id)),
+				err:      fmt.Errorf("read original brief for change %q: %w", id, err),
+				changeID: id,
 			})
 			return true
 		}
@@ -424,6 +425,10 @@ func (c *ControlPlane) readProjectChanges(
 			if brief := briefs.cardBriefs[problem.name]; brief.ChangeID != "" {
 				summary := briefSummary(brief.Brief)
 				row.ChangeID, row.Summary = &brief.ChangeID, &summary
+			} else if problem.changeID != "" {
+				// The card read but its original brief did not, so the
+				// card's own ID is the only name this record can carry.
+				row.ChangeID = &problem.changeID
 			}
 			unknown = append(unknown, row)
 		}
@@ -504,7 +509,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	state := &projectChanges{
 		list: &genhighbay.ChangeList{
-			Changes: items, Designing: designing, ApprovalAvailable: approvalAvailable,
+			Changes: items, Designing: designing, UnreadableChanges: unknown, ApprovalAvailable: approvalAvailable,
 			InitializingPhase: initializing, DraftState: draftState, TargetBranch: targetBranch, OpenBuild: openBuild,
 		},
 		records: records, pendingBriefs: briefs.pending, briefSubmissions: submissions,

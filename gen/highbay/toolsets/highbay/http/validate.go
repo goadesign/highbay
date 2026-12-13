@@ -1962,6 +1962,9 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
+	if body.UnreadableChanges == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("unreadable_changes", "body"))
+	}
 	if body.Version == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
 	}

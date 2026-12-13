@@ -45,6 +45,11 @@ type (
 	unreadableChangeFile struct {
 		name string
 		err  error
+		// changeID is the Change Card's own ID when the card itself decoded
+		// but its original brief did not. It stays empty when no readable
+		// record established the ID: saved file and directory names are
+		// hashes of the ID, never the ID itself.
+		changeID string
 	}
 
 	// cardStore keeps every CP1 Change Card in its own file under one
@@ -803,12 +808,12 @@ func (s *cardStore) scan() ([]storedChangeCard, []unreadableChangeFile, error) {
 		}
 		raw, err := readCardRegularFileNoFollow(filepath.Join(s.dir, name))
 		if err != nil {
-			unreadable = append(unreadable, unreadableChangeFile{name, fmt.Errorf("read saved card %s: %w", name, err)})
+			unreadable = append(unreadable, unreadableChangeFile{name: name, err: fmt.Errorf("read saved card %s: %w", name, err)})
 			continue
 		}
 		rec, err := decodeCardBytes(name, name, false, raw)
 		if err != nil {
-			unreadable = append(unreadable, unreadableChangeFile{name, err})
+			unreadable = append(unreadable, unreadableChangeFile{name: name, err: err})
 			continue
 		}
 		records = append(records, rec)
