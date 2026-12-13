@@ -289,7 +289,16 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
       const action = role?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
       const destination = action ?? role ?? disclosure.current;
       if (destination !== null) {
-        destination.scrollIntoView?.({ block: "center" });
+        // Center the destination inside the panel's own scrolling list
+        // only: scrollIntoView would also scroll the stage and the
+        // document, which moves the page under the reader (and, with the
+        // phone panel docked, scrolls the document the shell forbids).
+        const viewport = list.current;
+        if (viewport !== null && viewport.contains(destination)) {
+          finishLiveLayout(viewport);
+          viewport.scrollTop = Math.max(0,
+            destination.offsetTop - (viewport.clientHeight - destination.offsetHeight) / 2);
+        }
         destination.focus({ preventScroll: true });
       }
       onFocusHandled?.();
@@ -321,7 +330,7 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
             event.preventDefault();
             event.stopPropagation();
             onToggle();
-            disclosure.current?.focus();
+            disclosure.current?.focus({ preventScroll: true });
           }}
         >
           <div className="activity-panel-header" data-activity-update={row.updateID}>

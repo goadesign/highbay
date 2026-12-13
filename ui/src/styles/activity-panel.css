@@ -313,6 +313,14 @@
     overflow: hidden;
   }
 
+  /* While the phone panel is docked the stage is the only scroller: tall
+     stage content (for example the diagram) must not keep the document
+     scrollable, or focus reveal scrolls the whole shell instead of the
+     stage. */
+  html:has(#highbay-workspace-view > [data-activity-reserved="true"]) {
+    overflow: hidden;
+  }
+
   #highbay-workspace-view:has(> [data-activity-reserved="true"]) > main {
     flex: 1;
     min-height: 0;
@@ -331,6 +339,14 @@
     flex: none;
     translate: none;
     order: 1;
+    /* Docked in flow, the panel keeps at most 45% of the viewport height so
+       the stage above it stays usable; its rows scroll inside it. */
+    max-block-size: min(var(--activity-opening-height), 45dvh,
+      calc(100dvh - var(--topbar-h) - var(--workspace-dock-h) - 40dvh));
+  }
+
+  .workspace-activity-panel[data-reserved="true"] .activity-panel-details {
+    min-height: 0;
   }
 
   #highbay-workspace-view > .ui-dock {

@@ -1337,6 +1337,9 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
     throw new Error("Open activity did not focus the only Architect recovery action");
   }
 
+  // With the panel docked below the stage, the reader scrolls the stage
+  // itself to reach the shelf; then it must sit clickable above the panel.
+  await evaluate(tab, `document.querySelector(".diagram-card-shelf")?.scrollIntoView({ block: "nearest" }), true`);
   const shelf = await until(tab, `(() => {
     const panel = document.querySelector(".workspace-activity-panel");
     const shelf = document.querySelector(".diagram-card-shelf");
