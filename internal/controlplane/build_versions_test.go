@@ -124,7 +124,8 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, before, after)
 
-	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true}`), 0o600))
+	// Trailing data still refuses the read; unknown fields alone do not.
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), []byte(`{"invalid_build":true} {}`), 0o600))
 	_, err = cp.ListChanges(user)
 	assert.EqualError(t, err, "list changes: saved builds could not be read")
 	_, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: before.Version})
@@ -139,7 +140,7 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 			cause = attr.Value.AsString()
 		}
 	}
-	assert.Contains(t, cause, "invalid_build")
+	assert.Contains(t, cause, "trailing data")
 }
 
 // TestChangeVersionUsesRenderedBuild checks that the version notices when the

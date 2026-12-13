@@ -49,9 +49,10 @@ func TestMadeFromRecordIgnoresRemovedFields(t *testing.T) {
 	assert.EqualValues(t, 3, saved.Write)
 }
 
-// TestMadeFromRecordStrictDecode permits interrupted additions/deletions while
-// refusing contradictory entry order, versions, drop identities and write bounds.
-func TestMadeFromRecordStrictDecode(t *testing.T) {
+// TestMadeFromRecordDecode permits interrupted additions/deletions while
+// refusing contradictory entry order, versions, drop identities and write
+// bounds; a removed field is ignored and trailing data refuses the read.
+func TestMadeFromRecordDecode(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -156,11 +157,12 @@ func TestMadeFromRecordStrictDecode(t *testing.T) {
 	for _, raw := range [][]byte{
 		[]byte(strings.TrimSuffix(string(valid), "}") + `,"unknown":true}`),
 		[]byte(strings.Replace(string(valid), `"start":{`, `"start":{"unknown":true,`, 1)),
-		append(append([]byte{}, valid...), []byte(" null")...),
 	} {
 		_, err := decodeMadeFrom(raw)
-		assert.Error(t, err)
+		assert.NoError(t, err, "a removed field in a saved record does not refuse the read")
 	}
+	_, err = decodeMadeFrom(append(append([]byte{}, valid...), []byte(" null")...))
+	assert.Error(t, err, "trailing data still refuses the read")
 }
 
 // TestMadeFromRecordReloadAndFailedSave proves storage, not merely JSON readback.
