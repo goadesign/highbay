@@ -702,19 +702,54 @@ func readRequest(dir string) (Request, error) {
 	return decodeRequest(filepath.Base(dir), raw)
 }
 
+// runIdentity is the lenient identity read decodeRequest falls back to when
+// strict decoding fails: only the fields that attribute a damaged record to
+// its owner, change, target, and build. It runs only on that error path and
+// nothing keeps it — the record is still reported damaged, so this is not a
+// second stored copy of the request. A record Highbay wrote is always valid
+// JSON (writeJSON renames atomically), so an identity that cannot be read at
+// all means the file is not JSON, not merely an older shape.
+type runIdentity struct {
+	RunID        string    `json:"run_id"`
+	Owner        string    `json:"owner"`
+	ChangeID     string    `json:"change_id"`
+	AcceptedAt   time.Time `json:"accepted_at"`
+	StoryContext struct {
+		TargetID       string    `json:"target_id"`
+		BuildNumber    int       `json:"build_number"`
+		BuildStartedAt time.Time `json:"build_started_at"`
+	} `json:"story_context"`
+}
+
 // decodeRequest strictly decodes raw request.json bytes for wantRunID and
 // validates only its shape and identity: strict JSON, the run ID naming its
 // directory, an owner, and an acceptance time. Acceptance policy (Story
 // context check, replay identity, test source) ran in Start before the
 // record was written and is not re-judged here. Once Decode succeeds, req
 // is returned alongside any validation error so callers can still attribute
-// the run (owner, change) before reporting read failures.
+// the run (owner, change) before reporting read failures; when Decode fails,
+// req carries only the lenient identity read (see runIdentity), which is
+// empty when the bytes are not JSON at all.
 func decodeRequest(wantRunID string, raw []byte) (Request, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	var req Request
 	if err := dec.Decode(&req); err != nil {
-		return Request{}, fmt.Errorf("decode run request: %w", err)
+		var identity runIdentity
+		if idErr := json.Unmarshal(raw, &identity); idErr == nil {
+			req = Request{
+				RunID:      identity.RunID,
+				Owner:      identity.Owner,
+				ChangeID:   identity.ChangeID,
+				AcceptedAt: identity.AcceptedAt,
+				StoryContext: StoryContext{
+					TargetID:       identity.StoryContext.TargetID,
+					BuildNumber:    identity.StoryContext.BuildNumber,
+					BuildStartedAt: identity.StoryContext.BuildStartedAt,
+				},
+			}
+		}
+		return req, fmt.Errorf("decode run request: %w", err)
 	}
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return req, errors.New("decode run request: unexpected trailing data")

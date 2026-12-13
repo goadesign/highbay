@@ -19302,7 +19302,7 @@ definitions:
                 example: Nemo esse exercitationem non.
             verification_unreadable:
                 type: boolean
-                description: True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.
+                description: True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.
                 example: false
         description: One saved Change Card of the project as list_changes reports it.
         example:
@@ -76848,9 +76848,9 @@ definitions:
                 example: Voluptas vel quia perferendis provident.
             summary:
                 type: string
-                description: The matching owner's brief's first line, when it can be established.
+                description: The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.
                 example: Iste provident pariatur.
-        description: A saved Change Card or pending brief could not be read. The change's identity is included when the project owner's readable brief proves it.
+        description: A saved Change Card, pending brief, or the project's saved build history could not be read. A change's identity is included when the project owner's readable brief proves it; the build-history row names no change and says what starting the next build will do.
         example:
             change_id: Voluptas vel quia perferendis provident.
             summary: Iste provident pariatur.

@@ -32950,7 +32950,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("verification_unreadable")},
 		JSONType:    "boolean",
-		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.",
+		Description: "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -72694,7 +72694,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "verification_unreadable":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.",
+				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.",
 			); err != nil {
 				return err
 			}

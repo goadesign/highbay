@@ -196,9 +196,9 @@ func damagedRunIDs(damaged []verifyrun.DamagedRun) []string {
 // The version also covers approval availability, the owner's team and Story
 // evaluation, and the live target.
 // A card or pending brief that cannot be read stays in the version and outside the readable
-// list. A change whose saved verification runs include a damaged record
-// stays listed with verification_unreadable set and no latest_verification;
-// the span records the damage. An unavailable promotion target leaves
+// list. A change held by a damaged record newer than its newest readable
+// run stays listed with verification_unreadable set and no
+// latest_verification; the span records the damage. An unavailable promotion target leaves
 // approvals unavailable, and the span records the cause.
 func (c *ControlPlane) readProjectChanges(
 	ctx context.Context, span trace.Span, owner string,
@@ -474,7 +474,8 @@ func (c *ControlPlane) readProjectChanges(
 	if owner == c.team.Owner {
 		if buildsErr != nil {
 			unreadableNames = append(unreadableNames, openBuildRecordFile)
-			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{})
+			summary := "Highbay can't read this project's saved build history; starting the next build keeps the old file aside and starts a new one."
+			unknown = append(unknown, &genhighbay.UnreadableWorkspaceChange{Summary: &summary})
 		}
 		for _, problem := range append(unreadable, briefs.unreadable...) {
 			unreadableNames = append(unreadableNames, problem.name)

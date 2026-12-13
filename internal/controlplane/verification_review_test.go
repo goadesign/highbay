@@ -389,8 +389,9 @@ func reviewApprovalPayload(f reviewFixture) *genhighbay.ApproveMergePayload {
 
 // TestApproveMergeRefusesWhenNewerRunIsDamaged checks that approval refuses
 // rather than falling back to the older readable passed run when a newer
-// saved run of the same owner cannot be read: the refusal names the change
-// and the recovery (run verification again), and no approval is persisted.
+// saved run naming this target cannot be read: the refusal names the change
+// and the recovery, and no approval is persisted. A torn record that is not
+// valid JSON names no target and never refuses approval.
 func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
@@ -400,10 +401,11 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	dir := filepath.Join(f.cfg.RunsDir, damagedID)
 	require.NoError(t, os.MkdirAll(dir, 0o700))
 	raw, err := json.Marshal(map[string]any{
-		"run_id":      verifyrun.NewRunID(),
-		"owner":       f.req.Owner,
-		"change_id":   f.card.ChangeID,
-		"accepted_at": f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"run_id":        verifyrun.NewRunID(),
+		"owner":         f.req.Owner,
+		"change_id":     f.card.ChangeID,
+		"accepted_at":   f.req.AcceptedAt.Add(time.Hour).Format(time.RFC3339Nano),
+		"story_context": map[string]any{"target_id": f.req.StoryContext.TargetID},
 	})
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
@@ -415,6 +417,16 @@ func TestApproveMergeRefusesWhenNewerRunIsDamaged(t *testing.T) {
 	card, err := f.cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: f.card.ChangeID})
 	require.NoError(t, err)
 	assert.Nil(t, card.Approval, "the refused approval persists nothing")
+
+	// Replace the held damage with a torn record: it names no target, so
+	// approval of the readable passed run proceeds.
+	require.NoError(t, os.RemoveAll(dir))
+	tornDir := filepath.Join(f.cfg.RunsDir, verifyrun.NewRunID())
+	require.NoError(t, os.MkdirAll(tornDir, 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(tornDir, "request.json"), []byte(`{not-json`), 0o600))
+	approved, err := f.cp.ApproveMerge(user, reviewApprovalPayload(f))
+	require.NoError(t, err, "a torn record must never refuse approval")
+	require.NotNil(t, approved.Approval)
 }
 
 // changeReviewAgreement changes a real confirmed example while retaining identity.

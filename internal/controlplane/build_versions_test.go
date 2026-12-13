@@ -135,6 +135,8 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, workspace.Unreadable, 1, "one unattributed unreadable row names the lost build history")
 	assert.Nil(t, workspace.Unreadable[0].ChangeID, "the project build file cannot be attributed to one change")
+	require.NotNil(t, workspace.Unreadable[0].Summary)
+	assert.Contains(t, *workspace.Unreadable[0].Summary, "starting the next build keeps the old file aside")
 	_, err = cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: before.Version})
 	require.NoError(t, err)
 	spans := exporter.GetSpans().Snapshots()
@@ -148,6 +150,37 @@ func TestChangeVersionReadsOnlyOwnersBuilds(t *testing.T) {
 		}
 	}
 	assert.Contains(t, cause, "invalid_build")
+}
+
+// TestStartBuildSetsAsideUnreadableBuildHistory checks that starting a build
+// over an unreadable saved build history renames the old file aside (its
+// bytes kept) and starts a new build that saves and reads back, instead of
+// the project being unable to start any build again.
+func TestStartBuildSetsAsideUnreadableBuildHistory(t *testing.T) {
+	t.Parallel()
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Team.Owner = "alice@example.com"
+	})
+	user := asCaller("alice@example.com", CallerUser)
+	card := confirmTwoServiceBuild(t, cp, repo, "chg")
+
+	corrupt := []byte(`{"invalid_build":true}`)
+	require.NoError(t, os.WriteFile(filepath.Join(cp.cards.dir, openBuildRecordFile), corrupt, 0o600))
+
+	target, err := addSingleAgreement(cp, user, &genhighbay.BuildAgreement{ChangeID: "chg", RequestRevision: card.RequestRevision})
+	require.NoError(t, err, "starting a build sets the unreadable history aside instead of refusing")
+	require.NotNil(t, target)
+
+	aside, err := filepath.Glob(filepath.Join(cp.cards.dir, openBuildRecordFile+".unreadable-*"))
+	require.NoError(t, err)
+	require.Len(t, aside, 1, "the old history is kept aside under a new name")
+	kept, err := os.ReadFile(aside[0])
+	require.NoError(t, err)
+	assert.Equal(t, corrupt, kept, "the set-aside bytes are the unreadable bytes")
+
+	build, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "chg"})
+	require.NoError(t, err)
+	assert.NotEqual(t, genhighbay.ChangeBuildStateKindNotStarted, build.Build.Kind(), "the new build saved and reads back")
 }
 
 // TestChangeVersionUsesRenderedBuild checks that the version notices when the

@@ -2225,9 +2225,10 @@ type ChangeSummary struct {
 	LatestVerification *VerificationRunSummary
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
-	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record. False when the newest run's record
-	// reads normally or none was started.
+	// absent although verification was started. Start verification again for this
+	// change (verify_change, or Check again in the views) to replace the
+	// unreadable record. False when the newest run's record reads normally or none
+	// was started.
 	VerificationUnreadable bool
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
@@ -6875,12 +6876,16 @@ type UndoDesignUpdatePayload struct {
 	IdempotencyKey string
 }
 
-// A saved Change Card or pending brief could not be read. The change's
-// identity is included when the project owner's readable brief proves it.
+// A saved Change Card, pending brief, or the project's saved build history
+// could not be read. A change's identity is included when the project owner's
+// readable brief proves it; the build-history row names no change and says
+// what starting the next build will do.
 type UnreadableWorkspaceChange struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string
 }
 
@@ -11804,9 +11809,10 @@ type jsonChangeSummaryTransport struct {
 	LatestVerification *jsonVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
-	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record. False when the newest run's record
-	// reads normally or none was started.
+	// absent although verification was started. Start verification again for this
+	// change (verify_change, or Check again in the views) to replace the
+	// unreadable record. False when the newest run's record reads normally or none
+	// was started.
 	VerificationUnreadable *bool `json:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
@@ -24954,7 +24960,9 @@ func validatejsonUnavailableBuildWorkerTransport(value *jsonUnavailableBuildWork
 type jsonUnreadableWorkspaceChangeTransport struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string `json:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string `json:"summary,omitempty"`
 }
 
@@ -121117,7 +121125,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 		case "verification_unreadable":
 			if err := validateAgentBuildReportSubjectJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Run verification again for this change to replace the unreadable record. False when the newest run's record reads normally or none was started.",
+				typed[key], "True when this Change Card has saved verification runs but the newest run's saved record cannot be read because it is damaged, so latest_verification is absent although verification was started. Start verification again for this change (verify_change, or Check again in the views) to replace the unreadable record. False when the newest run's record reads normally or none was started.",
 			); err != nil {
 				return err
 			}
@@ -138250,7 +138258,7 @@ func validateUnreadableWorkspaceChangeJSONValue(path string, value any, descript
 		case "summary":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The matching owner's brief's first line, when it can be established.",
+				typed[key], "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.",
 			); err != nil {
 				return err
 			}

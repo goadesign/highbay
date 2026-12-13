@@ -252,7 +252,7 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
     <section className="project-band" aria-label="Unreadable requests">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>Could not read this request.</li>
+          ? <li className="workspace-unreadable" key={index}>{change.summary ?? "Could not read this request."}</li>
           : <ProjectChangeRow key={change.change_id}
               change={{ change_id: change.change_id, summary: change.summary }}
               state="Could not read this request." onNavigate={onNavigate} />)}

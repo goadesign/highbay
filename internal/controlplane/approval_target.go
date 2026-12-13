@@ -63,7 +63,7 @@ func (c *ControlPlane) approvalTarget(
 		// selected passed run, so approval refuses rather than falling
 		// back to the older readable run.
 		return publishedBuildTarget{}, &studioRunReadError{err: err, message: fmt.Sprintf(
-			"Change %q cannot be approved yet because a newer saved verification run could not be read. Run verification again for this change, then review the new run before approving.",
+			"Change %q cannot be approved yet because a newer saved verification run could not be read. Run verification again for this change (Check again in its Evidence & runs view, or verify_change), then review the new run before approving.",
 			last.ChangeID,
 		)}
 	}

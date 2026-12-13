@@ -330,8 +330,8 @@ export function VerdictView({
                 {history.unreadable_run_ids.length === 0 ? null : (
                   <p className="verdict-repaired-note" role="status">
                     {history.unreadable_run_ids.length === 1
-                      ? "1 saved verification run of this build could not be read, so this history is incomplete. Run verification again to replace it."
-                      : `${history.unreadable_run_ids.length} saved verification runs of this build could not be read, so this history is incomplete. Run verification again to replace them.`}
+                      ? "1 saved verification run of this build could not be read, so this history is incomplete. Run verification again from Evidence & runs (Check again) to replace it."
+                      : `${history.unreadable_run_ids.length} saved verification runs of this build could not be read, so this history is incomplete. Run verification again from Evidence & runs (Check again) to replace them.`}
                   </p>
                 )}
 

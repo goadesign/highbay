@@ -2501,9 +2501,10 @@ type (
 		LatestVerification *VerificationRunSummary
 		// True when this Change Card has saved verification runs but the newest run's
 		// saved record cannot be read because it is damaged, so latest_verification is
-		// absent although verification was started. Run verification again for this
-		// change to replace the unreadable record. False when the newest run's record
-		// reads normally or none was started.
+		// absent although verification was started. Start verification again for this
+		// change (verify_change, or Check again in the views) to replace the
+		// unreadable record. False when the newest run's record reads normally or none
+		// was started.
 		VerificationUnreadable bool
 		// The latest landing Highbay recorded for this change, if one exists. It may
 		// name an earlier request_revision. get_build reports the open build's own

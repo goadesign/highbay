@@ -17,14 +17,22 @@ type (
 	// DamagedRun is one saved run a listing reader could not decode or
 	// whose state could not be read, reported beside the readable runs
 	// instead of failing the whole read. RunID is the run's directory name
-	// and is always known. Owner and ChangeID come from the partially
-	// decoded request when the damage allows and are empty when the
-	// record tore before those fields; Err is the read failure.
+	// and is always known. Owner, ChangeID, AcceptedAt, TargetID, and the
+	// build identity come from the lenient identity read of the damaged
+	// record (see runIdentity): a record that is still JSON names its
+	// owner, change, target, and build even when its shape no longer
+	// decodes strictly. All are empty/zero only when the file is not valid
+	// JSON at all; such a record is unattributable and holds nothing.
+	// Err is the read failure.
 	DamagedRun struct {
-		RunID    string
-		Owner    string
-		ChangeID string
-		Err      error
+		RunID          string
+		Owner          string
+		ChangeID       string
+		AcceptedAt     time.Time
+		TargetID       string
+		BuildNumber    int
+		BuildStartedAt time.Time
+		Err            error
 	}
 )
 
@@ -36,9 +44,10 @@ type (
 // published record never fails the listing: it is returned in damaged beside
 // the readable runs, so callers contain it per change instead of refusing
 // every change. Only matching (owner, changeID) runs have their lock,
-// result.json, or report inspected; damaged records are attributed to this
-// change when their partially decoded request names this owner and change,
-// or names neither.
+// result.json, or report inspected. Damaged records are attributed by the
+// identity fields above: a record naming another owner or another change is
+// left out, while one naming this owner and change — or naming nothing
+// because it is not valid JSON — is reported here.
 func List(root, owner, changeID string) ([]Run, []DamagedRun, error) {
 	if strings.TrimSpace(owner) == "" {
 		return nil, nil, errors.New("run owner is required")
@@ -56,9 +65,10 @@ func List(root, owner, changeID string) ([]Run, []DamagedRun, error) {
 }
 
 // ListBuild returns the saved runs for one exact numbered build across all its
-// targets, beside the owner's damaged records (build attribution of a torn
-// record is unreliable, so damage is reported by owner). Only matching
-// requests have their output inspected.
+// targets, beside the owner's damaged records for that build: a damaged
+// record is reported when its identity names this build, or names nothing
+// because it is not valid JSON. Only matching requests have their output
+// inspected.
 func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []DamagedRun, error) {
 	if owner == "" || number < 1 || startedAt.IsZero() {
 		return nil, nil, errors.New("a build owner, number and start time are required")
@@ -70,15 +80,16 @@ func ListBuild(root, owner string, number int, startedAt time.Time) ([]Run, []Da
 	if err != nil {
 		return nil, nil, err
 	}
-	return runs, damagedForOwner(damaged, owner), nil
+	return runs, damagedForBuild(damaged, owner, number, startedAt), nil
 }
 
 // LatestTargetRequest returns the newest accepted request for the owner's
-// exact target without opening any report or worker result. A damaged
-// record that may belong to this target (its partially decoded request
-// names this owner and target, or tears before naming either) fails the
-// read: approval must not treat an older readable run as latest while a
-// possibly newer one is unreadable.
+// exact target without opening any report or worker result. A damaged record
+// fails the read only while it holds the target: its identity names this
+// owner and target and it is newer than the newest readable request for the
+// target (see damagedHoldsNewer). Damage naming another owner or target, damage
+// older than a readable run, and a record that is not valid JSON never fail
+// the read — approval proceeds on the readable evidence.
 func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	requests, damaged, err := publishedRequests(root, func(req Request) bool {
 		return req.Owner == owner && req.StoryContext.TargetID == targetID
@@ -86,27 +97,48 @@ func LatestTargetRequest(root, owner, targetID string) (Request, bool, error) {
 	if err != nil {
 		return Request{}, false, err
 	}
+	if len(requests) == 0 {
+		for _, d := range damaged {
+			if d.Owner == owner && d.TargetID == targetID {
+				return Request{}, false, d.Err
+			}
+		}
+		return Request{}, false, nil
+	}
+	newest := slices.MinFunc(requests, newestFirst)
 	for _, d := range damaged {
-		// A damaged record carries no recoverable target ID, so damage
-		// that may be this owner's fails the read; foreign damage does not.
-		if d.Owner == "" || d.Owner == owner {
+		if d.Owner == owner && d.TargetID == targetID &&
+			damagedHoldsNewer(d, newest.AcceptedAt, newest.RunID) {
 			return Request{}, false, d.Err
 		}
 	}
-	if len(requests) == 0 {
-		return Request{}, false, nil
+	return newest, true, nil
+}
+
+// damagedHoldsNewer reports whether a damaged run is newer than the newest
+// readable run accepted at newestAccepted (ties break by run ID the same way
+// listings order: the smaller run ID is newer). It is the one hold predicate
+// LatestByChange and LatestTargetRequest share: running verification again
+// clears a hold because the new readable run becomes the newest.
+func damagedHoldsNewer(d DamagedRun, newestAccepted time.Time, newestRunID string) bool {
+	if d.AcceptedAt.After(newestAccepted) {
+		return true
 	}
-	return slices.MinFunc(requests, newestFirst), true, nil
+	return d.AcceptedAt.Equal(newestAccepted) && strings.Compare(d.RunID, newestRunID) < 0
 }
 
 // LatestByChange returns, keyed by change ID, the newest saved run of each of
 // owner's changes under root: the run List would return first for that
 // change. It reads root once, however many changes owner has, so a caller
 // listing every change does not scan root per change. Missing root and runs
-// without request.json behave as in List. A change with an attributable
-// damaged run is left out of the map and reported in damaged instead:
-// which of its runs is newest cannot be trusted while one is unreadable.
-// Only the returned runs have their lock, result.json, or report inspected.
+// without request.json behave as in List. A change is left out of the map and
+// reported in damaged only while a damaged run holds it: the damage names
+// the change and is newer than the change's newest readable run (see
+// damagedHoldsNewer), so which run is newest cannot be trusted. Running
+// verification again clears the hold. The returned damaged slice holds
+// exactly those holding records (plus newest runs whose state cannot be
+// read); older or unattributable damage is not reported here. Only the
+// returned runs have their lock, result.json, or report inspected.
 func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 	if strings.TrimSpace(owner) == "" {
 		return nil, nil, errors.New("run owner is required")
@@ -115,34 +147,37 @@ func LatestByChange(root, owner string) (map[string]Run, []DamagedRun, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	damaged = damagedForOwner(damaged, owner)
-	damagedChanges := make(map[string]bool)
-	for _, d := range damaged {
-		if d.ChangeID != "" {
-			damagedChanges[d.ChangeID] = true
-		}
-	}
 	newest := make(map[string]Request)
 	for _, req := range reqs {
-		if damagedChanges[req.ChangeID] {
-			continue
-		}
 		if current, ok := newest[req.ChangeID]; !ok || newestFirst(req, current) < 0 {
 			newest[req.ChangeID] = req
 		}
 	}
+	held := make(map[string]bool)
+	holding := make([]DamagedRun, 0, len(damaged))
+	for _, d := range damaged {
+		if d.Owner != owner || d.ChangeID == "" {
+			continue
+		}
+		current, ok := newest[d.ChangeID]
+		if !ok || damagedHoldsNewer(d, current.AcceptedAt, current.RunID) {
+			held[d.ChangeID] = true
+			holding = append(holding, d)
+		}
+	}
 	latest := make(map[string]Run, len(newest))
 	for changeID, req := range newest {
+		if held[changeID] {
+			continue
+		}
 		state, err := readState(filepath.Join(root, req.RunID), req)
 		if err != nil {
-			damaged = append(damaged, DamagedRun{
-				RunID: req.RunID, Owner: req.Owner, ChangeID: req.ChangeID, Err: err,
-			})
+			holding = append(holding, damagedRunOf(req, err))
 			continue
 		}
 		latest[changeID] = Run{Request: req, State: state}
 	}
-	return latest, damaged, nil
+	return latest, holding, nil
 }
 
 // matchingRuns reads state only for the requests admitted by match. A
@@ -158,9 +193,7 @@ func matchingRuns(root string, match func(Request) bool) ([]Run, []DamagedRun, e
 	for _, req := range reqs {
 		state, err := readState(filepath.Join(root, req.RunID), req)
 		if err != nil {
-			damaged = append(damaged, DamagedRun{
-				RunID: req.RunID, Owner: req.Owner, ChangeID: req.ChangeID, Err: err,
-			})
+			damaged = append(damaged, damagedRunOf(req, err))
 			continue
 		}
 		runs = append(runs, Run{Request: req, State: state})
@@ -168,19 +201,41 @@ func matchingRuns(root string, match func(Request) bool) ([]Run, []DamagedRun, e
 	return runs, damaged, nil
 }
 
-// damagedForOwner keeps damage that may belong to owner: a record decoded
-// far enough to name another owner is foreign, while an unknown owner stays
-// because the torn record may be the owner's.
+// damagedRunOf attributes a damaged record from the request identity the
+// read carried (strict when decoding succeeded, lenient when it did not).
+func damagedRunOf(req Request, err error) DamagedRun {
+	return DamagedRun{
+		RunID: req.RunID, Owner: req.Owner, ChangeID: req.ChangeID,
+		AcceptedAt: req.AcceptedAt, TargetID: req.StoryContext.TargetID,
+		BuildNumber: req.StoryContext.BuildNumber, BuildStartedAt: req.StoryContext.BuildStartedAt,
+		Err: err,
+	}
+}
+
+// damagedForOwner keeps damage that may belong to owner: a record whose
+// identity names another owner is foreign, while an unattributable record
+// (not valid JSON, so no owner) stays.
 func damagedForOwner(damaged []DamagedRun, owner string) []DamagedRun {
 	return slices.DeleteFunc(slices.Clone(damaged), func(d DamagedRun) bool {
 		return d.Owner != "" && d.Owner != owner
 	})
 }
 
-// damagedForChange narrows one owner's damage to one change the same way.
+// damagedForChange narrows one owner's damage to one change the same way: a
+// record naming another change is left out; one naming this change or
+// naming nothing stays.
 func damagedForChange(damaged []DamagedRun, owner, changeID string) []DamagedRun {
 	return slices.DeleteFunc(damagedForOwner(damaged, owner), func(d DamagedRun) bool {
 		return d.ChangeID != "" && d.ChangeID != changeID
+	})
+}
+
+// damagedForBuild narrows one owner's damage to one exact build: a record
+// naming another build is left out; one naming this build or naming nothing
+// stays.
+func damagedForBuild(damaged []DamagedRun, owner string, number int, startedAt time.Time) []DamagedRun {
+	return slices.DeleteFunc(damagedForOwner(damaged, owner), func(d DamagedRun) bool {
+		return d.BuildNumber != 0 && !(d.BuildNumber == number && d.BuildStartedAt.Equal(startedAt))
 	})
 }
 
@@ -209,9 +264,11 @@ func publishedRequests(root string, keep func(Request) bool) ([]Request, []Damag
 			continue
 		}
 		if err != nil {
-			damaged = append(damaged, DamagedRun{
-				RunID: entry.Name(), Owner: req.Owner, ChangeID: req.ChangeID, Err: err,
-			})
+			// The directory name is the run's identity for listing even
+			// when the record's own run_id disagrees with it.
+			d := damagedRunOf(req, err)
+			d.RunID = entry.Name()
+			damaged = append(damaged, d)
 			continue
 		}
 		if req.ReplaysRunID == "" && keep(req) {

@@ -155,8 +155,11 @@ func (c *ControlPlane) replayedAddition(
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
 	if err != nil {
+		// An unreadable build history detects no replay; the start that
+		// follows sets the file aside and starts empty (see
+		// startNumberedBuild), so this check must not refuse beforehand.
 		c.mu.RUnlock()
-		return nil, err
+		return nil, nil
 	}
 	active, err := c.activeBuildFound(saved, found)
 	c.mu.RUnlock()

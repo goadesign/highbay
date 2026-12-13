@@ -508,10 +508,11 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 // headCommitVerified reports whether owner has a completed passing verification
 // run whose candidate commit equals headCommit, or a confirmed card whose
 // recorded approval matches headCommit. A readable passing run is real
-// evidence for its exact head even when another change has a damaged run.
-// A change with any damaged run is excluded whole: which of its runs is
-// newest cannot be trusted while one is unreadable, so its older passing
-// run does not count here (a recorded approval below still can).
+// evidence for its exact head even when another change has a damaged run,
+// and even when its own change has an older damaged run: only a damaged run
+// newer than the newest readable one holds a change out of the latest map
+// (see verifyrun.LatestByChange), because then newest cannot be trusted.
+// A recorded approval below still counts on its own.
 func (c *ControlPlane) headCommitVerified(owner, headCommit string) (bool, error) {
 	if headCommit == "" {
 		return false, nil

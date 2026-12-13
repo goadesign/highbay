@@ -92,12 +92,33 @@ func (c *ControlPlane) startNumberedBuild(
 	}
 	// The user decides against the exact open start before any copy effect.
 	c.mu.RLock()
-	open, openFound, err := c.cards.loadOpenBuild()
+	open, openFound, loadErr := c.cards.loadOpenBuild()
 	var openCard storedChangeCard
-	if err == nil && openFound {
+	if loadErr == nil && openFound {
 		openCard, err = c.ownedCard(principal, open.ChangeID)
 	}
 	c.mu.RUnlock()
+	if loadErr != nil {
+		// Starting a build is the person's action: set the unreadable
+		// history aside (reads never rename) and start empty rather than
+		// leaving the project unable to start any build again.
+		span.RecordError(loadErr)
+		c.mu.Lock()
+		asideErr := c.cards.setAsideUnreadableBuildFile()
+		if asideErr == nil {
+			open, openFound, loadErr = c.cards.loadOpenBuild()
+			if loadErr == nil && openFound {
+				openCard, err = c.ownedCard(principal, open.ChangeID)
+			}
+		}
+		c.mu.Unlock()
+		if asideErr != nil {
+			return nil, recordBuildError(span, asideErr, "set aside the unreadable build history")
+		}
+		if loadErr != nil {
+			return nil, recordBuildError(span, loadErr, "read the open build")
+		}
+	}
 	if err != nil {
 		return nil, recordBuildError(span, err, "read the open build")
 	}

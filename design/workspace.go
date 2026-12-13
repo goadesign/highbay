@@ -38,11 +38,11 @@ var MergedChange = Type("MergedChange", func() {
 	Required("change_id", "request_revision", "summary", "target_id", "run_id")
 })
 
-// UnreadableWorkspaceChange reports a saved change that could not be read.
+// UnreadableWorkspaceChange reports saved state that could not be read.
 var UnreadableWorkspaceChange = Type("UnreadableWorkspaceChange", func() {
-	Description("A saved Change Card or pending brief could not be read. The change's identity is included when the project owner's readable brief proves it.")
+	Description("A saved Change Card, pending brief, or the project's saved build history could not be read. A change's identity is included when the project owner's readable brief proves it; the build-history row names no change and says what starting the next build will do.")
 	Attribute("change_id", String, "Identifier of the owner's matching brief, when it can be established.")
-	Attribute("summary", String, "The matching owner's brief's first line, when it can be established.")
+	Attribute("summary", String, "The matching owner's brief's first line, when it can be established; for the build-history row, the sentence describing what could not be read and what starting the next build does with it.")
 })
 
 // WorkspaceOpenBuild identifies the open build and its accepted target.

@@ -13528,7 +13528,9 @@ type WorkspaceVerdictResponseBody struct {
 type UnreadableWorkspaceChangeResponseBody struct {
 	// Identifier of the owner's matching brief, when it can be established.
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// The matching owner's brief's first line, when it can be established.
+	// The matching owner's brief's first line, when it can be established; for the
+	// build-history row, the sentence describing what could not be read and what
+	// starting the next build does with it.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
@@ -13953,9 +13955,10 @@ type ChangeSummaryResponseBody struct {
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
 	// True when this Change Card has saved verification runs but the newest run's
 	// saved record cannot be read because it is damaged, so latest_verification is
-	// absent although verification was started. Run verification again for this
-	// change to replace the unreadable record. False when the newest run's record
-	// reads normally or none was started.
+	// absent although verification was started. Start verification again for this
+	// change (verify_change, or Check again in the views) to replace the
+	// unreadable record. False when the newest run's record reads normally or none
+	// was started.
 	VerificationUnreadable bool `form:"verification_unreadable" json:"verification_unreadable" xml:"verification_unreadable"`
 	// The latest landing Highbay recorded for this change, if one exists. It may
 	// name an earlier request_revision. get_build reports the open build's own
