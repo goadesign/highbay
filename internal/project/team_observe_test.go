@@ -252,23 +252,21 @@ func TestRoleState(t *testing.T) {
 	}
 }
 
-// TestRoleStateWhileWatching checks when a live Chorus watch makes a working
-// terminal appear idle and how the chip changes on the next observation.
+// TestRoleStateWhileWatching verifies that only a foreground wait explains
+// idle for a terminal that reports working, independent of its client.
 func TestRoleStateWhileWatching(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
 	for _, test := range []struct {
-		role        teamRole
-		client      string
-		unassigned  controlplane.TeamAssignments
-		assigned    controlplane.TeamAssignments
-		whileParked string
+		role       teamRole
+		client     string
+		unassigned controlplane.TeamAssignments
+		assigned   controlplane.TeamAssignments
 	}{
 		{
-			role:        teamRole{Role: "skeptic", Handle: "skeptic-1"},
-			client:      "antigravity",
-			assigned:    controlplane.TeamAssignments{SkepticHasWork: true},
-			whileParked: "waiting",
+			role:     teamRole{Role: "skeptic", Handle: "skeptic-1"},
+			client:   "antigravity",
+			assigned: controlplane.TeamAssignments{SkepticHasWork: true},
 		},
 		{
 			role:   teamRole{Role: "builder", Handle: "builder-2"},
@@ -281,29 +279,24 @@ func TestRoleStateWhileWatching(t *testing.T) {
 				BuilderHasWork: true,
 				WorkerHasWork:  map[string]bool{"builder-1": true, "builder-2": true},
 			},
-			whileParked: "waiting",
 		},
 		{
-			role:        teamRole{Role: "test_writer", Handle: "tester-1"},
-			client:      "opencode",
-			assigned:    controlplane.TeamAssignments{TestWriterHasWork: true, ReportCheckInFlight: true},
-			whileParked: "waiting",
+			role:     teamRole{Role: "test_writer", Handle: "tester-1"},
+			client:   "opencode",
+			assigned: controlplane.TeamAssignments{TestWriterHasWork: true, ReportCheckInFlight: true},
 		},
 		{
-			role:        teamRole{Role: "guide", Handle: "guide-1"},
-			whileParked: "working",
+			role: teamRole{Role: "guide", Handle: "guide-1"},
 		},
 		{
-			role:        teamRole{Role: "skeptic", Handle: "skeptic-1"},
-			client:      "claude",
-			assigned:    controlplane.TeamAssignments{SkepticHasWork: true},
-			whileParked: "working",
+			role:     teamRole{Role: "skeptic", Handle: "skeptic-1"},
+			client:   "claude",
+			assigned: controlplane.TeamAssignments{SkepticHasWork: true},
 		},
 		{
-			role:        teamRole{Role: "builder", Handle: "builder-1"},
-			client:      "codex",
-			assigned:    controlplane.TeamAssignments{BuilderHasWork: true},
-			whileParked: "working",
+			role:     teamRole{Role: "builder", Handle: "builder-1"},
+			client:   "codex",
+			assigned: controlplane.TeamAssignments{BuilderHasWork: true},
 		},
 	} {
 		t.Run(test.role.Role+"/"+test.client, func(t *testing.T) {
@@ -346,17 +339,21 @@ func TestRoleStateWhileWatching(t *testing.T) {
 			assert.Equal(t, new("Last step"), working.Activity)
 			observed.assignmentsRead(test.unassigned, true)
 			parked := state()
-			assert.Equal(t, test.whileParked, parked.State, "the next read observes completed assignments")
+			assert.Equal(t, "working", parked.State, "a background watch does not override reported work")
 			assert.Equal(t, "no_work", parked.Assignment)
 			assert.True(t, parked.HasTerminal)
-			if test.whileParked == "waiting" {
-				assert.Nil(t, parked.Activity)
-				assert.Nil(t, parked.ActiveChangeID)
+			terminal.Foreground = &hc.Foreground{Argv: []string{"/bin/chorus", "watch", test.role.Handle}}
+			observed.replaceTerminals([]hc.Terminal{terminal})
+			parked = state()
+			assert.Equal(t, "waiting", parked.State, "the foreground command confirms the wait")
+			assert.Nil(t, parked.Activity)
+			assert.Nil(t, parked.ActiveChangeID)
+			if test.role.Role != "guide" {
+				observed.assignmentsRead(test.assigned, true)
+				assert.Equal(t, "working", state().State, "the next read observes newly assigned work")
 			}
-			observed.assignmentsRead(test.assigned, true)
-			assert.Equal(t, "working", state().State, "the next read observes newly assigned work")
-			observed.assignmentsRead(test.unassigned, true)
-			assert.Equal(t, test.whileParked, state().State)
+			terminal.Foreground = &hc.Foreground{Argv: []string{"/bin/codex"}}
+			observed.replaceTerminals([]hc.Terminal{terminal})
 			observed.assignmentsRead(controlplane.TeamAssignments{}, false)
 			assert.Equal(t, "working", state().State, "a failed read cannot establish idle")
 

@@ -849,12 +849,29 @@ func TestAcceptedTestsCarryTheContractsSentence(t *testing.T) {
 // saves verdicts: findings owe the test writer a read of a new generation and
 // leave the builder's read; an acceptance finishes the test writer's work and
 // owes both the builder a generation it never had and the test writer a read
-// of its accepted outcome.
+// of its accepted outcome. Assigned work and findings become owed only when
+// the build can serve their material.
 func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 	t.Parallel()
 	answers := []testwriter.Verdict{needsChanges("RefundOverLimit is not implemented"), {}}
 	tests := &standInCopy{check: func(_ context.Context, call int) (testwriter.Verdict, error) { return answers[call-1], nil }}
 	cp, revision := newReportFixture(t, Options{}, tests)
+	saveBuild := func(build buildFile) {
+		cp.mu.Lock()
+		err := cp.cards.saveOpenBuild(build)
+		cp.mu.Unlock()
+		require.NoError(t, err)
+	}
+	ready := mustOpenBuildFile(t, cp)
+	preparing := ready
+	preparing.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	saveBuild(preparing)
+	duringSetup, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, duringSetup.TestWriterHasWork)
+	assert.Empty(t, duringSetup.Unread, "the build cannot serve assignment material during setup")
+
+	saveBuild(ready)
 	unread, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, unread.BuilderHasWork)
@@ -869,6 +886,16 @@ func TestVerdictsGiveSupervisionNewGenerations(t *testing.T) {
 
 	reportTests(t, cp, revision)
 	waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
+	findings := mustOpenBuildFile(t, cp)
+	paused := findings
+	paused.Paused = true
+	saveBuild(paused)
+	duringPause, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.False(t, duringPause.TestWriterHasWork)
+	assert.Empty(t, duringPause.Unread, "the build cannot serve findings while paused")
+
+	saveBuild(findings)
 	afterFindings, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterFindings.BuilderHasWork)

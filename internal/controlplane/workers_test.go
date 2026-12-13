@@ -139,7 +139,7 @@ func TestAssignmentReadRefusesBusyAndDroppedBuilds(t *testing.T) {
 		before, after                                                  func()
 	}{
 		{"assignment_unread report", "tests", http.MethodPost, "/assignments/test-writer/c1/finished", reportBody, "report_tests_finished", reportArgs,
-			"assignment_unread", "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment for c1.", nil, nil},
+			"assignment_unread", "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment.", nil, nil},
 		{"working_copy_busy builder", "builder", http.MethodGet, "/assignments/builder/c1", "", "get_builder_assignment", `{"change_id":"c1"}`,
 			"working_copy_busy", "Highbay is starting a build or checking your working folder; call get_builder_assignment again.",
 			func() { cp.builderCopyTurn <- struct{}{} }, func() { <-cp.builderCopyTurn }},
@@ -247,7 +247,7 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	assert.EqualError(t, err, "Slice shop on change c1 has not been read yet: call get_builder_assignment for c1 before generate_code.")
 	_, err = cp.ReportTestsFinished(writer, &genhighbay.ReportTestsFinishedPayload{ChangeID: "c1", RequestRevision: c1.RequestRevision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
 	assertRefused(t, err, "assignment_unread")
-	assert.EqualError(t, err, "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment for c1.")
+	assert.EqualError(t, err, "Change c1's build started after your last read: stop your current work, then call get_test_writer_assignment.")
 
 	// 3. After reading assignments, builderCopyReady succeeds on highbay/build-1-shop
 	// and copy_off_branch refuses when moved off-branch (BuildBranch != nil).

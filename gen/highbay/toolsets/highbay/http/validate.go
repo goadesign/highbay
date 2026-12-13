@@ -8780,9 +8780,6 @@ func ValidateTestWriterCouldNotRunTransport(body *TestWriterCouldNotRunTransport
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
@@ -8807,11 +8804,6 @@ func ValidateTestWriterCouldNotRunTransport(body *TestWriterCouldNotRunTransport
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
 	}
-	if body.WhileWaiting != nil {
-		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
-		}
-	}
 	return
 }
 
@@ -8826,17 +8818,9 @@ func ValidateTestWriterDroppedTransport(body *TestWriterDroppedTransport) (err e
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -8868,17 +8852,9 @@ func ValidateTestWriterNoWorkTransport(body *TestWriterNoWorkTransport) (err err
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Reason != nil {
 		if !(*body.Reason == "none_yet") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"none_yet"}))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -8970,17 +8946,9 @@ func ValidateTestWriterReportedTransport(body *TestWriterReportedTransport) (err
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -9728,14 +9696,6 @@ func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport
 func ValidateVerificationStageTransport(body VerificationStageTransport) (err error) {
 	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
-	}
-	return
-}
-
-// ValidateWaitingInstructionTransport runs the validations defined on WaitingInstructionTransport.
-func ValidateWaitingInstructionTransport(body WaitingInstructionTransport) (err error) {
-	if !(string(body) == "finish_turn" || string(body) == "read_again") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"finish_turn", "read_again"}))
 	}
 	return
 }

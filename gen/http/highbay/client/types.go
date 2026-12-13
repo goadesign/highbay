@@ -14471,9 +14471,6 @@ type TestWriterReportedResponseBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Number of the test writer's latest report of this build.
 	Report *int `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting *string `form:"while_waiting,omitempty" json:"while_waiting,omitempty" xml:"while_waiting,omitempty"`
 }
 
 // TestWriterFindingsResponseBody is used to define fields on response body
@@ -14514,10 +14511,6 @@ type TestWriterCouldNotRunResponseBody struct {
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 	// When Highbay's check stopped.
 	CheckedAt *string `form:"checked_at,omitempty" json:"checked_at,omitempty" xml:"checked_at,omitempty"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting *string `form:"while_waiting,omitempty" json:"while_waiting,omitempty" xml:"while_waiting,omitempty"`
 }
 
 // TestWriterDroppedResponseBody is used to define fields on response body
@@ -14530,10 +14523,6 @@ type TestWriterDroppedResponseBody struct {
 	// Number of the test writer's latest report of the dropped build: 0 when it
 	// never reported.
 	Report *int `form:"report,omitempty" json:"report,omitempty" xml:"report,omitempty"`
-	// How this session waits: finish_turn (Chorus wakes it for the next news) or
-	// read_again (call get_test_writer_assignment again; the read waits
-	// server-side before repeating this outcome).
-	WhileWaiting *string `form:"while_waiting,omitempty" json:"while_waiting,omitempty" xml:"while_waiting,omitempty"`
 }
 
 // TestWriterReplacedResponseBody is used to define fields on response body
@@ -14565,9 +14554,6 @@ type TestWriterWaitingResponseBody struct {
 type TestWriterNoWorkResponseBody struct {
 	// Why there is no work.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
-	// Finish the turn or read again while waiting, as the launch record of this
-	// client decides.
-	WhileWaiting *string `form:"while_waiting,omitempty" json:"while_waiting,omitempty" xml:"while_waiting,omitempty"`
 }
 
 // VerifiedBuildTargetResponseBody is used to define fields on response body
@@ -69069,17 +69055,9 @@ func ValidateTestWriterReportedResponseBody(body *TestWriterReportedResponseBody
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -69097,17 +69075,9 @@ func validateTestWriterReportedResponseBody(body *TestWriterReportedResponseBody
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", path))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", path))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -69226,9 +69196,6 @@ func ValidateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
@@ -69252,11 +69219,6 @@ func ValidateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 	}
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
-		}
 	}
 	return
 }
@@ -69282,9 +69244,6 @@ func validateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 	if body.CheckedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", path))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", path))
-	}
 	if body.Report != nil {
 		if *body.Report < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 1, true))
@@ -69309,11 +69268,6 @@ func validateTestWriterCouldNotRunResponseBody(body *TestWriterCouldNotRunRespon
 	if body.CheckedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".checked_at", *body.CheckedAt, goa.FormatDateTime))
 	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
-		}
-	}
 	return
 }
 
@@ -69329,17 +69283,9 @@ func ValidateTestWriterDroppedResponseBody(body *TestWriterDroppedResponseBody) 
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -69357,17 +69303,9 @@ func validateTestWriterDroppedResponseBody(body *TestWriterDroppedResponseBody, 
 	if body.Report == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("report", path))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", path))
-	}
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".report", *body.Report, 0, true))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -69459,17 +69397,9 @@ func ValidateTestWriterNoWorkResponseBody(body *TestWriterNoWorkResponseBody) (e
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
-	}
 	if body.Reason != nil {
 		if !(*body.Reason == "none_yet") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"none_yet"}))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -69481,17 +69411,9 @@ func validateTestWriterNoWorkResponseBody(body *TestWriterNoWorkResponseBody, pa
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}
-	if body.WhileWaiting == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", path))
-	}
 	if body.Reason != nil {
 		if !(*body.Reason == "none_yet") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"none_yet"}))
-		}
-	}
-	if body.WhileWaiting != nil {
-		if !(*body.WhileWaiting == "finish_turn" || *body.WhileWaiting == "read_again") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".while_waiting", *body.WhileWaiting, []any{"finish_turn", "read_again"}))
 		}
 	}
 	return

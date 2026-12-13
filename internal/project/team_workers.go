@@ -592,7 +592,7 @@ func (s *Server) runRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
 ) (err error) {
 	choice := launch.choice
-	message := roleFirstMessage(role, record.Team, choice.Client)
+	message := roleFirstMessage(role, record.Team)
 	if launch.firstTask != nil && launch.firstTask.instruction != "" {
 		message = launch.firstTask.instruction + "\n\n" + message
 	}
@@ -640,7 +640,7 @@ func (s *Server) runRole(
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
-	if bindErr := s.state.bindAgentSession(role.Handle, created.Address, choice.Client); bindErr != nil {
+	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
 		return userTeamError(stateUnavailable(ctx, "bind_agent",
 			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
 	}
