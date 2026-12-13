@@ -94,8 +94,6 @@ type Client struct {
 	DropBuildEndpoint                   goa.Endpoint
 	GetBuildEndpoint                    goa.Endpoint
 	GetTestFindingsEndpoint             goa.Endpoint
-	ListBuilderAssignmentsEndpoint      goa.Endpoint
-	WaitForBuilderAssignmentEndpoint    goa.Endpoint
 	GetBuilderAssignmentEndpoint        goa.Endpoint
 	GetTestWriterAssignmentEndpoint     goa.Endpoint
 	ReportTestsFinishedEndpoint         goa.Endpoint
@@ -134,7 +132,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, getAgentTerminalOutput, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissPersonQuestion, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, getAgentTerminalOutput, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, askPerson, withdrawQuestion, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, getBuilderAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, checkBuildWorkingCopy, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, getSkepticAssignment, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -215,8 +213,6 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		DropBuildEndpoint:                   dropBuild,
 		GetBuildEndpoint:                    getBuild,
 		GetTestFindingsEndpoint:             getTestFindings,
-		ListBuilderAssignmentsEndpoint:      listBuilderAssignments,
-		WaitForBuilderAssignmentEndpoint:    waitForBuilderAssignment,
 		GetBuilderAssignmentEndpoint:        getBuilderAssignment,
 		GetTestWriterAssignmentEndpoint:     getTestWriterAssignment,
 		ReportTestsFinishedEndpoint:         reportTestsFinished,
@@ -456,7 +452,7 @@ func (c *Client) GetLiveTarget(ctx context.Context) (res *LiveTargetStatus, err 
 //   - "tests_not_accepted" (type *goa.ServiceError): Without stored verification settings: Highbay has not accepted the tests of the change's build. The message names the test writer's state and who acts, and ends with the step.
 //   - "no_test_layout" (type *goa.ServiceError): Without stored verification settings: a commit lacks the test layout highbay init makes, the accepted tests' commit is no longer in the project's repository, or the project folder is not in a git repository. The message names the commit or folder and what is missing, and ends with the step.
 //   - "not_implemented" (type *goa.ServiceError): This server has no verification configuration, so it cannot run Checkpoint 4 verifications.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "build_branch_mismatch" (type *goa.ServiceError): The candidate is not on your build's branch, does not descend from the build's base, is the base itself, or holds a commit of another build's branch that the base lacks. The message names the commit and, for another build's work, its branch and the files it changed, and states the goal: your branch and working copy hold none of that work.
@@ -600,7 +596,7 @@ func (c *Client) InitProject(ctx context.Context, p *InitProjectPayload) (res *I
 // GenerateCode may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): The open build is for an earlier agreed revision or the caller has no active service slice at the current build base.
@@ -620,7 +616,7 @@ func (c *Client) GenerateCode(ctx context.Context, p *GenerateCodePayload) (res 
 // CheckProject may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified at the current base_generation; wait for sibling slices and tests to finish before calling verify_change.
@@ -643,7 +639,7 @@ func (c *Client) CheckProject(ctx context.Context) (res *CheckProjectResult, err
 // UpdateDependencies may return the following errors:
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 //   - "no_build" (type *goa.ServiceError): No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
-//   - "assignment_unread" (type *goa.ServiceError): A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
+//   - "assignment_unread" (type *goa.ServiceError): A build started after your last assignment read. Stop your current work and call get_builder_assignment without arguments.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "conflict" (type *goa.ServiceError): All Studio service slices assigned to this Builder slot are already verified, or the open build or shared Studio base changed while resolving dependencies; read the current assignment before retrying.
@@ -1519,51 +1515,21 @@ func (c *Client) GetTestFindings(ctx context.Context, p *GetTestFindingsPayload)
 	return ires.(*TestFindings), nil
 }
 
-// ListBuilderAssignments calls the "list_builder_assignments" endpoint of the
-// "highbay" service.
-// ListBuilderAssignments may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) ListBuilderAssignments(ctx context.Context) (res *BuilderAssignmentList, err error) {
-	var ires any
-	ires, err = c.ListBuilderAssignmentsEndpoint(ctx, nil)
-	if err != nil {
-		return
-	}
-	return ires.(*BuilderAssignmentList), nil
-}
-
-// WaitForBuilderAssignment calls the "wait_for_builder_assignment" endpoint of
-// the "highbay" service.
-// WaitForBuilderAssignment may return the following errors:
-//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
-//   - error: internal error
-func (c *Client) WaitForBuilderAssignment(ctx context.Context, p *WaitForBuilderAssignmentPayload) (res *BuilderAssignmentWait, err error) {
-	var ires any
-	ires, err = c.WaitForBuilderAssignmentEndpoint(ctx, p)
-	if err != nil {
-		return
-	}
-	return ires.(*BuilderAssignmentWait), nil
-}
-
 // GetBuilderAssignment calls the "get_builder_assignment" endpoint of the
 // "highbay" service.
 // GetBuilderAssignment may return the following errors:
-//   - "not_found" (type *goa.ServiceError): You have no build assignment for this change_id: it is not the change of the project's open build.
-//   - "no_build" (type *goa.ServiceError): The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 //   - "copy_off_branch" (type *CopyOffBranch): Git state prevents using the Builder's copy. The message gives the condition and who can act.
 //   - "working_copy_busy" (type *goa.ServiceError): The Builder's copy is in use, changed during the operation, or awaits review by the project owner.
 //   - "working_folder_missing" (type *goa.ServiceError): Your working folder is missing; ask the user to build this change again on the views page.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
-func (c *Client) GetBuilderAssignment(ctx context.Context, p *GetBuilderAssignmentPayload) (res *BuilderAssignment, err error) {
+func (c *Client) GetBuilderAssignment(ctx context.Context) (res *BuilderAssignmentOutcome, err error) {
 	var ires any
-	ires, err = c.GetBuilderAssignmentEndpoint(ctx, p)
+	ires, err = c.GetBuilderAssignmentEndpoint(ctx, nil)
 	if err != nil {
 		return
 	}
-	return ires.(*BuilderAssignment), nil
+	return ires.(*BuilderAssignmentOutcome), nil
 }
 
 // GetTestWriterAssignment calls the "get_test_writer_assignment" endpoint of

@@ -36,9 +36,7 @@ func blockBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
 	if err := os.WriteFile(filepath.Join(worker.folder, copyReviewFile), []byte("Keep these notes.\n"), 0o600); err != nil {
 		return err
 	}
-	_, err = worker.api.GetBuilderAssignment()(ctx, &genhighbay.GetBuilderAssignmentPayload{
-		ChangeID: ws.run.changeID,
-	})
+	_, err = worker.api.GetBuilderAssignment()(ctx, nil)
 	var refusal *genhighbay.CopyOffBranch
 	if !errors.As(err, &refusal) || refusal.UncommittedCount != 1 {
 		return fmt.Errorf("expected a Builder refusal for one path: %w", err)
@@ -99,9 +97,7 @@ func readResumedBuilderCopy(ctx context.Context, ws *workspace) error {
 	if err := awaitBuilderCopyNotice(ctx, ws, worker.handle); err != nil {
 		return fmt.Errorf("observe the resumed Builder's notice: %w", err)
 	}
-	if _, err := worker.api.GetBuilderAssignment()(ctx, &genhighbay.GetBuilderAssignmentPayload{
-		ChangeID: ws.run.changeID,
-	}); err != nil {
+	if _, err := worker.api.GetBuilderAssignment()(ctx, nil); err != nil {
 		return err
 	}
 	if _, err := command(ctx, worker.folder, "git", "show", copyReviewBranch+":"+copyReviewFile); err != nil {

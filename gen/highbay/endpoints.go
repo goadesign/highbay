@@ -94,8 +94,6 @@ type Endpoints struct {
 	DropBuild                   goa.Endpoint
 	GetBuild                    goa.Endpoint
 	GetTestFindings             goa.Endpoint
-	ListBuilderAssignments      goa.Endpoint
-	WaitForBuilderAssignment    goa.Endpoint
 	GetBuilderAssignment        goa.Endpoint
 	GetTestWriterAssignment     goa.Endpoint
 	ReportTestsFinished         goa.Endpoint
@@ -225,8 +223,6 @@ func NewEndpoints(s Service) *Endpoints {
 		DropBuild:                   NewDropBuildEndpoint(s),
 		GetBuild:                    NewGetBuildEndpoint(s),
 		GetTestFindings:             NewGetTestFindingsEndpoint(s),
-		ListBuilderAssignments:      NewListBuilderAssignmentsEndpoint(s),
-		WaitForBuilderAssignment:    NewWaitForBuilderAssignmentEndpoint(s),
 		GetBuilderAssignment:        NewGetBuilderAssignmentEndpoint(s),
 		GetTestWriterAssignment:     NewGetTestWriterAssignmentEndpoint(s),
 		ReportTestsFinished:         NewReportTestsFinishedEndpoint(s),
@@ -346,8 +342,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.DropBuild = m(e.DropBuild)
 	e.GetBuild = m(e.GetBuild)
 	e.GetTestFindings = m(e.GetTestFindings)
-	e.ListBuilderAssignments = m(e.ListBuilderAssignments)
-	e.WaitForBuilderAssignment = m(e.WaitForBuilderAssignment)
 	e.GetBuilderAssignment = m(e.GetBuilderAssignment)
 	e.GetTestWriterAssignment = m(e.GetTestWriterAssignment)
 	e.ReportTestsFinished = m(e.ReportTestsFinished)
@@ -1077,29 +1071,11 @@ func NewGetTestFindingsEndpoint(s Service) goa.Endpoint {
 	}
 }
 
-// NewListBuilderAssignmentsEndpoint returns an endpoint function that calls
-// the method "list_builder_assignments" of service "highbay".
-func NewListBuilderAssignmentsEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		return s.ListBuilderAssignments(ctx)
-	}
-}
-
-// NewWaitForBuilderAssignmentEndpoint returns an endpoint function that calls
-// the method "wait_for_builder_assignment" of service "highbay".
-func NewWaitForBuilderAssignmentEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*WaitForBuilderAssignmentPayload)
-		return s.WaitForBuilderAssignment(ctx, p)
-	}
-}
-
 // NewGetBuilderAssignmentEndpoint returns an endpoint function that calls the
 // method "get_builder_assignment" of service "highbay".
 func NewGetBuilderAssignmentEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*GetBuilderAssignmentPayload)
-		return s.GetBuilderAssignment(ctx, p)
+		return s.GetBuilderAssignment(ctx)
 	}
 }
 

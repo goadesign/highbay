@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -48,8 +49,8 @@ func (s refusalContractService) DropBuild(
 
 // GetBuilderAssignment returns the test's working-copy refusal without marking a read.
 func (s refusalContractService) GetBuilderAssignment(
-	context.Context, *genhighbay.GetBuilderAssignmentPayload,
-) (*genhighbay.BuilderAssignment, error) {
+	context.Context,
+) (*genhighbay.BuilderAssignmentOutcome, error) {
 	return nil, s.refusal
 }
 
@@ -110,8 +111,7 @@ func TestBuilderCopyRefusalsRoundTripThroughHTTP(t *testing.T) {
 					ChangeID: "chg", StartedAt: started.StartedAt,
 				})
 			case "read":
-				_, err = client.GetBuilderAssignment()(t.Context(),
-					&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+				_, err = client.GetBuilderAssignment()(t.Context(), nil)
 			}
 			require.Error(t, err)
 			switch wanted := refusal.(type) {
@@ -191,26 +191,89 @@ func TestTypedRequestRefusalsRemainExpected(t *testing.T) {
 	}
 }
 
-// TestBuilderAssignmentNamesItsCurrentFolder verifies that listing leaves
-// the assignment unread and both operations return the same working folder.
+// TestBuilderAssignmentNamesItsCurrentFolder verifies that an actionable read records the assignment and names its working folder.
 func TestBuilderAssignmentNamesItsCurrentFolder(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
 	folder, _, _ := cp.currentWorkspaceTarget()
 	copyFolder := filepath.Join(folder, testwriter.BuilderRole.Folder)
 	card := buildableChange(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, card)
+	saved := saveAssignedBuildFixture(t, cp, card)
 	makeBuildFixtureBuilderCopy(t, cp)
-	listed, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.Equal(t, copyFolder, listed.Assignments[0].WorkingFolder)
-	assert.False(t, listed.Assignments[0].Read)
-	read, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	read, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	assert.Equal(t, copyFolder, read.WorkingFolder)
+	assert.Equal(t, testwriter.BuilderRole.Branch(saved.Number), read.Branch)
+	assert.Equal(t, saved.Base, read.BaseCommit)
+	assert.Equal(t, saved.Answers, read.Answers)
+	assert.Equal(t, saved.Examples, read.Examples)
+	assert.Equal(t, saved.PreservedBehaviors, read.PreservedBehaviors)
 	assert.True(t, read.Read)
+}
+
+// TestBuilderReadDeliversReplacementBeforeJoining checks that a new build
+// ends the earlier assignment while the replacement is still preparing.
+func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	builder := asCaller("alice@example.com", CallerBuilder)
+	first := buildableChange(t, cp, "first")
+	second := buildableChange(t, cp, "second")
+	initial := saveAssignedBuildFixture(t, cp, first)
+	makeBuildFixtureBuilderCopy(t, cp)
+	old, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+
+	replacement := fixtureOpenBuild(t, cp, second, buildRolesBuilderAndTestWriter)
+	replacement.Number = initial.Number + 1
+	replacement.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
+	cp.assignmentWait = 100 * time.Millisecond
+	cp.mu.Lock()
+	state, readErr := cp.cards.loadProjectBuilds()
+	var saveErr error
+	if readErr == nil {
+		state.finishCurrentBuild(nil)
+		state.Current = &replacement
+		saveErr = cp.cards.saveProjectBuilds(state)
+	}
+	cp.mu.Unlock()
+	require.NoError(t, readErr)
+	require.NoError(t, saveErr)
+
+	replaced, err := cp.GetBuilderAssignment(builder)
+	require.NoError(t, err)
+	work, ok := replaced.Work.AsReplaced()
+	require.True(t, ok, "Builder outcome: %s", replaced.Work.Kind())
+	assert.Equal(t, first.ChangeID, work.ChangeID)
+	assert.Equal(t, first.RequestRevision, work.RequestRevision)
+	assert.Equal(t, second.ChangeID, work.ReplacementChangeID)
+	assert.Equal(t, second.RequestRevision, work.ReplacementRequestRevision)
+	assert.Equal(t, []genhighbay.BuilderNextAction{"get_builder_assignment"}, replaced.NextActions)
+
+	waiting, err := cp.GetBuilderAssignment(builder)
+	require.NoError(t, err)
+	blocked, ok := waiting.Work.AsWaiting()
+	require.True(t, ok, "Builder outcome: %s", waiting.Work.Kind())
+	assert.Equal(t, second.ChangeID, blocked.ChangeID)
+	assert.Equal(t, second.RequestRevision, blocked.RequestRevision)
+	assert.Equal(t, "target_setup", blocked.Reason)
+	assert.Empty(t, waiting.NextActions)
+	assert.Equal(t, old.Branch, productionBuildGit(t, old.WorkingFolder, "symbolic-ref", "--short", "HEAD"),
+		"the replacement notice and waiting read leave the previous working copy in place")
+
+	ready := mustOpenBuildFile(t, cp)
+	assert.False(t, ready.Builder.Read)
+	ready.TargetSetup = buildTargetSetup{State: "ready"}
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(ready)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+
+	current, err := getBuilderMaterial(cp, builder)
+	require.NoError(t, err)
+	assert.Equal(t, second.ChangeID, current.ChangeID)
+	assert.Equal(t, testwriter.BuilderRole.Branch(replacement.Number), current.Branch)
+	assert.True(t, current.Read)
 }
 
 // TestBuilderCopyOperationsKeepTheirRoles proves that Drop reports no open
@@ -269,30 +332,23 @@ func TestBuilderAssignmentChecksOwnershipBeforeFolderFacts(t *testing.T) {
 		refusal string
 	}{
 		{name: "missing principal", caller: t.Context(), refusal: "authenticated principal is required"},
-		{name: "another owner", caller: asCaller("bob@example.com", CallerBuilder), refusal: "forbidden"},
 		{name: "owner with unavailable facts", caller: asCaller("alice@example.com", CallerBuilder),
 			refusal: "outside source directory"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			_, err := cp.GetBuilderAssignment(tc.caller,
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
-			if tc.refusal == "forbidden" {
-				assertRefused(t, err, tc.refusal)
-			} else {
-				assert.ErrorContains(t, err, tc.refusal)
-			}
+			_, err := getBuilderMaterial(cp, tc.caller)
+			assert.ErrorContains(t, err, tc.refusal)
 			assert.Equal(t, before, readBuildFile(t, cp, "chg"),
 				"a refused read must not consume the assignment")
 		})
 	}
-	listed, err := cp.ListBuilderAssignments(asCaller("bob@example.com", CallerBuilder))
-	require.NoError(t, err, "another owner's empty list must not inspect the folder")
-	assert.Empty(t, listed.Assignments)
+	other, err := builderStateForTest(cp, asCaller("bob@example.com", CallerBuilder))
+	require.NoError(t, err, "another owner's read must not inspect the folder")
+	assert.Equal(t, genhighbay.BuilderWorkKindNoWork, other.kind)
 
 	require.NoError(t, os.Remove(parent))
 	require.NoError(t, os.Rename(saved, parent))
-	read, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+	read, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	assert.True(t, read.Read, "the same assignment can be read after the filesystem is repaired")
 }

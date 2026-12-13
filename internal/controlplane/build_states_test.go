@@ -111,12 +111,12 @@ func TestBuildStatesReadTheSameOnBothInterfaces(t *testing.T) {
 				}}, started.RequiredTests)
 			}
 
-			status, body = httpCall(t, srv.URL, "builder", http.MethodGet, "/assignments/builder/chg", "")
+			status, body = httpCall(t, srv.URL, "builder", http.MethodGet, "/assignments/builder", "")
 			require.Equal(t, http.StatusOK, status, body)
-			assert.JSONEq(t, tc.writtenTests, jsonAt(t, []byte(body), "written_tests"), "get_builder_assignment over HTTP")
-			failure, result = mcpToolCall(t, srv.URL, "builder", "list_builder_assignments", `{}`)
+			assert.JSONEq(t, tc.writtenTests, jsonAt(t, []byte(body), "work", "assignment", "written_tests"), "get_builder_assignment over HTTP")
+			failure, result = mcpToolCall(t, srv.URL, "builder", "get_builder_assignment", `{}`)
 			require.Empty(t, failure)
-			assert.JSONEq(t, tc.writtenTests, jsonAt(t, result, "assignments", "0", "written_tests"), "list_builder_assignments over MCP")
+			assert.JSONEq(t, tc.writtenTests, jsonAt(t, result, "work", "assignment", "written_tests"), "get_builder_assignment over MCP")
 		})
 	}
 }
@@ -215,13 +215,9 @@ func TestStoredEvaluatorBuildsReadNotUsed(t *testing.T) {
 
 			build := mustStartedBuild(t, stored, asCaller("alice@example.com", CallerUser), "chg")
 			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, build.TestWriter.Tests.Kind(), "get_build")
-			builder, err := stored.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
+			builder, err := getBuilderMaterial(stored, asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, builder.WrittenTests.Kind(), "get_builder_assignment")
-			listed, err := stored.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
-			require.NoError(t, err)
-			require.Len(t, listed.Assignments, 1)
-			assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, listed.Assignments[0].WrittenTests.Kind(), "list_builder_assignments")
 			outcome, err := getTestWriterOutcome(stored, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
 			assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, outcome.Work.Kind(), "a builder-only build assigns no test writer")

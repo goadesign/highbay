@@ -568,7 +568,6 @@ func TestWaitingReadBoundaryExportsWithoutRecording(t *testing.T) {
 		names []string
 	}{
 		{CallerUser, []string{"highbay.request.wait_for_changes", waitForChangesSpan}},
-		{CallerBuilder, []string{"highbay.request.wait_for_builder_assignment", waitForBuilderAssignmentSpan}},
 		{CallerTestWriter, []string{"highbay.request.get_test_writer_assignment", "highbay.controlplane.get_test_writer_assignment_work", getTestWriterAssignmentSpan}},
 	}
 	count := 0
@@ -587,7 +586,7 @@ func TestWaitingReadBoundaryExportsWithoutRecording(t *testing.T) {
 	assert.Empty(t, history.Spans)
 
 	builder := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "builder", Kind: CallerBuilder})
-	_, span := cp.tracer("highbay/requests").Start(builder, "highbay.request.list_builder_assignments")
+	_, span := cp.tracer("highbay/requests").Start(builder, "highbay.request.get_builder_assignment")
 	span.End()
 	history, err = cp.traces.List("owner", "all", 20, nil)
 	require.NoError(t, err)
@@ -657,7 +656,7 @@ func TestHistoryLeavesOutOnlyTheUsersSuccessfulReads(t *testing.T) {
 		{
 			name: "user read is refused as forbidden", call: get("/assignments/builder", user), wantStatus: http.StatusForbidden,
 			saved:    []string{},
-			exported: map[string]codes.Code{"highbay.request.list_builder_assignments": codes.Unset},
+			exported: map[string]codes.Code{"highbay.request.get_builder_assignment": codes.Unset},
 		},
 		{
 			name: "user read faults",

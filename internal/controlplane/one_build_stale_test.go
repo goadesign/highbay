@@ -48,8 +48,8 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 		name string
 		run  func(t *testing.T)
 	}{
-		{name: "builder read", run: func(t *testing.T) {
-			_, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "x"})
+		{name: "read captured Builder assignment", run: func(t *testing.T) {
+			_, err := cp.readBuilderAssignment(asCaller("alice@example.com", CallerBuilder), old)
 			assertRefused(t, err, "not_found")
 		}},
 		{name: "test report", run: func(t *testing.T) {
@@ -93,10 +93,10 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 	oldRead, err := cp.GetBuild(user, &genhighbay.GetBuildPayload{ChangeID: "x"})
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, oldRead.Build.Kind())
-	assignments, err := cp.ListBuilderAssignments(asCaller("alice@example.com", CallerBuilder))
+	current, err := builderStateForTest(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
-	require.Len(t, assignments.Assignments, 1)
-	assert.Equal(t, "y", assignments.Assignments[0].ChangeID)
+	assert.Equal(t, genhighbay.BuilderWorkKindAssigned, current.kind)
+	assert.Equal(t, "y", current.held.file.ChangeID)
 }
 
 // TestOneBuildLeavesLegacyPerChangeFilesUnread proves even a corrupt old

@@ -55,7 +55,8 @@ func eligibleBuildRuns(saved buildFile, runs []verifyrun.Run) []verifyrun.Run {
 	}
 	var passed []verifyrun.Run
 	for _, run := range runs {
-		if run.State.Kind != verifyrun.StateCompleted || !run.State.Report.Passed {
+		if run.Request.AcceptedAt.Before(saved.StartedAt) ||
+			run.State.Kind != verifyrun.StateCompleted || !run.State.Report.Passed {
 			continue
 		}
 		for _, target := range saved.Targets {

@@ -44,8 +44,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 				ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 			})
 			require.NoError(t, err)
-			builder, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+			builder, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			assert.True(t, builder.Read)
 			if !configured {
@@ -137,8 +136,7 @@ func TestMergedBuildReplayStartsFresh(t *testing.T) {
 			assert.Equal(t, original.Number+1, saved.Number)
 			assert.Equal(t, current, saved.Base)
 			assert.Equal(t, followUp.RequestRevision, saved.RequestRevision)
-			builder, err = cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+			builder, err = getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 			require.NoError(t, err)
 			assert.Equal(t, testwriter.SliceBranch(saved.Number, "alpha"), productionBuildGit(t, builder.WorkingFolder, "branch", "--show-current"))
 			assert.Equal(t, saved.BaseCommits[0], productionBuildGit(t, builder.WorkingFolder, "rev-parse", "HEAD"))

@@ -275,7 +275,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, unread, 3, "any unattributed failed public scenario must wake every Builder slot")
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedAll, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -311,7 +311,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	assert.Equal(t, "builder-1", unreadNarrow[0].Handle)
 	assert.Equal(t, "builder-2", unreadNarrow[1].Handle)
 
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedNarrow, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()
@@ -371,7 +371,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 	twoCheckUnread, err := studioVerificationRepairUnread(baseSaved, rec, sameFlowTwoChecks)
 	require.NoError(t, err)
 	require.Len(t, twoCheckUnread, 3, "an unattributed failed check in the same scenario must keep generic all-slice repair scope")
-	require.NoError(t, cp.maybeReopenStudioSlicesForRepair(t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
+	require.NoError(t, reopenBuilderRepairForTest(cp, t.Context(), ownerPrincipal, card.ChangeID, cp.activeWorkspaceDir))
 	cp.mu.RLock()
 	reopenedTwoChecks, found, err := cp.cards.loadOpenBuild()
 	cp.mu.RUnlock()

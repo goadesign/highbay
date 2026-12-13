@@ -63,10 +63,8 @@ type (
 // unsavedWaitSpans names the waiting reads' request boundary spans and inner
 // spans, which the diagnostics history never saves.
 var unsavedWaitSpans = map[string]bool{
-	"highbay.request.wait_for_changes":            true,
-	waitForChangesSpan:                            true,
-	"highbay.request.wait_for_builder_assignment": true,
-	waitForBuilderAssignmentSpan:                  true,
+	"highbay.request.wait_for_changes": true,
+	waitForChangesSpan:                 true,
 	// The test writer's work read waits like the waiting reads above, and
 	// its material read joins the working copy under the same operation:
 	// neither span is saved, so repeated waiting reads do not push real

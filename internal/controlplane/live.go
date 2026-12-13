@@ -227,7 +227,7 @@ const (
 	// msgNoLiveTarget is draft_override's explanation when no live target
 	// runs: Highbay changes prompts only in a live target it started, so the
 	// enabling step is start_live_target.
-	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with change_id from list_builder_assignments and a candidate commit first; draft_override then sends prompt text to that target."
+	msgNoLiveTarget = "No live target is running, so nothing changed. Call start_live_target with the confirmed change ID and candidate commit. Then draft_override can send prompt text to that target."
 	// msgLiveModelRequired names the user's step before written tests can run.
 	msgLiveModelRequired = "No model is set for the live target. Ask the user to run Highbay from a shell with their model provider's API key, or set a running model gateway with POST /cp1/model (configure_model). Then call start_live_target again."
 	// msgLiveEnded records only confirmed facts; process output cannot establish a cause.

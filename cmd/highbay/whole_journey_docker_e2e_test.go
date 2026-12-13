@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
 // TestWholeJourneyThroughTheProjectServer walks the worked Studio starter
@@ -62,8 +64,12 @@ func (j *wholeJourney) checkWholeJourneySlice(t *testing.T) {
 	runTestGit(t, j.builderFolder, "commit", "-qm", "Price scones at $2.75")
 	checked := journeyCheck(t, j.builder)
 	require.True(t, checked.Passed, "%s", checked.Message)
-	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), j.changeID)
-	require.NotNil(t, assignment.AssembledCommit)
-	j.assembled = *assignment.AssembledCommit
+	read, err := j.user.GetBuild(stepContext(t, journeyQuickWait), &genhighbay.GetBuildPayload{ChangeID: j.changeID})
+	require.NoError(t, err)
+	build, ok := read.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, build.TargetProgress)
+	require.NotNil(t, build.TargetProgress.AssembledCommit)
+	j.assembled = *build.TargetProgress.AssembledCommit
 	assert.Equal(t, j.assembled, journeyBranchTip(t, j.dir, "highbay/build-1"))
 }

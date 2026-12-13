@@ -261,7 +261,7 @@ var CopyOffBranch = Type("CopyOffBranch", func() {
 
 // BuilderAssignment is the builder's assignment for one build.
 var BuilderAssignment = Type("BuilderAssignment", func() {
-	Description("The builder's assignment for the project's open build: build this change at this revision in working_folder, your own working copy of the project on the build's own branch, where generate_code, check_project and update_dependencies act and where verify_change looks for the candidate.")
+	Description("The Builder's actionable work on the open build. Work on this agreed revision in the assigned folder and branch, where generate_code, check_project and update_dependencies operate.")
 	Attribute("change_id", String, "Change Card to build; get_change takes it.")
 	Attribute("request_revision", String, "Change Card revision to build; verify_change takes it.")
 	Attribute("in_force", Boolean, "True when request_revision is the change's agreed revision, the one in force, as get_build reports it. It stays true while a proposed revision waits and when a refreshed draft is adopted without changing request_revision. If adoption or confirmation changes the agreed request_revision, it becomes false; verify_change refuses this earlier revision, and the assignment stays as it is until the user builds again.")
@@ -275,35 +275,23 @@ var BuilderAssignment = Type("BuilderAssignment", func() {
 		Attribute("accepted", TestsAccepted)
 	})
 	Attribute("working_folder", String, "Absolute path of the folder to build in: the project's folder inside your working copy, on the build's branch. Run git and go there, never in the project folder.")
-	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
-		MinLength(1)
+	Attribute("branch", String, "The Git branch checked out for the assignment.")
+	Attribute("base_commit", String, "Commit on which Highbay based the assigned branch.", func() {
+		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
 	})
-	Attribute("slice_branch", String, "Slice Git branch (highbay/build-<n>-<service_key>) checked out in working_folder when building a service slice.", func() {
+	Attribute("agreements", ArrayOfRequired(BuilderAgreement), "Exact agreements in the active build target, including commitments involving the assigned Studio service.")
+	Attribute("answers", ArrayOfRequired(ConfirmedAnswer), "Confirmed answers saved with this build.")
+	Attribute("examples", ArrayOfRequired(AcceptanceExample), "Acceptance examples saved with this build.")
+	Attribute("preserved_behaviors", ArrayOfRequired(String), "Behaviors the agreed build must preserve.")
+	Attribute("service_key", String, "Service key under services/<service_key>/ owned by this slice assignment in a System Studio build; modify only non-generated files under services/<service_key>/ outside design/.", func() {
 		MinLength(1)
 	})
 	Attribute("base_generation", Int, "Current immutable numbered base commit generation (highbay/base-<n>-g<k>) this assignment is bound to.", func() {
 		Minimum(0)
 	})
-	Attribute("assembled_commit", String, "Assembled candidate commit on highbay/build-<n> once every service slice in the build is checked; pass this commit to verify_change.", func() {
-		Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$")
-	})
 	Attribute("findings", ArrayOf(String), "Open check, ownership, rebase, or verification repair findings on this slice assignment.")
-	Required("change_id", "request_revision", "in_force", "read", "working_folder", "written_tests")
-})
-
-// BuilderAssignmentList lists the builder's assignments.
-var BuilderAssignmentList = Type("BuilderAssignmentList", func() {
-	Description("The builder's assignment for the project's open build while that build needs the builder; empty otherwise.")
-	Attribute("assignments", ArrayOf(BuilderAssignment), "The open build's assignment while it needs this role; empty otherwise.")
-	Required("assignments")
-})
-
-// BuilderAssignmentWait is the builder's assignment list when a wait ends.
-var BuilderAssignmentWait = Type("BuilderAssignmentWait", func() {
-	Description("The builder's assignment list when wait_for_builder_assignment returned, with the version that names it.")
-	Attribute("assignments", ArrayOf(BuilderAssignment), "The open build's assignment while it needs this role, exactly as list_builder_assignments returns it; empty otherwise.")
-	Attribute("version", String, "Opaque value naming this list. Pass it as since_version to wait until the list differs; compare it only for equality.")
-	Required("assignments", "version")
+	Required("change_id", "request_revision", "in_force", "read", "working_folder", "written_tests",
+		"branch", "base_commit", "agreements", "answers", "examples", "preserved_behaviors")
 })
 
 // RequiredTest names one test a build's Story requires.
@@ -533,51 +521,19 @@ func buildMethods() {
 		})
 	})
 
-	Method("list_builder_assignments", func() {
-		Description("List the builder's assignment for the project's open build while that role has work; empty otherwise. Reading the list records nothing and moves no working copy.")
-		Result(BuilderAssignmentList)
-		Tool("list_builder_assignments", "List your assignment for the project's open build while it needs your work; an empty list means no build currently needs your work. Read a returned assignment in full with get_builder_assignment(change_id) before working.")
-		HTTP(func() {
-			GET("/assignments/builder")
-			Response(StatusOK)
-		})
-	})
-
-	Method("wait_for_builder_assignment", func() {
-		Description("Return the builder's assignment list, as list_builder_assignments does, with a version naming it. With since_version, the version an earlier call returned, the call waits until the list differs from it, for example because Highbay accepted the tests, the user built the change again or dropped the build, or a verification of the build passed, and otherwise returns the unchanged list after a bounded wait of about 30 seconds. Without since_version it returns at once. It records nothing and moves no working copy. A builder uses it in place of repeated list calls while it waits, whether or not Chorus delivers reminders. Each call is traced but never saved in the diagnostics history list_traces reads, so a waiting builder does not push real operations out of view.")
-		Payload(func() {
-			Attribute("since_version", String, "version returned by your last wait_for_builder_assignment call. Omit it on the first call.", func() { MaxLength(128) })
-		})
-		Result(BuilderAssignmentWait)
-		Tool("wait_for_builder_assignment", "Wait for your assignment list to change without reading it again and again. Call it once without since_version to get the list and its version; then pass that version as since_version. The call returns as soon as the list differs, for example when Highbay accepts the tests (the state of written_tests becomes accepted) or the build no longer needs your work (the list is empty), and otherwise after about 30 seconds with the same version: call it again with that version. Use it whenever you wait for the tests to be accepted. It needs no Chorus.")
-		HTTP(func() {
-			GET("/assignment-updates/builder")
-			Param("since_version")
-			Response(StatusOK)
-		})
-	})
-
 	Method("get_builder_assignment", func() {
-		Description("Return the builder's assignment for the open build's change in full and record that the builder read it at its revision. The first read of a new build joins the builder's working copy to the build's own branch, highbay/build-<n> at the build's base: a copy with uncommitted work on an earlier build branch first gets that work committed there with the message \"Left uncommitted when change <change_id> started\"; a copy with nothing uncommitted joins from any branch. A copy with uncommitted work on any other branch, or a Git operation in progress, is refused with copy_off_branch, and a copy whose turn is held with working_copy_busy; nothing is marked read then. Building the change again makes the assignment unread.")
-		Payload(func() {
-			Attribute("change_id", String, "Change Card identifier from list_builder_assignments.", func() { MinLength(1) })
-			Required("change_id")
-		})
-		Result(BuilderAssignment)
-		Error("not_found", ErrorResult, "You have no build assignment for this change_id: it is not the change of the project's open build.")
-		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
+		Description("Read the current work for the authenticated Builder. A read joins a safe working copy to the assigned branch before returning its exact material. An obstructed copy is preserved. When there is no new work, the read waits up to about 30 seconds for a change.")
+		Result(BuilderAssignmentOutcome)
 		Error("copy_off_branch", CopyOffBranch, "Git state prevents using the Builder's copy. The message gives the condition and who can act.")
 		Error("working_copy_busy", ErrorResult, "The Builder's copy is in use, changed during the operation, or awaits review by the project owner.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
-		Tool("get_builder_assignment", "Read your build assignment, its change_id and request_revision, and the working_folder you may edit. Highbay joins the assigned branch when the copy can move safely. A blocked copy is preserved and the refusal reports the observed state and next action.")
+		Tool("get_builder_assignment", "Read your current Builder work. It takes no arguments. Actionable work includes the assigned checkout, exact agreements and any repair findings. A waiting read returns after at most about 30 seconds or when work changes.")
 		HTTP(func() {
-			GET("/assignments/builder/{change_id}")
+			GET("/assignments/builder")
 			Response(StatusOK)
-			Response("no_build", StatusConflict)
 			Response("copy_off_branch", StatusConflict)
 			Response("working_copy_busy", StatusConflict)
 			Response("working_folder_missing", StatusConflict)
-			Response("not_found", StatusNotFound)
 		})
 	})
 

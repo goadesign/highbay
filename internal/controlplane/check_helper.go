@@ -551,8 +551,12 @@ func (c *ControlPlane) runCheckHelperWithOpID(
 	if err == nil && result.Check != nil {
 		// The verdict belongs to the build whose copy was just checked, and
 		// is saved before the copy's turn passes to another check.
+		result.Check.NextActions = []genhighbay.BuilderNextAction{}
 		if recErr := c.recordStudioSliceCheck(ctx, ready, sliceSnap, op.id, result.Check); recErr != nil {
 			return checkHelperResult{}, recErr
+		}
+		if !result.Check.Passed {
+			result.Check.NextActions = []genhighbay.BuilderNextAction{"read_check_output", "check_project"}
 		}
 	}
 	if err == nil && result.StudioManifests != nil {

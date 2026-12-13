@@ -29,20 +29,20 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	saveProjectTargetFixture(t, cp, projectBuilds{Current: &saved})
 
 	builder := asCaller("alice@example.com", CallerBuilder)
-	payload := &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID}
-	assigned, err := cp.GetBuilderAssignment(builder, payload)
+
+	assigned, err := getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.Equal(t, []string{carried}, assigned.Findings)
 
 	const first = "The first check found missing Go requirements."
 	require.NoError(t, cp.saveFailedSliceCheck(saved.AttemptID, 0, "shop", 1, first))
-	assigned, err = cp.GetBuilderAssignment(builder, payload)
+	assigned, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{carried, first}, assigned.Findings)
 
 	const retry = "The next check found two invalid imports."
 	require.NoError(t, cp.saveFailedSliceCheck(saved.AttemptID, 0, "shop", 2, retry))
-	assigned, err = cp.GetBuilderAssignment(builder, payload)
+	assigned, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{carried, retry}, assigned.Findings)
 	progress := studioSliceProgressItems(mustOpenBuildFile(t, cp))
@@ -50,7 +50,7 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	assert.Equal(t, 3, progress[0].FindingCount)
 
 	require.NoError(t, cp.recordUnsealedPassingSliceCheck(saved.AttemptID, 0, "shop"))
-	assigned, err = cp.GetBuilderAssignment(builder, payload)
+	assigned, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	assert.Equal(t, []string{carried}, assigned.Findings)
 
@@ -58,7 +58,7 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	// next clean check records proof for the exact slice commit.
 	invalidPaths := strings.Repeat("invalid path \xff\n", maxSliceFailureMessageBytes)
 	require.NoError(t, cp.saveFailedSliceCheck(saved.AttemptID, 0, "shop", 2, invalidPaths))
-	assigned, err = cp.GetBuilderAssignment(builder, payload)
+	assigned, err = getBuilderMaterial(cp, builder)
 	require.NoError(t, err)
 	require.Len(t, assigned.Findings, 2)
 	assert.Equal(t, carried, assigned.Findings[0])
@@ -82,7 +82,11 @@ func TestStudioSliceFindingsSurviveFailedAndUnsealedChecks(t *testing.T) {
 	require.Len(t, progress, 1)
 	assert.Equal(t, "checked", progress[0].State)
 	assert.Zero(t, progress[0].FindingCount)
-	assigned, err = cp.GetBuilderAssignment(builder, payload)
+	sealed := mustOpenBuildFile(t, cp).Slices[0]
+	assert.Empty(t, sealed.Findings)
+	assert.Nil(t, sealed.LatestCheckFailure)
+	work, err := builderStateForTest(cp, builder)
 	require.NoError(t, err)
-	assert.Empty(t, assigned.Findings)
+	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, work.kind)
+	assert.Equal(t, "accepted_tests", work.reason)
 }

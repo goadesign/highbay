@@ -8,7 +8,7 @@ import (
 )
 
 // WaitingForBuilderAssignment is the in-flight activity for a Builder waiting
-// for changes to a version of its assignment list.
+// for its current assignment outcome.
 const WaitingForBuilderAssignment = "Waiting for an assignment"
 
 // operationActivity records a work step before the endpoint starts it and
@@ -75,11 +75,20 @@ func (c *ControlPlane) beginOperationActivity(
 				savedChangeID = result.(*genhighbay.ChangeCard).ChangeID
 			case "record_brief_outcomes":
 				completedActivity = "Drafting the proposal"
+			case "get_builder_assignment":
+				outcome := result.(*genhighbay.BuilderAssignmentOutcome)
+				assignment := builderOutcomeAssignment(outcome)
+				accepted = assignment != nil && assignment.ChangeID == changeID
+				if accepted {
+					completedActivity = "Implementing the change"
+					if outcome.Work.Kind() == genhighbay.BuilderWorkKindVerifyNow {
+						completedActivity = "Preparing verification"
+					}
+				}
 			}
 		}
-		// The wait ends when the call returns. Restore the Builder's previous
-		// work step even if the wait returned a successful response.
-		finish(accepted && step != WaitingForBuilderAssignment, savedChangeID, completedActivity)
+		// A Builder read without actionable material restores the previous step.
+		finish(accepted, savedChangeID, completedActivity)
 	}
 }
 
@@ -102,11 +111,7 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 	case "revise_change":
 		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal"
 	case "get_builder_assignment":
-		return req.(*genhighbay.GetBuilderAssignmentPayload).ChangeID, "Implementing the change"
-	case "wait_for_builder_assignment":
-		if version := req.(*genhighbay.WaitForBuilderAssignmentPayload).SinceVersion; version != nil && *version != "" {
-			return "", WaitingForBuilderAssignment
-		}
+		return "", WaitingForBuilderAssignment
 	case "generate_code":
 		return "", "Generating code"
 	case "check_project":

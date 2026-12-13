@@ -164,15 +164,24 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	_, err = check(asCaller(owner, CallerBuilder), nil)
 	assert.NoError(t, err)
 	caller := Principal{ID: owner, Kind: CallerBuilder}
-	begin := cp.beginOperationActivity(caller, "get_builder_assignment",
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: followup})
+	begin := cp.beginOperationActivity(caller, "start_live_target",
+		&genhighbay.StartLiveTargetPayload{ChangeID: followup})
 	require.NotNil(t, begin, "an accepted agreement can publish its worker's activity")
 	begin(nil, true)
 	state, err := f.ReadTeam(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, new(followup), state.Roles[0].ActiveChangeID)
-	assert.Nil(t, cp.beginOperationActivity(caller, "get_builder_assignment",
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg-other"}))
+	assert.Nil(t, cp.beginOperationActivity(caller, "start_live_target",
+		&genhighbay.StartLiveTargetPayload{ChangeID: "chg-other"}))
+
+	begin = cp.beginOperationActivity(caller, "get_builder_assignment", nil)
+	require.NotNil(t, begin)
+	begin(builderOutcome(builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned},
+		&genhighbay.BuilderAssignment{ChangeID: build.ChangeID}), true)
+	state, err = f.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, new(build.ChangeID), state.Roles[0].ActiveChangeID)
+	assert.Equal(t, new("Implementing the change"), state.Roles[0].Activity)
 }
 
 // TestOperationPolicyCoversEveryTool proves every invocation permission, including denial before mutation.
@@ -238,9 +247,8 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"defer_proposal":     {CallerUser},
 		"finish_build_setup": {CallerUser}, "start_build_workers": {CallerUser}, "set_aside_change": {CallerUser},
 		"restore_set_aside_change": {CallerUser}, "rebuild_from_scratch": {CallerUser}, "run_checks_again": {CallerUser},
-		"list_builder_assignments": {CallerBuilder}, "get_builder_assignment": {CallerBuilder},
+		"get_builder_assignment":         {CallerBuilder},
 		"get_test_writer_assignment":     {CallerTestWriter},
-		"wait_for_builder_assignment":    {CallerBuilder},
 		"report_tests_finished":          {CallerTestWriter},
 		"get_studio_snapshot":            designReads,
 		"get_studio_source_index":        {CallerUser},

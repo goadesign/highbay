@@ -325,14 +325,37 @@ func (j *wholeJourney) buildReads(
 	return map[string]*genhighbay.StartedBuild{"user": shown, "guide": readBuild(t, ctx, j.guide, change)}
 }
 
-// builderWork returns the assignments list_builder_assignments gives the
-// builder: the open build's while it needs the builder, none otherwise.
-func (j *wholeJourney) builderWork(t *testing.T, ctx context.Context) []*genhighbay.BuilderAssignment {
+// builderOutcome reads this Builder's work through the MCP role credential.
+func (j *wholeJourney) builderOutcome(t *testing.T, ctx context.Context) *genhighbay.BuilderAssignmentOutcome {
 	t.Helper()
-	listed, err := genhighbay.DecodeBuilderAssignmentList(
-		trustedSuiteCall(t, ctx, j.builder, "list_builder_assignments", []byte(`{}`)))
+	out, err := genhighbay.DecodeBuilderAssignmentOutcome(
+		trustedSuiteCall(t, ctx, j.builder, "get_builder_assignment", []byte(`{}`)))
 	require.NoError(t, err)
-	return listed.Assignments
+	return out
+}
+
+// journeyBuilderMaterial returns the assignment on an outcome that allows work.
+func journeyBuilderMaterial(t *testing.T, out *genhighbay.BuilderAssignmentOutcome) *genhighbay.BuilderAssignment {
+	t.Helper()
+	if assigned, ok := out.Work.AsAssigned(); ok {
+		return assigned.Assignment
+	}
+	if repair, ok := out.Work.AsRepair(); ok {
+		return repair.Assignment
+	}
+	if verify, ok := out.Work.AsVerifyNow(); ok {
+		return verify.Assignment
+	}
+	t.Fatalf("Builder outcome %q has no assignment", out.Work.Kind())
+	return nil
+}
+
+// decodeJourneyBuilderMaterial decodes a Builder read from either MCP protocol.
+func decodeJourneyBuilderMaterial(t *testing.T, raw []byte) *genhighbay.BuilderAssignment {
+	t.Helper()
+	out, err := genhighbay.DecodeBuilderAssignmentOutcome(raw)
+	require.NoError(t, err)
+	return journeyBuilderMaterial(t, out)
 }
 
 // testWriterOutcome reads the test writer's current work outcome: what
@@ -496,9 +519,13 @@ func (j *wholeJourney) readBuilderAssignment(
 	t *testing.T, ctx context.Context, change string,
 ) *genhighbay.BuilderAssignment {
 	t.Helper()
-	assignment, err := genhighbay.DecodeBuilderAssignment(
-		trustedSuiteCall(t, ctx, j.builder, "get_builder_assignment", journeyChangeArgs(change)))
-	require.NoError(t, err)
+	out := j.builderOutcome(t, ctx)
+	if replaced, ok := out.Work.AsReplaced(); ok {
+		require.Equal(t, change, replaced.ReplacementChangeID)
+		out = j.builderOutcome(t, ctx)
+	}
+	assignment := journeyBuilderMaterial(t, out)
+	require.Equal(t, change, assignment.ChangeID)
 	return assignment
 }
 

@@ -162,7 +162,7 @@ func (j *wholeJourney) verifyLaterTests(t *testing.T) {
 	}
 	j.passed = run
 	j.assertPassedTaking(t, ctx)
-	assert.Empty(t, j.builderWork(t, ctx), "the new pass is current, so the builder has no work left")
+	assert.Equal(t, genhighbay.BuilderWorkKindWaiting, j.builderOutcome(t, ctx).Work.Kind())
 	j.approvePassedRun(t)
 }
 
@@ -245,11 +245,15 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	assert.Equal(t, workspace.Merged[0], landing, "the build and workspace show the same recorded landing")
 	// continueAfterMerge starts the waiting second agreement asynchronously, so
 	// each worker has either no assignment yet or only (j.muffinID, j.muffin).
-	builderWork := j.builderWork(t, ctx)
-	assert.LessOrEqual(t, len(builderWork), 1)
-	if len(builderWork) == 1 {
-		assert.Equal(t, j.muffinID, builderWork[0].ChangeID)
-		assert.Equal(t, j.muffin, builderWork[0].RequestRevision)
+	outcome := j.builderOutcome(t, ctx)
+	if assigned, ok := outcome.Work.AsAssigned(); ok {
+		assert.Equal(t, j.muffinID, assigned.Assignment.ChangeID)
+		assert.Equal(t, j.muffin, assigned.Assignment.RequestRevision)
+	} else if waiting, ok := outcome.Work.AsWaiting(); ok {
+		assert.Equal(t, j.muffinID, waiting.ChangeID)
+		assert.Equal(t, "target_setup", waiting.Reason)
+	} else {
+		assert.Equal(t, genhighbay.BuilderWorkKindNoWork, outcome.Work.Kind())
 	}
 	testWriterOutcome := j.testWriterOutcome(t, ctx)
 	if testWriterOutcome.Work.Kind() == genhighbay.TestWriterWorkKindAssigned {
@@ -360,7 +364,7 @@ func (j *wholeJourney) dropSecondBuild(t *testing.T) {
 	assert.Contains(t, refused, fmt.Sprintf(journeyDroppedText, j.muffinID))
 	assert.Equal(t, left, journeyCopyState(t, j.builderFolder), "a refused generation writes nothing")
 	ctx = stepContext(t, journeyQuickWait)
-	assert.Empty(t, j.builderWork(t, ctx), "a dropped build leaves the builder no work")
+	assert.Equal(t, genhighbay.BuilderWorkKindDropped, j.builderOutcome(t, ctx).Work.Kind())
 	droppedOutcome := j.testWriterOutcome(t, ctx)
 	droppedWork, ok := droppedOutcome.Work.AsDropped()
 	require.True(t, ok, "a dropped build tells the test writer its build was dropped, got %q", droppedOutcome.Work.Kind())
@@ -514,11 +518,9 @@ func (j *wholeJourney) startNextBuild(t *testing.T, change, revision string, flo
 	assert.Empty(t, runTestGit(t, j.dir, "status", "--porcelain", "--untracked-files=all"))
 
 	ctx := stepContext(t, journeyQuickWait)
-	building := j.builderWork(t, ctx)
-	require.Len(t, building, 1, "the new build needs the builder")
-	assert.Equal(t, change, building[0].ChangeID)
-	assert.Equal(t, revision, building[0].RequestRevision)
-	assert.False(t, building[0].Read, "a new build's assignment is unread")
+	building := j.readBuilderAssignment(t, ctx, change)
+	assert.Equal(t, revision, building.RequestRevision)
+	assert.True(t, building.Read)
 	writing := j.testWriterOutcome(t, ctx)
 	assignedWriting, ok := writing.Work.AsAssigned()
 	require.True(t, ok, "the new build needs the test writer, got %q", writing.Work.Kind())

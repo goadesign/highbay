@@ -691,10 +691,11 @@ tests Highbay checked and recorded.
 
 ## How verification chooses its tests
 
-Once every slice is checked and assembled, the Builder of the first slot
-calls `verify_change` with the change, its agreed revision and the assembled
-commit, which its assignment returns as `assembled_commit`. It never names the
-tests.
+Once all slices pass and the tests are ready, Highbay starts verification
+from the saved build target and its assembled commit. For a build without
+Studio slices, the Builder sees `verify_now` when its check passed and the
+tests are ready. It selects the candidate commit from the assigned checkout
+and calls `verify_change`. Highbay selects the tests in both cases.
 
 Before any run, and for both test sources, the server checks the change, the
 build and the candidate, and refuses when one of these does not hold:
@@ -731,7 +732,7 @@ Without stored verification settings, the choice and the plan refuse too:
 
 | Refusal | Cause | Next step |
 | --- | --- | --- |
-| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The Tester reports or fixes its findings, Highbay continues checking a report, or the user takes the step named by the check. The Builder calls `wait_for_builder_assignment` until the tests are accepted, then reads its assignment and verifies again. |
+| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The Tester reports or fixes its findings, Highbay continues checking a report, or the user takes the step named by the check. Studio verification starts automatically once the tests are accepted. For a build without Studio slices, the Builder reads its assignment after the notice that the tests were accepted. |
 | `no_test_layout` | A commit lacks the test layout or a service's command, the tests commit is not in the repository, or the project folder is in no Git repository. | The message names who acts: the Builder commits the layout, the Tester reports again so Highbay records its tests anew, or the user builds again or makes the folder a repository. |
 | `conflict` | The candidate changes hand-written files of the test module or shares no history with the tests commit, or the project folder was replaced. | The Builder restores the test module's files and commits; for no shared history, the user builds the change again; for a replaced folder, the user stops and starts Highbay in the project folder. |
 
@@ -872,21 +873,16 @@ After a merge, compatible waiting agreements can enter the next build from the
 new project commit. A rebuild from scratch names the exact target and starts
 fresh working copies while preserving the earlier branches.
 
-**Who has work.** `list_builder_assignments` returns the open build's
-Builder assignments only while the build needs a Builder, and an empty list
-otherwise. The Tester has no list: `get_test_writer_assignment` derives its
-outcome from its session and reports `no_work` when the open build needs no
-Tester. Whether each role has work on the open build:
+**Who has work.** The Builder and Tester each read one argument-free
+assignment tool. Highbay selects the open build and the work for their
+authenticated session. An assignment read only opens the checkout when
+the role can act. Highbay posts a Project channel notice for new work.
 
 | Role | Has work on the open build |
 | --- | --- |
-| The Tester | While the build uses a Tester and its tests are not `accepted`. |
-| A Builder | While its slot has an active slice; the Builder of the first slot also until a verification of the assembled commit has passed and still names the agreed revision and the tests selected now. On a Tester-only build, no Builder has work. |
-| Neither | Once the user dropped the build. |
-
-`get_team` reports `assignment` as `no_work` for a role the open build needs
-nothing from, and Highbay's reminder to read an assignment goes only to a role
-that has work and an unread assignment.
+| The Tester | The build uses a Tester and its tests need to be written, submitted, or repaired. |
+| A Studio Builder | Its slot has an active service slice or the current failed verification needs it to repair a slice. |
+| A Builder without Studio slices | It can implement the change, or its completed check and ready tests let it start verification. |
 
 ## Where the code lives
 

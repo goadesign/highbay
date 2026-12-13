@@ -587,6 +587,22 @@ type scriptedWorker struct {
 	api      *genhighbayhttp.Client
 }
 
+// readBuilderMaterial joins the scripted worker's current assignment. The
+// script uses it only for phases where this Builder is expected to act.
+func (worker scriptedWorker) readBuilderMaterial(ctx context.Context) (*genhighbay.BuilderAssignment, error) {
+	out, err := invoke[genhighbay.BuilderAssignmentOutcome](ctx, worker.api.GetBuilderAssignment(), nil)
+	if err != nil {
+		return nil, err
+	}
+	if assigned, ok := out.Work.AsAssigned(); ok {
+		return assigned.Assignment, nil
+	}
+	if repair, ok := out.Work.AsRepair(); ok {
+		return repair.Assignment, nil
+	}
+	return nil, fmt.Errorf("Builder %s received %q work when the script expected an assignment", worker.handle, out.Work.Kind())
+}
+
 // readAssignments uses the role credentials to reopen every assigned copy.
 func (ws *workspace) readAssignments(ctx context.Context) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
@@ -604,8 +620,7 @@ func (ws *workspace) readAssignments(ctx context.Context) error {
 		}
 		worker := scriptedWorker{handle: role.Handle, role: role.Role, api: api}
 		if role.Role == "builder" {
-			assign, err := invoke[genhighbay.BuilderAssignment](ctx, api.GetBuilderAssignment(),
-				&genhighbay.GetBuilderAssignmentPayload{ChangeID: ws.run.changeID})
+			assign, err := worker.readBuilderMaterial(ctx)
 			if err != nil {
 				return err
 			}

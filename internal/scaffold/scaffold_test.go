@@ -478,10 +478,10 @@ func TestInitReadmeFirstRunSnippetsMatchTheProject(t *testing.T) {
 	assertInOrder(t, first, "git commit -m", "\nhighbay\n```", "views page")
 	steps := between(t, readme, "For each change:", "## Project files")
 	assertInOrder(t, steps, "The guide", "agree", "The builder reads", "`check_project`",
-		"The builder commits", "`check_project` again", "`assembled_commit`", "`get_builder_assignment`", "`verify_change`")
+		"The builder commits", "`check_project` again", "Highbay starts verification once the checks")
 	draft := between(t, readme, "## Try a prompt change", "## Verify a commit")
 	assertInOrder(t, draft, "`start_live_target`", "`draft_override`", "`check_project`",
-		"Commit the change", "`check_project` again", "`assembled_commit`", "`get_builder_assignment`", "`verify_change`")
+		"Commit the change", "`check_project` again", "Highbay starts verification once the checks")
 	assert.Contains(t, readme, "-binary bakery=./services/bakery/cmd/bakery")
 	assert.Contains(t, readme, "-suite-command ./gen/cmd/bakery-evals")
 	assert.Contains(t, readme, "-report-dir \"$REPORT_DIR\" -builder-view")

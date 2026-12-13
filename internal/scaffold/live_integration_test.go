@@ -185,8 +185,11 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			require.True(t, ok)
 			assert.Equal(t, card.RequestRevision, started.RequestRevision)
 			assert.Equal(t, genhighbay.WrittenTestProgressKindNotUsed, started.TestWriter.Tests.Kind())
-			assignment, err := cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+			outcome, err := cp.GetBuilderAssignment(builder)
 			require.NoError(t, err)
+			assigned, ok := outcome.Work.AsAssigned()
+			require.True(t, ok, "Builder outcome: %s", outcome.Work.Kind())
+			assignment := assigned.Assignment
 			require.True(t, assignment.Read)
 			require.True(t, assignment.InForce)
 			require.Equal(t, card.RequestRevision, assignment.RequestRevision)

@@ -8,14 +8,8 @@ package controlplane
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
-	"fmt"
 	"time"
-
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"go.opentelemetry.io/otel/attribute"
 )
 
 const (
@@ -27,51 +21,7 @@ const (
 	// again. A worker learns of an accepted report or a dropped build
 	// within it.
 	defaultAssignmentPoll = time.Second
-	// waitForBuilderAssignmentSpan names the waiting read's span, which the
-	// diagnostics history never saves.
-	waitForBuilderAssignmentSpan = "highbay.controlplane.wait_for_builder_assignment"
 )
-
-// versionedBuilderList is one builder assignment list read with the version
-// naming it: the SHA-256 of the list's generated encoding.
-type versionedBuilderList struct {
-	// list is the builder assignment list as the plain list read returns it.
-	list *genhighbay.BuilderAssignmentList
-	// version names list for the waiting read's since_version comparison.
-	version string
-}
-
-// WaitForBuilderAssignment returns the builder's assignment list with the
-// version that names it: at once when since_version is absent or differs
-// from it, otherwise when the list changes, the bounded wait ends or the
-// server stops. It records nothing and marks no assignment read.
-func (c *ControlPlane) WaitForBuilderAssignment(
-	ctx context.Context, p *genhighbay.WaitForBuilderAssignmentPayload,
-) (*genhighbay.BuilderAssignmentWait, error) {
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, waitForBuilderAssignmentSpan)
-	defer span.End()
-	got, changed, err := waitForOutcome(ctx, c,
-		func(ctx context.Context) (versionedBuilderList, error) {
-			list, err := c.ListBuilderAssignments(ctx)
-			if err != nil {
-				return versionedBuilderList{}, err
-			}
-			raw, err := genhighbay.EncodeBuilderAssignmentList(list)
-			if err != nil {
-				return versionedBuilderList{}, fmt.Errorf("encode assignment list version: %w", err)
-			}
-			sum := sha256.Sum256(raw)
-			return versionedBuilderList{list: list, version: hex.EncodeToString(sum[:])}, nil
-		},
-		func(got versionedBuilderList) bool {
-			return p.SinceVersion == nil || *p.SinceVersion == "" || *p.SinceVersion != got.version
-		})
-	if err != nil {
-		return nil, err
-	}
-	span.SetAttributes(attribute.Bool("highbay.changed", changed))
-	return &genhighbay.BuilderAssignmentWait{Assignments: got.list.Assignments, Version: got.version}, nil
-}
 
 // waitForOutcome derives one role's work outcome until ready reports it
 // needs action or carries unread news, the bounded wait ends, or the
@@ -82,8 +32,7 @@ func (c *ControlPlane) WaitForBuilderAssignment(
 // return, the wait fails.
 //
 // ready decides from each derived outcome alone whether the caller must
-// act on it now. The caller carries no cursor beyond what its own contract
-// states (the builder's since_version, hashed by its read closure): whether
+// act on it now. The caller carries no cursor. Whether
 // an outcome is news is decided from server-held read state inside the
 // derivation itself.
 //

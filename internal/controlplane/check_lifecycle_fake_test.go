@@ -352,8 +352,7 @@ func readCheckBuilderFixture(t *testing.T, cp *ControlPlane) string {
 	cp.mu.Unlock()
 	require.NoError(t, err)
 	makeBuildFixtureBuilderCopy(t, cp)
-	assignment, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder),
-		&genhighbay.GetBuilderAssignmentPayload{ChangeID: card.ChangeID})
+	assignment, err := getBuilderMaterial(cp, asCaller("alice@example.com", CallerBuilder))
 	require.NoError(t, err)
 	return assignment.WorkingFolder
 }

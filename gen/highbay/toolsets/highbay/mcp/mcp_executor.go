@@ -75,8 +75,6 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "get_verification", genhighbay.SpecGetVerification())
 		case genhighbay.InitProject:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "init_project", genhighbay.SpecInitProject())
-		case genhighbay.ListBuilderAssignments:
-			return runtime.ExecuteMCPTool(ctx, caller, call, "list_builder_assignments", genhighbay.SpecListBuilderAssignments())
 		case genhighbay.ListChanges:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "list_changes", genhighbay.SpecListChanges())
 		case genhighbay.ListTraces:
@@ -121,8 +119,6 @@ func NewMCPExecutor(caller mcpruntime.Caller) runtime.ToolCallExecutor {
 			return runtime.ExecuteMCPTool(ctx, caller, call, "update_draft", genhighbay.SpecUpdateDraft())
 		case genhighbay.VerifyChange:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "verify_change", genhighbay.SpecVerifyChange())
-		case genhighbay.WaitForBuilderAssignment:
-			return runtime.ExecuteMCPTool(ctx, caller, call, "wait_for_builder_assignment", genhighbay.SpecWaitForBuilderAssignment())
 		case genhighbay.WithdrawQuestion:
 			return runtime.ExecuteMCPTool(ctx, caller, call, "withdraw_question", genhighbay.SpecWithdrawQuestion())
 		default:

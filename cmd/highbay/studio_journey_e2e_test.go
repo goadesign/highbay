@@ -281,10 +281,9 @@ func (j *wholeJourney) checkStudioJourneySlices(t *testing.T) {
 			t.Run(service, func(t *testing.T) {
 				t.Parallel()
 				client, _ := journeyAgentByHandle(t, state, handles[service])
-				assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(
-					t, stepContext(t, journeyQuickWait), client, "get_builder_assignment", journeyChangeArgs(j.changeID),
+				assignment := decodeJourneyBuilderMaterial(t, trustedSuiteCall(
+					t, stepContext(t, journeyQuickWait), client, "get_builder_assignment", []byte(`{}`),
 				))
-				require.NoError(t, err)
 				require.NotNil(t, assignment.ServiceKey)
 				require.Equal(t, service, *assignment.ServiceKey)
 				implementation := filepath.Join("services", service, "service.go")
@@ -373,18 +372,18 @@ func (j *wholeJourney) acceptStudioJourneyTests(t *testing.T, required *genhighb
 // checks the saved evidence for all three binaries, then verifies the merge.
 func (j *wholeJourney) verifyAndMergeStudioJourney(t *testing.T, testsCommit, scenario string) {
 	t.Helper()
-	assignment := j.readBuilderAssignment(t, stepContext(t, journeyQuickWait), j.changeID)
-	accepted, ok := assignment.WrittenTests.AsAccepted()
-	require.True(t, ok, "the Builder sees the accepted tests")
-	require.Equal(t, testsCommit, accepted.Commit)
-	require.NotNil(t, assignment.AssembledCommit, "Studio assembled the checked commits")
-	candidate := *assignment.AssembledCommit
-
 	ctx := stepContext(t, journeyStepWait)
-	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(
-		t, ctx, j.builder, "verify_change", journeyVerifyArgs(t, j.changeID, j.confirmed, candidate),
-	))
+	read, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
+	build, ok := read.Build.AsStarted()
+	require.True(t, ok)
+	require.NotNil(t, build.TargetProgress)
+	require.NotNil(t, build.TargetProgress.AssembledCommit)
+	candidate := *build.TargetProgress.AssembledCommit
+	j.assembled = candidate
+	j.testsCommit = testsCommit
+	j.targetID = build.TargetProgress.Target.ID
+	run := j.awaitAutomaticRun(t, ctx)
 	require.NotEmpty(t, run.RunID)
 	runsDir := filepath.Join(j.state.Dir, "runs")
 	t.Cleanup(func() { drainTrustedSuiteRun(runsDir, run.RunID, j.state.Dir, j.dir) })
