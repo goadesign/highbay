@@ -163,6 +163,8 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	posts := fakes.chorus.posted()
 	require.Len(t, posts, 2)
 	assert.Equal(t, &seq, posts[1].ReplyTo, "the reply addresses the question post so Chorus wakes its subscribed asker")
+	assert.Equal(t, "@"+guide+" Use $50 maximum.", posts[1].Text,
+		"the reply @addresses the asker: the question author is a service sender Chorus never wakes")
 	assert.NotEmpty(t, fakes.core.runs, "replying to the Architect's question starts the Architect role with the answer")
 
 	questions := server.state.Record.PersonQuestions
@@ -186,6 +188,104 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, third.Answers, "each answer is delivered exactly once")
 	_, _ = record, fakes
+}
+
+// TestPersonQuestionFollowupReplyAddressesAskerAfterDelivery verifies
+// that a follow-up reply in a question thread still wakes the asker after
+// the saved record was deleted at delivery: the recipient resolves from
+// the question post's role service sender to that role's current agent,
+// not to the default Architect address.
+func TestPersonQuestionFollowupReplyAddressesAskerAfterDelivery(t *testing.T) {
+	server, fakes := teamServer(t)
+	skeptic := "skeptic-1"
+	_, err := registerTestAgent(server, "guide-1", "guide", t.TempDir())
+	require.NoError(t, err)
+	_, err = registerTestAgent(server, skeptic, "skeptic", t.TempDir())
+	require.NoError(t, err)
+
+	asked, err := server.AskPersonQuestion(t.Context(), "skeptic", skeptic,
+		"Which amount is allowed?", projectSubject())
+	require.NoError(t, err)
+	seq := asked.Message.Seq
+
+	// The first reply records the answer; the asker's next question
+	// delivers it and deletes the record.
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Use $50 maximum.", ReplyTo: &seq,
+	}, nil)
+	require.NoError(t, err)
+	second, err := server.AskPersonQuestion(t.Context(), "skeptic", skeptic,
+		"And per week?", projectSubject())
+	require.NoError(t, err)
+	require.Len(t, second.Answers, 1)
+	require.Len(t, server.state.Record.PersonQuestions, 1, "only the second question remains")
+	assert.Equal(t, second.QuestionID, server.state.Record.PersonQuestions[0].ID)
+
+	observeChorus(t, server, fakes)
+	// The fake marks service posts Human=&false; real Chorus leaves Human
+	// nil for them, which is what the observation scan matches.
+	server.team.observed.mu.Lock()
+	for _, channel := range server.team.observed.view.Channels {
+		for _, message := range channel.Messages {
+			message.Human = nil
+		}
+	}
+	server.team.observed.mu.Unlock()
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Also check weekends.", ReplyTo: &seq,
+	}, nil)
+	require.NoError(t, err)
+
+	posts := fakes.chorus.posted()
+	last := posts[len(posts)-1]
+	assert.Equal(t, &seq, last.ReplyTo)
+	assert.Equal(t, "@"+skeptic+" Also check weekends.", last.Text,
+		"the follow-up addresses the asker resolved from the post's service sender, not the default Architect")
+}
+
+// TestReplyRecipientResolution pins replyRecipient's three outcomes: the
+// saved asker wins while its record exists; after deletion the service
+// sender's role resolves only when that role has exactly one current
+// agent (builders of several services share one service sender); every
+// other reply has no recipient.
+func TestReplyRecipientResolution(t *testing.T) {
+	server, _ := teamServer(t)
+	record, _ := server.currentTeam()
+	seq := 7
+	asker := teamName("highbay-skeptic", record.ID)
+	observed := &teamObservation{chorusConnected: true, view: &genchorus.SwarmView{
+		Channels: []*genchorus.Channel{{
+			Name: "#" + record.Team,
+			Messages: []*genchorus.Message{
+				{Seq: seq, Sender: asker},
+			},
+		}},
+	}}
+	skepticRole := teamRole{Role: "skeptic", Handle: "skeptic-9"}
+	builders := []teamRole{
+		{Role: "builder", Handle: "builder-1", ServiceKey: "catalog"},
+		{Role: "builder", Handle: "builder-2", ServiceKey: "loans"},
+	}
+	builderSeq := 8
+	observed.view.Channels[0].Messages = append(observed.view.Channels[0].Messages,
+		&genchorus.Message{Seq: builderSeq, Sender: teamName("highbay-builder", record.ID)})
+
+	// After deletion, the Skeptic's sole current agent is the recipient.
+	assert.Equal(t, "skeptic-9", observed.replyRecipient("#"+record.Team, record,
+		[]teamRole{skepticRole}, &seq))
+	// Two builders share one service sender: no single recipient.
+	assert.Empty(t, observed.replyRecipient("#"+record.Team, record, builders, &builderSeq))
+	// One builder is unambiguous.
+	assert.Equal(t, "builder-1", observed.replyRecipient("#"+record.Team, record, builders[:1], &builderSeq))
+	// A saved record's exact asker beats the role resolution.
+	withRecord := record
+	withRecord.PersonQuestions = []personQuestion{{Seq: seq, Handle: "skeptic-4"}}
+	assert.Equal(t, "skeptic-4", observed.replyRecipient("#"+record.Team, withRecord,
+		[]teamRole{skepticRole}, &seq))
+	// No reply, unknown sequence, and non-service authors have no recipient.
+	assert.Empty(t, observed.replyRecipient("#"+record.Team, record, []teamRole{skepticRole}, nil))
+	unknown := 99
+	assert.Empty(t, observed.replyRecipient("#"+record.Team, record, []teamRole{skepticRole}, &unknown))
 }
 
 // TestPendingAndTakePersonAnswersDeliverOnce verifies the work-read

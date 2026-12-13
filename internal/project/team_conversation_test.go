@@ -457,12 +457,14 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 				assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
 				return
 			}
-			assert.Equal(t, "Could you elaborate?", message.Text)
 			if test.wake == "skeptic" {
+				assert.Equal(t, "@"+author+" Could you elaborate?", message.Text,
+					"a reply to the Skeptic's saved question addresses the asker so Chorus wakes it")
 				require.Len(t, fakes.core.runs, 1)
 				assert.Equal(t, author, fakes.core.runs[0].Labels["chorus.handle"])
 				return
 			}
+			assert.Equal(t, "Could you elaborate?", message.Text)
 			assert.Zero(t, len(fakes.core.runs))
 		})
 	}

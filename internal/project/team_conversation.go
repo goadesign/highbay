@@ -129,7 +129,15 @@ func (s *Server) SendMessage(
 	channel := "#" + record.Team
 	user := userHandle(record)
 	repliedAgent := s.team.observed.replyAgent(channel, record, p.ReplyTo)
-	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, answers, planned)
+	// recipient is the one agent this reply must address by @mention so
+	// Chorus wakes it; for a person-question thread that is the asker,
+	// resolved from the saved record or the post's service sender.
+	recipient := s.team.observed.replyRecipient(channel, record, effectiveRoles, p.ReplyTo)
+	addressed := repliedAgent
+	if addressed == "" {
+		addressed = recipient
+	}
+	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, addressed, answers, planned)
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +176,17 @@ func (s *Server) SendMessage(
 			s.clearPersonAnswer(answeredID, answeredPriorState)
 		}
 	}()
+	// A reply to a person question is addressed to the asker by @mention:
+	// the question post's author is a service sender, and Chorus wakes a
+	// reply's author or its @mentions, so without the mention the idle
+	// asker is never woken and the saved answer waits for its next action.
+	// ReplyTo and the recorded answer above are unchanged.
+	if recipient != "" && !slices.Contains(mentions, recipient) {
+		if utf8.RuneCountInString(text)+utf8.RuneCountInString(recipient)+2 > chorusTextLimit {
+			return nil, genhighbay.MakeUnprocessable(errors.New("the message with its context is too long; shorten it and send it again"))
+		}
+		text = "@" + recipient + " " + text
+	}
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
 		return nil, userTeamError(teamUnavailable(ctx, "connect_chorus", "chorus"))
@@ -879,30 +898,13 @@ func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int
 			return question.Handle
 		}
 	}
+	author, model := o.replyAuthor(channel, replyTo)
+	if author == "" || model != nil && (*model == "human" || *model == "service") {
+		return ""
+	}
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	if !o.chorusConnected || o.view == nil {
-		return ""
-	}
-	var author string
-	var model *string
-	for _, conversation := range o.view.Channels {
-		if conversation.Name != channel {
-			continue
-		}
-		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
-			author, model = pin.Sender, pin.Model
-			break
-		}
-		for _, message := range conversation.Messages {
-			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
-				author, model = message.Sender, message.Model
-				break
-			}
-		}
-		break
-	}
-	if author == "" || model != nil && (*model == "human" || *model == "service") {
 		return ""
 	}
 	for _, agent := range o.view.Agents {
@@ -912,4 +914,68 @@ func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int
 		}
 	}
 	return ""
+}
+
+// replyAuthor returns the sender handle and model kind of one channel post
+// from the last Chorus view read, or empty when the view has no such post.
+// A pinned post wins over the message list, matching replyAgent.
+func (o *teamObservation) replyAuthor(channel string, replyTo *int) (string, *string) {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.chorusConnected || o.view == nil {
+		return "", nil
+	}
+	for _, conversation := range o.view.Channels {
+		if conversation.Name != channel {
+			continue
+		}
+		if pin := conversation.Pin; pin != nil && pin.Seq == *replyTo && pin.Human == nil {
+			return pin.Sender, pin.Model
+		}
+		for _, message := range conversation.Messages {
+			if message.Seq == *replyTo && message.Gone == nil && message.Human == nil {
+				return message.Sender, message.Model
+			}
+		}
+		break
+	}
+	return "", nil
+}
+
+// replyRecipient returns the one agent a reply to the given post must
+// address with an @mention so Chorus wakes it. While the question record
+// exists, that is its exact asker (saved at ask time). After the record
+// was deleted at delivery, a follow-up reply in the same thread resolves
+// from the post's own author: a role's service sender maps to that role,
+// and the role's sole current agent is the recipient. A role with several
+// current agents (builders of different services share one service sender,
+// which names no service) has no single recipient and returns empty, as
+// does every non-question post and every unknown sequence.
+func (o *teamObservation) replyRecipient(
+	channel string, record Record, roles []teamRole, replyTo *int,
+) string {
+	if replyTo == nil {
+		return ""
+	}
+	for _, question := range record.PersonQuestions {
+		if question.Seq == *replyTo {
+			return question.Handle
+		}
+	}
+	author, _ := o.replyAuthor(channel, replyTo)
+	role, ok := serviceSenderRole(record, author)
+	if !ok {
+		return ""
+	}
+	var handle string
+	for _, candidate := range roles {
+		if candidate.Role != role {
+			continue
+		}
+		if handle != "" {
+			return ""
+		}
+		handle = candidate.Handle
+	}
+	return handle
 }
