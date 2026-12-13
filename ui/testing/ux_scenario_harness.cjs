@@ -1107,14 +1107,16 @@ function withCompactPhoneViewport(viewports) {
 }
 
 // exerciseLongNoticeDismiss verifies the full Option 1 inbound attention journey
-// on a three-paragraph (>450 char) person question: real Chromium 7s hover-pause &
-// pointer-leave auto-tuck, phone bottom-edge non-occluding geometry, anchored
-// NeedsYouTray over intact Center Stage, labeled "Read message" opening Project
-// channel without inline unfolding, silent server-owned Dismiss (zero wakes,
-// calm "All caught up" without redundant subtitle), and full reload persistence.
+// on a person question with a long two-paragraph context: the Arrival Toast and
+// NeedsYouTray show the typed question (never the context), real Chromium 7s
+// hover-pause & pointer-leave auto-tuck, phone bottom-edge non-occluding
+// geometry, anchored NeedsYouTray over intact Center Stage, labeled "Read
+// message" opening Project channel without inline unfolding, silent
+// server-owned Dismiss (zero wakes, calm "All caught up" without redundant
+// subtitle), and full reload persistence.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
-  const addressedParagraph = "Before we finalize the reservation hold policy, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.";
+  const addressedQuestion = "Should all three branches use one uniform pickup window, or keep the current split?";
   const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
   if (toastReady.timed_out) {
     throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
@@ -1134,7 +1136,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       const text = (el.textContent || "").trim();
       return {
         visible: el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
-        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
         has_raw_asterisks: text.includes("**"),
         preview: body?.textContent?.trim(),
       };
@@ -1144,8 +1146,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   if (!hoverPausedPast7s) {
     throw new Error("identity-wake-spoof: ArrivalToast did not stay visible while hovered past 7s");
   }
-  if (toastInspect.preview !== addressedParagraph) {
-    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed paragraph: ${toastInspect.preview}`);
+  if (toastInspect.preview !== addressedQuestion) {
+    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed question: ${toastInspect.preview}`);
   }
 
   // 2. Capture ArrivalToast across all 5 viewports and assert phone (<= 680px)
@@ -1209,7 +1211,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       return {
         tray_opened: tray.getBoundingClientRect().width > 0 && tray.getBoundingClientRect().height > 0,
         center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
-        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        formatted_bold: (strong?.textContent || "").trim() === "uniform pickup window",
         has_raw_asterisks: text.includes("**"),
         no_show_full_message: !/show full message/i.test(text),
       };
@@ -1229,8 +1231,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   );
 
   // 5. Click labeled "Read message" inside NeedsYouTray: must close the tray,
-  //    open Project channel scrolled/focused on that exact 3-paragraph message,
-  //    and cause zero Chorus posts and zero agent wakes.
+  //    open Project channel scrolled/focused on that exact context-plus-question
+  //    message, and cause zero Chorus posts and zero agent wakes.
   const beforeReadState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeReadWakes = (beforeReadState.wake_log || []).length;
   const beforeReadSent = tab.sentMessageRequests;
@@ -1261,7 +1263,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         highlighted !== null &&
         text.includes("seventy-two hours") &&
         text.includes("limited locker capacity") &&
-        text.includes("uniform window")
+        text.includes("uniform pickup window")
       );
     })()`,
     8000
@@ -1279,8 +1281,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     throw new Error("identity-wake-spoof: NeedsYouTray did not reopen for silent Dismiss");
   }
   const loadedPreview = await evaluate(tab, 'document.querySelector(".needs-you-tray-summary")?.textContent.trim()');
-  if (loadedPreview !== addressedParagraph) {
-    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you preview: ${loadedPreview}`);
+  if (loadedPreview !== addressedQuestion) {
+    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you question: ${loadedPreview}`);
   }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;

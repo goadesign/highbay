@@ -5477,12 +5477,17 @@ var approveMergeResultFields = []tools.FieldMetadata{
 var askPersonPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "One question an agent asks the project owner. Highbay saves it, posts it to Project channel, and shows it in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.",
+		Description: "One question an agent asks the project owner, with any background it needs. Highbay saves both parts, posts the context (when any) and then the question to Project channel, and shows only the question in Needs you. The Architect supplies subject; every other role leaves it absent and Highbay derives it from the role's assignment.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("question")},
 		JSONType:    "string",
-		Description: "The exact question to ask the person, in Markdown.",
+		Description: "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("context")},
+		JSONType:    "string",
+		Description: "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("subject")},
@@ -54263,6 +54268,7 @@ func MarshalAskPersonPayload(v *AskPersonPayload) ([]byte, error) {
 	var out *toolhttp.AskPersonPayloadTransport
 	out = &toolhttp.AskPersonPayloadTransport{
 		Question: &in.Question,
+		Context:  &in.Context,
 	}
 	if in.Subject != nil {
 		out.Subject = encodePersonQuestionSubjectToPersonQuestionSubjectTransport(in.Subject)
@@ -54292,6 +54298,7 @@ func UnmarshalAskPersonPayload(data []byte) (*AskPersonPayload, error) {
 	var out *AskPersonPayload
 	out = &AskPersonPayload{
 		Question: *in.Question,
+		Context:  *in.Context,
 	}
 	if in.Subject != nil {
 		out.Subject = decodePersonQuestionSubjectTransportToPersonQuestionSubject(in.Subject)
@@ -72019,10 +72026,17 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "context":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Background the person needs before the question, in Markdown, posted before the question in Project channel and never shown in Needs you. Empty string when the question needs none. At its 3698-character maximum, context plus a maximum question and their blank-line separator exactly fill one 4000-character Project channel post.",
+			); err != nil {
+				return err
+			}
 		case "question":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The exact question to ask the person, in Markdown.",
+				typed[key], "The question the person must answer, in Markdown, with no background before it: Needs you shows exactly this text. One short decision, at most 300 characters; for example: \"Should expired drafts be archived or deleted?\" Background belongs in context.",
 			); err != nil {
 				return err
 			}
@@ -72035,6 +72049,7 @@ func validateAskPersonPayloadJSONValue(path string, value any, description strin
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"context",
 				"question",
 				"subject",
 			})

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -53,7 +54,7 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 	require.NoError(t, err)
 
 	result, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"Which amount is allowed?", projectSubject())
+		"Which amount is allowed?", "", projectSubject())
 	require.NoError(t, err)
 	assert.NotEmpty(t, result.QuestionID)
 	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: "#" + record.Team, Seq: 1, SentAtMs: result.Message.SentAtMs}, result.Message)
@@ -91,6 +92,70 @@ func TestAskPersonSavesRecordAndPosts(t *testing.T) {
 		"the channel label comes from the post's per-role service sender, set by the server")
 }
 
+// TestAskPersonPostsContextBeforeQuestionAndSavesBoth verifies that the
+// context posts before the question in Project channel, both parts are
+// saved, Needs you carries only the typed question, and the delivered
+// answer names only the typed question.
+func TestAskPersonPostsContextBeforeQuestionAndSavesBoth(t *testing.T) {
+	server, fakes := teamServer(t)
+	guide := "guide-1"
+	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
+	require.NoError(t, err)
+
+	contextText := "Branches differ today: Main Branch holds pickups for seventy-two hours, the others for forty-eight."
+	questionText := "Should every branch use one pickup window?"
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide,
+		questionText, contextText, projectSubject())
+	require.NoError(t, err)
+
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 1)
+	assert.Equal(t, contextText+"\n\n"+questionText, posts[0].Text,
+		"the channel post carries the context before the question")
+
+	questions := server.state.Record.PersonQuestions
+	require.Len(t, questions, 1)
+	assert.Equal(t, questionText, questions[0].Question)
+	assert.Equal(t, contextText, questions[0].Context)
+
+	open := server.openPersonQuestions()
+	require.Len(t, open, 1)
+	assert.Equal(t, questionText, open[0].Question,
+		"Needs you carries the typed question alone, never the context")
+
+	replyTo := asked.Message.Seq
+	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
+		To: "team", Text: "Use one window.", ReplyTo: &replyTo,
+	}, nil)
+	require.NoError(t, err)
+	second, err := server.AskPersonQuestion(t.Context(), "guide", guide,
+		"And per week?", "", projectSubject())
+	require.NoError(t, err)
+	require.Len(t, second.Answers, 1)
+	assert.Equal(t, questionText, second.Answers[0].Question,
+		"the delivered answer names the typed question alone")
+}
+
+// TestAskPersonAtMaximumLengthsFitOnePost pins the static size contract:
+// a question at its 300-character limit and a context at its 3698 limit
+// plus the blank-line separator exactly fill one 4000-character Project
+// channel post, so no runtime combined check is needed.
+func TestAskPersonAtMaximumLengthsFitOnePost(t *testing.T) {
+	server, fakes := teamServer(t)
+	guide := "guide-1"
+	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
+	require.NoError(t, err)
+
+	_, err = server.AskPersonQuestion(t.Context(), "guide", guide,
+		strings.Repeat("q", 300), strings.Repeat("c", 3698), projectSubject())
+	require.NoError(t, err)
+
+	posts := fakes.chorus.posted()
+	require.Len(t, posts, 1)
+	assert.Equal(t, chorusTextLimit, utf8.RuneCountInString(posts[0].Text),
+		"max-length question plus max-length context plus separator fills one post exactly")
+}
+
 // TestAskPersonChangeSubject verifies a change subject is stored on the
 // record and echoed in the result.
 func TestAskPersonChangeSubject(t *testing.T) {
@@ -100,7 +165,7 @@ func TestAskPersonChangeSubject(t *testing.T) {
 	require.NoError(t, err)
 
 	result, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"Should the cap apply per day?", changeSubject("chg-refunds"))
+		"Should the cap apply per day?", "", changeSubject("chg-refunds"))
 	require.NoError(t, err)
 	changeID, ok := result.Subject.Subject.AsChangeID()
 	require.True(t, ok)
@@ -119,7 +184,7 @@ func TestAskPersonFailedPostLeavesNoRecord(t *testing.T) {
 	require.NoError(t, err)
 
 	fakes.chorus.fail(errors.New("chorus down"))
-	_, err = server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	_, err = server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.Error(t, err)
 	assert.Empty(t, server.state.Record.PersonQuestions)
 	fakes.chorus.fail(nil)
@@ -133,9 +198,9 @@ func TestAskPersonRejectsUnregisteredCaller(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	_, err = server.AskPersonQuestion(t.Context(), "builder", guide, "Which amount?", projectSubject())
+	_, err = server.AskPersonQuestion(t.Context(), "builder", guide, "Which amount?", "", projectSubject())
 	assert.Equal(t, "unprocessable", serviceErrorName(t, err))
-	_, err = server.AskPersonQuestion(t.Context(), "guide", "nobody", "Which amount?", projectSubject())
+	_, err = server.AskPersonQuestion(t.Context(), "guide", "nobody", "Which amount?", "", projectSubject())
 	assert.Equal(t, "unprocessable", serviceErrorName(t, err))
 	assert.Empty(t, server.state.Record.PersonQuestions)
 }
@@ -152,7 +217,7 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	require.NoError(t, err)
 
 	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"Which amount is allowed?", projectSubject())
+		"Which amount is allowed?", "", projectSubject())
 	require.NoError(t, err)
 	seq := asked.Message.Seq
 
@@ -175,7 +240,7 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	assert.Equal(t, "Use $50 maximum.", questions[0].Answer)
 
 	second, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"And per week?", projectSubject())
+		"And per week?", "", projectSubject())
 	require.NoError(t, err)
 	require.Len(t, second.Answers, 1)
 	assert.Equal(t, asked.QuestionID, second.Answers[0].QuestionID)
@@ -186,7 +251,7 @@ func TestPersonReplyRecordsAnswerAndDeliversOnce(t *testing.T) {
 	assert.Equal(t, second.QuestionID, server.state.Record.PersonQuestions[0].ID)
 
 	third, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"And per month?", projectSubject())
+		"And per month?", "", projectSubject())
 	require.NoError(t, err)
 	assert.Empty(t, third.Answers, "each answer is delivered exactly once")
 	_, _ = record, fakes
@@ -227,7 +292,7 @@ func TestPersonQuestionFollowupStartsStoppedAsker(t *testing.T) {
 			_, err := registerTestAgent(server, tc.handle, tc.role, t.TempDir())
 			require.NoError(t, err)
 			asked, err := server.AskPersonQuestion(t.Context(), tc.role, tc.handle,
-				"Which amount is allowed?", projectSubject())
+				"Which amount is allowed?", "", projectSubject())
 			require.NoError(t, err)
 			seq := asked.Message.Seq
 
@@ -278,7 +343,7 @@ func TestPersonQuestionFollowupAddressesOnlyThatServicesBuilder(t *testing.T) {
 	})
 
 	asked, err := server.AskPersonQuestion(t.Context(), "builder", loans,
-		"Which limit applies to loans?", projectSubject())
+		"Which limit applies to loans?", "", projectSubject())
 	require.NoError(t, err)
 	seq := asked.Message.Seq
 	posts := fakes.chorus.posted()
@@ -375,7 +440,7 @@ func TestPendingAndTakePersonAnswersDeliverOnce(t *testing.T) {
 	require.NoError(t, err)
 
 	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"Which amount is allowed?", projectSubject())
+		"Which amount is allowed?", "", projectSubject())
 	require.NoError(t, err)
 	seq := asked.Message.Seq
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
@@ -405,7 +470,7 @@ func TestPendingAndTakePersonAnswersDeliverOnce(t *testing.T) {
 	assert.Empty(t, taken, "each answer is delivered exactly once")
 
 	next, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"And per week?", projectSubject())
+		"And per week?", "", projectSubject())
 	require.NoError(t, err)
 	assert.Empty(t, next.Answers, "a later ask_person does not redeliver a drained answer")
 }
@@ -421,7 +486,7 @@ func TestRawChorusReplyLeavesQuestionOpen(t *testing.T) {
 	require.NoError(t, err)
 
 	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-		"Which amount is allowed?", projectSubject())
+		"Which amount is allowed?", "", projectSubject())
 	require.NoError(t, err)
 
 	channel := "#" + record.Team
@@ -443,7 +508,7 @@ func TestRawChorusReplyLeavesQuestionOpen(t *testing.T) {
 	require.Len(t, workspace.PersonQuestions, 1, "a raw Chorus reply must not settle the question")
 	assert.Equal(t, personQuestionOpen, server.state.Record.PersonQuestions[0].State)
 
-	next, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Anything else?", projectSubject())
+	next, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Anything else?", "", projectSubject())
 	require.NoError(t, err)
 	assert.Empty(t, next.Answers, "a raw Chorus reply must not be delivered as an answer")
 }
@@ -459,7 +524,7 @@ func TestWithdrawPersonQuestion(t *testing.T) {
 	_, err = registerTestAgent(server, "builder-1", "builder", t.TempDir())
 	require.NoError(t, err)
 
-	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.NoError(t, err)
 
 	_, err = server.WithdrawPersonQuestion(t.Context(), "builder", "builder-1", asked.QuestionID, "not mine")
@@ -475,7 +540,7 @@ func TestWithdrawPersonQuestion(t *testing.T) {
 	assert.Equal(t, "not_found", serviceErrorName(t, err))
 
 	// A dismissed question can still be withdrawn by its asker.
-	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which account?", projectSubject())
+	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which account?", "", projectSubject())
 	require.NoError(t, err)
 	require.NoError(t, server.DismissPersonQuestion(t.Context(), second.QuestionID))
 	_, err = server.WithdrawPersonQuestion(t.Context(), "guide", guide, second.QuestionID, "No longer needed.")
@@ -483,7 +548,7 @@ func TestWithdrawPersonQuestion(t *testing.T) {
 	assert.Empty(t, server.state.Record.PersonQuestions)
 
 	// An answered question cannot be withdrawn; its answer is delivered instead.
-	third, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which limit?", projectSubject())
+	third, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which limit?", "", projectSubject())
 	require.NoError(t, err)
 	seq := third.Message.Seq
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
@@ -503,7 +568,7 @@ func TestDismissPersonQuestionSilentAndPersistent(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.NoError(t, err)
 
 	postsBefore := len(fakes.chorus.posted())
@@ -524,7 +589,7 @@ func TestDismissPersonQuestionSilentAndPersistent(t *testing.T) {
 	assert.Equal(t, "not_found", serviceErrorName(t, server.DismissPersonQuestion(t.Context(), "q-unknown")))
 
 	// An answered question cannot be dismissed; the answer must be delivered.
-	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which account?", projectSubject())
+	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which account?", "", projectSubject())
 	require.NoError(t, err)
 	seq := second.Message.Seq
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
@@ -544,7 +609,7 @@ func TestReplyToDismissedQuestionDeliversAnswer(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.NoError(t, err)
 	require.NoError(t, server.DismissPersonQuestion(t.Context(), asked.QuestionID))
 	workspace, err := server.ReadWorkspaceTeam(t.Context())
@@ -561,7 +626,7 @@ func TestReplyToDismissedQuestionDeliversAnswer(t *testing.T) {
 	assert.Equal(t, &seq, posts[1].ReplyTo)
 	assert.NotEmpty(t, fakes.core.runs, "the asker still wakes for a reply to its dismissed question")
 
-	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", projectSubject())
+	second, err := server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", "", projectSubject())
 	require.NoError(t, err)
 	require.Len(t, second.Answers, 1)
 	assert.Equal(t, asked.QuestionID, second.Answers[0].QuestionID)
@@ -580,14 +645,14 @@ func TestQuestionAuthorSurvivesDeliveryAndReopen(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.NoError(t, err)
 	seq := asked.Message.Seq
 	_, err = server.SendMessage(userContext(server.state), &genhighbay.SendTeamMessagePayload{
 		To: "team", Text: "Use $50 maximum.", ReplyTo: &seq,
 	}, nil)
 	require.NoError(t, err)
-	_, err = server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", projectSubject())
+	_, err = server.AskPersonQuestion(t.Context(), "guide", guide, "And per week?", "", projectSubject())
 	require.NoError(t, err)
 	for _, question := range server.state.Record.PersonQuestions {
 		assert.NotEqual(t, asked.QuestionID, question.ID, "the answered record is deleted at delivery")
@@ -680,7 +745,7 @@ func TestOpenQuestionSurvivesRetentionGap(t *testing.T) {
 	_, err := registerTestAgent(server, guide, "guide", t.TempDir())
 	require.NoError(t, err)
 
-	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", projectSubject())
+	asked, err := server.AskPersonQuestion(t.Context(), "guide", guide, "Which amount?", "", projectSubject())
 	require.NoError(t, err)
 
 	// The retained view no longer contains the question's post.
@@ -774,7 +839,7 @@ func TestAskPersonConcurrentWorkspaceReads(t *testing.T) {
 	defer close(done)
 	for i := 0; i < 300; i++ {
 		_, err := server.AskPersonQuestion(t.Context(), "guide", guide,
-			"Concurrent question?", projectSubject())
+			"Concurrent question?", "", projectSubject())
 		require.NoError(t, err)
 	}
 }

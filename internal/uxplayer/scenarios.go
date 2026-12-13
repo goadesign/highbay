@@ -11,9 +11,10 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-const longArchitectNotice = "Before we finalize the **reservation hold policy**, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.\n\n" +
-	"Main Branch keeps holds on the pickup shelf for seventy-two hours after check-in, while Northside and Westview clear unclaimed holds after forty-eight hours to free limited locker capacity during weekend surges.\n\n" +
-	"Nothing is blocked while we prepare the draft, so you can reply if you want one uniform window across every branch or dismiss this update if the current split still matches your plan."
+const longArchitectContext = "Before we finalize the **reservation hold policy**, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.\n\n" +
+	"Main Branch keeps holds on the pickup shelf for seventy-two hours after check-in, while Northside and Westview clear unclaimed holds after forty-eight hours to free limited locker capacity during weekend surges."
+
+const longArchitectQuestion = "Should all three branches use one **uniform pickup window**, or keep the current split?"
 
 // reopenArchitectScenario starts its browser after a real project-server restart.
 const reopenArchitectScenario = "reopen-architect-delivery"
@@ -220,11 +221,12 @@ func readReplacementReply(ctx context.Context, ws *workspace) error {
 	return observeAnswer(ctx, ws)
 }
 
-// postLongArchitectNotice asks a three-paragraph (>450 char) question with
-// inline bold Markdown so the browser can verify word-safe wrapping,
-// Arrival Toast wrapping, Needs you tray expansion, and silent dismissal.
+// postLongArchitectNotice asks a question with a long two-paragraph
+// context carrying inline bold Markdown so the browser can verify the
+// Arrival Toast and Needs you tray show the question (not the context),
+// word-safe wrapping, tray expansion, and silent dismissal.
 func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
-	result, err := ws.askPerson(ctx, longArchitectNotice)
+	result, err := ws.askPerson(ctx, longArchitectContext, longArchitectQuestion)
 	if err != nil {
 		return err
 	}
@@ -234,13 +236,13 @@ func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
 	}
 	found := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
 		question, ok := request.Request.AsPersonQuestion()
-		return ok && question.QuestionID == result.QuestionID && question.Question == longArchitectNotice
+		return ok && question.QuestionID == result.QuestionID && question.Question == longArchitectQuestion
 	})
 	if !found {
 		return fmt.Errorf("expected long notice in Needs you")
 	}
 	ws.guideQuestion = result.Message.Seq
-	ws.run.summary = "Review the three-paragraph update in the Arrival Toast and Needs you tray, then dismiss it silently."
+	ws.run.summary = "Review the question (not its context paragraph) in the Arrival Toast and Needs you tray, then dismiss it silently."
 	return nil
 }
 
@@ -289,7 +291,7 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 		"Anything else to confirm?",
 	}
 	for _, text := range topics {
-		if _, err := ws.askPerson(ctx, text); err != nil {
+		if _, err := ws.askPersonText(ctx, text); err != nil {
 			return err
 		}
 	}
@@ -359,13 +361,29 @@ func postQueueProposalQuestion(ctx context.Context, ws *workspace) error {
 	})
 }
 
-// postArchitectQuestion sends a real project-channel entry from the fixture's
-// registered Architect and waits until Highbay's browser read includes it.
+// postArchitectQuestion asks one question with its context through the real
+// ask_person operation and waits until it appears in Needs you.
 func postArchitectQuestion(ctx context.Context, ws *workspace) error {
-	const question = "I reviewed the branch pickup rules.\n\nShould reservations expire at closing time or after 24 hours?"
-	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, question, true); err != nil {
+	const (
+		contextText = "I reviewed the branch pickup rules."
+		question    = "Should reservations expire at closing time or after 24 hours?"
+	)
+	result, err := ws.askPerson(ctx, contextText, question)
+	if err != nil {
 		return err
 	}
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	found := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
+		pending, ok := request.Request.AsPersonQuestion()
+		return ok && pending.QuestionID == result.QuestionID && pending.Question == question
+	})
+	if !found {
+		return fmt.Errorf("expected Architect question in Needs you")
+	}
+	ws.guideQuestion = result.Message.Seq
 	ws.run.summary = "Open Needs you, then reply to the Architect in Project channel."
 	return nil
 }
@@ -483,11 +501,23 @@ func evaluateFailedDesign(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
+// askPersonText splits a scenario topic written as "question\n\ncontext" (or
+// a bare question) into the typed ask_person fields, the same split a
+// well-formed agent call makes.
+func (ws *workspace) askPersonText(
+	ctx context.Context, text string,
+) (*genhighbay.AskPersonResult, error) {
+	question, contextText, _ := strings.Cut(text, "\n\n")
+	return ws.askPerson(ctx, contextText, question)
+}
+
 // askPerson asks one question as the fixture's Architect through the real
 // ask_person operation, about the whole project.
-func (ws *workspace) askPerson(ctx context.Context, question string) (*genhighbay.AskPersonResult, error) {
+func (ws *workspace) askPerson(
+	ctx context.Context, contextText, question string,
+) (*genhighbay.AskPersonResult, error) {
 	return invoke[genhighbay.AskPersonResult](ctx, ws.guide.AskPerson(), &genhighbay.AskPersonPayload{
-		Question: question,
+		Question: question, Context: contextText,
 		Subject: &genhighbay.PersonQuestionSubject{
 			Subject: genhighbay.NewQuestionSubjectProject(&genhighbay.ProjectSubject{}),
 		},
@@ -520,7 +550,7 @@ func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message
 	if sender != ws.guideHandle {
 		return fmt.Errorf("postAndObserveQuestion asks only as the fixture Architect, got %q", sender)
 	}
-	result, err := ws.askPerson(ctx, message)
+	result, err := ws.askPerson(ctx, "", message)
 	if err != nil {
 		return err
 	}
