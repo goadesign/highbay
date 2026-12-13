@@ -1743,7 +1743,13 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	readyUpdates := func() map[ArchitectTask]struct{} {
 		work, err := cp.assignmentGenerations(t.Context())
 		require.NoError(t, err)
-		return work.PendingDesignUpdates
+		pending := make(map[ArchitectTask]struct{})
+		for _, generation := range work.Unread {
+			if generation.DesignUpdate != nil {
+				pending[*generation.DesignUpdate] = struct{}{}
+			}
+		}
+		return pending
 	}
 	assert.Empty(t, readyUpdates())
 
@@ -1835,6 +1841,31 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	assert.Equal(t, map[ArchitectTask]struct{}{{
 		Kind: ArchitectDesignUpdate, ChangeID: card.ChangeID, UpdateID: updatedCard.DesignUpdates.Items[0].UpdateID,
 	}: {}}, readyUpdates())
+
+	beforeTake, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assignment, err := cp.TakeDesignUpdate(guideCtx, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	applying, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	afterTake, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, afterTake.Opened, 1, "taking the update leaves the Architect responsible for it")
+	pendingIndex := slices.IndexFunc(beforeTake.Unread, func(generation AssignmentGeneration) bool {
+		return generation.DesignUpdate != nil
+	})
+	require.NotEqual(t, -1, pendingIndex)
+	assert.Equal(t, beforeTake.Unread[pendingIndex].Generation, afterTake.Opened[0].Generation)
+	_, err = cp.ReportDesignUpdateAttention(guideCtx, &genhighbay.ReportDesignUpdateAttentionPayload{
+		ChangeID: card.ChangeID, UpdateID: applying.UpdateID, RequestRevision: applying.RequestRevision,
+		Attention: genhighbay.NewReportedDesignUpdateObstacleCannotApply(
+			&genhighbay.ReportedDesignUpdateObstacleBranchCannotApply{Reason: "The rollout condition needs a reply."},
+		),
+	})
+	require.NoError(t, err)
+	held, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, held.Opened, "requiring the person's response ends reminder eligibility")
 }
 
 // TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented

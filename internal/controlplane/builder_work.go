@@ -88,17 +88,13 @@ func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapsh
 	if err != nil {
 		return builderWorkSnapshot{}, err
 	}
-	noWork := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}
 	closed, err := c.lastBuilderClosure(state, principal)
 	if err != nil {
 		return builderWorkSnapshot{}, err
 	}
 	saved := state.Current
 	if saved == nil {
-		if closed.changeID != "" {
-			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}, nil
-		}
-		return noWork, nil
+		return c.builderWorkFromSaved(principal.CallerID, nil, false, closed), nil
 	}
 	record, found, err := c.cards.load(saved.ChangeID)
 	if err != nil {
@@ -108,39 +104,57 @@ func (c *ControlPlane) builderWorkOnDisk(principal Principal) (builderWorkSnapsh
 		return builderWorkSnapshot{}, errors.New("the open build's Change Card could not be read")
 	}
 	if record.owner != principal.ID {
-		return noWork, nil
+		return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}, nil
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
 	if err != nil {
 		return builderWorkSnapshot{}, err
 	}
-	if hasProvenance && buildDropped(provenance, *saved) {
-		if slices.Contains(builderHandles(*saved), principal.CallerID) {
-			closed = builderClosure{changeID: saved.ChangeID, revision: saved.RequestRevision,
-				startedAt: saved.StartedAt, read: slices.Contains(saved.Builder.TerminalRead, principal.CallerID)}
-			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}, nil
-		}
-		return noWork, nil
+	held := heldBuild{
+		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
 	}
-	if saved.TestWriterOnly || !c.usableBuild(*saved) {
-		return noWork, nil
+	dropped := hasProvenance && buildDropped(provenance, *saved)
+	return c.builderWorkFromSaved(principal.CallerID, &held, dropped, closed), nil
+}
+
+// builderWorkFromSaved selects the same outcome for the work read and notice
+// projection. A closed or replaced checkout needs no new material to be ready.
+func (c *ControlPlane) builderWorkFromSaved(
+	handle string, open *heldBuild, dropped bool, closed builderClosure,
+) builderWorkSnapshot {
+	noWork := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindNoWork}
+	if open == nil {
+		if closed.changeID != "" {
+			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}
+		}
+		return noWork
+	}
+	saved := open.file
+	if dropped {
+		if slices.Contains(builderHandles(saved), handle) {
+			closed = builderClosure{changeID: saved.ChangeID, revision: saved.RequestRevision,
+				startedAt: saved.StartedAt, read: slices.Contains(saved.Builder.TerminalRead, handle)}
+			return builderWorkSnapshot{kind: genhighbay.BuilderWorkKindDropped, closure: closed}
+		}
+		return noWork
+	}
+	if saved.TestWriterOnly || !c.usableBuild(saved) {
+		return noWork
 	}
 	if saved.StudioBuild {
-		if _, assigned := resolveBuilderSlot(*saved, principal.CallerID); !assigned {
-			return noWork, nil
+		if _, assigned := resolveBuilderSlot(saved, handle); !assigned {
+			return noWork
 		}
 	}
-	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: heldBuild{
-		file: *saved, record: record, inForce: buildInForce(*saved, record), storedEvaluator: c.storedEvaluator(),
-	}}
+	work := builderWorkSnapshot{kind: genhighbay.BuilderWorkKindAssigned, held: *open}
 	if closed.changeID != "" && !closed.read {
 		work.kind, work.closure = genhighbay.BuilderWorkKindReplaced, closed
-		return work, nil
+		return work
 	}
 	if reason := saved.workerWaitReason(); reason != "" {
-		return work.wait(reason), nil
+		return work.wait(reason)
 	}
-	return work, nil
+	return work
 }
 
 // builderVerificationWork reads the verification owner only after an assigned
@@ -328,20 +342,46 @@ func builderHandles(saved buildFile) []string {
 // lastBuilderClosure selects the latest historical assignment for this exact
 // handle. Older records without saved handles cannot identify a Builder.
 func (c *ControlPlane) lastBuilderClosure(state projectBuilds, principal Principal) (builderClosure, error) {
-	if len(state.Finished) == 0 {
+	build := lastClosedBuilderBuild(state)
+	if build == nil || !slices.Contains(build.Builders.Handles, principal.CallerID) {
 		return builderClosure{}, nil
 	}
-	build := state.Finished[len(state.Finished)-1]
-	workers := build.Builders
-	if build.Merge != nil || workers == nil || !slices.Contains(workers.Handles, principal.CallerID) {
-		return builderClosure{}, nil
-	}
-	record, found, err := c.cards.load(build.ChangeID)
-	if err != nil || !found || record.owner != principal.ID {
+	owned, err := c.ownsClosedBuilderBuild(build, principal.ID)
+	if !owned || err != nil {
 		return builderClosure{}, err
 	}
+	return build.builderClosureFor(principal.CallerID), nil
+}
+
+// lastClosedBuilderBuild selects the historical build that can owe a Builder
+// closure. Earlier builds have been superseded.
+func lastClosedBuilderBuild(state projectBuilds) *finishedBuild {
+	if len(state.Finished) == 0 {
+		return nil
+	}
+	build := &state.Finished[len(state.Finished)-1]
+	if build.Merge != nil || build.Builders == nil {
+		return nil
+	}
+	return build
+}
+
+// ownsClosedBuilderBuild resolves the closure's Change Card owner under the
+// existing card lock before any outcome is disclosed.
+func (c *ControlPlane) ownsClosedBuilderBuild(build *finishedBuild, owner string) (bool, error) {
+	record, found, err := c.cards.load(build.ChangeID)
+	return found && record.owner == owner, err
+}
+
+// builderClosureFor selects the exact handle's delivery record from a closure
+// whose ownership has already been established.
+func (build *finishedBuild) builderClosureFor(handle string) builderClosure {
+	workers := build.Builders
+	if !slices.Contains(workers.Handles, handle) {
+		return builderClosure{}
+	}
 	return builderClosure{changeID: build.ChangeID, revision: workers.Revision,
-		startedAt: build.StartedAt, read: slices.Contains(workers.Read, principal.CallerID)}, nil
+		startedAt: build.StartedAt, read: slices.Contains(workers.Read, handle)}
 }
 
 // markBuilderClosureRead records delivery against the exact build that ended.

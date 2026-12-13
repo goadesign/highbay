@@ -240,6 +240,27 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	require.NoError(t, readErr)
 	require.NoError(t, saveErr)
 
+	preparing, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	require.Len(t, preparing.Unread, 1)
+	assert.Equal(t, "builder", preparing.Unread[0].Role)
+	assert.Equal(t, NoticeBuilderBuildEnded, preparing.Unread[0].NoticeKind)
+	assert.False(t, preparing.Unread[0].Owed(), "the first read ends the old assignment")
+	assert.Empty(t, preparing.Opened, "the replacement has no material during setup")
+	paused := replacement
+	paused.Paused = true
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(paused)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+	pausedWork, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, preparing.Unread, pausedWork.Unread, "a pause keeps the replacement notice eligible")
+	cp.mu.Lock()
+	err = cp.cards.saveOpenBuild(replacement)
+	cp.mu.Unlock()
+	require.NoError(t, err)
+
 	replaced, err := cp.GetBuilderAssignment(builder)
 	require.NoError(t, err)
 	work, ok := replaced.Work.AsReplaced()
@@ -249,6 +270,9 @@ func TestBuilderReadDeliversReplacementBeforeJoining(t *testing.T) {
 	assert.Equal(t, second.ChangeID, work.ReplacementChangeID)
 	assert.Equal(t, second.RequestRevision, work.ReplacementRequestRevision)
 	assert.Equal(t, []genhighbay.BuilderNextAction{"get_builder_assignment"}, replaced.NextActions)
+	consumed, err := cp.assignmentGenerations(t.Context())
+	require.NoError(t, err)
+	assert.Empty(t, consumed.Unread, "reading the replacement consumes its notice before the new target is ready")
 
 	waiting, err := cp.GetBuilderAssignment(builder)
 	require.NoError(t, err)
