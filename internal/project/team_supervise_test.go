@@ -274,10 +274,12 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 }
 
 // TestSuperviseRemindsArchitectOfPendingDesignUpdate follows an update from
-// first delivery through taking it and ending a turn before applying it.
+// first delivery through taking it, ending the turn, and the one reminder
+// after the quiet interval.
 func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, fakes := teamServer(t)
+		server.now = time.Now
 		record, _ := server.currentTeam()
 		handle := teamName("guide", record.ID)
 		fakes.chorus.set(func(view *genchorus.SwarmView) {
@@ -286,12 +288,9 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"}))
 		terminal, found := fakes.core.record("t1")
 		require.True(t, found)
-		reportTurn := func(number uint64, state string) {
-			terminal.Turn, terminal.Reported, terminal.Status = number, true, &hc.Status{State: state}
-			fakes.core.add(terminal)
-			synctest.Wait()
-		}
-		reportTurn(1, "working")
+		terminal.Reported, terminal.Status = true, &hc.Status{State: "working"}
+		fakes.core.add(terminal)
+		synctest.Wait()
 		head := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
 		work := func(task controlplane.ArchitectTask, delivery controlplane.AssignmentDelivery) controlplane.TeamAssignments {
 			generation := controlplane.AssignmentGeneration{
@@ -308,20 +307,30 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		require.Len(t, posts, 1)
 		assert.Equal(t, "@"+handle+" A Design update is ready. Call take_design_update for change `change-1`.", posts[0].Text)
 
-		reportTurn(1, "working")
 		time.Sleep(teamAssignmentInterval)
 		synctest.Wait()
-		require.Len(t, fakes.chorus.posted(), 1, "no repeat during the same working turn")
+		require.Len(t, fakes.chorus.posted(), 1, "no repeat while the notice is still unread")
 
-		reportTurn(2, "working")
-		require.Len(t, fakes.chorus.posted(), 1, "a newer turn already working does not receive a repeat")
-		reportTurn(3, "blocked")
-		require.Len(t, fakes.chorus.posted(), 1, "a terminal waiting for the person cannot take another turn")
+		// The Architect takes the update and its turn ends. Neither the
+		// newer turn nor the completed turn qualifies on its own: the
+		// reminder waits for the quiet interval like every other client's.
 		source.set(work(head, controlplane.AssignmentOpenedWork), nil)
 		signalChange(changed)
 		synctest.Wait()
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Channels[0].Positions = []*genchorus.Position{{Handle: handle, ReadSeq: 1}}
+			view.Channels[0].HeadSeq = 1
+		})
+		terminal.Turn, terminal.Status = 1, &hc.Status{State: "done"}
+		fakes.core.add(terminal)
+		synctest.Wait()
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 1, "a completed turn alone does not qualify before the quiet interval")
+
 		fakes.chorus.fail(errors.New("Chorus is unavailable"))
-		reportTurn(3, "done")
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
+		synctest.Wait()
 		require.Len(t, fakes.chorus.posted(), 1, "failed transmission does not count as a reminder")
 		fakes.chorus.fail(nil)
 		time.Sleep(teamAssignmentInterval + teamRetryDelay)
@@ -331,14 +340,9 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		assert.Contains(t, posts[1].Text, "Highbay reminder:")
 		assert.Contains(t, posts[1].Text, "take_design_update")
 
-		reportTurn(3, "done")
-		reportTurn(3, "working")
-		reportTurn(4, "done")
-		for range 2 {
-			time.Sleep(teamAssignmentInterval)
-		}
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
 		synctest.Wait()
-		require.Len(t, fakes.chorus.posted(), 2, "a turn ending after the reminder cannot start another automatic turn")
+		require.Len(t, fakes.chorus.posted(), 2, "one quiet interval after the reminder grants no second one")
 
 		source.set(controlplane.TeamAssignments{}, nil)
 		signalChange(changed)
@@ -355,7 +359,49 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		require.Len(t, fakes.chorus.posted(), 4, "the next saved update gets its own first notice")
 		time.Sleep(teamAssignmentInterval)
 		synctest.Wait()
-		assert.Len(t, fakes.chorus.posted(), 4, "the next head has not seen a new completed turn yet")
+		assert.Len(t, fakes.chorus.posted(), 4, "the next head has no reminder evidence yet")
+	})
+}
+
+// TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate covers the
+// delivery where the Architect starts with the update in its first
+// instruction and never opens it: the launch is the delivery evidence, so
+// the one reminder follows the quiet interval even though the work stays
+// unread, and never before it.
+func TestSuperviseRemindsLaunchedArchitectOfUntakenDesignUpdate(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		server, fakes := teamServer(t)
+		server.now = time.Now
+		record, _ := server.currentTeam()
+		handle := teamName("guide", record.ID)
+		fakes.chorus.set(func(view *genchorus.SwarmView) {
+			view.Agents = []*genchorus.Agent{{Handle: handle, Channels: []string{"#" + record.Team}}}
+		})
+		task := controlplane.ArchitectTask{Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-1", UpdateID: "first"}
+		work := controlplane.AssignmentGeneration{
+			Role: "guide", Generation: task.UpdateID, DesignUpdate: &task,
+			Delivery: controlplane.AssignmentUnreadWork,
+		}
+		source := &assignmentSource{assignments: controlplane.TeamAssignments{
+			Unread: []controlplane.AssignmentGeneration{work},
+		}}
+		supervise(t, server, source)
+		require.Empty(t, fakes.chorus.posted(), "the launch instruction carries the update; no channel notice is posted")
+
+		time.Sleep(teamAssignmentInterval)
+		synctest.Wait()
+		require.Empty(t, fakes.chorus.posted(), "no reminder before the quiet interval")
+
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
+		synctest.Wait()
+		posts := fakes.chorus.posted()
+		require.Len(t, posts, 1, "an untaken launched update earns one reminder after the quiet interval")
+		assert.Contains(t, posts[0].Text, "Highbay reminder:")
+		assert.Contains(t, posts[0].Text, "take_design_update")
+
+		time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 1, "one quiet interval after the reminder grants no second one")
 	})
 }
 
@@ -469,8 +515,10 @@ func TestSuperviseRemindsQuietBuilderAfterReadThrough(t *testing.T) {
 	})
 }
 
-// TestSuperviseRemindsReportingReviewAndTestWork checks that the shared
-// completed-turn rule points each role to its own work read without a timer.
+// TestSuperviseRemindsReportingReviewAndTestWork checks that agents on
+// terminals that report turn status follow the same reminder rule as every
+// other client: a turn ending right after reading owed work earns its one
+// reminder only after the quiet interval, never at the turn's end.
 func TestSuperviseRemindsReportingReviewAndTestWork(t *testing.T) {
 	for _, tc := range []struct {
 		role, tool string
@@ -482,6 +530,7 @@ func TestSuperviseRemindsReportingReviewAndTestWork(t *testing.T) {
 		t.Run(tc.role, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				server, fakes := teamServer(t)
+				server.now = time.Now
 				buildTeam(t, server)
 				if tc.role == "skeptic" {
 					server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
@@ -514,12 +563,27 @@ func TestSuperviseRemindsReportingReviewAndTestWork(t *testing.T) {
 					signalChange(changed)
 					synctest.Wait()
 				}
+				// Both cases also read the channel through the first notice:
+				// opening the work alone is not the read-through evidence.
+				fakes.chorus.set(func(view *genchorus.SwarmView) {
+					view.Channels[0].Positions = []*genchorus.Position{{Handle: handle, ReadSeq: 1}}
+					view.Channels[0].HeadSeq = 1
+				})
 
+				// The turn ends right after the agent read its owed work.
+				// That alone never qualifies: the reminder waits out the
+				// quiet interval like every other client's.
 				terminal.Turn, terminal.Status = 1, &hc.Status{State: "idle"}
 				fakes.core.add(terminal)
+				time.Sleep(teamAssignmentInterval)
+				synctest.Wait()
+				require.Len(t, fakes.chorus.posted(), 1,
+					"a completed turn alone does not qualify before the quiet interval")
+
+				time.Sleep(chorusOnlineWindow + teamAssignmentInterval)
 				synctest.Wait()
 				posts := fakes.chorus.posted()
-				require.Len(t, posts, 2, "completed turns require no quiet period")
+				require.Len(t, posts, 2, "the one reminder follows after the quiet interval")
 				assert.Contains(t, posts[1].Text, "@"+handle+" Highbay reminder:")
 				assert.Contains(t, posts[1].Text, tc.tool)
 			})

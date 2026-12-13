@@ -116,7 +116,7 @@ func TestReplaceArchitectRecoversOtherSavedTasks(t *testing.T) {
 				Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
 			},
 			wake: func(ctx context.Context, server *Server, task controlplane.ArchitectTask) error {
-				_, _, err := server.wakeArchitect(ctx, task, nil)
+				_, err := server.wakeArchitect(ctx, task, nil)
 				return err
 			},
 			want: "Call take_design_update for change `change-update`.",
@@ -165,7 +165,7 @@ func TestArchitectLaunchNotifiesDistinctDesignUpdate(t *testing.T) {
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) {
 		return controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-brief"}, nil
 	})
-	_, _, err := server.wakeArchitect(userContext(server.state), controlplane.ArchitectTask{
+	_, err := server.wakeArchitect(userContext(server.state), controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectDesignUpdate, ChangeID: "change-update", UpdateID: "update-1",
 	}, nil)
 	require.NoError(t, err)

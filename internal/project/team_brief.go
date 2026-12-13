@@ -32,7 +32,7 @@ func (key launchTaskKey) String() string {
 // WakeArchitect delivers a saved brief in a new Architect's first task or
 // posts its ID to an Architect who is already running or attached.
 func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
-	_, _, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
 	}, adoption)
 	return err
@@ -40,7 +40,7 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 
 // WakeRepositoryMigration asks the Architect to frame the authorized migration.
 func (s *Server) WakeRepositoryMigration(ctx context.Context, featureID string, commit genhighbay.RepositoryCommit) error {
-	_, _, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
+	_, err := s.wakeArchitect(ctx, controlplane.ArchitectTask{
 		Kind: controlplane.ArchitectMigration, ChangeID: featureID, StartingCommit: commit,
 	}, nil)
 	return err
@@ -123,26 +123,25 @@ func parseLaunchTaskKey(label string) launchTaskKey {
 
 // wakeArchitect starts an Architect if needed. It posts the notice unless a
 // managed terminal already carries the same task in its first message. It
-// returns the terminal turn and the sequence of any notice it publishes.
+// returns the sequence of any notice it publishes.
 func (s *Server) wakeArchitect(
 	ctx context.Context, work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
-) (assignmentTurn, int, error) {
+) (int, error) {
 	task, message := architectLaunchTask(work, adoption)
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
 	defer s.team.Unlock()
 	if s.team.closed || ctx.Err() != nil {
-		return assignmentTurn{}, 0, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
+		return 0, userTeamError(teamUnavailable(ctx, "lifetime", "stopping"))
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	carryingTask, turn, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
+	carryingTask, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
 	if err != nil || carryingTask {
-		return turn, 0, err
+		return 0, err
 	}
-	seq, err := s.postAssignmentNotice(ctx, record, guide.Handle, message)
-	return turn, seq, err
+	return s.postAssignmentNotice(ctx, record, guide.Handle, message)
 }
 
 // postAssignmentNotice publishes the saved work reference and returns the

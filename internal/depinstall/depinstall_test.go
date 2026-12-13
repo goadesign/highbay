@@ -23,6 +23,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestChorusMinimumMatchesTheNpmRange keeps the published npm manifest's
+// Chorus range on the enforced minimum, so an npm install cannot keep a
+// Chorus that Highbay refuses to connect to.
+func TestChorusMinimumMatchesTheNpmRange(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "npm", "highbay", "package.json"))
+	require.NoError(t, err)
+	var manifest struct {
+		Dependencies map[string]string `json:"dependencies"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &manifest))
+	assert.Equal(t, "^"+strings.TrimPrefix(ChorusMinimum, "v"), manifest.Dependencies["@goadesign/chorus"])
+}
+
 // TestEnsureRequiresConsent proves a missing tool cannot cause writes while
 // setup is non-interactive or the user declines.
 func TestEnsureRequiresConsent(t *testing.T) {

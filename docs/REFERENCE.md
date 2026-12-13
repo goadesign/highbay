@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.8.1 or later** | Carries project messages, wakes agents after a completed turn, and keeps an agent's Chorus handle when Highbay replaces its terminal. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.10.0 or later** | Carries project messages, wakes an agent that ends a turn without restarting its watcher, and keeps an agent's Chorus handle when Highbay replaces its terminal. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
@@ -3838,10 +3838,11 @@ When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Highbay requires Chorus v1.9.0 or later. When an agent joins the Project
-channel, Chorus tells the session how it will
-receive the next message. Highbay uses the same join instructions for all
-managed clients. Attached sessions also follow the Chorus join result.
+Highbay requires the Chorus version named in
+[Prerequisites](#prerequisites). When an agent joins the Project channel,
+Chorus tells the session how it will receive the next message. Highbay
+uses the same join instructions for all managed clients. Attached
+sessions also follow the Chorus join result.
 
 Highbay shows **Idle** (`waiting`) when the terminal reports a completed turn.
 It can also show **Idle** when the terminal is visibly waiting in a foreground
@@ -3858,14 +3859,16 @@ assignment notices once the recipient has joined the Project channel so the
 notice is visible as unread and Chorus can deliver the wake.
 
 Reading a notice or opening a checkout can leave the assignment unfinished.
-Highbay can post one reminder per unfinished assignment during a server run.
-For a terminal that reports turns, Highbay waits for an idle or done terminal
-after a completed turn. For a joined session without turn status, Highbay
-waits until the session has read through the first notice or has already
-opened the work before it was announced. The session must also go five
-minutes without a Highbay operation. A reminder points the agent to its
-current work read. Chorus decides whether it can wake the session for the
-message.
+Highbay can post one reminder per unfinished assignment during a server run,
+judged the same way for every agent. The agent must first have the work: it
+read through the first notice in the Project channel, opened the work
+before that notice was posted, or received the work in the instruction
+that launched it. Highbay then waits
+until five minutes have passed since the work was first observed and since
+the agent's last Highbay operation, with no operation in flight. A finished
+prompt-and-answer exchange in the agent's terminal does not shorten or
+lengthen the wait. A reminder points the agent to its current work read.
+Chorus decides whether it can wake the session for the message.
 
 The roles are `guide` (the Architect), `skeptic`, `builder` and
 `test_writer` (the Tester). A system's build with parallel slices registers
