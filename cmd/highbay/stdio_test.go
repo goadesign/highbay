@@ -981,6 +981,39 @@ func TestStdioGuideBindErrorsRetryTheTool(t *testing.T) {
 	assert.Nil(t, guide.currentRelay())
 }
 
+// TestParseProcessTable checks the one ps table reader on the etime shapes
+// macOS and Linux print: [[dd-]hh:]mm:ss, never a bare number.
+func TestParseProcessTable(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		token string
+		want  int
+	}{
+		{token: "05", want: 5},
+		{token: "01:05", want: 65},
+		{token: "02:01:05", want: 7265},
+		{token: "3-02:01:05", want: 3*86400 + 7265},
+	} {
+		age, err := parseElapsedSeconds(test.token)
+		require.NoError(t, err, test.token)
+		assert.Equal(t, test.want, age, test.token)
+	}
+	_, err := parseElapsedSeconds("soon")
+	assert.Error(t, err)
+
+	table, err := parseProcessTable([]byte(
+		"  100     1 01:00:00 claude --dangerously-skip-permissions\n" +
+			"  101   100    59:59 /Users/x/bin/highbay stdio\n"))
+	require.NoError(t, err)
+	assert.Equal(t, project.ProcessInfo{PPID: 1, AgeSeconds: 3600, Args: "claude --dangerously-skip-permissions"}, table[100])
+	assert.Equal(t, 3599, table[101].AgeSeconds)
+
+	// One unparseable process line fails the whole table: the caller treats
+	// the tree as unknown instead of judging from a partial snapshot.
+	_, err = parseProcessTable([]byte("  100     1 soon claude\n"))
+	assert.Error(t, err)
+}
+
 func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 	t.Run("direct CLI session keeps HcTerminalID and AncestorPids", func(t *testing.T) {
 		tree := map[int]struct {
@@ -994,12 +1027,12 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 900 },
 			selfPPID: func() int { return 800 },
-			parentProcess: func(_ context.Context, pid int) (int, string, error) {
-				entry, ok := tree[pid]
-				if !ok {
-					return 0, "", os.ErrNotExist
+			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+				table := make(map[int]project.ProcessInfo, len(tree))
+				for pid, entry := range tree {
+					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
 				}
-				return entry.ppid, entry.args, nil
+				return table, nil
 			},
 		}
 
@@ -1023,12 +1056,12 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		inspector := stdioLineageInspector{
 			selfPID:  func() int { return 73900 },
 			selfPPID: func() int { return 73230 },
-			parentProcess: func(_ context.Context, pid int) (int, string, error) {
-				entry, ok := tree[pid]
-				if !ok {
-					return 0, "", os.ErrNotExist
+			processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+				table := make(map[int]project.ProcessInfo, len(tree))
+				for pid, entry := range tree {
+					table[pid] = project.ProcessInfo{PPID: entry.ppid, Args: entry.args}
 				}
-				return entry.ppid, entry.args, nil
+				return table, nil
 			},
 		}
 
@@ -1081,34 +1114,27 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
-	var parentLookups atomic.Int32
+	var tableReads atomic.Int32
 	directLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		parentProcess: func(_ context.Context, pid int) (int, string, error) {
-			parentLookups.Add(1)
-			switch pid {
-			case 900:
-				return 800, "/opt/highbay/bin/highbay stdio", nil
-			case 800:
-				return 700, "codex", nil
-			default:
-				return 1, "-zsh", nil
-			}
+		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+			tableReads.Add(1)
+			return map[int]project.ProcessInfo{
+				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
+				800: {PPID: 700, Args: "codex"},
+				700: {PPID: 1, Args: "-zsh"},
+			}, nil
 		},
 	}
 	daemonLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
-		parentProcess: func(_ context.Context, pid int) (int, string, error) {
-			switch pid {
-			case 900:
-				return 800, "/opt/highbay/bin/highbay stdio", nil
-			case 800:
-				return 1, "/usr/local/bin/codex app-server --managed-daemon", nil
-			default:
-				return 0, "", os.ErrNotExist
-			}
+		processTable: func(context.Context) (map[int]project.ProcessInfo, error) {
+			return map[int]project.ProcessInfo{
+				900: {PPID: 800, Args: "/opt/highbay/bin/highbay stdio"},
+				800: {PPID: 1, Args: "/usr/local/bin/codex app-server --managed-daemon"},
+			}, nil
 		},
 	}
 
@@ -1231,7 +1257,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
 	} {
 		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
-			parentLookups.Store(0)
+			tableReads.Store(0)
 			session, sessErr := newStdioSessionWithLineage(runtime, workspace, tc.terminal, io.Discard, tc.lineage)
 			require.NoError(t, sessErr)
 
@@ -1244,7 +1270,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 			require.Nil(t, results["2"].Error)
 			assert.NotContains(t, string(results["2"].Result), "Running Highbay: ")
 			if tc.checkZeroProcs {
-				assert.Zero(t, parentLookups.Load(), "unrecorded Herdr terminals must not spawn ps during discovery")
+				assert.Zero(t, tableReads.Load(), "unrecorded Herdr terminals must not read the process table during discovery")
 			}
 			callResult := runStdioFrames(t, session, stdioCall(3, "list_changes"))["3"]
 			require.NotNil(t, callResult.Error)

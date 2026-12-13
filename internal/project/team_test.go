@@ -144,8 +144,9 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 	}
 	return fakes, TeamDependencies{
-		Lifetime: lifetime,
-		Shell:    "/bin/zsh",
+		Lifetime:  lifetime,
+		Processes: unavailableProcessReader{},
+		Shell:     "/bin/zsh",
 		DialTerminals: func(context.Context) (TeamTerminals, error) {
 			return fakes.core.dial()
 		},
@@ -168,6 +169,16 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 		},
 		AgentEnv: map[string]string{"LOGIN": "yes"},
 	}
+}
+
+// unavailableProcessReader is the fixture process reader: no snapshot is
+// available, so waiting is judged from terminal facts alone unless a test
+// records its own snapshot on the observation.
+type unavailableProcessReader struct{}
+
+// Snapshot always fails: the fixture reads no real OS process table.
+func (unavailableProcessReader) Snapshot(context.Context) (map[int]ProcessInfo, error) {
+	return nil, errors.New("no process snapshot in fixture")
 }
 
 // fixtureTeamDependencies is fixtureTeam for tests that never look at the
