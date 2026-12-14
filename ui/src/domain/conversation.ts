@@ -306,7 +306,7 @@ export function contextualQuickPrompts(
     case "build":
       return [
         { label: "Status check", text: "Where are you in the implementation right now, and is anything blocking checks?" },
-        { label: "Implementation note", text: "Quick note for this slice: " },
+        { label: "Implementation note", text: "Quick note: " },
       ];
     case "validate":
       return [

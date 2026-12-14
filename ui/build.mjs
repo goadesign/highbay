@@ -3,9 +3,9 @@
 // result types and validators for the operations available to the views page.
 // It then compiles the views page (React, Radix and xterm) into
 // internal/controlplane/views.html, which the Highbay server serves at
-// /views, and writes the SHA-256 digest of the page's one inline script to
-// internal/controlplane/views_page_script_gen.go for the page's security
-// policy.
+// /views. The server derives the page security policy's script digest
+// from the embedded page itself (internal/controlplane/views.go), so the
+// build keeps no second copy of it.
 
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -20,7 +20,6 @@ const checkOnly = process.argv.includes("--check");
 
 const typesTsPath = path.join(__dirname, "src/types.ts");
 const viewsHtmlPath = path.join(repoRoot, "internal/controlplane/views.html");
-const scriptHashPath = path.join(repoRoot, "internal/controlplane/views_page_script_gen.go");
 const openApiPath = path.join(repoRoot, "gen/http/openapi3.json");
 
 // PAGE_OPERATIONS lists, by OpenAPI operationId (service#method), every HTTP
@@ -815,6 +814,70 @@ function verifyVendoredModelViewer() {
   return { version, digest, license };
 }
 
+// stripLineIndentation removes leading whitespace from every line. It is
+// safe only while no string literal spans lines in the bundle text — the
+// bundle build lowers template literals (the supported setting in
+// buildArtifacts), so today leading whitespace is printer indentation
+// only. indentationStripIsSafe proves that for each build instead of
+// trusting the setting.
+export function stripLineIndentation(js) {
+  return js.split("\n").map((line) => line.replace(/^[ \t]+/, "")).join("\n");
+}
+
+// indentationStripIsSafe reports whether stripping line-leading
+// indentation from rawJs preserves the bundle exactly: both forms are
+// re-minified with identical esbuild settings and must come out
+// byte-identical. The re-minification deliberately does not lower
+// template literals, so a multi-line template string keeps its exact
+// content and any indentation inside it shows up as a difference. It
+// drops comments in both forms so the comparison judges code, not
+// comment text (indentation inside a block comment is not semantics; the
+// served bundle keeps its license comments via the bundle build's own
+// setting). The build fails unless this holds, so dropping the lowering
+// setting later cannot silently rewrite template strings.
+export async function indentationStripIsSafe(rawJs) {
+  const reminify = async (text) => (await esbuild.build({
+    stdin: { contents: text, resolveDir: __dirname, loader: "js" },
+    bundle: false,
+    write: false,
+    platform: "browser",
+    format: "iife",
+    target: ["es2020"],
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: true,
+    legalComments: "none",
+    logLevel: "silent",
+  })).outputFiles[0].text;
+  const [stripped, unstripped] = await Promise.all([
+    reminify(stripLineIndentation(rawJs)),
+    reminify(rawJs),
+  ]);
+  return stripped === unstripped;
+}
+
+// inlineScriptText returns the exact text placed between the views page's
+// <script> tags. It strips each line's leading indentation (about a fifth
+// of the bundle's kept line breaks; buildArtifacts proves the strip
+// semantics-preserving first, via indentationStripIsSafe). It escapes
+// every "</script" sequence so the inline script is never prematurely
+// closed by the HTML parser, and it refuses text holding a carriage
+// return or NUL, which browser line-ending normalization would change
+// before hashing. internal/controlplane relies on the escape: at init it
+// extracts this text as everything between the first <script> tag and the
+// page's only </script> and digests it for the Content-Security-Policy
+// header, so an unescaped second closing tag would fail server startup.
+// ui/build_test.mjs pins the escape and the trim.
+export function inlineScriptText(rawJs) {
+  const trimmedJs = stripLineIndentation(rawJs);
+  const safeJs = trimmedJs.replace(/<\/script/gi, "<\\/script");
+  const scriptText = `\n  ${safeJs}\n  `;
+  if (/[\r\0]/.test(scriptText)) {
+    throw new Error("the views page script contains a carriage return or NUL character");
+  }
+  return scriptText;
+}
+
 async function buildArtifacts() {
   checkWorkspaceArchitecture(__dirname, pageShell);
   const viewer = verifyVendoredModelViewer();
@@ -829,7 +892,12 @@ async function buildArtifacts() {
     entryPoints: ["src/styles/index.css"],
     bundle: true,
     write: false,
-    minify: true,
+    // As with the script bundle below: keep identifier and syntax
+    // minification but keep line breaks, so unrelated stylesheet changes
+    // touch different lines of views.html and merge without conflict.
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: false,
   });
   const stylesCss = cssBundle.outputFiles[0].text.trim();
   // Browser chrome takes literal colors, so use the same canvas palette as the page.
@@ -846,7 +914,13 @@ async function buildArtifacts() {
     target: ["es2020"],
     // Keep library style strings on one physical line in the embedded script.
     supported: { "template-literal": false },
-    minify: true,
+    // Keep line breaks while minifying identifiers and syntax: the bundle
+    // then spans many lines, so unrelated UI changes touch different lines
+    // of views.html and Git can merge them instead of conflicting on one
+    // shared line.
+    minifyIdentifiers: true,
+    minifySyntax: true,
+    minifyWhitespace: false,
     legalComments: "inline",
     define: {
       "process.env.NODE_ENV": '"production"',
@@ -854,28 +928,10 @@ async function buildArtifacts() {
   });
 
   const rawJs = appBundle.outputFiles[0].text.trim();
-  // Escape any "</script" sequence inside string literals so the inline <script>
-  // tag in views.html is never prematurely closed by the HTML parser.
-  const safeJs = rawJs.replace(/<\/script/gi, "<\\/script");
-
-  // scriptText is the exact text between the page's <script> tags. A browser
-  // hashes this text as UTF-8 after normalizing line endings and refuses to
-  // run it unless the digest matches the policy, so it must contain no
-  // carriage return or NUL that parsing would change.
-  const scriptText = `\n  ${safeJs}\n  `;
-  if (/[\r\0]/.test(scriptText)) {
-    throw new Error("the views page script contains a carriage return or NUL character");
+  if (!(await indentationStripIsSafe(rawJs))) {
+    throw new Error("stripping bundle indentation would change the script text (a multi-line string literal spans lines); refusing to build");
   }
-  const scriptDigest = crypto.createHash("sha256").update(scriptText, "utf8").digest("base64");
-  const scriptHashGo = `// Code generated by ui/build.mjs. DO NOT EDIT.
-
-package controlplane
-
-// viewsPageScriptSource is the Content-Security-Policy source that allows the
-// views page's one inline script: the SHA-256 digest of its exact text.
-const viewsPageScriptSource = "'sha256-${scriptDigest}'"
-`;
-
+  const scriptText = inlineScriptText(rawJs);
   // The page is a fixed shell with no project data. Its security policy is
   // sent by the server as a response header (internal/controlplane/views.go).
   const html = `<!doctype html>
@@ -908,9 +964,6 @@ ${pageShell}
     const existingHtml = fs.existsSync(viewsHtmlPath)
       ? fs.readFileSync(viewsHtmlPath, "utf8")
       : "";
-    const existingScriptHash = fs.existsSync(scriptHashPath)
-      ? fs.readFileSync(scriptHashPath, "utf8")
-      : "";
     if (existingTypes !== generatedTypesTs) {
       console.error("ERROR: ui/src/types.ts is out of date with gen/http/openapi3.json.");
       process.exit(1);
@@ -919,19 +972,14 @@ ${pageShell}
       console.error("ERROR: internal/controlplane/views.html is out of date with ui/src.");
       process.exit(1);
     }
-    if (existingScriptHash !== scriptHashGo) {
-      console.error("ERROR: internal/controlplane/views_page_script_gen.go is out of date with views.html.");
-      process.exit(1);
-    }
-    console.log("OK: types.ts, views.html, and views_page_script_gen.go are up to date.");
+    console.log("OK: types.ts and views.html are up to date.");
     return;
   }
 
   fs.mkdirSync(path.dirname(viewsHtmlPath), { recursive: true });
   fs.writeFileSync(viewsHtmlPath, html, "utf8");
-  fs.writeFileSync(scriptHashPath, scriptHashGo, "utf8");
   console.log(
-    `Built types.ts (${Buffer.byteLength(generatedTypesTs)} bytes), views.html (${Buffer.byteLength(html)} bytes), and views_page_script_gen.go.`
+    `Built types.ts (${Buffer.byteLength(generatedTypesTs)} bytes) and views.html (${Buffer.byteLength(html)} bytes).`
   );
 }
 
