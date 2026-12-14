@@ -935,6 +935,7 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
       // auto-tuck timer never races multi-viewport capture passes.
       await hoverArrivalToast(tab);
       if (tIdx === 0) {
+        await checkStageLinkRows(tab, `${scenarioName}/${prefix} (${vp.name})`);
         viewportMetrics[vp.name] = await collectMetrics(tab);
       }
       if (captureDir) {
@@ -2337,7 +2338,6 @@ async function approveAndMergeInValidate(tab, origin, captureDir, scenarioName, 
     throw new Error("verify-repair-recovery: Approve and merge button did not appear on Validate");
   }
   await waitForPaint(tab);
-  await checkStageLinkRows(tab, "Validate", "main .stage-lead");
   const { viewportMetrics, captures } = await measureAndCaptureViewports(
     tab,
     captureDir,
@@ -3765,7 +3765,7 @@ async function openActivityReader(tab, dt, origin, viewport, theme, motion) {
 
 // testerActivityOffset measures the surviving Activity row before and after a Builder finishes.
 const testerActivityOffset = `Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]"))
-  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.parentElement.offsetTop`;
+  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.offsetTop`;
 
 // focusedActivityPosition measures the exact action the reader was on.
 const focusedActivityPosition = `(() => {
@@ -3777,7 +3777,7 @@ const focusedActivityPosition = `(() => {
   return {
     focused: document.activeElement === action,
     index: rows.indexOf(action.closest("[data-activity-role]")),
-    subject: Array.from(new Set(rows.map(row => row.parentElement.dataset.activitySubject)))
+    subject: Array.from(new Set(rows.map(row => row.dataset.activitySubject)))
       .indexOf(action.closest("[data-activity-subject]").dataset.activitySubject),
     visible: x >= bounds.left - 1 && right <= bounds.right + 1 && y >= bounds.top - 1 && bottom <= bounds.bottom + 1,
     cueHeight: document.querySelector("[data-activity-above]")?.parentElement.offsetHeight ?? 0,
@@ -4360,24 +4360,36 @@ const builderRecoveryPosition = `(() => {
     };
   })()`;
 
-// checkActivityRecovery follows Needs you to the Builder whose recovery action
-// arrived below the visible portion of the open panel.
-async function checkActivityRecovery(tab, origin, captureDir) {
+// checkActivityRecovery follows Needs you to the Builder below the visible
+// cards in the phone panel, then opens the same recovery action in Build.
+async function checkActivityRecovery(tab, origin, captureDir, theme) {
   await setQuestionActivity(tab, true);
-  const tester = await until(tab, `(() => {
-    const roles = document.querySelectorAll(".activity-panel-role-title strong");
-    return roles.length === 1 && roles[0].innerText === "Tester";
-  })()`);
-  if (tester.timed_out) throw new Error("Activity recovery requires the Tester alone in the open panel");
   const scenario = "build-activity-recovery";
-  await advanceStep(origin, scenario + "/builder-recovery-needed");
-  const state = await waitForRenderedVersion(tab, origin, scenario + "/builder-recovery-needed");
-  const before = await evaluate(tab, builderRecoveryPosition);
-  if (!before.expanded || !before.below) {
-    throw new Error(`the Builder’s recovery action must arrive below the visible rows: ${JSON.stringify(before)}`);
+  const phone = await openTab(tab.dt);
+  const recoveryStep = scenario + "/builder-recovery-needed";
+  try {
+    await setViewportAndTheme(phone, { name: "short-phone", width: 390, height: 667, mobile: true }, theme);
+    await navigate(phone, origin + "/views");
+    await waitForRenderedVersion(phone, origin, "Tester in the phone reader");
+    await setQuestionActivity(phone, true);
+    const tester = await until(phone, `(() => {
+      const roles = document.querySelectorAll(".activity-panel-role-title strong");
+      return roles.length === 1 && roles[0].innerText === "Tester";
+    })()`);
+    if (tester.timed_out) throw new Error("Activity recovery requires the Tester alone in the open panel");
+    await advanceStep(origin, recoveryStep);
+    await waitForRenderedVersion(phone, origin, recoveryStep);
+    const before = await evaluate(phone, builderRecoveryPosition);
+    if (!before.expanded || !before.below) {
+      throw new Error(`the Builder’s recovery action must arrive below the visible rows: ${JSON.stringify(before)}`);
+    }
+    await focusBuilderRecovery(phone);
+    if (captureDir) await capturePNG(phone, path.join(captureDir, scenario, "builder-recovery-focused.png"));
+  } finally {
+    await closeTab(phone);
+    await tab.dt.send("Target.activateTarget", { targetId: tab.targetId });
   }
-  await focusBuilderRecovery(tab);
-  if (captureDir) await capturePNG(tab, path.join(captureDir, scenario, "builder-recovery-focused.png"));
+  const state = await waitForRenderedVersion(tab, origin, recoveryStep);
   const buildReader = await openTab(tab.dt);
   try {
     await tab.dt.send("Target.activateTarget", { targetId: buildReader.targetId });
@@ -4396,7 +4408,7 @@ async function checkActivityRecovery(tab, origin, captureDir) {
       if (restart == null || restart !== document.activeElement || restart.textContent.trim() !== "Restart") return false;
       const bounds = restart.getBoundingClientRect();
       const reachable = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-      return restart.contains(reachable) && document.querySelector('.activity-panel-group[data-activity-subject^="build:"]') === null;
+      return restart.contains(reachable) && document.querySelector('.activity-panel-details [data-activity-subject^="build:"]') === null;
     })()`);
     if (focused.timed_out) {
       const observed = await evaluate(buildReader, `(() => ({
@@ -4557,13 +4569,19 @@ async function focusBuilderRecovery(tab) {
 // openBuilderActivityFromNeedsYou activates the same recovery link in Work and Build.
 async function openBuilderActivityFromNeedsYou(tab) {
   await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-  const clicked = await until(tab, `(() => {
+  const point = await until(tab, `(() => {
     const action = Array.from(document.querySelectorAll('.needs-you-tray-item[data-kind="error"] button'))
       .find(button => !button.disabled && button.textContent.trim() === "Open activity");
-    action?.click();
-    return action !== undefined;
+    if (!action) return null;
+    const rect = action.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return action.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
   })()`);
-  if (clicked.timed_out) throw new Error("Needs you did not offer Open activity for the Builder");
+  if (point.timed_out) throw new Error("Needs you did not offer Open activity for the Builder");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...point.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
 }
 
 // armQuestionArrival samples Activity on the first frame with answer controls.
@@ -4612,7 +4630,7 @@ function stageActivityGeometry(cards) {
 
 // Section actions should share the row with the content they open. Check the
 // rendered width of the link's wrapper so an inline link in its own row fails too.
-async function checkStageLinkRows(tab, stage, scope) {
+async function checkStageLinkRows(tab, stage) {
   const detached = await evaluate(tab, `(() => {
     const visible = element => {
       const bounds = element.getBoundingClientRect();
@@ -4621,9 +4639,9 @@ async function checkStageLinkRows(tab, stage, scope) {
     const onlyChild = (parent, child) => Array.from(parent.childNodes).every(node =>
       node === child || (node.nodeType === Node.ELEMENT_NODE ? !visible(node) : !node.textContent?.trim()));
     const problems = [];
-    for (const section of document.querySelectorAll(${JSON.stringify(scope)})) {
+    for (const section of document.querySelectorAll("main")) {
       for (const action of section.querySelectorAll("a.workspace-link, button.ui-link-button")) {
-        if (!visible(action) || action.closest("li, nav, [role=tablist], .section-heading")) continue;
+        if (!visible(action) || action.closest("li, dl, table, nav, [role=tablist], .section-heading")) continue;
         let row = action;
         while (row.parentElement !== section && onlyChild(row.parentElement, row)) row = row.parentElement;
         const parent = row.parentElement;
@@ -4670,7 +4688,6 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     if (clear.timed_out) {
       throw new Error(`Resting Activity covered the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
     }
-    await checkStageLinkRows(reader, "Build", "main .agreed-design-rail");
     await evaluate(reader, `(${disclosure}).focus(), (${disclosure}).click()`);
     const opened = await until(reader, 'document.querySelector(".activity-panel-details:not([hidden]) .activity-panel-actions button") !== null');
     if (opened.timed_out) throw new Error("the Architect's background activity did not expand");
@@ -4865,7 +4882,6 @@ async function checkAgentsPanelKeepsStageWidth(tab, viewports, themes, captureDi
       if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", "activity-design-ownership-failed.png"));
       throw new Error(`Design did not move the Architect into the stage beside the Skeptic: ${JSON.stringify(state)}`);
     }
-    await checkStageLinkRows(tab, "Design", "main .proposal-section, main .stage-rail");
     const duplicateDoc = await evaluate(tab, `document.querySelector('nav[aria-label="Design details"]')?.textContent.includes("Design doc") === true`);
     if (duplicateDoc) throw new Error("Design duplicated the Design doc tab");
   }
@@ -4975,6 +4991,13 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         await takePicture(entry);
       }
       await setQuestionActivity(reader, true);
+      if (captureDir && viewport.height === 844) {
+        for (const theme of themes) {
+          await setViewportAndTheme(reader, viewport, theme);
+          await capturePNG(reader, path.join(captureDir, "answer-receipt", `question-activity-open-phone-${theme}.png`));
+        }
+        await setViewportAndTheme(reader, viewport, themes[0]);
+      }
       await typeAnswerDraft(reader, "Keep the hold through closing time.");
       await waitForPaint(reader);
       const remainedOpen = await evaluate(reader, `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]") !== null &&
@@ -5518,7 +5541,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       const testerOnly = await until(activityReader, `(() => {
         const roles = document.querySelectorAll(
-          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"] [data-activity-role]');
+          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"]');
         return roles.length === 1 && roles[0].querySelector("strong").innerText === "Tester";
       })()`);
       if (testerOnly.timed_out) throw new Error("build-turn-pause: expected the Tester to be alone in the build group");
@@ -5574,7 +5597,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await setViewportAndTheme(reducedBuildReader, phone, primaryTheme, "reduce");
       const reduced = await evaluate(reducedBuildReader, `(() => {
         const rows = document.querySelectorAll(
-          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"] [data-activity-role]');
+          '.activity-panel-details:not([hidden]) [data-activity-subject^="build:"]');
         return { roles: Array.from(rows, row => ({
           title: row.querySelector("strong").innerText,
           opacity: getComputedStyle(row).opacity,
@@ -5614,7 +5637,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-attention-keeps-tester-in-place.png"));
       await setQuestionActivity(activityReader, false);
       await setQuestionActivity(activityReader, true);
-      const first = await evaluate(activityReader, 'document.querySelector(\'.activity-panel-details [data-activity-subject^="build:"] [data-activity-role] strong\')?.innerText');
+      const first = await evaluate(activityReader, 'document.querySelector(\'.activity-panel-details [data-activity-subject^="build:"] strong\')?.innerText');
       if (!first?.startsWith("Builder")) throw new Error("reopening Activity did not bring the Builder needing input to the top of its group");
       await evaluate(activityReader, "delete window.__focusedActivityAction");
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
@@ -5752,7 +5775,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "build-activity-overflow" && state.step_name === "builder-reports-first") {
       state = await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
-      state = await checkActivityRecovery(tab, origin, captureDir);
+      state = await checkActivityRecovery(tab, origin, captureDir, primaryTheme);
     } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-and-architect-working") {
       state = await checkHeldActivityRecovery(tab, origin, captureDir);
     } else {

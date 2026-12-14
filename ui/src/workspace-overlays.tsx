@@ -621,6 +621,7 @@ export function WorkspaceNeedsYouTray({
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       onOpenRecovery={agents.focusActivityRole}
+      onOpenWorkingCopyReview={agents.focusWorkingCopyReview}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
       onReplyPersonQuestion={(req) => agents.replyToPersonQuestion(req)}
       onDismissQuestion={(questionID) => void agents.dismissQuestion(questionID)}

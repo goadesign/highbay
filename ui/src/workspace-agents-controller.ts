@@ -797,6 +797,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     openActivity();
   }
 
+  // Build owns the working copy check and its focus target.
+  function focusWorkingCopyReview(handle: string) {
+    state.activityFocusHandle = handle;
+    collapse();
+  }
+
   function consumeActivityFocus() {
     if (state.activityFocusHandle === null) return;
     state.activityFocusHandle = null;
@@ -941,6 +947,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     returnToAgents,
     toggleTerminal,
     focusActivityRole,
+    focusWorkingCopyReview,
     consumeActivityFocus,
     consumeTerminalAutoFocus,
     createTerminalTicket,

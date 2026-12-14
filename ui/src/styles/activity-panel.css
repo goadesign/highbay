@@ -178,7 +178,7 @@
 }
 
 
-.activity-panel-group + .activity-panel-group {
+.activity-panel-role + .activity-panel-role {
   border-block-start: 1px solid var(--border);
 }
 
@@ -403,12 +403,7 @@
     container: activity-view / size;
   }
 
-  .activity-panel-group {
-    min-width: 0;
-    container: activity-card / inline-size;
-  }
-
-  .activity-panel-group + .activity-panel-group {
+  .activity-panel-role + .activity-panel-role {
     border-block-start: 0;
     border-inline-start: 1px solid var(--border);
   }
@@ -427,19 +422,6 @@
   .activity-panel-checklist[data-compact] > li:not([data-near-current]) {
     display: none;
   }
-}
-
-@container activity-card (min-width: 760px) {
-  .activity-panel-role {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
-    column-gap: 32px;
-    max-width: 1040px;
-  }
-
-  .activity-panel-role-title { grid-column: 1 / -1; }
-  .activity-panel-messages { margin-block-start: 0; }
-  .activity-panel-conversation:not(:has(.activity-panel-messages)) .activity-panel-actions { padding-block-start: 0; }
 }
 
 @media (max-width: 600px) {

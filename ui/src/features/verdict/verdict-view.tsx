@@ -483,17 +483,19 @@ export function VerdictView({
 
             {update === undefined ? null : (
               <section className="verification-update">
-                <h2>{blocking === undefined ? "An update is waiting" : "A fix needs review"}</h2>
+                <div className="section-heading">
+                  <h2>{blocking === undefined ? "An update is waiting" : "A fix needs review"}</h2>
+                  <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
+                </div>
                 {blocking !== undefined && approval.state === "blocked" ? <p role="status">{approval.reason}</p> :
                   blocking === undefined && onMerge !== undefined ? <p>You can merge this result while the update waits for review.</p> : null}
-                <WorkspaceLink variant="accent" address={update} onNavigate={onNavigate}>Read the update</WorkspaceLink>
               </section>
             )}
           </>
         )}
       </StageLead>
       <StageRail>
-        {merged !== undefined || (onMerge === undefined && previous === undefined && buildAddress === undefined) ? null : (
+        {merged !== undefined || (onMerge === undefined && previous === undefined) ? null : (
           <section
             className="verdict-decide surface-card"
             data-primary-decision={onMerge !== undefined || previous !== undefined || undefined}
@@ -510,11 +512,6 @@ export function VerdictView({
                   Merge last verified result
                 </Button>
               )}
-              {buildAddress === undefined || onMerge !== undefined ? null : (
-                <WorkspaceLink variant="accent" address={buildAddress} onNavigate={onNavigate}>
-                  Open current build <Icon name="arrow" />
-                </WorkspaceLink>
-              )}
             </div>
             {onMerge === undefined || branch === undefined ? null : (
               <p className="verification-destination">
@@ -525,9 +522,16 @@ export function VerdictView({
             )}
           </section>
         )}
-        <h2 className="stage-eyebrow">
-          {repairing ? "What happens next" : agreements.length === 1 ? "What you agreed to" : "Included in this result"}
-        </h2>
+        <div className="section-heading">
+          <h2 className="stage-eyebrow">
+            {repairing ? "What happens next" : agreements.length === 1 ? "What you agreed to" : "Included in this result"}
+          </h2>
+          {merged !== undefined || buildAddress === undefined || onMerge !== undefined ? null : (
+            <WorkspaceLink variant="accent" address={buildAddress} onNavigate={onNavigate}>
+              Open current build <Icon name="arrow" />
+            </WorkspaceLink>
+          )}
+        </div>
         {repairing ? (
           <ul className="verdict-next-steps" aria-label="What happens next">
             <li>Builders repair the failing services.</li>

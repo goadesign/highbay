@@ -95,9 +95,9 @@ function keepFocusedActionVisible(
   const previous = before.get(role);
   const current = after.get(role);
   if (previous === undefined || current === undefined || current <= previous) return;
-  const subject = role.closest<HTMLElement>("[data-activity-subject]")?.dataset.activitySubject;
+  const subject = role.dataset.activitySubject;
   const addedAbove = Array.from(after).find(([item, top]) =>
-    top < current && item.closest<HTMLElement>("[data-activity-subject]")?.dataset.activitySubject !== subject && !before.has(item));
+    top < current && item.dataset.activitySubject !== subject && !before.has(item));
   if (addedAbove === undefined) return;
   const movement = current - previous;
   const bounds = action.getBoundingClientRect();
@@ -215,8 +215,7 @@ export function ActivityDetails({
     rowPositions.current = after;
     const phone = window.matchMedia("(max-width: 600px)").matches;
     for (const row of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      const item = row.parentElement ?? row;
-      after.set(row, phone ? item.offsetTop : item.offsetLeft);
+      after.set(row, phone ? row.offsetTop : row.offsetLeft);
     }
     const arrival = focusHandle ? undefined
       : keepFocusedActionVisible(viewport, before, after, phone ? scroll.current.top : scroll.current.left, phone);
@@ -247,8 +246,8 @@ export function ActivityDetails({
       if (role !== undefined) {
         const destination = role.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)") ?? role;
         finishLiveLayout(viewport);
-        viewport.scrollTop = role.parentElement?.offsetTop ?? role.offsetTop;
-        viewport.scrollLeft = role.parentElement?.offsetLeft ?? role.offsetLeft;
+        viewport.scrollTop = role.offsetTop;
+        viewport.scrollLeft = role.offsetLeft;
         destination.focus({ preventScroll: true });
       }
       onFocusHandled();
@@ -260,7 +259,7 @@ export function ActivityDetails({
     const viewport = list.current;
     if (viewport === null || row === undefined) return;
     finishLiveLayout(viewport);
-    viewport.scrollTop = row.parentElement?.offsetTop ?? row.offsetTop;
+    viewport.scrollTop = row.offsetTop;
     row.focus({ preventScroll: true });
     measureWorkingRows(viewport);
   }
@@ -310,80 +309,76 @@ function ActivityCard({ subjectID, title, role }: ActivityPanelCard) {
   const current = inProgress >= 0 ? inProgress : Math.min(done, steps.length - 1);
   const first = Math.max(0, Math.min(current - 1, steps.length - 3));
   return (
-    <div className="activity-panel-group" data-activity-subject={subjectID}>
-      <section className="activity-panel-role" data-activity-role={role.handle} data-status={role.status}
-        data-activity-update={role.updateID} data-activity-working={role.working || undefined}
-        data-settled={role.settled ? "true" : undefined} tabIndex={-1} aria-label={role.title}>
-        <p className="activity-panel-role-title">
-          <strong>{role.title}</strong>
-          {role.subject ?? (title === undefined ? null : <span title={title}>{title}</span>)}
-          {steps.length === 0 || !role.working && role.checklistStatus === undefined ? null : <span className="activity-panel-step-count"
-            data-checklist-status={role.checklistStatus !== undefined || undefined}>
-            {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
-          </span>}
-        </p>
-        <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
-          {role.summary === undefined || steps.length > 0 && (role.working || role.checklistStatus !== undefined) ? null : (
-            <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
-              {role.summary}
-              {role.stateDetail === undefined ? null : <span>{role.stateDetail}</span>}
-            </p>
-          )}
-          {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}
-          {steps.length === 0 ? null : (
-            <ol className="activity-panel-checklist" data-reported="" data-compact={role.message !== undefined || steps.length > 6 || undefined}>
-              {steps.map((step, index) => (
-                <li key={index} data-state={step.status} data-current={index === current || undefined}
-                  data-near-current={index >= first && index < first + 3 || undefined}>
-                  <span className="activity-panel-step-mark" aria-hidden="true">
-                    {step.status === "done" ? <Icon name="check" /> : null}
-                  </span>
-                  <span className="highbay-visually-hidden">
-                    {step.status === "done" ? "Done. " : step.status === "in_progress" ? "In progress. " : "To do. "}
-                  </span>
-                  <span>{step.title}{step.detail === undefined ? null : <small>{step.detail}</small>}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {milestones.length === 0 ? null : (
-            <ol className="activity-panel-checklist">
-              {milestones.map((milestone, index) => (
-                <li key={index} data-state={milestone.status} data-milestone={milestone.kind}>
-                  <span className="activity-panel-step-mark" aria-hidden="true">
-                    {milestone.status === "done" ? <Icon name="check" />
-                      : milestone.status === "failed" ? <Icon name="close" /> : null}
-                  </span>
-                  <span className="highbay-visually-hidden">
-                    {milestone.status === "done" ? "Done. " : milestone.status === "in_progress" ? "In progress. " : "Failed. "}
-                  </span>
-                  <span>{milestone.title}{milestone.detail === undefined ? null : <small>{milestone.detail}</small>}</span>
-                </li>
-              ))}
-            </ol>
-          )}
+    <section className="activity-panel-role" data-activity-subject={subjectID} data-activity-role={role.handle} data-status={role.status}
+      data-activity-update={role.updateID} data-activity-working={role.working || undefined}
+      data-settled={role.settled ? "true" : undefined} tabIndex={-1} aria-label={role.title}>
+      <p className="activity-panel-role-title">
+        <strong>{role.title}</strong>
+        {role.subject ?? (title === undefined ? null : <span title={title}>{title}</span>)}
+        {steps.length === 0 || !role.working && role.checklistStatus === undefined ? null : <span className="activity-panel-step-count"
+          data-checklist-status={role.checklistStatus !== undefined || undefined}>
+          {role.checklistStatus ?? `${inProgress >= 0 ? inProgress + 1 : done} of ${steps.length} steps`}
+        </span>}
+      </p>
+      <div className="activity-panel-work" data-composing={role.composer !== undefined || undefined}>
+        {role.summary === undefined || steps.length > 0 && (role.working || role.checklistStatus !== undefined) ? null : (
+          <p className="activity-panel-state" data-agent={role.status !== undefined || undefined}>
+            {role.summary}
+            {role.stateDetail === undefined ? null : <span>{role.stateDetail}</span>}
+          </p>
+        )}
+        {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}
+        {steps.length === 0 ? null : (
+          <ol className="activity-panel-checklist" data-reported="" data-compact={role.message !== undefined || steps.length > 6 || undefined}>
+            {steps.map((step, index) => (
+              <li key={index} data-state={step.status} data-current={index === current || undefined}
+                data-near-current={index >= first && index < first + 3 || undefined}>
+                <span className="activity-panel-step-mark" aria-hidden="true">
+                  {step.status === "done" ? <Icon name="check" /> : null}
+                </span>
+                <span className="highbay-visually-hidden">
+                  {step.status === "done" ? "Done. " : step.status === "in_progress" ? "In progress. " : "To do. "}
+                </span>
+                <span>{step.title}{step.detail === undefined ? null : <small>{step.detail}</small>}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+        {milestones.length === 0 ? null : (
+          <ol className="activity-panel-checklist">
+            {milestones.map((milestone, index) => (
+              <li key={index} data-state={milestone.status} data-milestone={milestone.kind}>
+                <span className="activity-panel-step-mark" aria-hidden="true">
+                  {milestone.status === "done" ? <Icon name="check" />
+                    : milestone.status === "failed" ? <Icon name="close" /> : null}
+                </span>
+                <span className="highbay-visually-hidden">
+                  {milestone.status === "done" ? "Done. " : milestone.status === "in_progress" ? "In progress. " : "Failed. "}
+                </span>
+                <span>{milestone.title}{milestone.detail === undefined ? null : <small>{milestone.detail}</small>}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      {role.message === undefined ? null : (
+        <div className="activity-panel-messages">
+          {role.message.text === "" ? null : <p>{role.message.text}</p>}
+          <LinkButton variant="text" onClick={role.message.onOpen}>Open in Project channel</LinkButton>
         </div>
-        <div className="activity-panel-conversation">
-          {role.message === undefined ? null : (
-            <div className="activity-panel-messages">
-              {role.message.text === "" ? null : <p>{role.message.text}</p>}
-              <LinkButton variant="text" onClick={role.message.onOpen}>Open in Project channel</LinkButton>
-            </div>
-          )}
-          {role.actions === undefined || role.actions.length === 0 ? null : (
-            <div className="activity-panel-actions" hidden={role.composer !== undefined}>
-              {role.actions.map((action) => (
-                <Button key={action.id} variant={action.id === role.primaryAction ? "primary" : "secondary"}
-                  disabled={action.disabled} onClick={action.onClick} data-activity-compose={action.id === "message" ? "" : undefined}
-                  data-activity-recovery={action.id === role.primaryAction ? "" : undefined}>
-                  {action.label}
-                </Button>
-              ))}
-            </div>
-          )}
-          {role.composer}
+      )}
+      {role.actions === undefined || role.actions.length === 0 ? null : (
+        <div className="activity-panel-actions" hidden={role.composer !== undefined}>
+          {role.actions.map((action) => (
+            <Button key={action.id} variant={action.id === role.primaryAction ? "primary" : "secondary"}
+              disabled={action.disabled} onClick={action.onClick} data-activity-compose={action.id === "message" ? "" : undefined}
+              data-activity-recovery={action.id === role.primaryAction ? "" : undefined}>
+              {action.label}
+            </Button>
+          ))}
         </div>
-      </section>
-    </div>
+      )}
+      {role.composer}
+    </section>
   );
 }

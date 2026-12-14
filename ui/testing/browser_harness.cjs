@@ -866,12 +866,12 @@ async function runMilestonesScenario(dt, input, facts) {
     throw new Error("The Build stage did not open at " + (await evaluate(tab, "location.href")) + ": " +
       (await evaluate(tab, "document.body?.innerText?.slice(0, 2000) || ''")));
   }
-  const panelText = () => evaluate(tab, `document.querySelector(".workspace-activity-panel")?.innerText || ""`);
+  const panel = `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")`;
+  const panelText = () => evaluate(tab, `(${panel})?.innerText || ""`);
   const expandPanel = async () => {
-    const disclosure = '.workspace-activity-panel button[aria-expanded="false"]';
-    if (await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}) !== null`)) {
-      await evaluate(tab, `document.querySelector(${JSON.stringify(disclosure)}).click(), true`);
-      await until(tab, `document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true"`);
+    if (!await evaluate(tab, `Boolean(${panel})`)) {
+      await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+      if ((await until(tab, `Boolean(${panel})`)).timed_out) throw new Error("Agents did not open to Activity");
     }
   };
   const act = async (key) => {
@@ -888,19 +888,19 @@ async function runMilestonesScenario(dt, input, facts) {
       ...hides.map((text) => `!panel.includes(${JSON.stringify(text)})`),
     ];
     const ready = await until(tab,
-      `(() => { const panel = document.querySelector(".workspace-activity-panel")?.innerText || "";
+      `(() => { const panel = (${panel})?.innerText || "";
          return ${conditions.join(" && ")}; })()`);
     if (ready.timed_out) {
       const state = await evaluate(tab,
-        `(() => { const panel = document.querySelector(".workspace-activity-panel");
-           return { present: panel !== null, expanded: panel?.dataset.expanded || "",
+        `(() => { const panel = ${panel};
+           return { present: panel !== null, state: panel?.dataset.state || "",
              html: (panel?.outerHTML || "").slice(0, 1500),
              body: (document.body?.innerText || "").slice(0, 1500) }; })()`);
       if (input.capture_directory) {
         await captureScreenshot(tab, input.capture_directory + "/milestones-debug.png");
       }
       throw new Error(label + " did not appear in Activity. Panel present=" + state.present +
-        " expanded=" + JSON.stringify(state.expanded) + " text=" + JSON.stringify(await panelText()) +
+        " state=" + JSON.stringify(state.state) + " text=" + JSON.stringify(await panelText()) +
         " html=" + state.html + " body=" + state.body);
     }
   };
@@ -918,7 +918,7 @@ async function runMilestonesScenario(dt, input, facts) {
     verification_running: initialText.includes("Running"),
     review_submitted: initialText.includes("Review submitted"),
     skeptic_no_status: !/Skeptic\s*(Working|Done)\b/.test(await evaluate(tab,
-      `(() => { const panel = document.querySelector(".workspace-activity-panel");
+      `(() => { const panel = ${panel};
          if (panel === null) return "";
          const hidden = Array.from(panel.querySelectorAll(".highbay-visually-hidden"));
          hidden.forEach((el) => { el.style.display = "none"; });
@@ -1311,11 +1311,12 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
   }
-  const panelDisclosure = '.workspace-activity-panel button[aria-expanded="false"]';
-  await evaluate(tab, `document.querySelector(${JSON.stringify(panelDisclosure)})?.click(), true`);
-  if ((await until(tab,
-    `document.querySelector(".activity-panel-header strong")?.textContent.trim() === "Skeptic" &&
-     document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true"`)).timed_out) {
+  const panel = `document.querySelector("#highbay-agents[data-state=open][data-tab=activity]")`;
+  await evaluate(tab, `document.getElementById("highbay-agents-toggle")?.click(), true`);
+  if ((await until(tab, `(() => {
+    const roles = Array.from((${panel})?.querySelectorAll(".activity-panel-role-title strong") ?? [], node => node.textContent.trim());
+    return roles.includes("Architect") && roles.includes("Skeptic") && roles.indexOf("Skeptic") < roles.indexOf("Architect");
+  })()`)).timed_out) {
     throw new Error("The activity panel did not keep the working Skeptic above the stopped Architect");
   }
   await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
@@ -1327,7 +1328,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
     !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
   const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
-  const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => button.closest(".workspace-activity-panel"))`);
+  const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => (${panel})?.contains(button))`);
   if (buttonCount !== 1 || !panelOwnsRecovery) {
     throw new Error(`Expected exactly one enabled Architect recovery action in Activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
   }
@@ -1338,7 +1339,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   }
 
   const shelf = await until(tab, `(() => {
-    const panel = document.querySelector(".workspace-activity-panel");
+    const panel = ${panel};
     const shelf = document.querySelector(".diagram-card-shelf");
     const button = shelf?.querySelector("button");
     if (!panel || !shelf || !button) return null;
@@ -1355,7 +1356,7 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   }
   if ((await until(tab, `(() => {
     const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
-    const activity = document.querySelector(".workspace-activity-panel");
+    const activity = ${panel};
     return sheet && activity && sheet.getBoundingClientRect().bottom <= activity.getBoundingClientRect().top + 1;
   })()`)).timed_out) {
     throw new Error("The selected diagram item's sheet did not open above the activity panel");
@@ -1610,6 +1611,7 @@ async function runFirstBriefScenario(dt, input, facts) {
     if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true]') !== null`)).timed_out) {
       throw new Error("Expand terminal did not grow the Agents panel");
     }
+    await captureBriefScreens(tab, input.capture_directory, "activity-terminal-expanded");
     await evaluate(tab, `(${terminalSize}).click(), true`);
     if ((await until(tab, `document.querySelector('#highbay-agents[data-expanded=true]') === null`)).timed_out) {
       throw new Error("Restore terminal did not return to the Agents panel height");
