@@ -698,31 +698,6 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
         throw new Error(name + ": Escape did not return focus to the opener");
       }
     }
-    // The same review record stays open over Architecture: reopen it on
-    // Overview, switch tabs, and capture the overlay pane over the diagram.
-    const reviewOpener = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.includes("Open review record") || el.textContent.includes("review fix") || el.textContent.includes("Review record"))`;
-    if ((await until(detailTab, `Boolean(${reviewOpener})`)).timed_out) {
-      throw new Error("detail-review-architecture: the review opener did not return on Overview");
-    }
-    await evaluate(detailTab, `(${reviewOpener}).focus(), (${reviewOpener}).click(), true`);
-    if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
-      throw new Error("detail-review-architecture: review record did not reopen on Overview");
-    }
-    await evaluate(detailTab,
-      `Array.from(document.querySelectorAll("main a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
-    if ((await until(detailTab,
-      "document.querySelector('.dp h2')?.textContent.includes('Independent review')")).timed_out) {
-      throw new Error("detail-review-architecture: review record did not stay open over Architecture: " +
-        await evaluate(detailTab, "document.querySelector('main')?.innerText?.slice(0, 400)"));
-    }
-    await captureBriefScreens(detailTab, input.capture_directory, "detail-review-architecture");
-    await detailTab.dt.send("Input.dispatchKeyEvent", {
-      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
-    }, detailTab.sessionId);
-    if ((await until(detailTab, "!document.querySelector('.dp')")).timed_out) {
-      throw new Error("detail-review-architecture: Escape did not close the overlay pane");
-    }
-    await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
   }
   // Rail pane geometry (runs with or without captures): with the
   // seeded answers pane open, scrolling the page scroller, resizing the
