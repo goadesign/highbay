@@ -540,12 +540,15 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
 
   await evaluate(views, "document.querySelector('.workspace-help').focus(), document.querySelector('.workspace-help').click(), true");
   const reference = await until(views,
-    "document.querySelector('#workspace-reference[open]')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
-  if (reference.timed_out) throw new Error("Reference did not open with the design and agent guidance");
+    "document.querySelector('.dp[data-place=\"side\"] .workspace-reference')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
+  if (reference.timed_out) throw new Error("Reference did not open beside the work with the design and agent guidance");
+  if ((await evaluate(views, "document.querySelectorAll('dialog[open]').length")) !== 0) {
+    throw new Error("Reference opened a modal dialog instead of the side pane");
+  }
   await captureSessionScreens("reference");
-  const referenceSupport = "document.querySelector('#workspace-reference .highbay-modal-footer button')";
+  const referenceSupport = "Array.from(document.querySelectorAll('.dp[data-place=\"side\"] button')).find((b) => b.textContent.trim() === 'Support info')";
   const backInReference = `!document.querySelector('#workspace-support[open]') &&
-    document.querySelector('#workspace-reference[open]') && document.activeElement === (${referenceSupport})`;
+    document.querySelector('.dp[data-place="side"]') && document.activeElement === (${referenceSupport})`;
   await evaluate(views, `(${referenceSupport}).focus(), (${referenceSupport}).click(), true`);
   const support = await until(views, "document.querySelector('#workspace-support[open]') !== null");
   if (support.timed_out) throw new Error("Support info did not open from Reference");
@@ -558,8 +561,8 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   await until(views, "document.querySelector('#workspace-support[open]') !== null");
   await evaluate(views, "document.querySelector('#workspace-support-close').click(), true");
   if ((await until(views, backInReference)).timed_out) throw new Error("Close did not return to the Reference Support info button");
-  await evaluate(views, "document.querySelector('#workspace-reference-close').click(), true");
-  const backOnHelp = await until(views, "!document.querySelector('#workspace-reference[open]') && document.activeElement === document.querySelector('.workspace-help')");
+  await evaluate(views, "document.querySelector('[aria-label=\"Close How Highbay designs your system\"]').click(), true");
+  const backOnHelp = await until(views, "!document.querySelector('.dp[data-place=\"side\"]') && document.activeElement === document.querySelector('.workspace-help')");
   if (backOnHelp.timed_out) throw new Error("Closing Reference did not return focus to the How Highbay works button");
 
   // Opening Support info from the Project options dropdown must defer past menu
@@ -695,6 +698,27 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if ((await until(detailTab, `document.activeElement === (${opener})`)).timed_out) {
         throw new Error(name + ": Escape did not return focus to the opener");
       }
+    }
+    // The same review record stays open over Architecture: reopen it on
+    // Overview, switch tabs, and capture the overlay pane over the diagram.
+    const reviewOpener = `Array.from(document.querySelectorAll("main button")).find((el) => el.textContent.includes("Open review record"))`;
+    await evaluate(detailTab, `(${reviewOpener}).focus(), (${reviewOpener}).click(), true`);
+    if ((await until(detailTab, "document.querySelector('.dp') !== null")).timed_out) {
+      throw new Error("detail-review-architecture: review record did not reopen on Overview");
+    }
+    await evaluate(detailTab,
+      `Array.from(document.querySelectorAll("main a")).find((el) => el.textContent.trim() === "Architecture")?.click(), true`);
+    if ((await until(detailTab,
+      "document.querySelector('.dp h2')?.textContent.includes('Independent review')")).timed_out) {
+      throw new Error("detail-review-architecture: review record did not stay open over Architecture: " +
+        await evaluate(detailTab, "document.querySelector('main')?.innerText?.slice(0, 400)"));
+    }
+    await captureBriefScreens(detailTab, input.capture_directory, "detail-review-architecture");
+    await detailTab.dt.send("Input.dispatchKeyEvent", {
+      type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+    }, detailTab.sessionId);
+    if ((await until(detailTab, "!document.querySelector('.dp')")).timed_out) {
+      throw new Error("detail-review-architecture: Escape did not close the overlay pane");
     }
     await detailTab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, detailTab.sessionId);
   }
@@ -2303,19 +2327,22 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.click(), true`);
   const dialog = await until(tab,
-    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('FAIL: TestOrdersBaseline'))`);
+    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('FAIL: TestOrdersBaseline'))`);
   if (dialog.timed_out) {
-    throw new Error("View test output dialog did not show failure output: " +
-      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+    throw new Error("View test output pane did not show failure output: " +
+      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
   const outputOpened = true;
-  await captureBriefScreens(tab, input.capture_directory, "adoption-output-sheet");
+  const outputPressed = await evaluate(tab,
+    `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'View test output')?.getAttribute('aria-pressed')`);
+  if (outputPressed !== "true") throw new Error("View test output is not pressed while its pane is open: " + outputPressed);
+  await captureBriefScreens(tab, input.capture_directory, "adoption-output-pane");
   await setViewport(tab, 1440, 900);
   await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
   // Save a request on the failing commit with the chosen cmd/worker scope.
   await evaluate(tab, `(() => {
@@ -2470,27 +2497,27 @@ async function runTestRepairScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View candidate test output')?.click(), true`);
   const candOutput = await until(tab,
-    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('Candidate test output') &&
-      document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('example.com/orders/internal/calc'))`);
+    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Candidate test output') &&
+      document.querySelector('[data-baseline-output] .dp')?.textContent.includes('example.com/orders/internal/calc'))`);
   if (candOutput.timed_out) {
-    throw new Error("Candidate test output sheet did not open: " +
-      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+    throw new Error("Candidate test output pane did not open: " +
+      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
   // Inspect original test output sheet.
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.repair-card button')).find((b) => b.textContent.trim() === 'View original test output')?.click(), true`);
   const origOutput = await until(tab,
-    `Boolean(document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('Original test output') &&
-      document.querySelector('#workspace-baseline-output[open]')?.textContent.includes('TestOriginalContract'))`);
+    `Boolean(document.querySelector('[data-baseline-output] .dp')?.textContent.includes('Original test output') &&
+      document.querySelector('[data-baseline-output] .dp')?.textContent.includes('TestOriginalContract'))`);
   if (origOutput.timed_out) {
-    throw new Error("Original test output sheet did not open: " +
-      await evaluate(tab, "document.querySelector('#workspace-baseline-output')?.innerText"));
+    throw new Error("Original test output pane did not open: " +
+      await evaluate(tab, "document.querySelector('[data-baseline-output] .dp')?.innerText"));
   }
   await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }, tab.sessionId);
-  await until(tab, `!document.querySelector('#workspace-baseline-output[open]')`);
+  await until(tab, `!document.querySelector('[data-baseline-output] .dp')`);
 
   // Inspect real unified diff sheet and capture light/dark screenshots across viewports.
   await evaluate(tab,
