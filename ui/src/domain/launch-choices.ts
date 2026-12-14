@@ -86,7 +86,10 @@ export function choicesForLaunch(
     const choice = choices[role];
     const agent = installedClient(agents, choice);
     if (choice !== undefined && agent !== undefined) {
-      launch[role] = { ...choice, yolo: skip && agent.yolo_supported };
+      // An unknown capability needs a server check when the user already
+      // chose it. Turning permission prompts back on clears that choice.
+      const canSkip = agent.launch_options_status === "unavailable" ? choice.yolo : agent.yolo_supported;
+      launch[role] = { ...choice, yolo: skip && canSkip };
     }
   }
   return launch;

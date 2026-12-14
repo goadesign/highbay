@@ -428,7 +428,7 @@ permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and questions agents asked
 you), and passing verifications. **Open activity** takes you to
 the agent’s recovery control in **Build** or in **Activity**. Open **Agents**
-to see Activity, Project channel, and Models. Press `Command+J` (`Ctrl+J`)
+to see **Activity** and **Project channel**. Press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. In Activity, the agent's card shows its
 latest project message. Choose **Reply** to answer on the card, or **Open in
 Project channel** to read the message in context. Choose **Open terminal** to
@@ -445,10 +445,12 @@ you reply, when you dismiss it, or when the asker withdraws it.
 ## Workspace reference
 
 Open **Agents** to see work happening outside the stage you are reading.
-**Activity** and **Project channel** share the panel below the stage. Drag its
-top edge to make room for a conversation. **Expand** gives the terminal more
-room. **All agents** returns to the Activity cards.
-Choose **Models** in the panel header to see or change an agent's model.
+**Activity** and **Project channel** share the panel below the stage. Activity
+fits its cards when it opens and keeps that height as work changes. On desktop,
+drag the panel's top edge to choose more room, or choose **Expand** in a
+terminal. On a phone, **Open terminal** fills the screen. **All agents** returns
+to the Activity cards. For **Models**, use the desktop panel header or open
+**Design agents** while composing a request.
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
 you are reading a saved design, Reference includes examples from that revision.

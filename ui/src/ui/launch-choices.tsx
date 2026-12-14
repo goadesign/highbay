@@ -443,6 +443,19 @@ export function AgentChoiceFields({
   );
 }
 
+// LaunchOptionsNotice gives a visible retry when an installed client did not
+// report its options. The picker keeps the executable and any saved choice.
+export function LaunchOptionsNotice({ agents }: { agents: readonly InstalledAgentOption[] }) {
+  const unchecked = agents.filter((agent) => agent.launch_options_status === "unavailable");
+  if (unchecked.length === 0) return null;
+  const names = new Intl.ListFormat("en").format(unchecked.map((agent) => agent.title));
+  return (
+    <p className="model-login-notice" role="status">
+      Couldn’t check launch options for {names}. Refresh installed to retry.
+    </p>
+  );
+}
+
 interface LaunchChoicesBoxProps {
   roles: readonly ConfigurableAgentRole[];
   runningArchitect?: boolean;
@@ -467,8 +480,14 @@ export function LaunchChoicesBox({
   if (roles.length === 0) return null;
   const effects: string[] = [];
   let supportedCount = 0;
+  let savedPermissionNeedsCheck = false;
   for (const role of roles) {
-    const effect = installedClient(agents, choices[role])?.yolo_effect;
+    const choice = choices[role];
+    const agent = installedClient(agents, choice);
+    if (choice?.yolo === true && agent?.launch_options_status === "unavailable") {
+      savedPermissionNeedsCheck = true;
+    }
+    const effect = agent?.yolo_effect;
     if (effect !== undefined) {
       supportedCount++;
       if (!effects.includes(effect)) effects.push(effect);
@@ -476,9 +495,13 @@ export function LaunchChoicesBox({
   }
   const isDesignGroup = roles.some((role) => role === "guide" || role === "skeptic");
   const groupLabel = isDesignGroup ? "Design agents" : roles.length === 1 && roles[0] === "builder" ? "Build agent" : "Build agents";
-  const permissionSummary = skipPermissions
-    ? supportedCount === roles.length ? "Permission prompts skipped" : "Some permission prompts skipped"
-    : "Permission prompts enabled";
+  const canChoosePermissions = effects.length > 0 || savedPermissionNeedsCheck;
+  let permissionSummary = "Permission prompts enabled";
+  if (skipPermissions) {
+    if (savedPermissionNeedsCheck) permissionSummary = "Permission settings need a check";
+    else if (supportedCount === roles.length) permissionSummary = "Permission prompts skipped";
+    else permissionSummary = "Some permission prompts skipped";
+  }
 
   return (
     <div className="model-launch">
@@ -499,7 +522,7 @@ export function LaunchChoicesBox({
               onChange={(choice) => onChoice(role, choice)}
             />
           ))}
-          {effects.length > 0 ? (
+          {canChoosePermissions ? (
             <div className="model-permissions">
               <label className="model-permission-label">
                 <Checkbox
@@ -508,12 +531,15 @@ export function LaunchChoicesBox({
                 />
                 <span>Skip permission prompts</span>
               </label>
-              <div className="model-permission-effect">
-                {effects.map((effect) => <p key={effect}>{effect}</p>)}
-              </div>
+              {effects.length === 0 ? null : (
+                <div className="model-permission-effect">
+                  {effects.map((effect) => <p key={effect}>{effect}</p>)}
+                </div>
+              )}
             </div>
           ) : null}
           {refreshError === null ? null : <p className="model-error" role="alert">{refreshError}</p>}
+          <LaunchOptionsNotice agents={agents} />
           <div className="model-popover-foot">
             <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
               {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
@@ -530,7 +556,7 @@ export function LaunchChoicesBox({
           </div>
         </div>
       </Popover>
-      {effects.length > 0 ? <span>{permissionSummary}</span> : null}
+      {canChoosePermissions ? <span>{permissionSummary}</span> : null}
     </div>
   );
 }

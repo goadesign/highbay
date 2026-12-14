@@ -102,6 +102,24 @@ function generatedConsumer(openApi) {
   return module.exports;
 }
 
+test("launch choices retain saved permissions while the selected executable is unchecked", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/domain/launch-choices.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+  const { choicesForLaunch } = module.exports;
+  const choice = { client: "codex", program: "/bin/codex", yolo: true };
+  const unknown = { ...choice, launch_options_status: "unavailable", yolo_supported: false };
+  const confirmed = { ...unknown, launch_options_status: "reported" };
+  const launch = (agent, skip, saved = choice) => choicesForLaunch(["guide"], { guide: saved }, [agent], skip).guide;
+  assert.equal(launch(unknown, true).yolo, true, "a failed probe must not erase a saved choice");
+  assert.equal(launch(unknown, false).yolo, false, "the user can enable permission prompts");
+  assert.equal(launch(unknown, true, { ...choice, yolo: false }).yolo, false, "an unknown client gains no permission");
+  assert.equal(launch(confirmed, true).yolo, false, "an unsupported switch is not applied");
+});
+
 test("terminal output identifies what was read and why a live read can be unavailable", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");

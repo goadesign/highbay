@@ -1485,6 +1485,9 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]') !== null`)).timed_out) {
     throw new Error("Design agent settings did not show the permission choice");
   }
+  if ((await until(tab, `document.querySelector(".model-launch")?.textContent.includes("Permission settings need a check")`)).timed_out) {
+    throw new Error("A saved permission choice must explain its pending check");
+  }
   await captureBriefScreens(tab, input.capture_directory, "brief-design-agents");
   await evaluate(tab, `(${designAgentsButton}).click(), true`);
   if ((await until(tab, `!document.querySelector('[role=dialog][aria-label="Design agents"]') &&
@@ -1504,6 +1507,29 @@ async function runFirstBriefScenario(dt, input, facts) {
   if ((await until(tab, modelsFocused)).timed_out) {
     throw new Error("The Models shortcut did not close launch settings and focus the Models dialog");
   }
+  const modelsPanel = `document.querySelector("#highbay-agents-models[open] .models-controls")`;
+  const architectChoice = `${modelsPanel}?.querySelector('.model-control-row[aria-label="Architect"] .model-picker')`;
+  const startArchitect = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Start Architect")`;
+  const refreshInstalled = `Array.from(${modelsPanel}?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Refresh installed")`;
+  const hasCodex = `${architectChoice}?.textContent.includes("Codex")`;
+  const unchecked = `${modelsPanel}?.textContent.includes("Couldn’t check launch options for Codex.")`;
+  if ((await until(tab, `(${hasCodex}) && (${unchecked}) && !(${startArchitect})?.disabled && !!(${startArchitect})`)).timed_out) {
+    throw new Error("Models must keep Codex selected and explain the unavailable options");
+  }
+  await evaluate(tab, `(${startArchitect}).click(), true`);
+  const retryMessage = `${modelsPanel}?.querySelector('[role="alert"]')?.textContent
+    .includes("Codex did not respond when Highbay checked its launch options. Try again.")`;
+  if ((await until(tab, `(${retryMessage}) && (${hasCodex}) && (${startArchitect})?.disabled === false`)).timed_out) {
+    throw new Error("A failed Start must name Codex and keep the selected client and retry action");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-options-unavailable");
+  await evaluate(tab, `(${refreshInstalled}).click(), true`);
+  if ((await until(tab, `(${hasCodex}) && !(${unchecked}) && !!(${refreshInstalled})`)).timed_out) {
+    throw new Error("Refreshing Models must keep Codex and clear the recovered option check");
+  }
+  await captureBriefScreens(tab, input.capture_directory, "models-options-recovered");
   await evaluate(tab, "document.getElementById('highbay-agents-models-close').click(), true");
   if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Closing Models did not return to the launch settings trigger");

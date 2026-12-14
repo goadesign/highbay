@@ -5,7 +5,7 @@ export { useOpenListOrder } from "./open-list-order";
 export { DropdownItem, DropdownMenu } from "./dropdown";
 export { Dock, DockTabActive } from "./dock";
 export { Popover } from "./popover";
-export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
+export { AgentChoiceFields, LaunchChoicesBox, LaunchOptionsNotice } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { DesignMarkdown, createDesignMarkdownResolvers } from "./design-markdown";
 export { SplitPane } from "./split-pane";

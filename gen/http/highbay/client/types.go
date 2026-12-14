@@ -13257,6 +13257,9 @@ type InstalledAgentOptionResponseBody struct {
 	SignInStatus *string `form:"sign_in_status,omitempty" json:"sign_in_status,omitempty" xml:"sign_in_status,omitempty"`
 	// The installed client's login command for the user to run in their terminal.
 	LoginCommand *string `form:"login_command,omitempty" json:"login_command,omitempty" xml:"login_command,omitempty"`
+	// Whether Highbay could read this executable's launch switches. An executable
+	// remains installed when its switches could not be read.
+	LaunchOptionsStatus *string `form:"launch_options_status,omitempty" json:"launch_options_status,omitempty" xml:"launch_options_status,omitempty"`
 	// Whether a model can be selected.
 	ModelSupported *bool `form:"model_supported,omitempty" json:"model_supported,omitempty" xml:"model_supported,omitempty"`
 	// Whether the client accepts a reasoning effort switch at launch.
@@ -65849,6 +65852,9 @@ func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	if body.SignInStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", "body"))
 	}
+	if body.LaunchOptionsStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_options_status", "body"))
+	}
 	if body.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", "body"))
 	}
@@ -65885,6 +65891,11 @@ func ValidateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.login_command", *body.LoginCommand, utf8.RuneCountInString(*body.LoginCommand), 1, true))
 		}
 	}
+	if body.LaunchOptionsStatus != nil {
+		if !(*body.LaunchOptionsStatus == "reported" || *body.LaunchOptionsStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.launch_options_status", *body.LaunchOptionsStatus, []any{"reported", "unavailable"}))
+		}
+	}
 	return
 }
 
@@ -65911,6 +65922,9 @@ func validateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	}
 	if body.SignInStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", path))
+	}
+	if body.LaunchOptionsStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_options_status", path))
 	}
 	if body.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", path))
@@ -65946,6 +65960,11 @@ func validateInstalledAgentOptionResponseBody(body *InstalledAgentOptionResponse
 	if body.LoginCommand != nil {
 		if utf8.RuneCountInString(*body.LoginCommand) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".login_command", *body.LoginCommand, utf8.RuneCountInString(*body.LoginCommand), 1, true))
+		}
+	}
+	if body.LaunchOptionsStatus != nil {
+		if !(*body.LaunchOptionsStatus == "reported" || *body.LaunchOptionsStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".launch_options_status", *body.LaunchOptionsStatus, []any{"reported", "unavailable"}))
 		}
 	}
 	return

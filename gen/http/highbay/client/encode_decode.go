@@ -19675,16 +19675,17 @@ func marshalHighbayTerminalCreditFrameToTerminalCreditFrameStreamingBody(v *high
 // *InstalledAgentOptionResponseBody.
 func unmarshalInstalledAgentOptionResponseBodyToHighbayInstalledAgentOption(v *InstalledAgentOptionResponseBody) *highbay.InstalledAgentOption {
 	res := &highbay.InstalledAgentOption{
-		Client:            *v.Client,
-		Program:           *v.Program,
-		Title:             *v.Title,
-		CatalogStatus:     *v.CatalogStatus,
-		SignInStatus:      *v.SignInStatus,
-		LoginCommand:      v.LoginCommand,
-		ModelSupported:    *v.ModelSupported,
-		ThinkingSupported: *v.ThinkingSupported,
-		YoloSupported:     *v.YoloSupported,
-		YoloEffect:        v.YoloEffect,
+		Client:              *v.Client,
+		Program:             *v.Program,
+		Title:               *v.Title,
+		CatalogStatus:       *v.CatalogStatus,
+		SignInStatus:        *v.SignInStatus,
+		LoginCommand:        v.LoginCommand,
+		LaunchOptionsStatus: *v.LaunchOptionsStatus,
+		ModelSupported:      *v.ModelSupported,
+		ThinkingSupported:   *v.ThinkingSupported,
+		YoloSupported:       *v.YoloSupported,
+		YoloEffect:          v.YoloEffect,
 	}
 	res.Models = make([]*highbay.InstalledAgentModel, len(v.Models))
 	for i, val := range v.Models {

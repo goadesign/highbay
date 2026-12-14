@@ -82,7 +82,9 @@ happening, whether they need to do anything, and what they can do if they want t
    visible across momentary turn pauses until the assignment finishes or is
    replaced. Show each live status in one place. Keep the stage's reading
    position steady (`CLS = 0`) and keep active failures visible during recovery.
-   Keep the open Agents panel at its chosen height as roles arrive and leave.
+   Fit Activity to its content when it opens, up to the chosen height on
+   desktop and the viewport limit on phones. Keep that height as roles arrive
+   and leave.
    When an existing card moves across a
    newly inserted card, reserve the new card's space and reveal it after the
    movement. For reduced motion or an explicit focus action, show the card
@@ -217,6 +219,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Dock`, `DockTabActive` | Open the resizable Agents panel below the stage, with accessible tabs and portaled menus that close when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
+| `LaunchOptionsNotice` | Name each installed client whose options could not be checked and point to Refresh installed. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
 | `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, relative design/source links, generated provenance bands, and embedded evaluated diagrams, or reuse the same resolvers in `DesignDocument`. |
 | `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |

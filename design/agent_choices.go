@@ -44,11 +44,14 @@ var InstalledAgentOption = Type("InstalledAgentOption", func() {
 		Enum("signed_in", "signed_out", "unknown")
 	})
 	Attribute("login_command", String, "The installed client's login command for the user to run in their terminal.", func() { MinLength(1) })
+	Attribute("launch_options_status", String, "Whether Highbay could read this executable's launch switches. An executable remains installed when its switches could not be read.", func() {
+		Enum("reported", "unavailable")
+	})
 	Attribute("model_supported", Boolean, "Whether a model can be selected.")
 	Attribute("thinking_supported", Boolean, "Whether the client accepts a reasoning effort switch at launch.")
 	Attribute("yolo_supported", Boolean, "Whether an unattended permission mode is supported.")
 	Attribute("yolo_effect", String, "What this client's unattended permission mode permits.")
-	Required("client", "program", "title", "models", "default_efforts", "catalog_status", "sign_in_status", "model_supported", "thinking_supported", "yolo_supported")
+	Required("client", "program", "title", "models", "default_efforts", "catalog_status", "sign_in_status", "launch_options_status", "model_supported", "thinking_supported", "yolo_supported")
 })
 
 // roleAgentChoices constrains map keys at the transport boundary.

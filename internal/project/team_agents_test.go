@@ -808,7 +808,9 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		server, fakes := teamServer(t)
 		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
 			return []InstalledAgent{{
-				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+				Option: &genhighbay.InstalledAgentOption{
+					Client: "codex", Program: "/bin/codex", ModelSupported: true, LaunchOptionsStatus: "reported",
+				},
 			}}, nil
 		}
 		server.BindAssignments(func(context.Context) (controlplane.TeamAssignments, error) {
@@ -867,19 +869,24 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 	probes := 0
 	var probeErr error
 	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
-		probes++
-		if probeErr != nil {
-			return nil, probeErr
-		}
 		return []InstalledAgent{
 			{
-				Option:     &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
-				LaunchArgs: []string{"--no-daemon"},
+				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", Title: "Codex"},
 			},
 			{
-				Option: &genhighbay.InstalledAgentOption{Client: "claude", Program: "/bin/claude", ModelSupported: true},
+				Option: &genhighbay.InstalledAgentOption{Client: "claude", Program: "/bin/claude", Title: "Claude Code"},
 			},
 		}, nil
+	}
+	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		probes++
+		assert.Equal(t, "codex", agent.Option.Client)
+		if probeErr != nil {
+			return agent, probeErr
+		}
+		agent.Option.LaunchOptionsStatus = "reported"
+		agent.LaunchArgs = []string{"--no-daemon"}
+		return agent, nil
 	}
 
 	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
@@ -907,4 +914,82 @@ func TestInstalledLaunchArgsFlowIntoManagedTerminals(t *testing.T) {
 	require.NoError(t, listErr)
 	require.Len(t, terminals, 1)
 	assert.Equal(t, hc.StateLive, terminals[0].State)
+}
+
+// TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked exercises the
+// picker, preference save, launch, and the independent Skeptic fallback.
+func TestAgentLaunchRetainsAChoiceWhenItsOptionsCannotBeChecked(t *testing.T) {
+	server, fakes := teamServer(t)
+	ctx := userContext(server.state)
+	options := func() []*genhighbay.InstalledAgentOption {
+		return []*genhighbay.InstalledAgentOption{
+			{Client: "codex", Program: "/bin/codex", Title: "Codex", LaunchOptionsStatus: "unavailable"},
+			{Client: "claude", Program: "/bin/claude", Title: "Claude Code", LaunchOptionsStatus: "unavailable"},
+			{Client: "opencode", Program: "/bin/opencode", Title: "OpenCode", LaunchOptionsStatus: "unavailable"},
+		}
+	}
+	server.team.dependencies.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+		return options(), nil
+	}
+	server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+		agents := options()
+		return []InstalledAgent{{Option: agents[0]}, {Option: agents[1]}, {Option: agents[2]}}, nil
+	}
+	var probes []string
+	codexAvailable := false
+	server.team.dependencies.CheckAgentOptions = func(_ context.Context, agent InstalledAgent) (InstalledAgent, error) {
+		probes = append(probes, agent.Option.Client)
+		if agent.Option.Client == "codex" && !codexAvailable {
+			return agent, context.DeadlineExceeded
+		}
+		agent.Option.LaunchOptionsStatus = "reported"
+		return agent, nil
+	}
+
+	first, err := server.ListAgentOptions(ctx)
+	require.NoError(t, err)
+	require.Len(t, first.Agents, 3)
+	assert.Equal(t, "unavailable", first.Agents[0].LaunchOptionsStatus)
+	codex := first.SuggestedChoices["guide"]
+	require.NotNil(t, codex)
+	require.Equal(t, "codex", codex.Client)
+	refreshed, err := server.ListAgentOptions(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, codex, refreshed.SuggestedChoices["guide"])
+
+	err = server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: codex})
+	require.ErrorContains(t, err, "Codex did not respond when Highbay checked its launch options. Try again.")
+	assert.Equal(t, "team_unavailable", errorName(err))
+	assert.Equal(t, []string{"codex"}, probes)
+	assert.Empty(t, fakes.core.runs)
+
+	claude := &genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}
+	unsupported := *claude
+	model := "expected-model"
+	unsupported.Model = &model
+	err = server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: &unsupported})
+	require.Error(t, err)
+	assert.Equal(t, "unprocessable", errorName(err))
+	assert.Equal(t, []string{"codex", "claude"}, probes)
+	assert.Empty(t, fakes.core.runs)
+
+	save, err := server.PrepareAgentChoices(ctx, map[string]*genhighbay.RoleAgentChoice{"guide": claude})
+	require.NoError(t, err)
+	require.NoError(t, save())
+	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide", Choice: claude}))
+	assert.Equal(t, []string{"codex", "claude"}, probes, "a standard non-Codex launch needs no option probe")
+	require.Len(t, fakes.core.runs, 1)
+	assert.Equal(t, "/bin/claude", fakes.core.runs[0].Argv[0])
+
+	err = server.EnsureSkeptic(ctx)
+	require.ErrorContains(t, err, "Codex did not respond")
+	assert.Equal(t, "team_unavailable", errorName(err))
+	assert.Equal(t, []string{"codex", "claude", "codex"}, probes)
+	assert.Len(t, fakes.core.runs, 1, "a timed-out independent choice must not switch to another client")
+
+	codexAvailable = true
+	require.NoError(t, server.EnsureSkeptic(ctx))
+	assert.Equal(t, []string{"codex", "claude", "codex", "codex"}, probes)
+	require.Len(t, fakes.core.runs, 2)
+	assert.Equal(t, "/bin/codex", fakes.core.runs[1].Argv[0])
 }
