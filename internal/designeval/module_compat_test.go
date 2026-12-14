@@ -13,7 +13,33 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/goadesign/highbay/internal/testmodule"
+	"golang.org/x/mod/modfile"
 )
+
+// TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies covers a
+// runtime library that adds Goa-AI to the graph without a project requirement.
+func TestSystemModuleFloorsUseSelectedVersionsForDeclaredDependencies(t *testing.T) {
+	evalMod, err := evaluatorGoMod()
+	require.NoError(t, err)
+	goa, ok := requiredVersion(evalMod, harnessGoaModule)
+	require.True(t, ok)
+	goaAI, ok := requiredVersion(evalMod, harnessGoaAIModule)
+	require.True(t, ok)
+	const olderGoaAI = "v0.91.0"
+	project := &modfile.File{}
+	require.NoError(t, project.AddModuleStmt("example.com/library"))
+	require.NoError(t, project.AddRequire(harnessGoaModule, preCompleteSourcesGoa))
+	resolved := map[string]listedModule{
+		harnessGoaModule:   {Path: harnessGoaModule, Version: goa},
+		harnessGoaAIModule: {Path: harnessGoaAIModule, Version: olderGoaAI},
+	}
+	assert.Empty(t, systemModuleFloorBlocks(evalMod, project, resolved))
+
+	require.NoError(t, project.AddRequire(harnessGoaAIModule, olderGoaAI))
+	assert.Equal(t, []ModuleFloorBlock{{
+		Module: harnessGoaAIModule, ResolvedVersion: olderGoaAI, Floor: goaAI,
+	}}, systemModuleFloorBlocks(evalMod, project, resolved))
+}
 
 // TestEvaluateSystemEnforcesMinimumModuleMatrixBeforeRunningDSL verifies that
 // EvaluateSystem accepts Highbay's pinned generator matrix and rejects an older
@@ -130,7 +156,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 	resolved, err := gocmd.listModules(t.Context(), probeDir, filepath.Join(logDir, "mods.log"), "-mod=readonly")
 	require.NoError(t, err)
 
-	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, resolved)
+	err = CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, evalMod, resolved)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "active replace v3.99.0 => ../fake-goa")
 	assert.Contains(t, err.Error(), "upgrade the replaced goa.design/goa/v3 checkout/fork or drop the replace directive")
@@ -149,7 +175,7 @@ func TestCheckSystemModuleCompatibilityProbesLocalReplacedGoaGenerator(t *testin
 		[]byte("package generator\n\ntype Plan struct{}\n\nfunc RegisterPluginLast(name, cmd string, fn any) {}\n"),
 		0o600,
 	))
-	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, resolved))
+	require.NoError(t, CheckSystemModuleCompatibility(t.Context(), gocmd, probeDir, logDir, evalMod, evalMod, resolved))
 
 	// Option B: running the emitted go mod edit -dropreplace command removes the
 	// active replace directive from go.mod.

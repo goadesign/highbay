@@ -106,7 +106,7 @@ func (e *Evaluator) InspectModuleFloors(
 		if err != nil {
 			return fmt.Errorf("resolve committed dependencies: %w", err)
 		}
-		blocks = systemModuleFloorBlocks(evalMod, resolved)
+		blocks = systemModuleFloorBlocks(evalMod, mod, resolved)
 		return nil
 	})
 	return blocks, err
@@ -121,10 +121,10 @@ func CheckSystemModuleCompatibility(
 	ctx context.Context,
 	gocmd goCommand,
 	dir, logDir string,
-	evalMod *modfile.File,
+	evalMod, harnessMod *modfile.File,
 	resolved map[string]listedModule,
 ) error {
-	if err := checkSystemModuleFloors(evalMod, resolved); err != nil {
+	if err := checkSystemModuleFloors(evalMod, harnessMod, resolved); err != nil {
 		return err
 	}
 	var details []string
@@ -173,8 +173,8 @@ func CheckSystemModuleCompatibility(
 
 // checkSystemModuleFloors reports version failures before Go can select
 // different versions while loading the evaluator harness.
-func checkSystemModuleFloors(evalMod *modfile.File, resolved map[string]listedModule) error {
-	floors := systemModuleFloorBlocks(evalMod, resolved)
+func checkSystemModuleFloors(evalMod, mod *modfile.File, resolved map[string]listedModule) error {
+	floors := systemModuleFloorBlocks(evalMod, mod, resolved)
 	if len(floors) == 0 {
 		return nil
 	}
@@ -204,15 +204,17 @@ func moduleUpgradeCommand(module, floor string, resolved listedModule) string {
 	return drop + " && " + get
 }
 
-// systemModuleFloorBlocks compares the effective versions Go selected with
-// the evaluator's requirements. Main modules and local directories have no
-// selected version to compare.
-func systemModuleFloorBlocks(evalMod *modfile.File, resolved map[string]listedModule) []ModuleFloorBlock {
+// systemModuleFloorBlocks compares the effective Go versions of the modules
+// this manifest requires. Go's wider graph may also show a dependency of an
+// unrelated package, such as Goa-AI under the project's runtime library.
+// Main modules and local directories have no selected version to compare.
+func systemModuleFloorBlocks(evalMod, mod *modfile.File, resolved map[string]listedModule) []ModuleFloorBlock {
 	var blocks []ModuleFloorBlock
 	for _, module := range []string{harnessGoaModule, harnessGoaAIModule, harnessModelModule, harnessStoryModule} {
 		floor, required := requiredVersion(evalMod, module)
 		got, present := resolved[module]
-		if !required || !present || got.Main {
+		_, belongs := requiredVersion(mod, module)
+		if !required || !belongs || !present || got.Main {
 			continue
 		}
 		version, local := effectiveModuleVersion(got)

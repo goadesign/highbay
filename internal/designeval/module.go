@@ -196,7 +196,7 @@ func prepareHarnessModule(
 		return preparedHarness{}, fmt.Errorf("list target modules: %w", err)
 	}
 	if requireSystemMatrix && input.suiteParent == "" {
-		if err := checkSystemModuleFloors(evalMod, targetModules); err != nil {
+		if err := checkSystemModuleFloors(evalMod, target, targetModules); err != nil {
 			return preparedHarness{}, err
 		}
 	}
@@ -296,7 +296,7 @@ func prepareHarnessModule(
 		return preparedHarness{}, err
 	}
 	if requireSystemMatrix {
-		if err := CheckSystemModuleCompatibility(ctx, gocmd, buildDir, logDir, evalMod, harnessModules); err != nil {
+		if err := CheckSystemModuleCompatibility(ctx, gocmd, buildDir, logDir, evalMod, harness, harnessModules); err != nil {
 			return preparedHarness{}, err
 		}
 	}

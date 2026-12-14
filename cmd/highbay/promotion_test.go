@@ -286,7 +286,9 @@ func (f *workflowTeamFixture) StartBuildWorkers(context.Context, genhighbay.Buil
 }
 
 // StartTestRepairWorker refuses because this fixture has no agents to start.
-func (f *workflowTeamFixture) StartTestRepairWorker(context.Context, string, string) error {
+func (f *workflowTeamFixture) StartTestRepairWorker(
+	context.Context, string, string, genhighbay.RepairReasonKind,
+) error {
 	return errors.New("the test host does not launch agents")
 }
 
