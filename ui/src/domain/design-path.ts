@@ -94,12 +94,8 @@ function nameList(names: readonly string[]): string {
 // is missing; who fixes it is said once by the surface's lead line
 // (designCheckLeadLine). The diagnostic's own message is the Architect's
 // text (model readers such as the Skeptic read the same snapshot), so no
-// surface prints it. Callers keep file and line visible as plain context
-// beside the sentence. The where argument is kept for callers: row facts
-// are the same in both places.
-export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where: "current_design" | "agreement",
-    snapshot: StudioSnapshot): string {
-  void where;
+// surface prints it.
+export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, snapshot: StudioSnapshot): string {
   const target = diagnostic.target_key;
   switch (diagnostic.code) {
     case "client_package_name": {
@@ -127,9 +123,29 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where:
       return name !== undefined ? `A design document links to a section of ${name} that doesn't exist yet.` :
         "A design document links to something that isn't in the design yet.";
     }
+    case "compile_error":
+      return "The design's Goa source doesn't compile.";
     default:
       return unknownCheckSentence;
   }
+}
+
+// diagnosticSource returns the diagnostic's file and line as plain
+// context ("docs/design/index.md:3"), or null when it carries neither.
+function diagnosticSource(diagnostic: StudioDesignDiagnostic): string | null {
+  return diagnostic.file === undefined ? null :
+    `${diagnostic.file}${diagnostic.line === undefined ? "" : `:${diagnostic.line}`}`;
+}
+
+// groupedCheckKey returns the grouping key for a diagnostic whose rows
+// group across services into one row (service locations, and missing
+// specification documents other than the design overview index), or
+// null when the diagnostic keeps its own row.
+function groupedCheckKey(diagnostic: StudioDesignDiagnostic): string | null {
+  if (diagnostic.code === "service_location") return diagnostic.code;
+  if (diagnostic.code === "missing_service_doc" && diagnostic.target_key !== undefined &&
+      diagnostic.target_key !== "index") return diagnostic.code;
+  return null;
 }
 
 // groupedCheckSentence writes one row for a check that fires once per
@@ -147,16 +163,70 @@ function groupedCheckSentence(code: string, diagnostics: readonly StudioDesignDi
     `The specification documents for ${nameList(names)} are missing.`;
 }
 
+// factRowsWithSpans groups one diagnostic list into person rows: grouped
+// checks emit one row at their first member's place, every other
+// diagnostic keeps its own row. Each row carries its source context for
+// single-diagnostic rows (never for multi-service grouped rows) and the
+// index of the diagnostic it starts at, so the pane can place rows among
+// its non-diagnostic blockers.
+function factRowsWithSpans(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
+    { fact: string; source: string | null; start: number }[] {
+  const grouped = new Map<string, StudioDesignDiagnostic[]>();
+  for (const diagnostic of diagnostics) {
+    const key = groupedCheckKey(diagnostic);
+    if (key === null) continue;
+    const group = grouped.get(key) ?? [];
+    group.push(diagnostic);
+    grouped.set(key, group);
+  }
+  const emitted = new Set<string>();
+  const rows: { fact: string; source: string | null; start: number }[] = [];
+  diagnostics.forEach((diagnostic, index) => {
+    const key = groupedCheckKey(diagnostic);
+    const group = key === null ? undefined : grouped.get(key);
+    if (key !== null && group !== undefined) {
+      if (!emitted.has(key)) {
+        emitted.add(key);
+        rows.push({ fact: groupedCheckSentence(key, group, snapshot),
+          source: group.length === 1 ? diagnosticSource(group[0]) : null, start: index });
+      }
+      return;
+    }
+    rows.push({ fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic), start: index });
+  });
+  return rows;
+}
+
+// designCheckFactRows writes the person rows for one diagnostic list. The
+// Current design card renders these rows, each row's source as plain
+// context; the Agreement checks pane renders the same rows for its
+// matched diagnostics. Both screens therefore state the same facts, and
+// only their lead lines differ.
+export function designCheckFactRows(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
+    { fact: string; source: string | null }[] {
+  return factRowsWithSpans(diagnostics, snapshot).map((row) => ({ fact: row.fact, source: row.source }));
+}
+
+// compileFailureRow writes the one row the failed-evaluation card shows
+// for a compile_error diagnostic: evaluation states stand alone, so that
+// card carries no lead line and no per-diagnostic list; the compile
+// location stays as plain context beside the fact.
+export function compileFailureRow(diagnostics: readonly StudioDesignDiagnostic[], snapshot: StudioSnapshot):
+    { fact: string; source: string | null } | null {
+  const diagnostic = diagnostics.find((item) => item.code === "compile_error");
+  if (diagnostic === undefined) return null;
+  return { fact: designCheckPersonText(diagnostic, snapshot), source: diagnosticSource(diagnostic) };
+}
+
 // designCheckLines writes the Agreement checks pane content: a lead line
 // saying who fixes the checks, then one fact row per check. Diagnostic
 // and missing-specification blockers render from the matching snapshot
 // diagnostic, matched within their family by target in snapshot order
-// (blockers carry no diagnostic code); service_location and
-// missing_service_doc rows group across services into one row at their
-// first blocker's place. An evaluation blocker stands alone: its
-// agreementBlockerPersonText sentence, no lead line and no list. Every
-// other kind goes through agreementBlockerPersonText, so no pane line is
-// a blocker's raw message.
+// (blockers carry no diagnostic code) and grouped through the same row
+// builder the Current design card uses. An evaluation blocker stands
+// alone: its agreementBlockerPersonText sentence, no lead line and no
+// list. Every other kind goes through agreementBlockerPersonText, so no
+// pane line is a blocker's raw message.
 export function designCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot):
     { lead: string | null; lines: string[] } {
   const evaluation = blockers.find((blocker) =>
@@ -177,34 +247,23 @@ export function designCheckLines(blockers: readonly StudioAgreementBlocker[], sn
     }
     return undefined;
   });
-  const grouped = new Map<string, StudioDesignDiagnostic[]>();
-  for (const diagnostic of matched) {
-    if (diagnostic !== undefined && (diagnostic.code === "service_location" ||
-        (diagnostic.code === "missing_service_doc" && diagnostic.target_key !== undefined && diagnostic.target_key !== "index"))) {
-      const group = grouped.get(diagnostic.code) ?? [];
-      group.push(diagnostic);
-      grouped.set(diagnostic.code, group);
-    }
-  }
-  const emitted = new Set<string>();
+  const matchedDiagnostics = matched.filter((diagnostic): diagnostic is StudioDesignDiagnostic => diagnostic !== undefined);
+  const rowByStart = new Map(factRowsWithSpans(matchedDiagnostics, snapshot).map((row) => [row.start, row.fact]));
   const lines: string[] = [];
+  let matchedIndex = -1;
   blockers.forEach((blocker, index) => {
-    const diagnostic = matched[index];
-    const group = diagnostic === undefined ? undefined : grouped.get(diagnostic.code);
-    if (diagnostic !== undefined && group !== undefined) {
-      if (!emitted.has(diagnostic.code)) {
-        emitted.add(diagnostic.code);
-        lines.push(groupedCheckSentence(diagnostic.code, group, snapshot));
-      }
-      return;
-    }
     if (blocker.kind === "missing_flow_or_example") {
       lines.push("No finished flow covers this change yet.");
       return;
     }
     if (blocker.kind === "diagnostic" || blocker.kind === "missing_specification") {
-      lines.push(diagnostic === undefined ? unknownCheckSentence :
-        designCheckPersonText(diagnostic, "agreement", snapshot));
+      if (matched[index] === undefined) {
+        lines.push(unknownCheckSentence);
+        return;
+      }
+      matchedIndex += 1;
+      const fact = rowByStart.get(matchedIndex);
+      if (fact !== undefined) lines.push(fact);
       return;
     }
     lines.push(agreementBlockerPersonText(blocker));

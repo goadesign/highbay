@@ -12677,7 +12677,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       stale: false,
       compared_with: "none",
       baseline_layout_dirty: false,
-      diagnostics: [{ message: "design/orders.go:12: unknown identifier OrderState" }],
+      diagnostics: [{ code: "compile_error", file: "design/orders.go", line: 12, message: "design/orders.go:12: unknown identifier OrderState" }],
       areas: [],
       stories: [],
       flows: [],
@@ -12715,8 +12715,13 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       }));
       assert.ok(tabHtml.includes("Design checks") && tabHtml.includes("This design could not be evaluated."),
         `InspectView failed-eval renders Design checks consistently on ${tab.kind}`);
-      assert.ok(tabHtml.includes("The Architect fixes these in your next change."),
-        `InspectView failed-eval shows the person sentence for the check on ${tab.kind}`);
+      const tabPlain = tabHtml.replaceAll("&#x27;", "'");
+      assert.ok(tabPlain.includes("The design's Goa source doesn't compile.") && tabPlain.includes("(design/orders.go:12)"),
+        `InspectView failed-eval shows one compile fact row with its source on ${tab.kind}`);
+      assert.equal(tabPlain.includes("The Architect fixes these in your next change."), false,
+        `InspectView failed-eval stands alone with no lead line on ${tab.kind}`);
+      assert.equal(tabPlain.includes("This design has a check that needs attention."), false,
+        `InspectView failed-eval shows no generic per-diagnostic rows on ${tab.kind}`);
       assert.equal(tabHtml.includes("unknown identifier OrderState"), false,
         `InspectView failed-eval never prints the diagnostic's raw message on ${tab.kind}`);
       assert.ok(tabHtml.includes("Browse Goa source") && tabHtml.includes("Read Design doc"),
@@ -13267,6 +13272,41 @@ test("contracts empty line follows whether the design was checked", async () => 
   }
 });
 
+test("card and pane build the same fact rows from one diagnostic list", () => {
+  const { designCheckFactRows, designCheckLines } = bundleForTest("src/domain/design-path.ts");
+  assert.equal(typeof designCheckFactRows, "function", "design-path exports the shared row builder");
+  const snapshot = {
+    service_contracts: [
+      { service_key: "orders", title: "Orders" },
+      { service_key: "refunds", title: "Refunds" },
+      { service_key: "settlements", title: "Settlements" },
+    ],
+    diagnostics: [
+      { code: "service_location", target_key: "orders", message: "RAW 1" },
+      { code: "missing_doc_anchor", target_key: "@service:payments", file: "docs/design/index.md", line: 3, message: "RAW 2" },
+      { code: "service_location", target_key: "refunds", message: "RAW 3" },
+      { code: "missing_service_doc", target_key: "orders", message: "RAW 4" },
+      { code: "service_location", target_key: "settlements", message: "RAW 5" },
+      { code: "missing_service_doc", target_key: "refunds", message: "RAW 6" },
+    ],
+  };
+  const rows = designCheckFactRows(snapshot.diagnostics, snapshot);
+  assert.deepEqual([...rows.map((row) => row.fact)], [
+    "Where Orders, Refunds and Settlements run isn't confirmed.",
+    "A design document links to something that isn't in the design yet.",
+    "The specification documents for Orders and Refunds are missing.",
+  ]);
+  assert.equal(rows[0].source, null, "a grouped row carries no single source");
+  assert.equal(rows[1].source, "docs/design/index.md:3", "a single-diagnostic row keeps its source");
+  assert.equal(rows[2].source, null, "a grouped row carries no single source");
+  const blockers = snapshot.diagnostics.map((diagnostic) => ({
+    kind: diagnostic.code === "missing_service_doc" ? "missing_specification" : "diagnostic",
+    target_key: diagnostic.target_key, message: diagnostic.message,
+  }));
+  assert.deepEqual([...designCheckLines(blockers, snapshot).lines], [...rows.map((row) => row.fact)],
+    "the pane shows the same rows as the card for the same diagnostics");
+});
+
 test("design checks card shows above every tab, not only All flows", async () => {
   const snapshot = {
     flows: [], services_views: [], system_context_views: [], proposal_view_key: undefined,
@@ -13345,7 +13385,7 @@ test("design check person text states the missing fact for every code", () => {
     service_contracts: [{ service_key: "orders", title: "Orders" }],
     diagnostics: [],
   };
-  const text = (diagnostic, where = "agreement") => designCheckPersonText(diagnostic, where, snapshot);
+  const text = (diagnostic) => designCheckPersonText(diagnostic, snapshot);
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["Payments Gateway"], calling_services: [] }, message: "raw" }),
     "The client package for Payments Gateway isn't named yet.");
   assert.equal(text({ code: "client_package_name", client_package: { system_names: ["A", "B"], calling_services: [] }, message: "raw" }),
@@ -13372,8 +13412,8 @@ test("design check person text states the missing fact for every code", () => {
     "A design document links to something that isn't in the design yet.");
   assert.equal(text({ code: "some_future_code", message: "raw" }),
     "This design has a check that needs attention.");
-  assert.equal(text({ code: "some_future_code", message: "raw" }, "current_design"),
-    "This design has a check that needs attention.");
+  assert.equal(text({ code: "compile_error", message: "raw" }),
+    "The design's Goa source doesn't compile.");
   for (const line of [
     text({ code: "missing_doc_anchor", target_key: "@service:payments", message: "x references @service:payments, not declared in the evaluated design" }),
     text({ code: "some_future_code", message: "raw evaluated text" }),

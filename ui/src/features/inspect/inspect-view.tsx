@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, dependencyUpdateNeeded, designChangePosition, designCheckLeadLine, designCheckPersonText, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, compileFailureRow, dependencyUpdateNeeded, designChangePosition, designCheckFactRows, designCheckLeadLine, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -51,14 +51,11 @@ interface LayoutEditor {
   error: string | null;
 }
 
-// diagnosticLine renders one Design checks entry the way a person reads
-// it: the designCheckPersonText sentence, with the diagnostic's file and
-// line as plain context. The diagnostic's own message is the Architect's
-// text and never prints.
-function diagnosticLine(diagnostic: StudioDesignDiagnostic, snapshot: StudioSnapshot) {
-  const context = diagnostic.file === undefined ? "" :
-    ` (${diagnostic.file}${diagnostic.line === undefined ? "" : `:${diagnostic.line}`})`;
-  return <>{designCheckPersonText(diagnostic, "current_design", snapshot)}{context}</>;
+// checkRow renders one Design checks fact row with its source context
+// when the row describes a single diagnostic. The diagnostic's own
+// message is the Architect's text and never prints.
+function checkRow(row: { fact: string; source: string | null }) {
+  return <>{row.fact}{row.source === null ? null : ` (${row.source})`}</>;
 }
 
 const changeLabels: Record<StudioChange["change"], { label: string; variant: "success" | "accent" | "destructive" }> = {
@@ -114,6 +111,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   // why the design could not be evaluated; the generic failure texts stay
   // hidden so the same cause is never explained twice.
   const explainedByUpdate = dependencyUpdateNeeded(snapshot);
+  // compileRow is the failed-evaluation card's one fact row, present when
+  // a compile_error diagnostic carries the compile location.
+  const compileRow = compileFailureRow(snapshot.diagnostics, snapshot);
   const evaluatedTab = resolved.kind === "overview" || resolved.kind === "architecture" || resolved.kind === "contracts";
   const hasSourceFiles = tabHasContent(snapshot, "source");
   const hasDesignDocs = tabHasContent(snapshot, "document");
@@ -166,11 +166,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
         <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
           {explainedByUpdate ? null : <p>This design could not be evaluated.</p>}
-          {snapshot.diagnostics.length === 0 ? null : (
-            <>
-              <p>{designCheckLeadLine("current_design")}</p>
-              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
-            </>
+          {compileRow === null ? null : (
+            <ul><li>{checkRow(compileRow)}</li></ul>
           )}
           {hasSourceFiles || hasDesignDocs ? (
             <div className="workspace-actions">
@@ -198,7 +195,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
             <div className="inspect-status surface-card">
               <h2>Design checks</h2>
               <p>{designCheckLeadLine("current_design")}</p>
-              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{diagnosticLine(item, snapshot)}</li>)}</ul>
+              <ul>{designCheckFactRows(snapshot.diagnostics, snapshot).map((row, index) => <li key={index}>{checkRow(row)}</li>)}</ul>
             </div>
           ) : null}
           {resolved.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={resolved} onNavigate={onNavigate}
