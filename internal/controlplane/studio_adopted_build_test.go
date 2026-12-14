@@ -195,8 +195,8 @@ func TestBuildAdoptedServiceKeepsExistingMain(t *testing.T) {
 		assert.Equal(t, "blocked", readiness.State)
 		require.NotEmpty(t, readiness.Blockers)
 		assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
-		assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
-		assert.NotContains(t, readiness.Blockers[0].Message, second)
+		assert.Contains(t, readiness.Blockers[0].Message, "ask the Architect which command starts service")
+		assert.Contains(t, readiness.Blockers[0].Message, second)
 		assert.NotContains(t, readiness.Blockers[0].Message, "service_location")
 		assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 			return d.Code == "service_location" && derefStr(d.TargetKey) == "alpha" && strings.Contains(d.Message, second)
@@ -465,7 +465,7 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 			require.NotEmpty(t, readiness.Blockers)
 			assert.Equal(t, "diagnostic", readiness.Blockers[0].Kind)
 			assert.Equal(t, "beta", derefStr(readiness.Blockers[0].TargetKey))
-			assert.Contains(t, readiness.Blockers[0].Message, "The Architect needs to confirm")
+			assert.Contains(t, readiness.Blockers[0].Message, "no committed implementation found for service")
 			assert.True(t, slices.ContainsFunc(unresolved.Diagnostics, func(d *genhighbay.StudioDesignDiagnostic) bool {
 				return d.Code == "service_location" && derefStr(d.TargetKey) == "beta" &&
 					strings.Contains(d.Message, "no committed implementation found")
