@@ -573,6 +573,9 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 	})
 
 	t.Run("old inventory recovery reaches the person and the Architect", func(t *testing.T) {
+		// A draft pins the project commit when it is first materialized.
+		// Start with a fresh workspace so this operation reads this inventory.
+		repo, cp, _, _, _ := adoptedStudioBuildProject(t)
 		writeWorkspaceFiles(t, repo, map[string]string{
 			importguard.InventoryPath: `{"alpha":{"service_package":"gen/alpha","generated":[],"clients":[]}}`,
 		})
@@ -583,13 +586,17 @@ func TestAdoptedProposalRejectsUnlinkedExistingService(t *testing.T) {
 		started, err := cp.RefreshStory(guide)
 		require.NoError(t, err)
 		require.NotNil(t, started.OpID)
+		var result *genhighbay.StoryRefresh
 		require.EventuallyWithT(t, func(collect *assert.CollectT) {
-			result, err := cp.GetStoryRefresh(guide)
-			if assert.NoError(collect, err) && assert.NotNil(collect, result) {
-				assert.Equal(collect, storyRefreshStateFailed, result.State)
-				assert.Contains(collect, derefStr(result.Diagnostic), "Run highbay gen in the project module")
+			refreshed, err := cp.GetStoryRefresh(guide)
+			if assert.NoError(collect, err) && assert.NotNil(collect, refreshed) {
+				result = refreshed
+				assert.Contains(collect, []string{storyRefreshStateFailed, storyRefreshStateSucceeded}, result.State)
 			}
 		}, defaultStoryRefreshTimeout+5*time.Second, 25*time.Millisecond)
+		require.Equal(t, started.OpID, result.OpID)
+		require.Equal(t, storyRefreshStateFailed, result.State)
+		assert.Contains(t, derefStr(result.Diagnostic), "Run highbay gen in the project module")
 		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
 		state, diagnostic := cp.storyOpStateAt(studioOwner, wsDir, wsDev, wsIno)
 		assert.Equal(t, storyRefreshStateFailed, state)
