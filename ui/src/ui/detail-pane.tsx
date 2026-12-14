@@ -24,8 +24,8 @@ import { resolveDialogReturnFocus } from "./dialog";
 // DetailPanePlace names where a detail pane sits: "rail" replaces a page's
 // rail column from its left edge to the window's right edge, "side" docks a
 // 480 px pane at the window's right edge with nothing under it, "overlay"
-// lies over a canvas with a shadow, and "sheet" is the phone full-screen
-// place under the top bar.
+// lies over a canvas with a shadow from under the stage header to above
+// the dock, and "sheet" is the phone full-screen place under the top bar.
 export type DetailPanePlace = "rail" | "side" | "overlay" | "sheet";
 
 // DetailPaneProps configures a detail pane:
@@ -115,13 +115,7 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     const aside = asideRef.current;
     if (aside === null || typeof window === "undefined") return;
     const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
-    const restTop = (el: Element) => {
-      let top = el.getBoundingClientRect().top;
-      for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
-        top += p.scrollTop;
-      }
-      return Math.max(topbarH, top + (document.scrollingElement?.scrollTop ?? 0));
-    };
+    const restTop = (el: Element) => restingTop(el, topbarH);
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeRail());
     const observed = new Set<Element>();
     const watch = (el: Element | null | undefined) => {
@@ -165,6 +159,60 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
     };
   }, [place]);
 
+  // An overlay pane lies over its canvas (the independent review over the
+  // architecture diagram) from under the design studio header to above
+  // the dock at the window's bottom. It is fixed like a rail pane and
+  // measures the same way: its top rests at the stage body's top edge
+  // below the header, so the app bar, the change title and the Design
+  // tabs stay visible and clickable while it is open; its bottom ends
+  // above whichever dock is present (the floating activity panel or the
+  // open Agents dock), so nothing readable sits half under the pane. A
+  // ResizeObserver on the header, the stage body and both docks
+  // re-records the edges only when layout moves them. On a phone width
+  // the stylesheet's sheet rule replaces both edges.
+  useLayoutEffect(() => {
+    if (place !== "overlay") return;
+    const aside = asideRef.current;
+    if (aside === null || typeof window === "undefined") return;
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => placeOverlay());
+    const observed = new Set<Element>();
+    const watch = (el: Element | null | undefined) => {
+      if (el === null || el === undefined || observer === null || observed.has(el)) return;
+      observed.add(el);
+      observer.observe(el);
+    };
+    const placeOverlay = () => {
+      const topbarH = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--topbar-h")) || 0;
+      const studioHead = document.querySelector(".design-studio-head");
+      const anchor = studioHead?.nextElementSibling ?? aside.parentElement;
+      if (anchor !== null && anchor !== undefined) {
+        watch(anchor);
+        watch(studioHead);
+        aside.style.top = `${restingTop(anchor, topbarH)}px`;
+      }
+      const viewportH = window.innerHeight;
+      let bottom = 0;
+      for (const selector of [".workspace-activity-panel", ".ui-dock:not([hidden])"]) {
+        const dock = document.querySelector<HTMLElement>(selector);
+        if (dock === null) continue;
+        watch(dock);
+        const rect = dock.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && rect.top < viewportH) {
+          bottom = Math.max(bottom, viewportH - rect.top + 8);
+        }
+      }
+      aside.style.bottom = `${bottom}px`;
+    };
+    placeOverlay();
+    window.addEventListener("resize", placeOverlay);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", placeOverlay);
+      aside.style.removeProperty("top");
+      aside.style.removeProperty("bottom");
+    };
+  }, [place]);
+
   return (
     <aside ref={asideRef} className="dp" data-place={place} data-detail-pane=""
       aria-labelledby={headingID}>
@@ -196,4 +244,16 @@ export function DetailPane({ place, title, returnTo, sub, onExpand, onClose, chi
       <div className="dp-body">{children}</div>
     </aside>
   );
+}
+
+// restingTop is an element's top edge in document coordinates: its current
+// top plus every scroll amount above it, never above the app bar. A fixed
+// pane records it as its resting top so the pane starts where the element
+// sits when the page is unscrolled, below the header stack.
+function restingTop(el: Element, topbarH: number): number {
+  let top = el.getBoundingClientRect().top;
+  for (let p = el.parentElement; p !== null && p !== document.documentElement; p = p.parentElement) {
+    top += p.scrollTop;
+  }
+  return Math.max(topbarH, top + (document.scrollingElement?.scrollTop ?? 0));
 }

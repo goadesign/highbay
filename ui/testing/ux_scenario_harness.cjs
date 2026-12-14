@@ -5130,6 +5130,30 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
         throw new Error("answer-receipt: the review record did not stay open over Architecture: " +
           await evaluate(tab, `JSON.stringify({ url: location.href, panes: Array.from(document.querySelectorAll('.dp')).map((el) => el.dataset.place), tabs: Array.from(document.querySelectorAll('.overview-tabs a')).map((el) => el.textContent.trim() + (el.getAttribute('aria-current') ? '[current]' : '')), main: document.querySelector('main')?.innerText?.slice(0, 300) })`));
       }
+      // The overlay belongs to the stage: at desktop widths it starts
+      // below the design studio header (the app bar and Design tabs stay
+      // visible) and ends above the activity dock, so nothing readable
+      // is covered at either end.
+      for (const viewport of viewports.filter((entry) => entry.width === 1280 || entry.width === 1440)) {
+        await setViewportAndTheme(tab, viewport, themes[0]);
+        if ((await until(tab, "document.querySelector('.dp[data-place=\"overlay\"]') !== null")).timed_out) {
+          throw new Error(`answer-receipt: the review overlay is missing at ${viewport.width}px`);
+        }
+        const geometry = await evaluate(tab, `(() => {
+          const pane = document.querySelector('.dp[data-place="overlay"]')?.getBoundingClientRect();
+          const bar = document.querySelector('.workspace-bar')?.getBoundingClientRect();
+          const head = document.querySelector('.design-studio-head')?.getBoundingClientRect();
+          const dock = document.querySelector('.workspace-activity-panel:not([hidden])')?.getBoundingClientRect();
+          return { paneTop: pane?.top, paneBottom: pane?.bottom, barBottom: bar?.bottom, headBottom: head?.bottom, dockTop: dock?.top };
+        })()`);
+        if (geometry.paneTop === undefined || geometry.barBottom === undefined || geometry.paneTop < geometry.barBottom ||
+            geometry.headBottom === undefined || geometry.paneTop < geometry.headBottom) {
+          throw new Error(`answer-receipt: the review overlay covers the app bar or studio header at ${viewport.width}px: ${JSON.stringify(geometry)}`);
+        }
+        if (geometry.dockTop !== undefined && geometry.paneBottom > geometry.dockTop) {
+          throw new Error(`answer-receipt: the review overlay covers the activity dock at ${viewport.width}px: ${JSON.stringify(geometry)}`);
+        }
+      }
       await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "detail-review-architecture", viewports, themes);
       const escape = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
       await tab.dt.send("Input.dispatchKeyEvent", { type: "keyDown", ...escape }, tab.sessionId);
