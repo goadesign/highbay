@@ -4,7 +4,7 @@
 // handles, channels, or revision digests.
 
 import type {
-  TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
+  StudioAgreementBlocker, TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
   WorkspaceActivity, WorkspaceAgentActivity, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
@@ -461,6 +461,24 @@ export function describeRoleAttention(
 // without an admitted Highbay tool call.
 export function firstTurnWithoutTools(name: string): string {
   return `The ${name} finished its first turn without using Highbay’s tools.`;
+}
+
+// agreementBlockerPersonText writes the person's sentence for an Agreement
+// blocker. The server's message is the Architect's fact (it names the tool to
+// run and carries compiler output); for the three evaluation states the
+// person reads these plain lines instead. Every other kind keeps the
+// server's message.
+export function agreementBlockerPersonText(blocker: StudioAgreementBlocker): string {
+  switch (blocker.kind) {
+    case "evaluation_failed":
+      return "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.";
+    case "evaluation_not_run":
+      return "Highbay hasn't checked the design yet.";
+    case "evaluation_running":
+      return "Highbay is still checking the design.";
+    default:
+      return blocker.message;
+  }
 }
 
 // describeRoleChip computes the Studio header and terminal tab summary for a role.

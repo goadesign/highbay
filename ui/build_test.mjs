@@ -12429,3 +12429,38 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     dom.window.close();
   }
 });
+
+test("agreement blocker person text names evaluation states plainly", () => {
+  const loadDomain = (entry) => {
+    const bundle = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      write: false,
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
+    return module.exports;
+  };
+  const { agreementBlockerPersonText } = loadDomain("src/domain/roles.ts");
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_failed", message: "system design evaluation failed: compile output" }),
+    "Highbay couldn't check the design. The Architect fixes the problem, then you can confirm it.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_not_run", message: "system design has not been evaluated yet; run refresh_story before confirming Agreement" }),
+    "Highbay hasn't checked the design yet.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }),
+    "Highbay is still checking the design.",
+  );
+  assert.equal(
+    agreementBlockerPersonText({ kind: "decision", message: "choose an option before confirming Agreement" }),
+    "choose an option before confirming Agreement",
+    "other kinds keep the server's message",
+  );
+  const proposalView = fs.readFileSync(path.join(dirname, "src/features/proposal/proposal-view.tsx"), "utf8");
+  assert.ok(proposalView.includes("agreementBlockerPersonText(item)"), "the Design checks list renders the person's sentence");
+});

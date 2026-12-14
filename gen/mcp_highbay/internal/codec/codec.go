@@ -19084,8 +19084,8 @@ func ValidateGetStudioSnapshotResultStudioAgreementBlockerTransport(value *GetSt
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
+		if !(*value.Kind == "pending_design_updates" || *value.Kind == "evaluation_not_run" || *value.Kind == "evaluation_running" || *value.Kind == "evaluation_failed" || *value.Kind == "diagnostic" || *value.Kind == "missing_specification" || *value.Kind == "missing_flow_or_example" || *value.Kind == "decision" || *value.Kind == "review_note" || *value.Kind == "defect" || *value.Kind == "skeptic_running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"pending_design_updates", "evaluation_not_run", "evaluation_running", "evaluation_failed", "diagnostic", "missing_specification", "missing_flow_or_example", "decision", "review_note", "defect", "skeptic_running"}))
 		}
 	}
 	if value.Message != nil {
@@ -19104,9 +19104,9 @@ type GetStudioSnapshotResultStudioAgreementReadinessTransport struct {
 	State *string `json:"state"`
 	// Conditions ordered by priority: unfinished Design updates, user choices
 	// (decision, review_note), evaluation state (evaluation_failed,
-	// evaluation_not_run), team obligations (defect, diagnostic,
-	// missing_specification, missing_flow_or_example), and skeptic_running only
-	// when no other blocker exists.
+	// evaluation_running, evaluation_not_run), team obligations (defect,
+	// diagnostic, missing_specification, missing_flow_or_example), and
+	// skeptic_running only when no other blocker exists.
 	Blockers []*GetStudioSnapshotResultStudioAgreementBlockerTransport `json:"blockers"`
 }
 

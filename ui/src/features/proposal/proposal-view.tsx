@@ -8,7 +8,7 @@ import {
 import { saveStoredValue } from "../../browser-storage";
 import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle, hasDesignComparison, highlightedPath, startFlow } from "../../domain/design-path";
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import { formatBranchLabel } from "../../domain/roles";
+import { agreementBlockerPersonText, formatBranchLabel } from "../../domain/roles";
 import type {
   ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
@@ -158,11 +158,11 @@ export function ProposalView({
   ));
   const blockers = snapshot.agreement?.blockers ?? [];
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
-    item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+    item.kind === "evaluation_running" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
-    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_failed");
+    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
-  const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
+  const checksLabel = snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
   const savedAnswers = new Map<string, "pending" | "applying">();
   for (const update of designUpdates) {
@@ -456,7 +456,7 @@ export function ProposalView({
     <ModalDialog id="workspace-design-checks" open={checksOpen} title="Design checks" onClose={() => setChecksOpen(false)}>
       {designChecks.length === 0 ? <p>The design checks have passed.</p> : (
         <Ledger label="Checks that need work">
-          {designChecks.map((item) => <LedgerRow key={item.kind + item.message}>{item.message}</LedgerRow>)}
+          {designChecks.map((item) => <LedgerRow key={item.kind + item.message}>{agreementBlockerPersonText(item)}</LedgerRow>)}
         </Ledger>
       )}
     </ModalDialog>

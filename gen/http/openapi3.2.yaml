@@ -36257,16 +36257,16 @@ paths:
                                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                                 agreement:
                                     blockers:
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
-                                        - kind: evaluation_failed
+                                        - kind: defect
                                           message: h
                                           target_key: Eum recusandae cum magnam.
                                     state: blocked
@@ -79067,10 +79067,11 @@ components:
                 kind:
                     type: string
                     description: Blocker category.
-                    example: evaluation_failed
+                    example: defect
                     enum:
                         - pending_design_updates
                         - evaluation_not_run
+                        - evaluation_running
                         - evaluation_failed
                         - diagnostic
                         - missing_specification
@@ -79090,7 +79091,7 @@ components:
                     example: Eum recusandae cum magnam.
             description: One server-evaluated condition blocking Agreement (or awaiting an in-progress Skeptic pass) on a proposed Studio revision.
             example:
-                kind: evaluation_failed
+                kind: defect
                 message: h
                 target_key: Eum recusandae cum magnam.
             required:
@@ -79103,18 +79104,18 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/StudioAgreementBlocker'
-                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
+                    description: 'Conditions ordered by priority: unfinished Design updates, user choices (decision, review_note), evaluation state (evaluation_failed, evaluation_running, evaluation_not_run), team obligations (defect, diagnostic, missing_specification, missing_flow_or_example), and skeptic_running only when no other blocker exists.'
                     example:
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                 state:
@@ -79128,16 +79129,16 @@ components:
             description: 'Server-evaluated Agreement readiness for a proposed Studio revision so the browser never duplicates ConfirmIntent''s gate rules. Invariant: state is ready iff blockers is empty; state is skeptic_running iff blockers holds a single skeptic_running item; state is blocked iff blockers holds at least one non-skeptic_running item.'
             example:
                 blockers:
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
-                    - kind: evaluation_failed
+                    - kind: defect
                       message: h
                       target_key: Eum recusandae cum magnam.
                 state: blocked
@@ -86783,16 +86784,16 @@ components:
                       request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
                 agreement:
                     blockers:
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
-                        - kind: evaluation_failed
+                        - kind: defect
                           message: h
                           target_key: Eum recusandae cum magnam.
                     state: blocked
