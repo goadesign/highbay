@@ -124,15 +124,14 @@ func (s testWriterWorkSnapshot) fingerprint() string {
 // or material available, or an outcome already read whose next news has
 // not landed (a checked report, a verdict it cannot act on, or a drop).
 // An outcome not yet served is news and serves at once; the repeats after
-// it wait server-side instead of spinning. Reported keys on the cycle's
-// read fact (reporting itself served that outcome); dropped and
-// could_not_run key on outcomeRead, because reading the assignment
-// material earlier does not mean this outcome was ever served.
+// it wait server-side instead of spinning. Reported and accepted use the
+// cycle's read marker. Dropped and could_not_run use outcomeRead because
+// the Tester may have read its assignment before receiving either verdict.
 func (s testWriterWorkSnapshot) waiting() bool {
 	switch s.kind {
 	case genhighbay.TestWriterWorkKindNoWork, genhighbay.TestWriterWorkKindWaiting:
 		return true
-	case genhighbay.TestWriterWorkKindReported:
+	case genhighbay.TestWriterWorkKindReported, genhighbay.TestWriterWorkKindAccepted:
 		return s.cycle.read
 	case genhighbay.TestWriterWorkKindCouldNotRun, genhighbay.TestWriterWorkKindDropped:
 		return s.cycle.outcomeRead
@@ -307,10 +306,9 @@ func (c *ControlPlane) testWriterWork(
 }
 
 // GetTestWriterAssignment returns the test writer's current work outcome
-// and next valid calls. It waits briefly only while the outcome is a
-// waiting one (no work, or a read report awaiting its verdict); every
-// other outcome returns at once. Material reads join the working copy and
-// mark the assignment read exactly as the former per-change read did.
+// and next valid calls. It waits for new work or a person's answer when
+// the current outcome has no action or unread news. Material reads join
+// the working copy and mark the assignment read.
 func (c *ControlPlane) GetTestWriterAssignment(
 	ctx context.Context,
 ) (*genhighbay.TestWriterAssignmentOutcome, error) {
@@ -337,11 +335,9 @@ func (c *ControlPlane) GetTestWriterAssignment(
 }
 
 // waitForTestWriterWork derives the outcome on the shared bounded poll:
-// while it is a waiting one (no work yet, or a report whose verdict this
-// handle has not read), the derivation repeats until the verdict lands,
-// the bounded wait ends, or the server begins to stop. The caller carries
-// no cursor: a restarted session in a waiting state waits once and gets
-// the truthful outcome.
+// while the outcome is waiting, the derivation repeats until work changes,
+// a person answers, the bounded wait ends, or the server begins to stop.
+// A restarted session needs no cursor to receive the saved outcome.
 func (c *ControlPlane) waitForTestWriterWork(
 	ctx context.Context, principal Principal,
 ) (testWriterWorkSnapshot, error) {
