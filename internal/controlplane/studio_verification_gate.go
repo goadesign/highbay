@@ -23,16 +23,6 @@ import (
 	"github.com/goadesign/highbay/internal/testwriter"
 )
 
-type (
-	// committedTreeEntry records the Git mode and object ID of one committed file.
-	committedTreeEntry struct {
-		// mode is the 6-digit Git tree mode (for example "100644" or "100755").
-		mode string
-		// oid is the Git blob object ID.
-		oid string
-	}
-)
-
 const (
 	// maxGateFindingsShown bounds how many contract gate diffs or importguard
 	// findings a single Conflict refusal names in full.
@@ -123,34 +113,11 @@ func lsCommittedTreeEntries(
 	if err != nil {
 		return nil, err
 	}
-	entries := make(map[string]committedTreeEntry)
 	stripPrefix := ""
 	if clean != "." {
 		stripPrefix = clean + "/"
 	}
-	for _, rec := range strings.Split(string(out), "\x00") {
-		if rec == "" {
-			continue
-		}
-		meta, name, ok := strings.Cut(rec, "\t")
-		if !ok {
-			return nil, errors.New("git ls-tree returned an invalid tree entry")
-		}
-		fields := strings.Fields(meta)
-		if len(fields) < 3 {
-			return nil, errors.New("git ls-tree returned an incomplete tree entry")
-		}
-		rel := name
-		if stripPrefix != "" {
-			var inPrefix bool
-			rel, inPrefix = strings.CutPrefix(name, stripPrefix)
-			if !inPrefix {
-				continue
-			}
-		}
-		entries[rel] = committedTreeEntry{mode: fields[0], oid: fields[2]}
-	}
-	return entries, nil
+	return parseCommittedTreeEntries(out, stripPrefix)
 }
 
 // diffContractClosureEntries enforces full directory-tree immutability across
@@ -160,7 +127,7 @@ func lsCommittedTreeEntries(
 func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []string {
 	isImmutableTreePath := func(rel string) bool {
 		for dir := path.Dir(rel); dir != "."; dir = path.Dir(dir) {
-			if file := base[path.Join(dir, "go.mod")]; file.mode == "100644" || file.mode == "100755" {
+			if base[path.Join(dir, "go.mod")].regular() {
 				return false
 			}
 		}
@@ -187,7 +154,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 		}
 		seen[rel] = true
 		cEntry, ok := cand[rel]
-		if !ok || cEntry != bEntry || (cEntry.mode != "100644" && cEntry.mode != "100755") {
+		if !ok || cEntry != bEntry || !cEntry.regular() {
 			diffs = append(diffs, rel)
 		}
 	}
@@ -199,7 +166,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 			diffs = append(diffs, rel)
 			continue
 		}
-		if cEntry.mode != "100644" && cEntry.mode != "100755" && isProtectedDir(rel) {
+		if !cEntry.regular() && isProtectedDir(rel) {
 			diffs = append(diffs, rel)
 		}
 	}
@@ -211,7 +178,7 @@ func diffContractClosureEntries(base, cand map[string]committedTreeEntry) []stri
 func nestedModuleDirs(entries map[string]committedTreeEntry) []string {
 	var dirs []string
 	for name, file := range entries {
-		if name != "go.mod" && path.Base(name) == "go.mod" && (file.mode == "100644" || file.mode == "100755") {
+		if name != "go.mod" && path.Base(name) == "go.mod" && file.regular() {
 			dirs = append(dirs, path.Dir(name))
 		}
 	}
