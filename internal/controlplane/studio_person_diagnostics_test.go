@@ -105,19 +105,19 @@ func TestStudioPersonDiagnosticsDropsUnfinishedFlowNotes(t *testing.T) {
 
 func TestAffectedServiceKeys(t *testing.T) {
 	proposal := personTestEval(nil)
-	completeBaseline := personTestEval(nil)
-	failedBaseline := personTestEval(nil)
-	failedBaseline.Outcome = designeval.OutcomeFailed
+	evaluatedBaseline := studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)}
 
 	assert.Equal(t, map[string]bool{"intake": true, "commander": true},
-		affectedServiceKeys(nil, proposal, nil),
-		"a brand-new project has every proposed service affected")
-	assert.Equal(t, map[string]bool{"intake": true, "commander": true},
-		affectedServiceKeys(failedBaseline, proposal, nil),
-		"a failed baseline evaluation counts every proposed service affected")
+		affectedServiceKeys(studioBaseline{state: baselineNone}, proposal, nil),
+		"no committed design (a new project) affects every proposed service")
 	assert.Equal(t, map[string]bool{"commander": true},
-		affectedServiceKeys(completeBaseline, proposal, []designeval.ServiceChange{{ServiceKey: "commander"}}))
-	unchanged := affectedServiceKeys(completeBaseline, proposal, nil)
+		affectedServiceKeys(evaluatedBaseline, proposal, []designeval.ServiceChange{{ServiceKey: "commander"}}),
+		"an evaluated baseline affects exactly the compared changes")
+	assert.Equal(t, map[string]bool{"intake": true},
+		affectedServiceKeys(studioBaseline{state: baselineAuthored}, proposal,
+			[]designeval.ServiceChange{{ServiceKey: "intake", SpecificationOnly: true}}),
+		"an authored baseline affects exactly the services whose files changed")
+	unchanged := affectedServiceKeys(evaluatedBaseline, proposal, nil)
 	assert.NotNil(t, unchanged)
 	assert.Empty(t, unchanged, "an unchanged adopted design affects no service")
 }
@@ -139,7 +139,7 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	_, err := validateStudioAgreementGate(
 		base,
 		revisionDecisionAssessment{},
-		personTestEval(nil),
+		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)},
 		[]designeval.ServiceChange{{ServiceKey: "intake"}},
 		"", "", false,
 	)
@@ -151,7 +151,10 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	// Readiness over the same filtered list keeps documentation blockers
 	// only for the affected service (and the index), never for untouched
 	// services.
-	affected := affectedServiceKeys(personTestEval(nil), eval, []designeval.ServiceChange{{ServiceKey: "intake"}})
+	affected := affectedServiceKeys(
+		studioBaseline{state: baselineEvaluated, evaluation: personTestEval(nil)}, eval,
+		[]designeval.ServiceChange{{ServiceKey: "intake"}},
+	)
 	filtered := studioPersonDiagnostics(eval.Diagnostics, affected, unfinishedFlowKeysOf(eval))
 	readiness := computeStudioAgreementReadiness(
 		base, revisionDecisionAssessment{}, personTestEval(nil),
@@ -167,4 +170,23 @@ func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"index", "intake"}, specTargets)
+
+	// An evaluated baseline with services but no Flows still scopes
+	// documentation to the compared changes: the touched service blocks.
+	noFlowBaseline := personTestEval(nil)
+	noFlowBaseline.Flows = nil
+	docEval := personTestEval([]*genhighbay.StudioDesignDiagnostic{
+		personDiag("missing_service_doc", "intake", `Service "intake" is missing docs/design/intake.md.`),
+		personDiag("missing_service_doc", "commander", `Service "commander" is missing docs/design/commander.md.`),
+	})
+	_, err = validateStudioAgreementGate(
+		storedRevision{systemEval: docEval},
+		revisionDecisionAssessment{},
+		studioBaseline{state: baselineEvaluated, evaluation: noFlowBaseline},
+		[]designeval.ServiceChange{{ServiceKey: "intake"}},
+		"", "", false,
+	)
+	require.Error(t, err)
+	assert.Equal(t, `Service "intake" is missing docs/design/intake.md.`, err.Error(),
+		"the touched service's missing document blocks; the untouched service stays out")
 }

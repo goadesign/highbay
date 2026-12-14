@@ -496,7 +496,7 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		// The card and Agreement readiness share one person-visible list:
 		// documentation scoped to affected services, naming failures
 		// rewritten, unfinished-Flow draft notes removed.
-		affected := affectedServiceKeys(baseline.evaluation, targetRev.systemEval, serviceChanges)
+		affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
 		res.Diagnostics = studioPersonDiagnostics(
 			res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
 		)

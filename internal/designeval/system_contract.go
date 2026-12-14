@@ -340,6 +340,39 @@ func ChangedServices(before, after *SystemEvaluation, paths []string) []ServiceC
 	return result
 }
 
+// AuthoredServiceChanges attributes changed authored paths to the services
+// that declare them, for a baseline whose authored sources were saved but
+// whose evaluation failed, so no contract comparison exists. A service is
+// affected when its own design files (services/<svc>/design/**) changed;
+// its specification file alone (docs/design/<svc>.md) is a
+// specification-only change. Shared files attribute to no single service.
+func AuthoredServiceChanges(services []string, paths []string) []ServiceChange {
+	known := make(map[string]bool, len(services))
+	for _, svc := range services {
+		known[svc] = true
+	}
+	changes := make(map[string]ServiceChange)
+	for _, p := range paths {
+		parts := strings.Split(p, "/")
+		switch {
+		case len(parts) >= 4 && parts[0] == "services" && parts[2] == "design" && known[parts[1]]:
+			changes[parts[1]] = ServiceChange{ServiceKey: parts[1]}
+		case len(parts) == 3 && parts[0] == "docs" && parts[1] == "design" && strings.HasSuffix(parts[2], ".md"):
+			svc := strings.TrimSuffix(parts[2], ".md")
+			if known[svc] {
+				if _, affected := changes[svc]; !affected {
+					changes[svc] = ServiceChange{ServiceKey: svc, SpecificationOnly: true}
+				}
+			}
+		}
+	}
+	result := make([]ServiceChange, 0, len(changes))
+	for _, svc := range slices.Sorted(maps.Keys(changes)) {
+		result = append(result, changes[svc])
+	}
+	return result
+}
+
 // EvaluateSystem evaluates a 4-layer system snapshot (authored files + module
 // manifests). It returns the evaluated contracts and diagnostics for any
 // unresolved cross-layer references, or an error if the design cannot compile.

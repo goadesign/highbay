@@ -88,15 +88,18 @@ func personClientPackageDiagnostic(
 }
 
 // affectedServiceKeys returns the service keys a proposal changes relative
-// to its baseline. Without a complete baseline evaluation (a brand-new
-// project, or a baseline that failed evaluation) every proposed service is
-// affected, so documentation stays required. The returned set is never nil.
+// to its baseline, following the baseline state fixed at construction: with
+// no committed design (a new project) every proposed service is affected;
+// with an evaluated or authored baseline exactly the changed services from
+// the comparison are affected, whatever their Flow state. The returned set
+// is never nil.
 func affectedServiceKeys(
-	baseline, proposal *designeval.SystemEvaluation,
+	baseline studioBaseline,
+	proposal *designeval.SystemEvaluation,
 	changes []designeval.ServiceChange,
 ) map[string]bool {
 	affected := make(map[string]bool)
-	if !hasCompleteStudioFlow(baseline) {
+	if baseline.state == baselineNone {
 		if proposal != nil {
 			for _, service := range proposal.ServiceContracts {
 				affected[service.ServiceKey] = true

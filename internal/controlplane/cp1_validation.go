@@ -555,7 +555,7 @@ func (c *ControlPlane) confirm(
 		return storedChangeCard{}, false, err
 	}
 	effectiveSkepticStatus, err := validateStudioAgreementGate(
-		base, decisions, baseline.evaluation, serviceChanges, opState, opDiag, p.WaiveSkeptic,
+		base, decisions, baseline, serviceChanges, opState, opDiag, p.WaiveSkeptic,
 	)
 	if err != nil {
 		return storedChangeCard{}, false, genhighbay.MakeUnprocessable(err)

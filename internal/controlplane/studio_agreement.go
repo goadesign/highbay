@@ -18,8 +18,42 @@ import (
 	"github.com/goadesign/highbay/internal/gitread"
 )
 
+// studioBaselineState classifies the design a proposal is compared against
+// for Agreement. The state is fixed when the baseline is built and stored on
+// the value; consumers never infer it from missing fields.
+type studioBaselineState int
+
+const (
+	// baselineNone means no committed design exists (a new project): every
+	// proposed service counts as affected.
+	baselineNone studioBaselineState = iota
+	// baselineEvaluated means the committed design evaluated successfully
+	// (with or without complete Flows): evaluated services are compared.
+	baselineEvaluated
+	// baselineAuthored means the committed design's authored sources were
+	// saved but its evaluation failed: changed authored files are compared
+	// service by service.
+	baselineAuthored
+)
+
+// baselineStateOf fixes the state of a baseline built from an evaluation and
+// a saved authored design commit: an evaluation wins, then saved sources.
+func baselineStateOf(evaluation *designeval.SystemEvaluation, designCommit string) studioBaselineState {
+	switch {
+	case evaluation != nil:
+		return baselineEvaluated
+	case designCommit != "":
+		return baselineAuthored
+	default:
+		return baselineNone
+	}
+}
+
 // studioBaseline is the design a proposal is compared against for Agreement.
 type studioBaseline struct {
+	// state classifies the baseline for service comparison (see
+	// studioBaselineState); fixed at construction by baselineStateOf.
+	state studioBaselineState
 	// comparedWith identifies the baseline kind shown with the comparison.
 	comparedWith string
 	// projectCommit identifies the project baseline when it has a commit.
@@ -44,7 +78,7 @@ type studioBaseline struct {
 func validateStudioAgreementGate(
 	base storedRevision,
 	decisions revisionDecisionAssessment,
-	baselineEval *designeval.SystemEvaluation,
+	baseline studioBaseline,
 	serviceChanges []designeval.ServiceChange,
 	opState, opDiag string,
 	waiveSkeptic bool,
@@ -84,12 +118,12 @@ func validateStudioAgreementGate(
 		opState,
 		opDiag,
 	)
-	affected := affectedServiceKeys(baselineEval, base.systemEval, serviceChanges)
+	affected := affectedServiceKeys(baseline, base.systemEval, serviceChanges)
 	allDiagnostics = studioPersonDiagnostics(allDiagnostics, affected, unfinishedFlowKeysOf(base.systemEval))
 	readiness := computeStudioAgreementReadiness(
 		base,
 		decisions,
-		baselineEval,
+		baseline.evaluation,
 		serviceChanges,
 		refreshState,
 		allDiagnostics,
@@ -800,6 +834,7 @@ func (c *ControlPlane) studioComparisonBaseline(
 				}
 				if len(paths) == 0 || len(paths) == 1 && paths[0] == "go.sum" {
 					baseline := studioBaseline{
+						state:        baselineStateOf(targetRev.baselineEval, targetRev.baselineDesignCommit),
 						comparedWith: "none", evaluation: targetRev.baselineEval,
 						designCommit: targetRev.baselineDesignCommit, recoversDroppedAgreement: true,
 					}
@@ -811,6 +846,7 @@ func (c *ControlPlane) studioComparisonBaseline(
 			}
 		}
 		return studioBaseline{
+			state:        baselineStateOf(record.systemEval, record.designCommit),
 			comparedWith: "confirmed_revision", evaluation: record.systemEval, designCommit: record.designCommit,
 		}, nil
 	}
@@ -830,15 +866,15 @@ func (c *ControlPlane) studioComparisonBaseline(
 			commit = record.madeFrom.projectCommit()
 		}
 	}
-	if !hasCompleteStudioFlow(eval) {
-		// The saved source still compares embedded files when there is no
-		// evaluated flow to use for a structural comparison.
-		return studioBaseline{comparedWith: "none", designCommit: src}, nil
-	}
+	// An evaluated baseline keeps its service contracts even when it has no
+	// complete Flow: service comparison must not wait for the first Flow,
+	// whose rule belongs to checkStudioFlowOrExampleChange. With no
+	// evaluation, saved authored sources (when present) are the baseline.
+	state := baselineStateOf(eval, src)
 	if commitIDPattern.MatchString(commit) {
-		return studioBaseline{comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
+		return studioBaseline{state: state, comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
 	}
-	return studioBaseline{comparedWith: "none", evaluation: eval, designCommit: src}, nil
+	return studioBaseline{state: state, comparedWith: "none", evaluation: eval, designCommit: src}, nil
 }
 
 // studioAgreementBaseline selects the design to compare against for Agreement.
@@ -853,16 +889,27 @@ func (c *ControlPlane) studioAgreementBaseline(
 }
 
 // agreementServiceChanges reads only the names of authored files that changed
-// between the two immutable designs. Agreement needs no compiler or file contents.
+// between the two immutable designs. Agreement needs no compiler or file
+// contents. The comparison follows the baseline state: evaluated services
+// are diffed contract by contract whatever their Flow state, saved authored
+// sources are attributed file by file, and a new project needs no diff
+// (every proposed service is affected).
 func (c *ControlPlane) agreementServiceChanges(
 	ctx context.Context, baseline studioBaseline, proposal storedRevision,
 ) ([]designeval.ServiceChange, error) {
-	if !hasCompleteStudioFlow(baseline.evaluation) || proposal.systemEval == nil {
+	if proposal.systemEval == nil || baseline.state == baselineNone {
 		return nil, nil
 	}
 	paths, err := c.cards.changedDesignPaths(ctx, baseline.designCommit, proposal.designCommit)
 	if err != nil {
 		return nil, err
+	}
+	if baseline.state == baselineAuthored {
+		services := make([]string, 0, len(proposal.systemEval.ServiceContracts))
+		for _, contract := range proposal.systemEval.ServiceContracts {
+			services = append(services, contract.ServiceKey)
+		}
+		return designeval.AuthoredServiceChanges(services, paths), nil
 	}
 	return designeval.ChangedServices(baseline.evaluation, proposal.systemEval, paths), nil
 }
