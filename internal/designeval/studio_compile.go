@@ -31,7 +31,8 @@ type (
 		// invalidClientPackages coalesces per-target naming failures: a
 		// derived or overridden package name that is not a Go identifier.
 		invalidClientPackages map[string]*clientPackageFailure
-		// clientPackageCollisions coalesces per colliding target pair.
+		// clientPackageCollisions coalesces per colliding package name,
+		// collecting every system that derives it.
 		clientPackageCollisions map[string]*clientPackageFailure
 		// streams and pools resolve Pulse declarations in separate namespaces.
 		streams map[string]*genhighbay.StudioPulseStream
@@ -160,10 +161,10 @@ func (c *studioCompiler) diagnostic(code, target, message string) *genhighbay.St
 }
 
 // clientPackageFailure coalesces naming failures that share one cause:
-// every caller of one badly named system, or both systems of one colliding
-// pair. The compiler publishes one diagnostic per entry.
+// every caller of one badly named system, or every system deriving one
+// colliding package name. The compiler publishes one diagnostic per entry.
 type clientPackageFailure struct {
-	// targets holds the Model keys involved, sorted (one or two entries).
+	// targets holds the Model keys involved, sorted.
 	targets []string
 	// pkg is the attempted package name, empty for an empty Prop override.
 	pkg string
@@ -171,24 +172,31 @@ type clientPackageFailure struct {
 	callers map[string]bool
 }
 
+// addTarget records one more Model key in the failure's system set, sorted.
+func (f *clientPackageFailure) addTarget(target string) {
+	if !slices.Contains(f.targets, target) {
+		f.targets = append(f.targets, target)
+		slices.Sort(f.targets)
+	}
+}
+
 // recordClientPackageFailure coalesces one naming failure so evaluation
-// emits a single diagnostic per system (or per colliding pair) instead of
-// one per calling relationship. It reports false for a failure the registry
-// does not own — one target used with two transports — which keeps the
-// per-relationship diagnostic.
+// emits a single diagnostic per system (or per colliding package group)
+// instead of one per calling relationship. It reports false for a failure
+// the registry does not own — one target used with two transports — whose
+// caller emits it directly via emitClientPackageFailure.
 func (c *studioCompiler) recordClientPackageFailure(failure *clientPackageNameError) bool {
 	if failure.collision {
 		if failure.target == failure.other {
 			return false
 		}
-		targets := []string{failure.target, failure.other}
-		slices.Sort(targets)
-		key := strings.Join(targets, "\x00")
-		entry := c.clientPackageCollisions[key]
+		entry := c.clientPackageCollisions[failure.pkg]
 		if entry == nil {
-			entry = &clientPackageFailure{targets: targets, pkg: failure.pkg, callers: make(map[string]bool)}
-			c.clientPackageCollisions[key] = entry
+			entry = &clientPackageFailure{pkg: failure.pkg, callers: make(map[string]bool)}
+			c.clientPackageCollisions[failure.pkg] = entry
 		}
+		entry.addTarget(failure.target)
+		entry.addTarget(failure.other)
 		entry.callers[failure.caller] = true
 		return true
 	}
@@ -201,6 +209,26 @@ func (c *studioCompiler) recordClientPackageFailure(failure *clientPackageNameEr
 	}
 	entry.callers[failure.caller] = true
 	return true
+}
+
+// emitClientPackageFailure publishes one naming failure the registry does
+// not own (one target used with two transports or kinds) directly, with the
+// same structured fields, so no naming failure falls back to a
+// per-relationship diagnostic carrying raw design-DSL instructions.
+func (c *studioCompiler) emitClientPackageFailure(failure *clientPackageNameError) {
+	targets := []string{failure.target}
+	if failure.other != "" && failure.other != failure.target {
+		targets = append(targets, failure.other)
+	}
+	naming := &genhighbay.ClientPackageNaming{
+		SystemNames:     c.clientPackageSystemNames(targets),
+		CallingServices: []string{failure.caller},
+	}
+	if failure.pkg != "" {
+		naming.AttemptedPackage = &failure.pkg
+	}
+	diagnostic := c.diagnostic("client_package_name", failure.target, failure.message+".")
+	diagnostic.ClientPackage = naming
 }
 
 // emitClientPackageDiagnostics publishes one client_package_name diagnostic
@@ -224,25 +252,28 @@ func (c *studioCompiler) emitClientPackageDiagnostics() {
 				quotedNames(callers), quotedNames(names), entry.pkg,
 			)
 		}
-		diagnostic := c.diagnostic("client_package_name", target, message)
-		diagnostic.SystemNames = names
-		diagnostic.CallingServices = callers
-		if entry.pkg != "" {
-			diagnostic.AttemptedPackage = &entry.pkg
+		naming := &genhighbay.ClientPackageNaming{
+			SystemNames: names, CallingServices: callers,
 		}
+		if entry.pkg != "" {
+			naming.AttemptedPackage = &entry.pkg
+		}
+		diagnostic := c.diagnostic("client_package_name", target, message)
+		diagnostic.ClientPackage = naming
 	}
-	for _, key := range slices.Sorted(maps.Keys(c.clientPackageCollisions)) {
-		entry := c.clientPackageCollisions[key]
+	for _, pkg := range slices.Sorted(maps.Keys(c.clientPackageCollisions)) {
+		entry := c.clientPackageCollisions[pkg]
 		names := c.clientPackageSystemNames(entry.targets)
 		callers := slices.Sorted(maps.Keys(entry.callers))
 		message := fmt.Sprintf(
-			"Client package %q names both %s and %s (called by %s). Rename one system or set Prop(\"clientPackage\", \"...\") on one relationship.",
-			entry.pkg, quotedNames(names[:1]), quotedNames(names[1:]), quotedNames(callers),
+			"Client package %q names %s (called by %s). Rename one system or set Prop(\"clientPackage\", \"...\") on one relationship.",
+			entry.pkg, quotedNames(names), quotedNames(callers),
 		)
+		naming := &genhighbay.ClientPackageNaming{
+			SystemNames: names, CallingServices: callers, AttemptedPackage: &entry.pkg,
+		}
 		diagnostic := c.diagnostic("client_package_name", entry.targets[0], message)
-		diagnostic.SystemNames = names
-		diagnostic.CallingServices = callers
-		diagnostic.AttemptedPackage = &entry.pkg
+		diagnostic.ClientPackage = naming
 	}
 }
 

@@ -118,10 +118,11 @@ func TestStudioClientPackageInvalidNameCoalescesPerSystem(t *testing.T) {
 	diagnostics := namingDiagnostics(sysEval)
 	require.Len(t, diagnostics, 1, "two callers of one badly named system produce one diagnostic")
 	diagnostic := diagnostics[0]
-	assert.Equal(t, []string{"123 Deploy Controller"}, diagnostic.SystemNames)
-	assert.Equal(t, []string{"commander", "correlator"}, diagnostic.CallingServices)
-	require.NotNil(t, diagnostic.AttemptedPackage)
-	assert.Equal(t, "123_deploy_controller", *diagnostic.AttemptedPackage)
+	require.NotNil(t, diagnostic.ClientPackage)
+	assert.Equal(t, []string{"123 Deploy Controller"}, diagnostic.ClientPackage.SystemNames)
+	assert.Equal(t, []string{"commander", "correlator"}, diagnostic.ClientPackage.CallingServices)
+	require.NotNil(t, diagnostic.ClientPackage.AttemptedPackage)
+	assert.Equal(t, "123_deploy_controller", *diagnostic.ClientPackage.AttemptedPackage)
 	assert.Contains(t, diagnostic.Message, `Prop("clientPackage"`,
 		"the Architect-facing message keeps the DSL instruction")
 	assert.Contains(t, diagnostic.Message, `"123_deploy_controller"`,
@@ -150,10 +151,11 @@ func TestStudioClientPackageCollisionCoalescesPerPair(t *testing.T) {
 	diagnostics := namingDiagnostics(sysEval)
 	require.Len(t, diagnostics, 1, "one collision between two systems produces one diagnostic")
 	diagnostic := diagnostics[0]
-	assert.Equal(t, []string{"Deploy  Controller", "Deploy Controller"}, diagnostic.SystemNames)
-	assert.Equal(t, []string{"commander"}, diagnostic.CallingServices)
-	require.NotNil(t, diagnostic.AttemptedPackage)
-	assert.Equal(t, "deploy_controller", *diagnostic.AttemptedPackage)
+	require.NotNil(t, diagnostic.ClientPackage)
+	assert.Equal(t, []string{"Deploy  Controller", "Deploy Controller"}, diagnostic.ClientPackage.SystemNames)
+	assert.Equal(t, []string{"commander"}, diagnostic.ClientPackage.CallingServices)
+	require.NotNil(t, diagnostic.ClientPackage.AttemptedPackage)
+	assert.Equal(t, "deploy_controller", *diagnostic.ClientPackage.AttemptedPackage)
 	assert.True(t, strings.Contains(diagnostic.Message, "Deploy Controller") &&
 		strings.Contains(diagnostic.Message, "Deploy  Controller"),
 		"the message names both systems: %s", diagnostic.Message)
@@ -167,8 +169,79 @@ func TestStudioClientPackageEmptyPropOverride(t *testing.T) {
 	diagnostics := namingDiagnostics(sysEval)
 	require.Len(t, diagnostics, 1)
 	diagnostic := diagnostics[0]
-	assert.Equal(t, []string{"Deploy Controller"}, diagnostic.SystemNames)
-	assert.Equal(t, []string{"commander"}, diagnostic.CallingServices)
-	assert.Nil(t, diagnostic.AttemptedPackage, "an empty override attempts no package name")
+	require.NotNil(t, diagnostic.ClientPackage)
+	assert.Equal(t, []string{"Deploy Controller"}, diagnostic.ClientPackage.SystemNames)
+	assert.Equal(t, []string{"commander"}, diagnostic.ClientPackage.CallingServices)
+	assert.Nil(t, diagnostic.ClientPackage.AttemptedPackage, "an empty override attempts no package name")
 	assert.Contains(t, diagnostic.Message, "clientPackage")
+}
+
+func TestStudioClientPackageCollisionGroupOfThree(t *testing.T) {
+	sysEval := evaluateMutatedIncidents(t, func(t *testing.T, model string) string {
+		model = makeAnonymousDeployController(t, model)
+		model = replaceFixture(t, model, "\t\tExternal()\n\t})\n",
+			"\t\tExternal()\n\t})\n"+
+				"\n\tDeployControllerMirror := SoftwareSystem(\"Deploy  Controller\", \"Second external deployment orchestrator.\", func() {\n"+
+				"\t\tExternal()\n"+
+				"\t})\n"+
+				"\n\tDeployControllerThird := SoftwareSystem(\"Deploy   Controller\", \"Third external deployment orchestrator.\", func() {\n"+
+				"\t\tExternal()\n"+
+				"\t})\n")
+		model = replaceFixture(t, model,
+			"\t\t\t\tCalls(\"execute_canary_rollback\")\n\t\t\t})\n\t\t})\n",
+			"\t\t\t\tCalls(\"execute_canary_rollback\")\n\t\t\t})\n"+
+				"\t\t\tUses(DeployControllerMirror, \"Executes confirmed canary rollbacks via the mirror\", \"HTTPS\", func() {\n"+
+				"\t\t\t\tKey(\"exec_rollback_mirror\")\n"+
+				"\t\t\t\tTransport(\"http\")\n"+
+				"\t\t\t\tCalls(\"execute_canary_rollback\")\n"+
+				"\t\t\t})\n"+
+				"\t\t\tUses(DeployControllerThird, \"Executes confirmed canary rollbacks via the third controller\", \"HTTPS\", func() {\n"+
+				"\t\t\t\tKey(\"exec_rollback_third\")\n"+
+				"\t\t\t\tTransport(\"http\")\n"+
+				"\t\t\t\tCalls(\"execute_canary_rollback\")\n"+
+				"\t\t\t})\n\t\t})\n")
+		return model
+	})
+
+	diagnostics := namingDiagnostics(sysEval)
+	require.Len(t, diagnostics, 1, "three systems deriving one package produce one finding, not one per pair")
+	diagnostic := diagnostics[0]
+	require.NotNil(t, diagnostic.ClientPackage)
+	assert.Equal(t, []string{"Deploy   Controller", "Deploy  Controller", "Deploy Controller"},
+		diagnostic.ClientPackage.SystemNames)
+	assert.Equal(t, []string{"commander"}, diagnostic.ClientPackage.CallingServices)
+	require.NotNil(t, diagnostic.ClientPackage.AttemptedPackage)
+	assert.Equal(t, "deploy_controller", *diagnostic.ClientPackage.AttemptedPackage)
+	for _, name := range []string{"Deploy Controller", "Deploy  Controller", "Deploy   Controller"} {
+		assert.Contains(t, diagnostic.Message, name)
+	}
+}
+
+func TestStudioClientPackageSameTargetTwoTransports(t *testing.T) {
+	sysEval := evaluateMutatedIncidents(t, func(t *testing.T, model string) string {
+		model = makeAnonymousDeployController(t, model)
+		return replaceFixture(t, model,
+			"\t\t\t\tCalls(\"execute_canary_rollback\")\n\t\t\t})\n\t\t})\n",
+			"\t\t\t\tCalls(\"execute_canary_rollback\")\n\t\t\t})\n"+
+				"\t\t\tUses(DeployController, \"Executes confirmed canary rollbacks over gRPC\", \"gRPC\", func() {\n"+
+				"\t\t\t\tKey(\"exec_rollback_grpc\")\n"+
+				"\t\t\t\tTransport(\"grpc\")\n"+
+				"\t\t\t\tCalls(\"execute_canary_rollback\")\n"+
+				"\t\t\t})\n\t\t})\n")
+	})
+
+	diagnostics := namingDiagnostics(sysEval)
+	require.Len(t, diagnostics, 1, "one target used with two transports is one naming finding")
+	diagnostic := diagnostics[0]
+	require.NotNil(t, diagnostic.ClientPackage)
+	assert.Equal(t, []string{"Deploy Controller"}, diagnostic.ClientPackage.SystemNames)
+	assert.Equal(t, []string{"commander"}, diagnostic.ClientPackage.CallingServices)
+	require.NotNil(t, diagnostic.ClientPackage.AttemptedPackage)
+	assert.Equal(t, "deploy_controller", *diagnostic.ClientPackage.AttemptedPackage)
+	for _, other := range sysEval.Diagnostics {
+		if other.Code == "unresolved_key" {
+			assert.NotContains(t, other.Message, "distinct targets",
+				"the declined naming failure must not leak as a per-relationship diagnostic")
+		}
+	}
 }

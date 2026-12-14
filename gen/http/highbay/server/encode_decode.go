@@ -14109,25 +14109,42 @@ func marshalHighbayTraceSpanToTraceSpanResponseBody(v *highbay.TraceSpan) *Trace
 // type *highbay.StudioDesignDiagnostic.
 func marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(v *highbay.StudioDesignDiagnostic) *StudioDesignDiagnosticResponseBody {
 	res := &StudioDesignDiagnosticResponseBody{
-		Code:             v.Code,
-		File:             v.File,
-		Line:             v.Line,
-		FlowKey:          v.FlowKey,
-		TargetKey:        v.TargetKey,
+		Code:      v.Code,
+		File:      v.File,
+		Line:      v.Line,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   v.Message,
+	}
+	if v.ClientPackage != nil {
+		res.ClientPackage = marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v.ClientPackage)
+	}
+
+	return res
+}
+
+// marshalHighbayClientPackageNamingToClientPackageNamingResponseBody builds a
+// value of type *ClientPackageNamingResponseBody from a value of type
+// *highbay.ClientPackageNaming.
+func marshalHighbayClientPackageNamingToClientPackageNamingResponseBody(v *highbay.ClientPackageNaming) *ClientPackageNamingResponseBody {
+	res := &ClientPackageNamingResponseBody{
 		AttemptedPackage: v.AttemptedPackage,
-		Message:          v.Message,
 	}
 	if v.SystemNames != nil {
 		res.SystemNames = make([]string, len(v.SystemNames))
 		for i, val := range v.SystemNames {
 			res.SystemNames[i] = val
 		}
+	} else {
+		res.SystemNames = []string{}
 	}
 	if v.CallingServices != nil {
 		res.CallingServices = make([]string, len(v.CallingServices))
 		for i, val := range v.CallingServices {
 			res.CallingServices[i] = val
 		}
+	} else {
+		res.CallingServices = []string{}
 	}
 
 	return res

@@ -282,6 +282,17 @@ var TraceTick = Type("TraceTick", func() {
 })
 
 // StudioDesignDiagnostic reports one structured system design evaluation diagnostic.
+// ClientPackageNaming carries the structured facts of a client_package_name
+// diagnostic: which systems could not be given a client package name, which
+// services call them, and the package name that was attempted.
+var ClientPackageNaming = Type("ClientPackageNaming", func() {
+	Description("Structured client package naming failure, present exactly when a diagnostic's code is client_package_name.")
+	Attribute("system_names", ArrayOf(String), "Display names of the external systems whose client package could not be named or collides.")
+	Attribute("calling_services", ArrayOf(String), "Sorted keys of the services that call the named systems.")
+	Attribute("attempted_package", String, "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.")
+	Required("system_names", "calling_services")
+})
+
 var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Description("Issue found while checking how the system design fits together or what its architecture views describe.")
 	Attribute("code", String, "Diagnostic category.", func() {
@@ -300,9 +311,7 @@ var StudioDesignDiagnostic = Type("StudioDesignDiagnostic", func() {
 	Attribute("line", Int, "1-based line number when known.", func() { Minimum(1) })
 	Attribute("flow_key", String, "Enclosing Story Flow key when the diagnostic belongs to a Flow step or flow-scoped binding.", func() { MinLength(1) })
 	Attribute("target_key", String, "Referenced element, relationship, service, decision, or @symbol key.")
-	Attribute("system_names", ArrayOf(String), "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.")
-	Attribute("calling_services", ArrayOf(String), "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.")
-	Attribute("attempted_package", String, "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.")
+	Attribute("client_package", ClientPackageNaming, "Structured naming failure; present exactly when code is client_package_name.")
 	Attribute("message", String, "Plain-English explanation and fix guidance.", func() { MinLength(1) })
 	Required("code", "message")
 })

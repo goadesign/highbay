@@ -36691,61 +36691,69 @@ paths:
                                         In mollitia eos distinctio ut.: Provident soluta ea asperiores qui.
                                         Ut blanditiis sed enim veritatis doloremque dolorum.: Animi earum et qui.
                                 diagnostics:
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
                                 embedded_design_changes:
                                     files:
@@ -45260,47 +45268,53 @@ paths:
                                       key: "2"
                                 diagnostic: Natus tenetur laborum aut veniam est delectus.
                                 diagnostics:
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Qui ipsa corrupti sequi molestiae minus.
                                 eval_outcome: succeeded
@@ -46830,33 +46844,37 @@ paths:
                                       key: "2"
                                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                                 diagnostics:
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
-                                    - attempted_package: Voluptate et.
-                                      calling_services:
-                                        - Harum ipsa iste eaque ad magnam.
-                                        - Neque et.
-                                        - Odio excepturi saepe qui voluptas maiores.
+                                    - client_package:
+                                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                                        calling_services:
+                                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                            - Perspiciatis impedit.
+                                            - Id quis aut modi ea et iusto.
+                                        system_names:
+                                            - Eveniet omnis explicabo repudiandae non ea vero.
+                                            - Quidem dicta nemo.
+                                            - Exercitationem velit aliquid.
                                       code: missing_service_doc
                                       file: Quo rerum repudiandae.
                                       flow_key: ddh
                                       line: 8700192173967439402
                                       message: a
-                                      system_names:
-                                        - Doloremque dignissimos veniam nesciunt et quis.
-                                        - Enim qui consequatur nemo nesciunt autem.
                                       target_key: Assumenda cum consequuntur quis.
                                 draft_folder: Dolor animi natus.
                                 eval_outcome: succeeded
@@ -60543,6 +60561,47 @@ components:
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
             required:
                 - commit
+        ClientPackageNaming:
+            type: object
+            properties:
+                attempted_package:
+                    type: string
+                    description: Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.
+                    example: Ut necessitatibus exercitationem tempore totam qui aut.
+                calling_services:
+                    type: array
+                    items:
+                        type: string
+                        example: Quisquam reprehenderit natus rerum eaque blanditiis.
+                    description: Sorted keys of the services that call the named systems.
+                    example:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                system_names:
+                    type: array
+                    items:
+                        type: string
+                        example: Eveniet omnis explicabo repudiandae non ea vero.
+                    description: Display names of the external systems whose client package could not be named or collides.
+                    example:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
+            description: Structured client package naming failure, present exactly when a diagnostic's code is client_package_name.
+            example:
+                attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                calling_services:
+                    - Quisquam reprehenderit natus rerum eaque blanditiis.
+                    - Perspiciatis impedit.
+                    - Id quis aut modi ea et iusto.
+                system_names:
+                    - Eveniet omnis explicabo repudiandae non ea vero.
+                    - Quidem dicta nemo.
+                    - Exercitationem velit aliquid.
+            required:
+                - system_names
+                - calling_services
         ConfigureModelPayload:
             type: object
             properties:
@@ -74515,33 +74574,37 @@ components:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
                     description: Structured system design evaluation diagnostics (missing service docs, unresolved Story keys, missing C4 relationships, or compile errors); empty when none exist.
                     example:
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
                 draft_folder:
                     type: string
@@ -76078,33 +76141,37 @@ components:
                       key: "2"
                 diagnostic: Consequatur minima temporibus enim minima consectetur.
                 diagnostics:
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
                 draft_folder: Dolor animi natus.
                 eval_outcome: succeeded
@@ -79971,20 +80038,8 @@ components:
         StudioDesignDiagnostic:
             type: object
             properties:
-                attempted_package:
-                    type: string
-                    description: Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.
-                    example: Voluptate et.
-                calling_services:
-                    type: array
-                    items:
-                        type: string
-                        example: Harum ipsa iste eaque ad magnam.
-                    description: Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.
-                    example:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                client_package:
+                    $ref: '#/components/schemas/ClientPackageNaming'
                 code:
                     type: string
                     description: Diagnostic category.
@@ -80018,34 +80073,27 @@ components:
                     description: Plain-English explanation and fix guidance.
                     example: a
                     minLength: 1
-                system_names:
-                    type: array
-                    items:
-                        type: string
-                        example: Doloremque dignissimos veniam nesciunt et quis.
-                    description: Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.
-                    example:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                 target_key:
                     type: string
                     description: Referenced element, relationship, service, decision, or @symbol key.
                     example: Assumenda cum consequuntur quis.
             description: Issue found while checking how the system design fits together or what its architecture views describe.
             example:
-                attempted_package: Voluptate et.
-                calling_services:
-                    - Harum ipsa iste eaque ad magnam.
-                    - Neque et.
-                    - Odio excepturi saepe qui voluptas maiores.
+                client_package:
+                    attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                    calling_services:
+                        - Quisquam reprehenderit natus rerum eaque blanditiis.
+                        - Perspiciatis impedit.
+                        - Id quis aut modi ea et iusto.
+                    system_names:
+                        - Eveniet omnis explicabo repudiandae non ea vero.
+                        - Quidem dicta nemo.
+                        - Exercitationem velit aliquid.
                 code: missing_service_doc
                 file: Quo rerum repudiandae.
                 flow_key: ddh
                 line: 8700192173967439402
                 message: a
-                system_names:
-                    - Doloremque dignissimos veniam nesciunt et quis.
-                    - Enim qui consequatur nemo nesciunt autem.
                 target_key: Assumenda cum consequuntur quis.
             required:
                 - code
@@ -83962,61 +84010,69 @@ components:
                         $ref: '#/components/schemas/StudioDesignDiagnostic'
                     description: Structured system design evaluation diagnostics.
                     example:
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
-                        - attempted_package: Voluptate et.
-                          calling_services:
-                            - Harum ipsa iste eaque ad magnam.
-                            - Neque et.
-                            - Odio excepturi saepe qui voluptas maiores.
+                        - client_package:
+                            attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                            calling_services:
+                                - Quisquam reprehenderit natus rerum eaque blanditiis.
+                                - Perspiciatis impedit.
+                                - Id quis aut modi ea et iusto.
+                            system_names:
+                                - Eveniet omnis explicabo repudiandae non ea vero.
+                                - Quidem dicta nemo.
+                                - Exercitationem velit aliquid.
                           code: missing_service_doc
                           file: Quo rerum repudiandae.
                           flow_key: ddh
                           line: 8700192173967439402
                           message: a
-                          system_names:
-                            - Doloremque dignissimos veniam nesciunt et quis.
-                            - Enim qui consequatur nemo nesciunt autem.
                           target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     $ref: '#/components/schemas/EmbeddedDesignChanges'
@@ -87272,61 +87328,69 @@ components:
                         In mollitia eos distinctio ut.: Provident soluta ea asperiores qui.
                         Ut blanditiis sed enim veritatis doloremque dolorum.: Animi earum et qui.
                 diagnostics:
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
-                    - attempted_package: Voluptate et.
-                      calling_services:
-                        - Harum ipsa iste eaque ad magnam.
-                        - Neque et.
-                        - Odio excepturi saepe qui voluptas maiores.
+                    - client_package:
+                        attempted_package: Ut necessitatibus exercitationem tempore totam qui aut.
+                        calling_services:
+                            - Quisquam reprehenderit natus rerum eaque blanditiis.
+                            - Perspiciatis impedit.
+                            - Id quis aut modi ea et iusto.
+                        system_names:
+                            - Eveniet omnis explicabo repudiandae non ea vero.
+                            - Quidem dicta nemo.
+                            - Exercitationem velit aliquid.
                       code: missing_service_doc
                       file: Quo rerum repudiandae.
                       flow_key: ddh
                       line: 8700192173967439402
                       message: a
-                      system_names:
-                        - Doloremque dignissimos veniam nesciunt et quis.
-                        - Enim qui consequatur nemo nesciunt autem.
                       target_key: Assumenda cum consequuntur quis.
                 embedded_design_changes:
                     files:

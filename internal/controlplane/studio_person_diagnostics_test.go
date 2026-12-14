@@ -63,10 +63,11 @@ func TestStudioPersonDiagnosticsScopesServiceDocs(t *testing.T) {
 
 func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
 	single := &genhighbay.StudioDesignDiagnostic{
-		Code:            "client_package_name",
-		Message:         `Use Prop("clientPackage", "package_name") to give the client from "commander" to "Payments Gateway" a Go package name.`,
-		SystemNames:     []string{"Payments Gateway"},
-		CallingServices: []string{"commander"},
+		Code:    "client_package_name",
+		Message: `Use Prop("clientPackage", "package_name") to give the client from "commander" to "Payments Gateway" a Go package name.`,
+		ClientPackage: &genhighbay.ClientPackageNaming{
+			SystemNames: []string{"Payments Gateway"}, CallingServices: []string{"commander"},
+		},
 	}
 	person := studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{single}, map[string]bool{}, nil)
 	require.Len(t, person, 1)
@@ -76,16 +77,67 @@ func TestStudioPersonDiagnosticsRewritesClientPackageName(t *testing.T) {
 		"the Architect's stored diagnostic keeps the design-DSL instruction")
 
 	pair := &genhighbay.StudioDesignDiagnostic{
-		Code:            "client_package_name",
-		Message:         `Client package "deploy_controller" names both "Deploy Controller" and "Deploy  Controller".`,
-		SystemNames:     []string{"Deploy Controller", "Deploy  Controller"},
-		CallingServices: []string{"commander"},
+		Code:    "client_package_name",
+		Message: `Client package "deploy_controller" names both "Deploy Controller" and "Deploy  Controller".`,
+		ClientPackage: &genhighbay.ClientPackageNaming{
+			SystemNames: []string{"Deploy Controller", "Deploy  Controller"}, CallingServices: []string{"commander"},
+		},
 	}
 	person = studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{pair}, map[string]bool{}, nil)
 	require.Len(t, person, 1)
 	assert.Equal(t,
 		"The Architect will name the client packages for Deploy Controller and Deploy  Controller before agreement.",
 		person[0].Message)
+
+	triple := &genhighbay.StudioDesignDiagnostic{
+		Code:    "client_package_name",
+		Message: `Client package "deploy_controller" names "Deploy Controller", "Deploy  Controller", "Deploy   Controller".`,
+		ClientPackage: &genhighbay.ClientPackageNaming{
+			SystemNames:     []string{"Deploy   Controller", "Deploy  Controller", "Deploy Controller"},
+			CallingServices: []string{"commander"},
+		},
+	}
+	person = studioPersonDiagnostics([]*genhighbay.StudioDesignDiagnostic{triple}, map[string]bool{}, nil)
+	require.Len(t, person, 1)
+	assert.Equal(t,
+		"The Architect will name the client packages for Deploy   Controller, Deploy  Controller, and Deploy Controller before agreement.",
+		person[0].Message)
+}
+
+// TestStudioPersonDiagnosticsNoDSLInstructions scans every person-visible
+// diagnostic across all naming failure kinds and requires that none carries
+// a design-DSL instruction, while the Architect's originals keep theirs.
+func TestStudioPersonDiagnosticsNoDSLInstructions(t *testing.T) {
+	draftKey := "draft_flow"
+	attempted := "deploy_controller"
+	naming := func(message string, names []string, attemptedPackage *string) *genhighbay.StudioDesignDiagnostic {
+		return &genhighbay.StudioDesignDiagnostic{
+			Code: "client_package_name", Message: message,
+			ClientPackage: &genhighbay.ClientPackageNaming{
+				SystemNames: names, CallingServices: []string{"commander"}, AttemptedPackage: attemptedPackage,
+			},
+		}
+	}
+	diagnostics := []*genhighbay.StudioDesignDiagnostic{
+		naming(`Prop("clientPackage", "...") on the relationship from "commander" to "Payments Gateway" needs a Go package name.`,
+			[]string{"Payments Gateway"}, nil),
+		naming(`Client package "deploy_controller" in "commander" names distinct targets or transports. Give each its own clientPackage.`,
+			[]string{"Deploy Controller"}, &attempted),
+		naming(`Use Prop("clientPackage", "package_name") to give the client from "commander" to "123 Deploy Controller" a valid Go package name: "123_deploy_controller" is not a valid Go identifier.`,
+			[]string{"123 Deploy Controller"}, &attempted),
+		naming(`Client package "deploy_controller" names "Deploy Controller", "Deploy  Controller", "Deploy   Controller" (called by "commander"). Rename one system or set Prop("clientPackage", "...") on one relationship.`,
+			[]string{"Deploy   Controller", "Deploy  Controller", "Deploy Controller"}, &attempted),
+		personDiag("missing_service_doc", "intake", "missing intake"),
+		{Code: "unresolved_key", FlowKey: &draftKey, Message: "draft note"},
+	}
+	person := studioPersonDiagnostics(diagnostics, map[string]bool{"intake": true}, map[string]bool{"draft_flow": true})
+	require.Len(t, person, 5, "four naming findings plus the affected service document; the draft note stays out")
+	for _, diagnostic := range person {
+		assert.NotContains(t, diagnostic.Message, "Prop(",
+			"no person-visible diagnostic carries a design-DSL instruction: %s", diagnostic.Message)
+	}
+	assert.Contains(t, diagnostics[0].Message, "Prop(",
+		"the Architect's stored diagnostic keeps its instruction")
 }
 
 func TestStudioPersonDiagnosticsDropsUnfinishedFlowNotes(t *testing.T) {
@@ -124,10 +176,11 @@ func TestAffectedServiceKeys(t *testing.T) {
 
 func TestStudioAgreementGatePersonDiagnostics(t *testing.T) {
 	naming := &genhighbay.StudioDesignDiagnostic{
-		Code:            "client_package_name",
-		Message:         `Use Prop("clientPackage", "package_name") to give the client from "commander" to "Payments Gateway" a Go package name.`,
-		SystemNames:     []string{"Payments Gateway"},
-		CallingServices: []string{"commander"},
+		Code:    "client_package_name",
+		Message: `Use Prop("clientPackage", "package_name") to give the client from "commander" to "Payments Gateway" a Go package name.`,
+		ClientPackage: &genhighbay.ClientPackageNaming{
+			SystemNames: []string{"Payments Gateway"}, CallingServices: []string{"commander"},
+		},
 	}
 	eval := personTestEval([]*genhighbay.StudioDesignDiagnostic{
 		naming,

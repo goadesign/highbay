@@ -12875,17 +12875,23 @@ type StudioDesignDiagnosticResponseBody struct {
 	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `form:"target_key,omitempty" json:"target_key,omitempty" xml:"target_key,omitempty"`
-	// Display names of the external systems whose client package could not be
-	// named or collides; set only for client_package_name diagnostics.
-	SystemNames []string `form:"system_names,omitempty" json:"system_names,omitempty" xml:"system_names,omitempty"`
-	// Sorted keys of the services that call the named systems; set only for
-	// client_package_name diagnostics.
-	CallingServices []string `form:"calling_services,omitempty" json:"calling_services,omitempty" xml:"calling_services,omitempty"`
-	// Derived or attempted Go package name when it is not a valid identifier;
-	// unset when naming was never attempted.
-	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *ClientPackageNamingResponseBody `form:"client_package,omitempty" json:"client_package,omitempty" xml:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ClientPackageNamingResponseBody is used to define fields on response body
+// types.
+type ClientPackageNamingResponseBody struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `form:"system_names,omitempty" json:"system_names,omitempty" xml:"system_names,omitempty"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `form:"calling_services,omitempty" json:"calling_services,omitempty" xml:"calling_services,omitempty"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `form:"attempted_package,omitempty" json:"attempted_package,omitempty" xml:"attempted_package,omitempty"`
 }
 
 // DraftDecisionResponseBody is used to define fields on response body types.
@@ -63969,6 +63975,11 @@ func ValidateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
+	if body.ClientPackage != nil {
+		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, "body.client_package"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
@@ -64001,10 +64012,39 @@ func validateStudioDesignDiagnosticResponseBody(body *StudioDesignDiagnosticResp
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
 		}
 	}
+	if body.ClientPackage != nil {
+		if err2 := validateClientPackageNamingResponseBody(body.ClientPackage, path+".client_package"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Message != nil {
 		if utf8.RuneCountInString(*body.Message) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".message", *body.Message, utf8.RuneCountInString(*body.Message), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateClientPackageNamingResponseBody runs the validations defined on
+// ClientPackageNaming
+func ValidateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBody) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return
+}
+
+// validateClientPackageNamingResponseBody checks ClientPackageNaming and
+// reports errors using the path supplied by its caller
+func validateClientPackageNamingResponseBody(body *ClientPackageNamingResponseBody, path string) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", path))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", path))
 	}
 	return
 }

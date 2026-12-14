@@ -5131,6 +5131,17 @@ func ValidateChooseServiceTransport(body *ChooseServiceTransport) (err error) {
 	return
 }
 
+// ValidateClientPackageNamingTransport runs the validations defined on ClientPackageNamingTransport.
+func ValidateClientPackageNamingTransport(body *ClientPackageNamingTransport) (err error) {
+	if body.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if body.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
+	}
+	return
+}
+
 // ValidateConfirmedAnswerTransport runs the validations defined on ConfirmedAnswerTransport.
 func ValidateConfirmedAnswerTransport(body *ConfirmedAnswerTransport) (err error) {
 	if body.ID == nil {
@@ -8619,6 +8630,11 @@ func ValidateStudioDesignDiagnosticTransport(body *StudioDesignDiagnosticTranspo
 	if body.FlowKey != nil {
 		if utf8.RuneCountInString(*body.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *body.FlowKey, utf8.RuneCountInString(*body.FlowKey), 1, true))
+		}
+	}
+	if body.ClientPackage != nil {
+		if err2 := ValidateClientPackageNamingTransport(body.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if body.Message != nil {

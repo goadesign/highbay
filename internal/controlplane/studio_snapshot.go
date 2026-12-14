@@ -488,18 +488,20 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		&assessment,
 		fallbackDocs,
 	)
+	// Every card view (proposal, confirmed, or historical) shows the same
+	// person-visible list, scoped by this revision's stored baseline:
+	// documentation for affected services only, naming failures rewritten,
+	// unfinished-Flow draft notes removed. Agreement readiness consumes
+	// the identical list below.
+	serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
+	if err != nil {
+		return nil, err
+	}
+	affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
+	res.Diagnostics = studioPersonDiagnostics(
+		res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
+	)
 	if subjectKind == "proposal" && !historical {
-		serviceChanges, err := c.agreementServiceChanges(ctx, baseline, targetRev)
-		if err != nil {
-			return nil, err
-		}
-		// The card and Agreement readiness share one person-visible list:
-		// documentation scoped to affected services, naming failures
-		// rewritten, unfinished-Flow draft notes removed.
-		affected := affectedServiceKeys(baseline, targetRev.systemEval, serviceChanges)
-		res.Diagnostics = studioPersonDiagnostics(
-			res.Diagnostics, affected, unfinishedFlowKeysOf(targetRev.systemEval),
-		)
 		res.Agreement = computeStudioAgreementReadiness(
 			targetRev,
 			assessment,

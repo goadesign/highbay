@@ -2291,6 +2291,19 @@ type ChooseService struct {
 	Commit RepositoryCommit
 }
 
+// Structured client package naming failure, present exactly when a
+// diagnostic's code is client_package_name.
+type ClientPackageNaming struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string
+}
+
 // ConfigureModelPayload is the payload type of the highbay service
 // configure_model method.
 type ConfigureModelPayload struct {
@@ -5581,15 +5594,8 @@ type StudioDesignDiagnostic struct {
 	FlowKey *string
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string
-	// Display names of the external systems whose client package could not be
-	// named or collides; set only for client_package_name diagnostics.
-	SystemNames []string
-	// Sorted keys of the services that call the named systems; set only for
-	// client_package_name diagnostics.
-	CallingServices []string
-	// Derived or attempted Go package name when it is not a valid identifier;
-	// unset when naming was never attempted.
-	AttemptedPackage *string
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *ClientPackageNaming
 	// Plain-English explanation and fix guidance.
 	Message string
 }
@@ -12142,6 +12148,32 @@ func validatejsonChooseServiceTransport(value *jsonChooseServiceTransport) (err 
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// jsonClientPackageNamingTransport stores JSON fields until they have been validated.
+type jsonClientPackageNamingTransport struct {
+	// Display names of the external systems whose client package could not be
+	// named or collides.
+	SystemNames []string `json:"system_names"`
+	// Sorted keys of the services that call the named systems.
+	CallingServices []string `json:"calling_services"`
+	// Derived or attempted Go package name; absent when naming was never attempted
+	// because a clientPackage override was empty.
+	AttemptedPackage *string `json:"attempted_package,omitempty"`
+}
+
+// validatejsonClientPackageNamingTransport checks decoded JSON before it becomes a service value.
+func validatejsonClientPackageNamingTransport(value *jsonClientPackageNamingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "body"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "body"))
 	}
 	return err
 }
@@ -20973,15 +21005,8 @@ type jsonStudioDesignDiagnosticTransport struct {
 	FlowKey *string `json:"flow_key,omitempty"`
 	// Referenced element, relationship, service, decision, or @symbol key.
 	TargetKey *string `json:"target_key,omitempty"`
-	// Display names of the external systems whose client package could not be
-	// named or collides; set only for client_package_name diagnostics.
-	SystemNames []string `json:"system_names,omitempty"`
-	// Sorted keys of the services that call the named systems; set only for
-	// client_package_name diagnostics.
-	CallingServices []string `json:"calling_services,omitempty"`
-	// Derived or attempted Go package name when it is not a valid identifier;
-	// unset when naming was never attempted.
-	AttemptedPackage *string `json:"attempted_package,omitempty"`
+	// Structured naming failure; present exactly when code is client_package_name.
+	ClientPackage *jsonClientPackageNamingTransport `json:"client_package,omitempty"`
 	// Plain-English explanation and fix guidance.
 	Message *string `json:"message"`
 }
@@ -21010,6 +21035,11 @@ func validatejsonStudioDesignDiagnosticTransport(value *jsonStudioDesignDiagnost
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := validatejsonClientPackageNamingTransport(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Message != nil {
@@ -31488,6 +31518,17 @@ func validateProjectCheckRunningOriginal(value *ProjectCheckRunning) (err error)
 	return err
 }
 
+// validateClientPackageNamingOriginal checks the original typed value before JSON conversion.
+func validateClientPackageNamingOriginal(value *ClientPackageNaming) (err error) {
+	if value.SystemNames == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_names", "value"))
+	}
+	if value.CallingServices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("calling_services", "value"))
+	}
+	return err
+}
+
 // validateConfigureModelPayloadOriginal checks the original typed value before JSON conversion.
 func validateConfigureModelPayloadOriginal(value *ConfigureModelPayload) (err error) {
 	if value.Provider != nil {
@@ -33494,6 +33535,11 @@ func validateStudioDesignDiagnosticOriginal(value *StudioDesignDiagnostic) (err 
 	if value.FlowKey != nil {
 		if utf8.RuneCountInString(*value.FlowKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	if value.ClientPackage != nil {
+		if err2 := validateClientPackageNamingOriginal(value.ClientPackage); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if utf8.RuneCountInString(value.Message) < 1 {
@@ -56512,6 +56558,113 @@ func DecodeChooseService(data []byte) (out *ChooseService, err error) {
 	return out, nil
 }
 
+// EncodeClientPackageNaming turns a service value into JSON using the field names in the Goa design.
+func EncodeClientPackageNaming(in *ClientPackageNaming) ([]byte, error) {
+	if err := checkClientPackageNamingValue(in); err != nil {
+		return nil, fmt.Errorf("encode ClientPackageNaming JSON: %w", err)
+	}
+	if err := validateClientPackageNamingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ClientPackageNaming value: %w", err)
+	}
+	var body *jsonClientPackageNamingTransport
+	{
+		body = &jsonClientPackageNamingTransport{
+			AttemptedPackage: in.AttemptedPackage,
+		}
+		body.SystemNames = make([]string, len(in.SystemNames))
+		for i, val := range in.SystemNames {
+			body.SystemNames[i] = val
+		}
+		body.CallingServices = make([]string, len(in.CallingServices))
+		for i, val := range in.CallingServices {
+			body.CallingServices[i] = val
+		}
+	}
+	if err := validatejsonClientPackageNamingTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ClientPackageNaming JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ClientPackageNaming JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateClientPackageNamingValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateClientPackageNamingValue(in *ClientPackageNaming) error {
+	if err := checkClientPackageNamingValue(in); err != nil {
+		return fmt.Errorf("validate ClientPackageNaming value: %w", err)
+	}
+	if err := validateClientPackageNamingOriginal(in); err != nil {
+		return fmt.Errorf("validate ClientPackageNaming value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ClientPackageNaming")
+	}
+
+	var body *jsonClientPackageNamingTransport
+	{
+		body = &jsonClientPackageNamingTransport{
+			AttemptedPackage: in.AttemptedPackage,
+		}
+		body.SystemNames = make([]string, len(in.SystemNames))
+		for i, val := range in.SystemNames {
+			body.SystemNames[i] = val
+		}
+		body.CallingServices = make([]string, len(in.CallingServices))
+		for i, val := range in.CallingServices {
+			body.CallingServices[i] = val
+		}
+	}
+	if err := validatejsonClientPackageNamingTransport(body); err != nil {
+		return fmt.Errorf("validate ClientPackageNaming value: %w", err)
+	}
+	return nil
+}
+
+// DecodeClientPackageNaming checks JSON field names from the Goa design and returns a service value.
+func DecodeClientPackageNaming(data []byte) (out *ClientPackageNaming, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ClientPackageNaming JSON: %w", err)
+	}
+	if err := validateClientPackageNamingJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ClientPackageNaming JSON: %w", err)
+	}
+	var body *jsonClientPackageNamingTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ClientPackageNaming JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ClientPackageNaming JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ClientPackageNaming JSON after first value: %w", err)
+	}
+	if err := validatejsonClientPackageNamingTransport(body); err != nil {
+		return out, fmt.Errorf("validate ClientPackageNaming JSON: %w", err)
+	}
+	{
+		out = &ClientPackageNaming{
+			AttemptedPackage: body.AttemptedPackage,
+		}
+		out.SystemNames = make([]string, len(body.SystemNames))
+		for i, val := range body.SystemNames {
+			out.SystemNames[i] = val
+		}
+		out.CallingServices = make([]string, len(body.CallingServices))
+		for i, val := range body.CallingServices {
+			out.CallingServices[i] = val
+		}
+	}
+	return out, nil
+}
+
 // EncodeConfigureModelPayload turns a service value into JSON using the field names in the Goa design.
 func EncodeConfigureModelPayload(in *ConfigureModelPayload) ([]byte, error) {
 	if err := checkConfigureModelPayloadValue(in); err != nil {
@@ -78363,28 +78516,18 @@ func EncodeStudioDesignDiagnostic(in *StudioDesignDiagnostic) ([]byte, error) {
 	var body *jsonStudioDesignDiagnosticTransport
 	{
 		body = &jsonStudioDesignDiagnosticTransport{
-			Code:             &in.Code,
-			File:             in.File,
-			FlowKey:          in.FlowKey,
-			TargetKey:        in.TargetKey,
-			AttemptedPackage: in.AttemptedPackage,
-			Message:          &in.Message,
+			Code:      &in.Code,
+			File:      in.File,
+			FlowKey:   in.FlowKey,
+			TargetKey: in.TargetKey,
+			Message:   &in.Message,
 		}
 		if in.Line != nil {
 			line := storyRefreshIntTransport(*in.Line)
 			body.Line = &line
 		}
-		if in.SystemNames != nil {
-			body.SystemNames = make([]string, len(in.SystemNames))
-			for i, val := range in.SystemNames {
-				body.SystemNames[i] = val
-			}
-		}
-		if in.CallingServices != nil {
-			body.CallingServices = make([]string, len(in.CallingServices))
-			for i, val := range in.CallingServices {
-				body.CallingServices[i] = val
-			}
+		if in.ClientPackage != nil {
+			body.ClientPackage = encodeClientPackageNamingToClientPackageNamingTransport(in.ClientPackage)
 		}
 	}
 	if err := validatejsonStudioDesignDiagnosticTransport(body); err != nil {
@@ -78415,28 +78558,18 @@ func ValidateStudioDesignDiagnosticValue(in *StudioDesignDiagnostic) error {
 	var body *jsonStudioDesignDiagnosticTransport
 	{
 		body = &jsonStudioDesignDiagnosticTransport{
-			Code:             &in.Code,
-			File:             in.File,
-			FlowKey:          in.FlowKey,
-			TargetKey:        in.TargetKey,
-			AttemptedPackage: in.AttemptedPackage,
-			Message:          &in.Message,
+			Code:      &in.Code,
+			File:      in.File,
+			FlowKey:   in.FlowKey,
+			TargetKey: in.TargetKey,
+			Message:   &in.Message,
 		}
 		if in.Line != nil {
 			line := storyRefreshIntTransport(*in.Line)
 			body.Line = &line
 		}
-		if in.SystemNames != nil {
-			body.SystemNames = make([]string, len(in.SystemNames))
-			for i, val := range in.SystemNames {
-				body.SystemNames[i] = val
-			}
-		}
-		if in.CallingServices != nil {
-			body.CallingServices = make([]string, len(in.CallingServices))
-			for i, val := range in.CallingServices {
-				body.CallingServices[i] = val
-			}
+		if in.ClientPackage != nil {
+			body.ClientPackage = encodeClientPackageNamingToClientPackageNamingTransport(in.ClientPackage)
 		}
 	}
 	if err := validatejsonStudioDesignDiagnosticTransport(body); err != nil {
@@ -78471,28 +78604,18 @@ func DecodeStudioDesignDiagnostic(data []byte) (out *StudioDesignDiagnostic, err
 	}
 	{
 		out = &StudioDesignDiagnostic{
-			Code:             *body.Code,
-			File:             body.File,
-			FlowKey:          body.FlowKey,
-			TargetKey:        body.TargetKey,
-			AttemptedPackage: body.AttemptedPackage,
-			Message:          *body.Message,
+			Code:      *body.Code,
+			File:      body.File,
+			FlowKey:   body.FlowKey,
+			TargetKey: body.TargetKey,
+			Message:   *body.Message,
 		}
 		if body.Line != nil {
 			line := int(*body.Line)
 			out.Line = &line
 		}
-		if body.SystemNames != nil {
-			out.SystemNames = make([]string, len(body.SystemNames))
-			for i, val := range body.SystemNames {
-				out.SystemNames[i] = val
-			}
-		}
-		if body.CallingServices != nil {
-			out.CallingServices = make([]string, len(body.CallingServices))
-			for i, val := range body.CallingServices {
-				out.CallingServices[i] = val
-			}
+		if body.ClientPackage != nil {
+			out.ClientPackage = decodeClientPackageNamingTransportToClientPackageNaming(body.ClientPackage)
 		}
 	}
 	return out, nil
@@ -95833,6 +95956,22 @@ func decodeChooseServiceTransportToChooseService(v *jsonChooseServiceTransport) 
 	return res
 }
 
+func decodeClientPackageNamingTransportToClientPackageNaming(v *jsonClientPackageNamingTransport) *ClientPackageNaming {
+	res := &ClientPackageNaming{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
+
+	return res
+}
+
 func decodeConfirmedAnswerTransportToConfirmedAnswer(v *jsonConfirmedAnswerTransport) *ConfirmedAnswer {
 	res := &ConfirmedAnswer{
 		ID:       *v.ID,
@@ -98574,28 +98713,18 @@ func decodeStudioDecisionTransportToStudioDecision(v *jsonStudioDecisionTranspor
 
 func decodeStudioDesignDiagnosticTransportToStudioDesignDiagnostic(v *jsonStudioDesignDiagnosticTransport) *StudioDesignDiagnostic {
 	res := &StudioDesignDiagnostic{
-		Code:             *v.Code,
-		File:             v.File,
-		FlowKey:          v.FlowKey,
-		TargetKey:        v.TargetKey,
-		AttemptedPackage: v.AttemptedPackage,
-		Message:          *v.Message,
+		Code:      *v.Code,
+		File:      v.File,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   *v.Message,
 	}
 	if v.Line != nil {
 		line := int(*v.Line)
 		res.Line = &line
 	}
-	if v.SystemNames != nil {
-		res.SystemNames = make([]string, len(v.SystemNames))
-		for i, val := range v.SystemNames {
-			res.SystemNames[i] = val
-		}
-	}
-	if v.CallingServices != nil {
-		res.CallingServices = make([]string, len(v.CallingServices))
-		for i, val := range v.CallingServices {
-			res.CallingServices[i] = val
-		}
+	if v.ClientPackage != nil {
+		res.ClientPackage = decodeClientPackageNamingTransportToClientPackageNaming(v.ClientPackage)
 	}
 
 	return res
@@ -102235,6 +102364,22 @@ func encodeChooseServiceToChooseServiceTransport(v *ChooseService) *jsonChooseSe
 	res := &jsonChooseServiceTransport{}
 	commit := jsonRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+
+func encodeClientPackageNamingToClientPackageNamingTransport(v *ClientPackageNaming) *jsonClientPackageNamingTransport {
+	res := &jsonClientPackageNamingTransport{
+		AttemptedPackage: v.AttemptedPackage,
+	}
+	res.SystemNames = make([]string, len(v.SystemNames))
+	for i, val := range v.SystemNames {
+		res.SystemNames[i] = val
+	}
+	res.CallingServices = make([]string, len(v.CallingServices))
+	for i, val := range v.CallingServices {
+		res.CallingServices[i] = val
+	}
 
 	return res
 }
@@ -106684,28 +106829,18 @@ func encodeStudioDecisionToStudioDecisionTransport(v *StudioDecision) *jsonStudi
 
 func encodeStudioDesignDiagnosticToStudioDesignDiagnosticTransport(v *StudioDesignDiagnostic) *jsonStudioDesignDiagnosticTransport {
 	res := &jsonStudioDesignDiagnosticTransport{
-		Code:             &v.Code,
-		File:             v.File,
-		FlowKey:          v.FlowKey,
-		TargetKey:        v.TargetKey,
-		AttemptedPackage: v.AttemptedPackage,
-		Message:          &v.Message,
+		Code:      &v.Code,
+		File:      v.File,
+		FlowKey:   v.FlowKey,
+		TargetKey: v.TargetKey,
+		Message:   &v.Message,
 	}
 	if v.Line != nil {
 		line := storyRefreshIntTransport(*v.Line)
 		res.Line = &line
 	}
-	if v.SystemNames != nil {
-		res.SystemNames = make([]string, len(v.SystemNames))
-		for i, val := range v.SystemNames {
-			res.SystemNames[i] = val
-		}
-	}
-	if v.CallingServices != nil {
-		res.CallingServices = make([]string, len(v.CallingServices))
-		for i, val := range v.CallingServices {
-			res.CallingServices[i] = val
-		}
+	if v.ClientPackage != nil {
+		res.ClientPackage = encodeClientPackageNamingToClientPackageNamingTransport(v.ClientPackage)
 	}
 
 	return res
@@ -123537,6 +123672,106 @@ func validateCheckProjectResultJSONValue6(path string, value any, description st
 	return nil
 }
 
+// validateClientPackageNamingJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateClientPackageNamingJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "attempted_package":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Derived or attempted Go package name; absent when naming was never attempted because a clientPackage override was empty.",
+			); err != nil {
+				return err
+			}
+		case "calling_services":
+			if err := validateClientPackageNamingJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Sorted keys of the services that call the named systems.",
+			); err != nil {
+				return err
+			}
+		case "system_names":
+			if err := validateClientPackageNamingJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Display names of the external systems whose client package could not be named or collides.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"attempted_package",
+				"calling_services",
+				"system_names",
+			})
+		}
+	}
+	return nil
+}
+
+// validateClientPackageNamingJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateClientPackageNamingJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateClientPackageNamingJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateClientPackageNamingJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateConfigureModelPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateConfigureModelPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -131797,7 +132032,7 @@ func validateStoryRefreshJSONValue(path string, value any, description string) e
 				return err
 			}
 		case "stories":
-			if err := validateStoryRefreshJSONValue8(
+			if err := validateStoryRefreshJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Evaluated domain Stories in declaration order when state is succeeded (empty when the design declares no Stories or when state is none, running, or failed).",
 			); err != nil {
@@ -131923,17 +132158,10 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
-		case "attempted_package":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "client_package":
+			if err := validateClientPackageNamingJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Derived or attempted Go package name when it is not a valid identifier; unset when naming was never attempted.",
-			); err != nil {
-				return err
-			}
-		case "calling_services":
-			if err := validateStoryRefreshJSONValue6(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Sorted keys of the services that call the named systems; set only for client_package_name diagnostics.",
+				typed[key], "Structured naming failure; present exactly when code is client_package_name.",
 			); err != nil {
 				return err
 			}
@@ -131972,13 +132200,6 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
-		case "system_names":
-			if err := validateStoryRefreshJSONValue7(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Display names of the external systems whose client package could not be named or collides; set only for client_package_name diagnostics.",
-			); err != nil {
-				return err
-			}
 		case "target_key":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -131988,14 +132209,12 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
-				"attempted_package",
-				"calling_services",
+				"client_package",
 				"code",
 				"file",
 				"flow_key",
 				"line",
 				"message",
-				"system_names",
 				"target_key",
 			})
 		}
@@ -132005,54 +132224,6 @@ func validateStoryRefreshJSONValue5(path string, value any, description string) 
 
 // validateStoryRefreshJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStoryRefreshJSONValue6(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStoryRefreshJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStoryRefreshJSONValue7(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStoryRefreshJSONValue8 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStoryRefreshJSONValue8(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -149669,6 +149840,52 @@ func checkChooseServiceValue(in *ChooseService) error {
 	return nil
 }
 
+// checkClientPackageNamingValue checks text and cycles before conversion.
+func checkClientPackageNamingValue(in *ClientPackageNaming) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkClientPackageNamingClientPackageNamingValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkClientPackageNamingClientPackageNamingValue checks one generated value on the active path.
+func checkClientPackageNamingClientPackageNamingValue(in *ClientPackageNaming, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.SystemNames {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "system_names", false), strconv.Itoa(index1), true))
+			}
+		}
+		for index1, item1 := range in.CallingServices {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "calling_services", false), strconv.Itoa(index1), true))
+			}
+		}
+		if in.AttemptedPackage != nil {
+			if !utf8.ValidString(string(*in.AttemptedPackage)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attempted_package", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkConfigureModelPayloadValue checks text and cycles before conversion.
 func checkConfigureModelPayloadValue(in *ConfigureModelPayload) error {
 	if in == nil {
@@ -155507,24 +155724,8 @@ func checkStoryRefreshStudioDesignDiagnosticValue(in *StudioDesignDiagnostic, fi
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target_key", false))
 			}
 		}
-		for index1, item1 := range in.SystemNames {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "system_names", false), strconv.Itoa(index1), true))
-			}
-		}
-		for index1, item1 := range in.CallingServices {
-			_ = index1
-			_ = item1
-			if !utf8.ValidString(string(item1)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "calling_services", false), strconv.Itoa(index1), true))
-			}
-		}
-		if in.AttemptedPackage != nil {
-			if !utf8.ValidString(string(*in.AttemptedPackage)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attempted_package", false))
-			}
+		if err := checkClientPackageNamingClientPackageNamingValue(in.ClientPackage, generatedJSONChildPath(field, "client_package", false), active); err != nil {
+			return err
 		}
 		if !utf8.ValidString(string(in.Message)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))

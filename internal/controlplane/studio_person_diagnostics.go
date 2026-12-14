@@ -7,6 +7,7 @@ package controlplane
 
 import (
 	"fmt"
+	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
@@ -72,19 +73,32 @@ func personClientPackageDiagnostic(
 	diagnostic *genhighbay.StudioDesignDiagnostic,
 ) *genhighbay.StudioDesignDiagnostic {
 	person := *diagnostic
-	switch len(diagnostic.SystemNames) {
-	case 1:
+	if diagnostic.ClientPackage == nil {
+		return &person
+	}
+	names := diagnostic.ClientPackage.SystemNames
+	switch {
+	case len(names) == 1:
 		person.Message = fmt.Sprintf(
 			"The Architect will name the client package for %s before agreement.",
-			diagnostic.SystemNames[0],
+			names[0],
 		)
-	case 2:
+	case len(names) > 1:
 		person.Message = fmt.Sprintf(
-			"The Architect will name the client packages for %s and %s before agreement.",
-			diagnostic.SystemNames[0], diagnostic.SystemNames[1],
+			"The Architect will name the client packages for %s before agreement.",
+			personNameList(names),
 		)
 	}
 	return &person
+}
+
+// personNameList renders system display names as one list for the person:
+// "A and B", or "A, B, and C" for a colliding group of three or more.
+func personNameList(names []string) string {
+	if len(names) == 2 {
+		return names[0] + " and " + names[1]
+	}
+	return strings.Join(names[:len(names)-1], ", ") + ", and " + names[len(names)-1]
 }
 
 // affectedServiceKeys returns the service keys a proposal changes relative

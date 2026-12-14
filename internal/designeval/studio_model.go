@@ -97,7 +97,9 @@ func (c *studioCompiler) bindRelation(from, target studioNode, relation *mdl.Rel
 			var failure *clientPackageNameError
 			if errors.As(err, &failure) {
 				failure.caller = from.service
-				c.recordClientPackageFailure(failure)
+				if !c.recordClientPackageFailure(failure) {
+					c.emitClientPackageFailure(failure)
+				}
 				return
 			}
 			c.diagnostic("missing_c4_edge", edgeKey, err.Error()+".")
@@ -185,7 +187,10 @@ func (c *studioCompiler) addClient(
 		return
 	}
 	var failure *clientPackageNameError
-	if errors.As(err, &failure) && c.recordClientPackageFailure(failure) {
+	if errors.As(err, &failure) {
+		if !c.recordClientPackageFailure(failure) {
+			c.emitClientPackageFailure(failure)
+		}
 		return
 	}
 	c.diagnostic("unresolved_key", id, err.Error()+".")
