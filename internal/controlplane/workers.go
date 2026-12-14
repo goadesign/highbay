@@ -140,7 +140,7 @@ func (c *ControlPlane) readBuilderAssignment(
 	c.mu.Lock()
 	if err := ctx.Err(); err != nil {
 		c.mu.Unlock()
-		return builderAssignmentRead{}, recordBuildError(span, err, "read builder assignment")
+		return builderAssignmentRead{}, err
 	}
 	held, err := c.workerOwnedBuild(principal, expected.ChangeID)
 	if err != nil {
@@ -315,7 +315,7 @@ func (c *ControlPlane) readTestWriterAssignment(
 	c.mu.Lock()
 	if err := ctx.Err(); err != nil {
 		c.mu.Unlock()
-		return nil, recordBuildError(span, err, "read test-writer assignment")
+		return nil, err
 	}
 	held, err := c.workerOwnedBuild(principal, changeID)
 	if err != nil {

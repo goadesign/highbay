@@ -479,7 +479,10 @@ func TestCancelledTestWriterMaterialReadNeverMarksRead(t *testing.T) {
 }
 
 // TestCancelledBuilderMaterialReadNeverMarksRead proves the Builder's
-// material read records no delivery for a cancelled caller.
+// material read records no delivery for a caller cancelled after its
+// join finished: the serving read parks on the server lock, the caller
+// goes away, and releasing the lock must not let the marking write land
+// for the gone caller.
 func TestCancelledBuilderMaterialReadNeverMarksRead(t *testing.T) {
 	t.Parallel()
 	cp := newBuildControlPlane(t, Options{})
@@ -493,10 +496,21 @@ func TestCancelledBuilderMaterialReadNeverMarksRead(t *testing.T) {
 	require.Equal(t, genhighbay.BuilderWorkKindAssigned, work.kind)
 	require.False(t, work.held.file.Builder.Read)
 
-	cancelled, cancel := context.WithCancel(builder)
+	// Hold a read lock: the serving read passes its join under it and
+	// parks on the marking write lock. The copy is already joined, so
+	// the join only re-verifies it and the settle below is generous.
+	cp.mu.RLock()
+	live, cancel := context.WithCancel(builder)
+	done := make(chan error, 1)
+	go func() {
+		_, err := cp.serveBuilderWork(live, principal, work)
+		done <- err
+	}()
+	time.Sleep(500 * time.Millisecond)
 	cancel()
-	_, err = cp.serveBuilderWork(cancelled, principal, work)
-	require.ErrorIs(t, err, context.Canceled)
+	cp.mu.RUnlock()
+
+	require.ErrorIs(t, <-done, context.Canceled)
 	after, err := cp.deriveBuilderWork(builder, principal)
 	require.NoError(t, err)
 	require.False(t, after.held.file.Builder.Read, "a cancelled material read marked the assignment read")
