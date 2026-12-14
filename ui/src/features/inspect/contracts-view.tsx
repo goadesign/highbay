@@ -1,6 +1,7 @@
 // Contracts shows every evaluated service, event stream, job pool, exposure, and
 // named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
+import { designChecked, tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
@@ -125,7 +126,16 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
     </WorkspaceLink>
   );
 
-  const hasAnyContracts = snapshot.service_contracts.length > 0 || snapshot.pulse_streams.length > 0 || snapshot.pulse_pools.length > 0;
+  const hasAnyContracts = tabHasContent(snapshot, "contracts");
+  if (!hasAnyContracts) {
+    return (
+      <div className="ct-body">
+        <p className="ct-none">{!designChecked(snapshot)
+          ? "Contracts appear once Highbay has checked this design."
+          : "This design has no service contracts."}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="ct-body">
@@ -290,7 +300,6 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
         }
         secondary={
           <section className="ct-pane" aria-label="Selected contract">
-        {hasAnyContracts ? (
           <div className="ct-pick">
             <label className="ct-pick-row">
               Search contracts
@@ -344,7 +353,6 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
               </label>
             ) : null}
           </div>
-        ) : null}
 
         {selectedStream !== undefined ? (
           <StreamContract stream={selectedStream} selectedTopic={position.exposure} snapshot={snapshot} address={address} onNavigate={onNavigate} />

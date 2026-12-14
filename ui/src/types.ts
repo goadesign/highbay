@@ -802,7 +802,7 @@ export interface RepositoryDocumentCatalog {
 }
 
 export interface RepositoryFinding {
-  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "custom_service_wiring" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
+  code: "no_git_head" | "uncommitted_changes" | "uncommitted_go_mod" | "go_work_present" | "local_replace" | "no_serving_entrypoint" | "legacy_goa" | "custom_protoc_cmd" | "third_party_goa_plugin" | "unmarked_gen_files" | "non_highbay_eval_dir" | "unadopted_go_services" | "missing_golden_path_assets" | "existing_git_head_on_new" | "unreadable_go_mod" | "missing_go_mod" | "unreadable_go_file" | "scan_incomplete";
   detail: string;
   severity: "blocker" | "warning" | "info";
   title: string;
@@ -8029,7 +8029,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "non_highbay_eval_dir",
           "unadopted_go_services",
           "missing_golden_path_assets",
-          "custom_service_wiring",
           "existing_git_head_on_new",
           "unreadable_go_mod",
           "missing_go_mod",

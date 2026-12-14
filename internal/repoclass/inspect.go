@@ -22,17 +22,11 @@ import (
 )
 
 type (
-	// serviceDirFacts tracks Go source and generated-wiring evidence inside one
-	// services/<key>/ directory during repository inspection.
+	// serviceDirFacts tracks Go source evidence inside one services/<key>/
+	// directory during repository inspection.
 	serviceDirFacts struct {
 		// hasGoFiles is true when any .go file exists beneath services/<key>/.
 		hasGoFiles bool
-		// hasGeneratedWiring is true when services/<key>/dependencies_gen.go exists.
-		hasGeneratedWiring bool
-		// hasMainEntry is true when services/<key>/cmd/<key>/main.go exists.
-		hasMainEntry bool
-		// mainEntry holds the file entry for services/<key>/cmd/<key>/main.go.
-		mainEntry fileEntry
 	}
 
 	// workspaceIndex groups file entries discovered during traversal by manifest,
@@ -294,13 +288,6 @@ func indexWorkspaceEntries(entries []fileEntry, ancestorGoWorks []string) worksp
 				if strings.HasSuffix(e.RelPath, ".go") {
 					sf.hasGoFiles = true
 				}
-				if e.RelPath == path.Join("services", svcKey, "dependencies_gen.go") {
-					sf.hasGeneratedWiring = true
-				}
-				if e.RelPath == path.Join("services", svcKey, "cmd", svcKey, "main.go") {
-					sf.mainEntry = e
-					sf.hasMainEntry = true
-				}
 			}
 		}
 		if !strings.HasSuffix(e.RelPath, ".go") {
@@ -382,11 +369,6 @@ func openEntryReader(
 	}
 	for i := 0; i < len(idx.rootNonTestGo) && i < limits.MaxGoParseFiles; i++ {
 		addFullBlob(idx.rootNonTestGo[i])
-	}
-	for _, sf := range idx.serviceDirs {
-		if sf.hasMainEntry {
-			addFullBlob(sf.mainEntry)
-		}
 	}
 	// Fetch nested module Go blobs only when root cannot be a valid Go module, so
 	// candidate ranking works without reading unrelated nested blobs on Go roots.
@@ -767,13 +749,6 @@ func analyzeRootGoSources(
 		case !sf.hasGoFiles:
 			insp.Backend.NonGoServices = append(insp.Backend.NonGoServices, svcKey)
 		case serviceDesignKeys[svcKey]:
-			if sf.hasGeneratedWiring {
-				insp.GoldenPath.HasGeneratedServiceWiring = true
-			} else if sf.hasMainEntry {
-				if src, rErr := readFile(sf.mainEntry); rErr == nil && hasGeneratedGoHeader(src) {
-					insp.GoldenPath.HasGeneratedServiceWiring = true
-				}
-			}
 		default:
 			insp.Backend.UnadoptedGoServices = append(insp.Backend.UnadoptedGoServices, svcKey)
 		}
@@ -885,11 +860,6 @@ func populateFindings(insp *Inspection, analysis goAnalysisResult) {
 			addFinding(insp, FindingMissingGoldenPathAssets, SeverityInfo,
 				"Missing Golden Path assets",
 				fmt.Sprintf("Highbay can create or update %s as part of your request.", strings.Join(missing, ", ")))
-		}
-		if !insp.GoldenPath.HasGeneratedServiceWiring {
-			addFinding(insp, FindingCustomServiceWiring, SeverityInfo,
-				"Custom service wiring detected",
-				"Service designs follow services/<svc>/design/, while runtime wiring uses custom cmd/ or shared packages rather than Highbay-generated dependencies_gen.go and service main.go.")
 		}
 	}
 }

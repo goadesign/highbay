@@ -300,7 +300,8 @@ await until(() => stale.text("main").includes("Showing the last evaluated design
   stale.text("main").includes("IncidentIntake/IngestPriority"), "the stale draft hid its last evaluated contract");
 stale.close();
 const draft = await openPage(origin, { search: "?change=" + input.draft + "&revision=" + input.draftRevision + "&view=contracts", storage: page.win.localStorage });
-await until(() => draft.text("main").includes("no evaluated service contracts"), "a never-evaluated proposal implied a contract was available");
+await until(() => draft.text("main").includes("Contracts appear once Highbay has checked this design"), "a never-evaluated proposal did not say contracts follow the check");
+expect(!draft.text("main").includes("This design has no service contracts"), "a never-evaluated proposal claimed there are no contracts");
 draft.close();
 page.close();
 `)
