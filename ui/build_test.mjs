@@ -13131,6 +13131,16 @@ test("contracts empty line follows whether the design was checked", async () => 
 // churns 138 lines). Case 3 measures the residual scope-hoist cascade: a
 // colliding top-level name early in the bundle still renumbers the later
 // definitions of that name (54 lines), bounded here rather than zero.
+// Case 4 is the failure the setting exists for: two branches each add a
+// new top-level function, one early (roles.ts) and one late
+// (walk-view.tsx). With identifier minification on, the early addition
+// renames everything after it, so both sides rewrite the same later
+// lines and git merge-file reports conflicts; with it off the merge is
+// clean. The test also asserts the temp workspace build (whose
+// node_modules is a symlink into this checkout) is byte-identical to the
+// committed views.html: esbuild's per-module path headers named resolved
+// paths, so builds through a symlinked node_modules used to differ by
+// checkout; build.mjs now drops those headers.
 test("views.html merges disjoint UI edits without conflicts or identifier cascades", (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "views-merge-test-"));
   try {
@@ -13213,6 +13223,9 @@ test("views.html merges disjoint UI edits without conflicts or identifier cascad
     };
 
     const base = build();
+    const committed = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+    assert.equal(base, committed,
+      "bundle built through a symlinked node_modules must equal the committed views.html (no resolved-path headers)");
     const walkVariant = variant([[walkPath, walkTextEdit]]);
     merge(base, variant([[briefPath, briefTextEdit]]), walkVariant,
       "case1 disjoint text edits", 20, 20);
@@ -13220,6 +13233,9 @@ test("views.html merges disjoint UI edits without conflicts or identifier cascad
       "case2 new top-level function vs text edit", 20, 20);
     merge(base, variant([[rolesPath, appended("isRecord")]]), walkVariant,
       "case3 colliding early isRecord vs text edit", 120, 20);
+    merge(base, variant([[rolesPath, appended("mergeProofRolesFunction")]]),
+      variant([[walkPath, appended("mergeProofWalkFunction")]]),
+      "case4 early and late new top-level functions", 20, 20);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
