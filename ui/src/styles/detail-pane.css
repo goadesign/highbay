@@ -133,11 +133,13 @@
    reading (rail, sheet) goes back with words; a pane added beside or
    over the page (side, overlay) closes with ×. The phone bar below
    replaces both with its back-arrow button. */
-.dp[data-place="side"] .dp-back,
-.dp[data-place="overlay"] .dp-back,
-.dp[data-place="rail"] .dp-close,
-.dp[data-place="sheet"] .dp-close {
-  display: none;
+@media (width > 600px) {
+  .dp[data-place="side"] .dp-back,
+  .dp[data-place="overlay"] .dp-back,
+  .dp[data-place="rail"] .dp-close,
+  .dp[data-place="sheet"] .dp-close {
+    display: none;
+  }
 }
 
 .dp-head {
