@@ -11,6 +11,29 @@ import (
 	"goa.design/model/mdl"
 )
 
+// clientPackageNameError reports a relationship whose client package name
+// cannot be used. Its message keeps the standalone generator's text; the
+// Studio compiler coalesces these failures per system before publishing.
+type clientPackageNameError struct {
+	// pkg is the attempted package name, empty for an empty Prop override.
+	pkg string
+	// caller is the service key that declared the relationship.
+	caller string
+	// target is the Model key of the relationship destination.
+	target string
+	// other is the destination that already owns pkg in the caller. It is
+	// set only on a collision, where it differs from target unless one
+	// target was used with two transports.
+	other string
+	// collision marks two destinations deriving one package name in a caller.
+	collision bool
+	// message is the standalone generator's explanation of the failure.
+	message string
+}
+
+// Error returns the standalone generator's explanation of the naming failure.
+func (e *clientPackageNameError) Error() string { return e.message }
+
 // rpcClientContract resolves a service-owned relationship to its client
 // contract. An external system without typed calls still needs its own
 // builder-owned client. Transport-free visual calls belong to non-services.
@@ -18,11 +41,21 @@ func rpcClientContract(edge *mdl.Relationship, to studioNode, pulse bool) (kind,
 	override, explicit := edge.Properties["clientPackage"]
 	key := modelKey(edge.Key, edge.ID)
 	if explicit && override == "" {
-		return "", "", fmt.Errorf("Prop(\"clientPackage\", ...) on relationship %q needs a Go package name", key)
+		return "", "", &clientPackageNameError{
+			target:  to.key,
+			message: fmt.Sprintf("Prop(\"clientPackage\", ...) on relationship %q needs a Go package name", key),
+		}
+	}
+	// An external system with no declared Key() takes its client package name
+	// from its display name. Adopted repositories rarely declare keys, and
+	// the generated Model ID (for example "1421poi") is not a usable name.
+	defaultPackage := to.key
+	if to.kind == "external" && !to.keyDeclared {
+		defaultPackage = to.name
 	}
 	if len(edge.Calls) == 0 {
 		if to.kind == "external" && !pulse {
-			return "external", to.key, nil
+			return "external", defaultPackage, nil
 		}
 		if !explicit || pulse {
 			return "", "", nil
@@ -35,7 +68,7 @@ func rpcClientContract(edge *mdl.Relationship, to studioNode, pulse bool) (kind,
 		)
 	}
 	if to.kind == "external" {
-		return "external", to.key, nil
+		return "external", defaultPackage, nil
 	}
 	return edge.Transport, to.service, nil
 }
@@ -70,10 +103,13 @@ func (clients studioClients) add(
 	}
 	id := caller + "." + pkg
 	if pkg == "_" || !token.IsIdentifier(pkg) {
-		return id, fmt.Errorf(
-			"Use Prop(\"clientPackage\", \"package_name\") to give the client from %q to %q a Go package name",
-			caller, target,
-		)
+		return id, &clientPackageNameError{
+			pkg: pkg, caller: caller, target: target,
+			message: fmt.Sprintf(
+				"Use Prop(\"clientPackage\", \"package_name\") to give the client from %q to %q a Go package name",
+				caller, target,
+			),
+		}
 	}
 	client := clients[id]
 	if client == nil {
@@ -83,10 +119,13 @@ func (clients studioClients) add(
 		}
 		clients[id] = client
 	} else if client.Target != target || client.Kind != kind || client.Transport != protocol {
-		return id, fmt.Errorf(
-			"Client package %q in %q names distinct targets or transports. Give each its own clientPackage",
-			pkg, caller,
-		)
+		return id, &clientPackageNameError{
+			pkg: pkg, caller: caller, target: target, other: client.Target, collision: true,
+			message: fmt.Sprintf(
+				"Client package %q in %q names distinct targets or transports. Give each its own clientPackage",
+				pkg, caller,
+			),
+		}
 	}
 	for _, op := range ops {
 		if !slices.Contains(client.Actions[action], op) {
