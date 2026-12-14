@@ -18,7 +18,6 @@ import (
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
-	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 	"github.com/goadesign/highbay/verify/candidate"
 	goahttp "goa.design/goa/v3/http"
@@ -67,7 +66,7 @@ type (
 // starts the actual views and service handlers. Setup and each later mutation
 // touch only this allocated workspace.
 func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, err error) {
-	stepList, ok := scenarios[name]
+	definition, ok := scenarios[name]
 	if !ok {
 		return nil, fmt.Errorf("unknown scenario %q", name)
 	}
@@ -83,7 +82,7 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	if err := os.Mkdir(operator, 0o700); err != nil {
 		return nil, err
 	}
-	if err := prepareRepository(ctx, p.config.Source, dir, name, p.config.BuildCache); err != nil {
+	if err := prepareRepository(ctx, p.config.Source, dir, name, p.config.BuildCache, definition); err != nil {
 		return nil, fmt.Errorf("prepare fixture: %w", err)
 	}
 	state, err := project.Discover(operator, dir)
@@ -101,7 +100,7 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	}
 	ws := &workspace{
 		dir: dir, state: state, owner: owner, team: teamfixture.New(),
-		run: scenarioRun{name: name, steps: stepList},
+		run: scenarioRun{name: name, steps: definition.steps},
 	}
 	if err := p.startWorkspace(ws); err != nil {
 		return nil, err
@@ -129,6 +128,7 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 	opts := controlplane.Options{
 		CardsDir: ws.state.CardsDir(), WorkspaceDir: ws.dir,
 		ObserveWorkspace:  controlplane.ObserveLocalWorkspace,
+		HighbayVersion:    scenarios[ws.run.name].suiteVersion,
 		Team:              &controlplane.TeamBinding{Owner: ws.owner, Service: server},
 		OperationObserver: server.BeginOperation,
 		Checker:           candidate.NewContainerRunner(),
@@ -141,9 +141,6 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 			Timeout: 75 * time.Second,
 		},
 		Stopping: life,
-	}
-	if ws.run.name == answerReceiptScenario {
-		opts.HighbayVersion = testmodule.UXPreviewHighbayVersion
 	}
 	plane, err := controlplane.New(opts)
 	if err != nil {

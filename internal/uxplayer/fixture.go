@@ -14,7 +14,6 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
-	"github.com/goadesign/highbay/internal/testmodule"
 	"golang.org/x/mod/modfile"
 )
 
@@ -23,7 +22,9 @@ const fixtureModule = "example.com/library"
 var fixtureServices = []string{"catalog", "loans", "notices"}
 
 // prepareRepository creates a committed fixture with its own Git identity.
-func prepareRepository(ctx context.Context, source, dir, scenario, cache string) error {
+func prepareRepository(
+	ctx context.Context, source, dir, scenario, cache string, definition scenarioDefinition,
+) error {
 	files := map[string]string{"README.md": "# Library\n\nA scripted review project.\n"}
 	designFixture := scenario != "identity-wake-spoof" && scenario != reopenArchitectScenario
 	if designFixture {
@@ -51,13 +52,12 @@ func main() {
 }
 `
 	}
-	build := scenario == "build-turn-pause" || scenario == "build-activity-overflow" ||
-		scenario == "build-activity-recovery" || scenario == "verify-repair-recovery"
+	build := definition.buildServices
 	// The answer flow uses an existing suite, so drafting does not resolve
 	// a new test module or download a Highbay runtime during the interaction.
-	hasSuite := build || scenario == answerReceiptScenario
+	hasSuite := definition.suiteVersion != ""
 	if hasSuite {
-		files["eval/go.mod"] = suiteManifest(files["go.mod"])
+		files["eval/go.mod"] = suiteManifest(files["go.mod"], definition.suiteVersion)
 		files["eval/design/design.go"] = suiteDesign
 	}
 	if build {
@@ -81,7 +81,7 @@ func main() {
 		}
 	}
 	if build {
-		if err := generateFixtureServices(ctx, dir, cache); err != nil {
+		if err := generateFixtureServices(ctx, dir, cache, definition.suiteVersion); err != nil {
 			return err
 		}
 		suite := filepath.Join(dir, "eval")
@@ -121,7 +121,7 @@ func main() {
 
 // generateFixtureServices uses the same generator as Highbay's build setup
 // to seed the starter's executable packages and their real dependencies.
-func generateFixtureServices(ctx context.Context, dir, cache string) (err error) {
+func generateFixtureServices(ctx context.Context, dir, cache, suiteVersion string) (err error) {
 	staging := filepath.Join(filepath.Dir(dir), "compiler")
 	if err := os.Mkdir(staging, 0o700); err != nil {
 		return err
@@ -148,7 +148,7 @@ func generateFixtureServices(ctx context.Context, dir, cache string) (err error)
 		return err
 	}
 	if _, err := command(ctx, dir, "go", "mod", "edit",
-		"-require=github.com/goadesign/highbay@"+testmodule.UXPreviewHighbayVersion); err != nil {
+		"-require=github.com/goadesign/highbay@"+suiteVersion); err != nil {
 		return err
 	}
 	_, err = command(ctx, dir, "go", "mod", "tidy")
