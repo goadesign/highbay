@@ -124,8 +124,6 @@ type (
 		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
 		// CreateTerminalTicket links one browser session to the selected agent's terminal.
 		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
-		// ReadAgentTerminalOutput reads a registered agent's screen without opening a viewer.
-		ReadAgentTerminalOutput(context.Context, string) (genhighbay.AgentTerminalOutput, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 

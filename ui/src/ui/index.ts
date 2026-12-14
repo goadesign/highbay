@@ -32,7 +32,6 @@ export {
   renderProseWithMentions,
 } from "./team-activity";
 export { TerminalPane } from "./terminal";
-export { TerminalOutputLine } from "./terminal-output-line";
 export { ProgressChecklist } from "./progress-checklist";
 export { BuildScopeCard } from "./build-scope-card";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";

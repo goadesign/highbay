@@ -120,68 +120,6 @@ test("launch choices retain saved permissions while the selected executable is u
   assert.equal(launch(confirmed, true).yolo, false, "an unsupported switch is not applied");
 });
 
-test("terminal output identifies what was read and why a live read can be unavailable", async () => {
-  const uiRequire = createRequire(path.join(dirname, "package.json"));
-  const React = uiRequire("react");
-  const { createRoot } = uiRequire("react-dom/client");
-  const { JSDOM } = uiRequire("jsdom");
-  const dom = new JSDOM("<div id='root'></div>", { pretendToBeVisual: true });
-  const rootElement = dom.window.document.getElementById("root");
-  const bundle = buildSync({
-    entryPoints: [path.join(dirname, "src/ui/terminal-output-line.tsx")],
-    bundle: true, platform: "node", format: "cjs", write: false, external: ["react"],
-  });
-  const module = { exports: {} };
-  let scheduled;
-  vm.runInNewContext(bundle.outputFiles[0].text, {
-    module, exports: module.exports, require: uiRequire, AbortController, document: dom.window.document,
-    window: {
-      setTimeout: (read) => { scheduled = read; return 1; },
-      clearTimeout: () => { scheduled = undefined; },
-    },
-  });
-  const { TerminalOutputLine } = module.exports;
-  const oldWindow = globalThis.window;
-  const oldAct = globalThis.IS_REACT_ACT_ENVIRONMENT;
-  globalThis.window = dom.window;
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  const root = createRoot(rootElement);
-  const output = { ok: true, result: { reading: { type: "output", value: { line: "go test ./..." } } } };
-  let outcome = output;
-  const call = async () => outcome;
-  async function poll(next) {
-    outcome = next;
-    assert.equal(typeof scheduled, "function");
-    await React.act(async () => scheduled());
-  }
-  try {
-    await React.act(async () => root.render(React.createElement(TerminalOutputLine, {
-      call, request: { agent_handle: "architect", assignment: { type: "architect", value: "change" } },
-    })));
-    assert.equal(rootElement.querySelector("figcaption")?.textContent, "Latest terminal output");
-    assert.match(rootElement.textContent, /go test \.\/\.\.\./);
-    await poll({ ok: true, result: { reading: { type: "no_output", value: "no_terminal" } } });
-    assert.match(rootElement.textContent, /No terminal is available/);
-    await poll({ ok: true, result: { reading: { type: "no_output", value: "several_terminals" } } });
-    assert.equal(rootElement.textContent, "More than one Architect terminal is running, so no single line shows here.");
-    await poll(output);
-    for (let index = 0; index < 2; index++) {
-      await poll({ ok: false, kind: "network", message: "Dial failed" });
-      assert.doesNotMatch(rootElement.textContent, /Couldn’t read the terminal/);
-    }
-    await poll({ ok: false, kind: "network", message: "Dial failed" });
-    assert.match(rootElement.textContent, /Couldn’t read the terminal/);
-    await poll(output);
-    assert.match(rootElement.textContent, /go test \.\/\.\.\./);
-    assert.doesNotMatch(rootElement.textContent, /Couldn’t read the terminal/);
-  } finally {
-    React.act(() => root.unmount());
-    globalThis.window = oldWindow;
-    globalThis.IS_REACT_ACT_ENVIRONMENT = oldAct;
-    dom.window.close();
-  }
-});
-
 test("browser storage keeps the tab usable when storage is blocked", () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/browser-storage.ts")],

@@ -180,6 +180,7 @@ async function openTab(dt, browserContextId) {
     lastWaitSince: "",
     sentMessageRequests: 0,
     decisionAnswerRequests: 0,
+    terminalLineRequests: 0,
     allCSPViolations: [],
     seenCSPKeys: new Set(),
   };
@@ -202,6 +203,8 @@ async function openTab(dt, browserContextId) {
           tab.sentMessageRequests++;
         } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
           tab.decisionAnswerRequests++;
+        } else if (u.pathname.startsWith("/team/agents/") && u.pathname.endsWith("/terminal-output")) {
+          tab.terminalLineRequests++;
         }
       } catch {
         // Non-HTTP URL.
@@ -4751,6 +4754,31 @@ async function checkStageLinkRows(tab, stage) {
   if (detached.length > 0) throw new Error(`${stage} has links sitting on their own full-width row: ${detached.join(", ")}`);
 }
 
+// checkBuildWorkerTerminal follows the stage action to the assigned worker's terminal.
+async function checkBuildWorkerTerminal(tab, row, role, capture) {
+  const action = `Array.from(document.querySelector('[data-build-row="${row}"]')?.querySelectorAll("button") ?? [])
+    .find(button => button.textContent.trim() === "Open terminal")`;
+  if ((await until(tab, `Boolean(${action})`)).timed_out) throw new Error(`${role} has no Open terminal action`);
+  await evaluate(tab, `(${action}).click()`);
+  const terminal = await until(tab, `(() => {
+    const pane = document.querySelector('#highbay-agents[data-terminal] .workspace-terminal');
+    return pane?.getAttribute("aria-label") === ${JSON.stringify(role + " terminal")} &&
+      pane.querySelector(".xterm-rows")?.textContent.includes("Highbay scripted agent");
+  })()`);
+  if (terminal.timed_out) throw new Error(`${role} did not show its terminal output in Agents`);
+  if (tab.terminalLineRequests !== 0) throw new Error("Build requested an inline terminal line");
+  if (capture) {
+    await waitForFiniteAnimations(tab, 'document.getElementById("highbay-agents").getAnimations({ subtree: true })',
+      `${role} terminal opening`);
+    await capturePNG(tab, capture);
+  }
+  await evaluate(tab, 'document.getElementById("highbay-terminal-back").click()');
+  if ((await until(tab, 'document.querySelector("#highbay-agents[data-terminal]") === null')).timed_out) {
+    throw new Error(`All agents did not close the ${role} terminal`);
+  }
+  await closeAgentsDock(tab);
+}
+
 // checkBuildActivityControls opens Build without a saved disclosure preference,
 // then checks desktop dismissal and phone selection in the separate reader.
 async function checkBuildActivityControls(tab, origin, viewports, theme, captureDir) {
@@ -4773,7 +4801,7 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     await navigate(reader, link.href);
     await waitForRenderedVersion(reader, origin, "Build with background Architect activity");
     await evaluate(reader, 'document.getElementById("build-tab-service:catalog")?.click()');
-    const clear = await until(reader, `document.querySelector('[data-build-row="service:catalog"] .terminal-output-line') !== null && ${resting}`);
+    const clear = await until(reader, `document.querySelector('[data-build-row="service:catalog"] [aria-label="Builder checklist"]') !== null && ${resting}`);
     if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "build-with-background-work.png"));
     if (clear.timed_out) {
       throw new Error(`Resting Activity covered the Build cards: ${JSON.stringify(await evaluate(reader, geometry))}`);
@@ -4812,6 +4840,8 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
       throw new Error(`Activity did not show the keyboard focus ring after Enter: ${JSON.stringify(focus)}`);
     }
     await setQuestionActivity(reader, false);
+    await checkBuildWorkerTerminal(reader, "service:catalog", "Builder · catalog",
+      captureDir && path.join(captureDir, "build-turn-pause", "builder-terminal-desktop.png"));
     const phone = viewports.find(viewport => viewport.mobile);
     await setViewportAndTheme(reader, phone, theme);
     const headline = await until(reader, `(() => {
@@ -4841,6 +4871,8 @@ async function checkBuildActivityControls(tab, origin, viewports, theme, capture
     })()`);
     if (selected.timed_out) throw new Error("a phone tap must focus the visible Build detail heading and clear the expanded shelf");
     if (captureDir) await capturePNG(reader, path.join(captureDir, "build-turn-pause", "phone-selected-tests.png"));
+    await checkBuildWorkerTerminal(reader, "tests", "Tester",
+      captureDir && path.join(captureDir, "build-turn-pause", "tester-terminal-phone.png"));
   } finally {
     await closeTab(reader);
     await dt.send("Target.disposeBrowserContext", { browserContextId });
@@ -5960,10 +5992,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         const retained = await until(tab, `(() => {
           const detail = document.getElementById("build-stage-detail");
           return detail?.getAttribute("aria-labelledby") === ${JSON.stringify(id)} &&
-            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6 &&
-            detail.querySelector(".terminal-output-line") === null;
+            detail.querySelectorAll('[aria-label="Builder checklist"] [data-work-step]').length === 6;
         })()`);
-        if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist and hide live terminal output`);
+        if (retained.timed_out) throw new Error(`the idle ${id} must keep its own repair checklist`);
       }
       await evaluate(tab, `document.getElementById(${JSON.stringify(current)})?.click()`);
     }
@@ -5989,10 +6020,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           const activity = document.querySelector(".workspace-activity-panel");
           const architect = document.querySelector("main .architect-work");
           if (!activity?.querySelector(".activity-panel-summary")?.textContent.includes("Evaluating the draft") ||
-              activity.querySelector("button") !== null || !architect?.querySelector(".terminal-output")) return false;
+              activity.querySelector("button") !== null || !architect?.querySelector('[aria-label="Architect checklist"]')) return false;
           return ${stageActivityGeometry("main .architect-work, main .ui-question-card")}.clear;
         })()`);
         if (clear.timed_out) throw new Error("One Activity status must leave the Architect and question cards uncovered at 1440×900");
+        if (tab.terminalLineRequests !== 0) throw new Error("Design requested an inline terminal line");
       }
       const phone = viewports.find(({ width }) => width === 390);
       await setViewportAndTheme(tab, phone, primaryTheme);
@@ -6033,11 +6065,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           panel?.querySelector('[data-activity-subject^="build:"]') == null;
       })()`);
       if (buildChecklist.timed_out) throw new Error("The Builder's checklist must appear only in its current Build row");
-      if (scenarioName === "build-turn-pause") {
-        const line = await until(tab, `document.querySelector('[data-build-row="service:catalog"] .terminal-output-line')
-          ?.textContent.trim() === "Highbay scripted agent"`);
-        if (line.timed_out) throw new Error("the selected builder did not show its latest printable line");
-      }
     }
 
     // 4. Hover ArrivalToast on new @You arrivals before multi-viewport captures so
