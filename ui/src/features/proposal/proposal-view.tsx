@@ -158,11 +158,15 @@ export function ProposalView({
   ));
   const blockers = snapshot.agreement?.blockers ?? [];
   const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
-    item.kind === "evaluation_running" || item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+    item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
   const onlyEvaluation = blockers.length > 0 &&
     blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_running" || kind === "evaluation_failed");
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
-  const checksLabel = snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
+  // A running check is quiet progress, not a blocker item: it never joins the
+  // Design checks list above.
+  const evaluationRunning = blockers.some(({ kind }) => kind === "evaluation_running");
+  const checksLabel = evaluationRunning ? "Highbay is checking the design…"
+    : snapshot.refresh_state === "failed" ? "Highbay couldn't check the latest draft."
     : "Agreement opens after the design checks pass.";
   const savedAnswers = new Map<string, "pending" | "applying">();
   for (const update of designUpdates) {
@@ -530,7 +534,8 @@ export function ProposalView({
   const agreementBlock = <ProposalCarriedAnswers carries={revision.question_carries} decisions={snapshot.decisions}>
     {(missingCarry) => <ProposalAgreement {...agreement}
       blocker={missingCarry ? { message: "Reopen the proposal to review the earlier choices before Agreement." }
-        : designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
+        : designChecks.length === 0 ? (evaluationRunning ? { message: checksLabel } : agreement.blocker)
+        : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>

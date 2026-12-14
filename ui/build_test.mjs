@@ -3713,6 +3713,20 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  // A running design check is quiet progress: the person sees the progress
+  // line, not a Design checks blocker item carrying the server's message.
+  const runningHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      refresh_state: "running",
+      agreement: { state: "blocked", blockers: [{ kind: "evaluation_running", message: "system design evaluation is currently running; wait for it to finish before confirming Agreement" }] },
+    },
+    questionsToAnswer: new Set(),
+  }));
+  assert.ok(runningHtml.includes("Highbay is checking the design…"), runningHtml);
+  assert.equal(runningHtml.includes("system design evaluation is currently running"), false);
+  assert.equal(runningHtml.includes("View design checks"), false);
   const waitingProps = {
     ...proposalBaseProps,
     snapshot: {
