@@ -1913,20 +1913,34 @@ async function checkFirstManagedTurnRecovery(tab, input) {
     document.querySelector("main")?.textContent.includes("The Architect hasn’t opened this request")`)).timed_out) {
     throw new Error("The first turn without Highbay tools did not ask for recovery");
   }
-  for (const [width, height] of [[1280, 820], [390, 844]]) {
+  for (const [width, height, textScale] of [[1280, 820, 1], [390, 844, 1], [1280, 820, 1.25]]) {
     await setViewport(tab, width, height, width === 390);
-    const label = await until(tab, `(() => {
-      const line = document.querySelector(".workspace-activity-panel .activity-panel-line");
-      return window.innerWidth === ${width} && line?.querySelector(".activity-panel-separator") &&
-        line.textContent.includes("Architect") && line.clientWidth > 0
-        ? { text: line.textContent.trim(), width: line.clientWidth, contentWidth: line.scrollWidth }
-        : null;
-    })()`);
-    if (label.timed_out || label.value.contentWidth > label.value.width) {
-      throw new Error(`The collapsed recovery label was truncated at ${width}px: ${JSON.stringify(label.value)}`);
+    const shelf = ".workspace-activity-panel";
+    if ((await until(tab, `window.innerWidth === ${width} &&
+      document.querySelector("${shelf} .activity-panel-line")?.textContent.includes("Architect")`)).timed_out) {
+      throw new Error(`The collapsed recovery shelf was missing at ${width}px`);
     }
-    if (label.value.text !== "Architect · Needs you") {
-      throw new Error(`The collapsed recovery label should name Needs you: ${label.value.text}`);
+    const label = await evaluate(tab, `(() => {
+      const shelf = document.querySelector("${shelf}");
+      const buttons = Array.from(shelf.querySelectorAll(".activity-panel-header > button"));
+      const previous = buttons.map((button) => button.style.fontSize);
+      if (${textScale} !== 1) {
+        for (const button of buttons) {
+          button.style.fontSize = parseFloat(getComputedStyle(button).fontSize) * ${textScale} + "px";
+        }
+      }
+      try {
+        const line = shelf.querySelector(".activity-panel-line");
+        return { text: line.textContent.trim(), width: line.clientWidth, contentWidth: line.scrollWidth };
+      } finally {
+        buttons.forEach((button, i) => { button.style.fontSize = previous[i]; });
+      }
+    })()`);
+    if (label.contentWidth > label.width || label.width === 0) {
+      throw new Error(`The collapsed recovery label was truncated at ${width}px and ${textScale * 100}% text: ${JSON.stringify(label)}`);
+    }
+    if (label.text !== "Architect · Needs you") {
+      throw new Error(`The collapsed recovery label should name Needs you: ${label.text}`);
     }
   }
   await captureBriefScreens(tab, input.capture_directory, "first-turn-shelf");

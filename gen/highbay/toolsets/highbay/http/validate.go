@@ -1690,6 +1690,11 @@ func ValidateGetStudioSnapshotResultTransport(body *GetStudioSnapshotResultTrans
 			}
 		}
 	}
+	if body.EmbeddedDesignChanges != nil {
+		if err2 := ValidateEmbeddedDesignChangesTransport(body.EmbeddedDesignChanges); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -5974,6 +5979,58 @@ func ValidateEarlyAgreementReviewTransport(body *EarlyAgreementReviewTransport) 
 			if err2 := ValidateSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateEmbeddedDesignChangeTransport runs the validations defined on EmbeddedDesignChangeTransport.
+func ValidateEmbeddedDesignChangeTransport(body *EmbeddedDesignChangeTransport) (err error) {
+	if body.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if body.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if body.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	if body.Path != nil {
+		if utf8.RuneCountInString(*body.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *body.Path, utf8.RuneCountInString(*body.Path), 1, true))
+		}
+	}
+	if body.Change != nil {
+		if !(*body.Change == "added" || *body.Change == "modified" || *body.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *body.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if body.SizeBytes != nil {
+		if *body.SizeBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.size_bytes", *body.SizeBytes, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateEmbeddedDesignChangesTransport runs the validations defined on EmbeddedDesignChangesTransport.
+func ValidateEmbeddedDesignChangesTransport(body *EmbeddedDesignChangesTransport) (err error) {
+	if body.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if body.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	for _, e := range body.Files {
+		if e != nil {
+			if err2 := ValidateEmbeddedDesignChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Remaining != nil {
+		if *body.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *body.Remaining, 0, true))
 		}
 	}
 	return

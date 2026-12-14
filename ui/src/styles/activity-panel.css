@@ -4,7 +4,9 @@
   z-index: 28;
   inset-inline-end: var(--s6);
   inset-block-end: var(--s6);
-  inline-size: min(var(--activity-panel-w), calc(100vw - 2 * var(--s6)));
+  inline-size: max-content;
+  min-inline-size: min(var(--activity-panel-w), calc(100vw - 2 * var(--s6)));
+  max-inline-size: calc(100vw - 2 * var(--s6));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -43,9 +45,10 @@
   min-inline-size: 0;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: var(--s2);
   min-block-size: 48px;
-  padding: 8px 10px 8px 14px;
+  padding: var(--s2);
+  padding-inline-start: var(--s3);
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -70,7 +73,6 @@
   color: var(--muted);
   inline-size: 14px;
   block-size: 14px;
-  margin-inline: 4px;
   transform: rotate(180deg);
   transition: transform var(--dur-short) var(--ease-standard);
 }
@@ -434,6 +436,8 @@
     inset-inline: 0;
     inset-block-end: 0;
     inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: none;
     border-inline: 0;
     border-block-end: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;

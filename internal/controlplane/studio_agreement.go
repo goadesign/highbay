@@ -15,6 +15,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gitread"
 )
 
 // studioBaseline is the design a proposal is compared against for Agreement.
@@ -809,7 +810,9 @@ func (c *ControlPlane) studioComparisonBaseline(
 		}
 	}
 	if !hasCompleteStudioFlow(eval) {
-		return studioBaseline{comparedWith: "none"}, nil
+		// The saved source still compares embedded files when there is no
+		// evaluated flow to use for a structural comparison.
+		return studioBaseline{comparedWith: "none", designCommit: src}, nil
 	}
 	if commitIDPattern.MatchString(commit) {
 		return studioBaseline{comparedWith: "base_commit", projectCommit: commit, evaluation: eval, designCommit: src}, nil
@@ -889,7 +892,7 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 	}
 	var eval *designeval.SystemEvaluation
 	if hasMod && hasSum {
-		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, authored, manifests)
+		eval, err = c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, preparedDesignCommit{}, ctx.Err()
@@ -898,9 +901,11 @@ func (c *ControlPlane) evaluateProjectCommitBaseline(
 		}
 	}
 	maps.Copy(authored, manifests)
-	prepared, err := c.cards.prepareDesignCommit(ctx, authored)
-	if err != nil {
-		return nil, preparedDesignCommit{}, err
+	source := gitread.NewModuleSource(ctx, repo, prefix, commit)
+	names, err := designeval.EmbeddedDesignPaths(ctx, authored, source)
+	var prepared preparedDesignCommit
+	if err == nil {
+		prepared, err = c.cards.prepareDesignTree(ctx, authored, embeddedDesignInputs{names: names, source: source})
 	}
-	return eval, prepared, nil
+	return eval, prepared, errors.Join(err, source.Close())
 }

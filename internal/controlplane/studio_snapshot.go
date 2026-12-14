@@ -321,7 +321,7 @@ func (c *ControlPlane) studioRepositoryHeadSnapshot(
 				"go.mod": string(goModBytes),
 				"go.sum": string(goSumBytes),
 			}
-			evalRes, evalErr := c.evaluateSystemAt(ctx, repo, prefix, commit, authored, manifests)
+			evalRes, evalErr := c.evaluateSystemAt(ctx, repo, prefix, commit, "", authored, manifests)
 			if evalErr != nil {
 				msg := designeval.GenerationDiagnostic(evalErr)
 				refreshState = storyRefreshStateFailed
@@ -502,6 +502,12 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 		)
 	}
 	populateStudioSnapshotChanges(res, targetRev, baseline.comparedWith, baseline.projectCommit, baseline.evaluation, baselineAuthored)
+	if targetRev.designCommit != "" && (res.ComparedWith != "none" || baseline.comparedWith == "none") {
+		res.EmbeddedDesignChanges, err = c.cards.embeddedChanges(ctx, baseline.designCommit, targetRev.designCommit)
+		if err != nil {
+			return nil, err
+		}
+	}
 	cid := targetRev.card.ChangeID
 	rev := targetRev.card.RequestRevision
 	res.ChangeID = &cid

@@ -29462,6 +29462,51 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		JSONType:    "string",
 		Description: "Concise plain-English summary or added Markdown excerpt from the target revision when change is changed or added.",
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes")},
+		JSONType:    "object",
+		Description: "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files")},
+		JSONType:    "array",
+		Description: "Files included in path order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Files included in path order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("path")},
+		JSONType:    "string",
+		Description: "Path relative to the project's Go module.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("change")},
+		JSONType:    "string",
+		Description: "How the file changed relative to the design baseline.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("size_bytes")},
+		JSONType:    "integer",
+		Description: "Size of the current file, or of the baseline file if it was removed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("before")},
+		JSONType:    "string",
+		Description: "Complete UTF-8 text from the baseline when it fits within the preview budget.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("files"), tools.DynamicField{}, tools.FixedField("after")},
+		JSONType:    "string",
+		Description: "Complete UTF-8 text from the current design when it fits within the preview budget.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("embedded_design_changes"), tools.FixedField("remaining")},
+		JSONType:    "integer",
+		Description: "Number of changed embedded files left out to keep this result within its byte budget.",
+	},
 }
 var getTestRepairAssignmentPayloadFields = []tools.FieldMetadata{
 	{
@@ -57720,6 +57765,9 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 		}
 		out.Changes[i] = encodeStudioChangeToStudioChangeTransport(val)
 	}
+	if in.EmbeddedDesignChanges != nil {
+		out.EmbeddedDesignChanges = encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(in.EmbeddedDesignChanges)
+	}
 	return json.Marshal(out)
 }
 
@@ -57901,6 +57949,9 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 			continue
 		}
 		out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
+	}
+	if in.EmbeddedDesignChanges != nil {
+		out.EmbeddedDesignChanges = decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(in.EmbeddedDesignChanges)
 	}
 	return out, nil
 }
@@ -79439,6 +79490,13 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 			); err != nil {
 				return err
 			}
+		case "embedded_design_changes":
+			if err := validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Changes to files used by Go embed in this design compared with the same baseline. Present when at least one embedded file changed.",
+			); err != nil {
+				return err
+			}
 		case "flows":
 			if err := validateGetStudioSnapshotResultRootFlowsJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -79596,6 +79654,7 @@ func validateGetStudioSnapshotResultJSONValue(path string, value any, descriptio
 				"defects_to_recheck",
 				"design_docs",
 				"diagnostics",
+				"embedded_design_changes",
 				"flows",
 				"head_commit",
 				"head_verified",
@@ -80444,6 +80503,142 @@ func validateGetStudioSnapshotResultStudioDesignDocRefTransportJSONValue(path st
 				"kind",
 				"line",
 				"target",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangesTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "files":
+			if err := validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Files included in path order.",
+			); err != nil {
+				return err
+			}
+		case "remaining":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of changed embedded files left out to keep this result within its byte budget.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"files",
+				"remaining",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangesTransportFilesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultEmbeddedDesignChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "after":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the current design when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "before":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Complete UTF-8 text from the baseline when it fits within the preview budget.",
+			); err != nil {
+				return err
+			}
+		case "change":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "How the file changed relative to the design baseline.",
+			); err != nil {
+				return err
+			}
+		case "path":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path relative to the project's Go module.",
+			); err != nil {
+				return err
+			}
+		case "size_bytes":
+			if err := validateInt64JSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Size of the current file, or of the baseline file if it was removed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"after",
+				"before",
+				"change",
+				"path",
+				"size_bytes",
 			})
 		}
 	}
@@ -90977,6 +91172,32 @@ func decodeStudioDesignDocRefTransportToStudioDesignDocRef(v *toolhttp.StudioDes
 
 	return res
 }
+func decodeEmbeddedDesignChangesTransportToEmbeddedDesignChanges(v *toolhttp.EmbeddedDesignChangesTransport) *EmbeddedDesignChanges {
+	res := &EmbeddedDesignChanges{
+		Remaining: *v.Remaining,
+	}
+	res.Files = make([]*EmbeddedDesignChange, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(val)
+	}
+
+	return res
+}
+func decodeEmbeddedDesignChangeTransportToEmbeddedDesignChange(v *toolhttp.EmbeddedDesignChangeTransport) *EmbeddedDesignChange {
+	res := &EmbeddedDesignChange{
+		Path:      *v.Path,
+		Change:    *v.Change,
+		SizeBytes: *v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
 func encodeStudioModelViewToStudioModelViewTransport(v *StudioModelView) *toolhttp.StudioModelViewTransport {
 	res := &toolhttp.StudioModelViewTransport{
 		ViewKey: &v.ViewKey,
@@ -91886,6 +92107,32 @@ func encodeStudioDesignDocRefToStudioDesignDocRefTransport(v *StudioDesignDocRef
 		Line:   &v.Line,
 		Kind:   &v.Kind,
 		Target: &v.Target,
+	}
+
+	return res
+}
+func encodeEmbeddedDesignChangesToEmbeddedDesignChangesTransport(v *EmbeddedDesignChanges) *toolhttp.EmbeddedDesignChangesTransport {
+	res := &toolhttp.EmbeddedDesignChangesTransport{
+		Remaining: &v.Remaining,
+	}
+	res.Files = make([]*toolhttp.EmbeddedDesignChangeTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(val)
+	}
+
+	return res
+}
+func encodeEmbeddedDesignChangeToEmbeddedDesignChangeTransport(v *EmbeddedDesignChange) *toolhttp.EmbeddedDesignChangeTransport {
+	res := &toolhttp.EmbeddedDesignChangeTransport{
+		Path:      &v.Path,
+		Change:    &v.Change,
+		SizeBytes: &v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
 	}
 
 	return res

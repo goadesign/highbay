@@ -35,6 +35,11 @@ export function highlightedPath(flow: StudioFlow, ticks: TraceTick[]): ReadonlyS
   })));
 }
 
+// hasDesignComparison also opens the review of files added by a first design.
+export function hasDesignComparison(snapshot: StudioSnapshot): boolean {
+  return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !== undefined;
+}
+
 // diagramChanges uses Model keys for the design elements that changed.
 export function diagramChanges(snapshot: StudioSnapshot): Record<string, StudioChange["change"]> {
   const marks: [string, StudioChange["change"]][] = [];

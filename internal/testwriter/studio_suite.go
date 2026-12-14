@@ -224,7 +224,7 @@ func stageStrippedStudioCompileRoot(
 			return "", fmt.Errorf("stage contract file %s: %w", name, err)
 		}
 	}
-	if err := designeval.StageContractReplacements(ctx, parentDst, closure.Files, closure.Manifests, closure.Source); err != nil {
+	if err := designeval.StageContractPackageInputs(ctx, parentDst, closure.Files, closure.Manifests, closure.Source); err != nil {
 		return "", fmt.Errorf("stage the agreed design replacements: %w", err)
 	}
 	suiteSrc := filepath.Join(srcRoot, filepath.FromSlash(modulePath))

@@ -18431,6 +18431,88 @@ func ValidateGetStudioSnapshotResultDecisionSourceTransport(value *GetStudioSnap
 	return err
 }
 
+// GetStudioSnapshotResultEmbeddedDesignChangeTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultEmbeddedDesignChangeTransport struct {
+	// Path relative to the project's Go module.
+	Path *string `json:"path"`
+	// How the file changed relative to the design baseline.
+	Change *string `json:"change"`
+	// Size of the current file, or of the baseline file if it was removed.
+	SizeBytes *int64 `json:"size_bytes"`
+	// Complete UTF-8 text from the baseline when it fits within the preview budget.
+	Before *string `json:"before,omitempty"`
+	// Complete UTF-8 text from the current design when it fits within the preview
+	// budget.
+	After *string `json:"after,omitempty"`
+}
+
+// ValidateGetStudioSnapshotResultEmbeddedDesignChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultEmbeddedDesignChangeTransport(value *GetStudioSnapshotResultEmbeddedDesignChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Path == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path", "body"))
+	}
+	if value.Change == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change", "body"))
+	}
+	if value.SizeBytes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("size_bytes", "body"))
+	}
+	if value.Path != nil {
+		if utf8.RuneCountInString(*value.Path) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path", *value.Path, utf8.RuneCountInString(*value.Path), 1, true))
+		}
+	}
+	if value.Change != nil {
+		if !(*value.Change == "added" || *value.Change == "modified" || *value.Change == "removed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.change", *value.Change, []any{"added", "modified", "removed"}))
+		}
+	}
+	if value.SizeBytes != nil {
+		if *value.SizeBytes < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.size_bytes", *value.SizeBytes, 0, true))
+		}
+	}
+	return err
+}
+
+// GetStudioSnapshotResultEmbeddedDesignChangesTransport stores JSON fields until they have been validated.
+type GetStudioSnapshotResultEmbeddedDesignChangesTransport struct {
+	// Files included in path order.
+	Files []*GetStudioSnapshotResultEmbeddedDesignChangeTransport `json:"files"`
+	// Number of changed embedded files left out to keep this result within its
+	// byte budget.
+	Remaining *int `json:"remaining"`
+}
+
+// ValidateGetStudioSnapshotResultEmbeddedDesignChangesTransport checks decoded JSON before it becomes a service value.
+func ValidateGetStudioSnapshotResultEmbeddedDesignChangesTransport(value *GetStudioSnapshotResultEmbeddedDesignChangesTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Files == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("files", "body"))
+	}
+	if value.Remaining == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("remaining", "body"))
+	}
+	for _, e := range value.Files {
+		if e != nil {
+			if err2 := ValidateGetStudioSnapshotResultEmbeddedDesignChangeTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Remaining != nil {
+		if *value.Remaining < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.remaining", *value.Remaining, 0, true))
+		}
+	}
+	return err
+}
+
 // GetStudioSnapshotResultOpenDecisionTransport stores JSON fields until they have been validated.
 type GetStudioSnapshotResultOpenDecisionTransport struct {
 }
@@ -21211,6 +21293,9 @@ type GetStudioSnapshotResultTransport struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*GetStudioSnapshotResultStudioChangeTransport `json:"changes"`
+	// Changes to files used by Go embed in this design compared with the same
+	// baseline. Present when at least one embedded file changed.
+	EmbeddedDesignChanges *GetStudioSnapshotResultEmbeddedDesignChangesTransport `json:"embedded_design_changes,omitempty"`
 }
 
 // ValidateGetStudioSnapshotResultTransport checks decoded JSON before it becomes a service value.
@@ -21455,6 +21540,11 @@ func ValidateGetStudioSnapshotResultTransport(value *GetStudioSnapshotResultTran
 			if err2 := ValidateGetStudioSnapshotResultStudioChangeTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	if value.EmbeddedDesignChanges != nil {
+		if err2 := ValidateGetStudioSnapshotResultEmbeddedDesignChangesTransport(value.EmbeddedDesignChanges); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -54760,6 +54850,9 @@ func EncodeGetStudioSnapshotResult(in *highbay.StudioSnapshot) ([]byte, error) {
 			}
 			body.Changes[i] = encodeStudioChangeToGetStudioSnapshotResultStudioChangeTransport(val)
 		}
+		if in.EmbeddedDesignChanges != nil {
+			body.EmbeddedDesignChanges = encodeEmbeddedDesignChangesToGetStudioSnapshotResultEmbeddedDesignChangesTransport(in.EmbeddedDesignChanges)
+		}
 	}
 	if err := ValidateGetStudioSnapshotResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate GetStudioSnapshotResult JSON: %w", err)
@@ -64923,6 +65016,34 @@ func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport
 			continue
 		}
 		res.LateFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport3(val)
+	}
+
+	return res
+}
+
+func encodeEmbeddedDesignChangeToGetStudioSnapshotResultEmbeddedDesignChangeTransport(v *highbay.EmbeddedDesignChange) *GetStudioSnapshotResultEmbeddedDesignChangeTransport {
+	res := &GetStudioSnapshotResultEmbeddedDesignChangeTransport{
+		Path:      &v.Path,
+		Change:    &v.Change,
+		SizeBytes: &v.SizeBytes,
+		Before:    v.Before,
+		After:     v.After,
+	}
+
+	return res
+}
+
+func encodeEmbeddedDesignChangesToGetStudioSnapshotResultEmbeddedDesignChangesTransport(v *highbay.EmbeddedDesignChanges) *GetStudioSnapshotResultEmbeddedDesignChangesTransport {
+	res := &GetStudioSnapshotResultEmbeddedDesignChangesTransport{
+		Remaining: &v.Remaining,
+	}
+	res.Files = make([]*GetStudioSnapshotResultEmbeddedDesignChangeTransport, len(v.Files))
+	for i, val := range v.Files {
+		if val == nil {
+			res.Files[i] = nil
+			continue
+		}
+		res.Files[i] = encodeEmbeddedDesignChangeToGetStudioSnapshotResultEmbeddedDesignChangeTransport(val)
 	}
 
 	return res

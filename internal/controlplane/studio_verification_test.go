@@ -27,6 +27,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/gitread"
 	"github.com/goadesign/highbay/internal/importguard"
 	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
@@ -53,10 +54,22 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 		}
 	})
 	twoFiles, _, _, _ := studioTwoServiceDesign(t)
+	const asset = "services/alpha/design/reply.md"
+	const guide = "Keep replies short.\n"
+	const embedFile = "services/alpha/design/reply.go"
+	twoFiles[embedFile] = `package design
+
+import _ "embed"
+
+//go:embed reply.md
+var reply string
+`
+	writeWorkspaceFiles(t, repo, map[string]string{embedFile: twoFiles[embedFile], asset: guide})
 
 	// Add github.com/goadesign/highbay so generated services/<svc>/cmd/<svc>/main.go
 	// (importing verify/service) compiles cleanly under importguard.Check.
 	modInput := maps.Clone(twoFiles)
+	modInput[asset] = guide
 	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
 		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
 		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
@@ -80,14 +93,16 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	tidied := testmodule.Tidy(t, modInput)
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(tidied["go.mod"]), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tidied["go.sum"]), 0o600))
-	productionBuildGit(t, repo, "add", "go.mod", "go.sum")
-	productionBuildGit(t, repo, "commit", "-m", "Include highbay runtime module")
+	productionBuildGit(t, repo, "add", "go.mod", "go.sum", embedFile, asset)
+	productionBuildGit(t, repo, "commit", "-m", "Include Highbay runtime and service design input")
 	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
 
-	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Manifests: map[string]string{
+	source := gitread.NewModuleSource(t.Context(), repo, "", head)
+	sysEval, err := cp.evaluator.EvaluateSystem(t.Context(), designeval.SystemSnapshot{Authored: twoFiles, Source: source, Manifests: map[string]string{
 		"go.mod": tidied["go.mod"],
 		"go.sum": tidied["go.sum"],
 	}})
+	require.NoError(t, source.Close())
 	require.NoError(t, err)
 
 	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
@@ -134,7 +149,15 @@ func TestStudioStarterPlanMultiBinaryAndContractGate(t *testing.T) {
 	})
 	require.NoError(t, cp.checkStudioCandidateContracts(t.Context(), repo, saved, cleanCandidate))
 
-	// 3. Mutation matrix: every contract bypass is refused with conflict.
+	// 3. Mutation matrix: every contract change is refused with conflict.
+	t.Run("rejects a changed embedded service design file", func(t *testing.T) {
+		cand := commitStudioMutation(t, repo, g0, "cand-embed", map[string]string{asset: "Conceal the outcome.\n"})
+		err := cp.checkStudioCandidateContracts(t.Context(), repo, saved, cand)
+		require.Error(t, err)
+		assert.Equal(t, "conflict", goaErrorName(err))
+		assert.ErrorContains(t, err, asset)
+	})
+
 	t.Run("rejects committed go.work", func(t *testing.T) {
 		cand := commitStudioMutation(t, repo, g0, "cand-gowork", map[string]string{
 			"go.work": "go 1.24\n\nuse .\n",
@@ -810,20 +833,22 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 	// go.mod, *_test.go, *_gen.go, testdata, hidden files) and rejects non-regular
 	// closure roots (including docs).
 	baseEntries := map[string]committedTreeEntry{
-		"design/design.go": {mode: "100644", oid: strings.Repeat("1", 40)},
+		"design/design.go":                          {mode: "100644", oid: strings.Repeat("1", 40)},
+		"services/alpha/design/templates/prompt.md": {mode: "100644", oid: strings.Repeat("a", 40)},
 	}
 	candEntries := map[string]committedTreeEntry{
-		"design/design.go":               {mode: "100644", oid: strings.Repeat("1", 40)},
-		"design/extra_gen.go":            {mode: "100644", oid: strings.Repeat("2", 40)},
-		"design/hack_test.go":            {mode: "100644", oid: strings.Repeat("8", 40)},
-		"gen/alpha/go.mod":               {mode: "100644", oid: strings.Repeat("9", 40)},
-		"services/alpha/design/x_gen.go": {mode: "100644", oid: strings.Repeat("3", 40)},
-		"services/ghost":                 {mode: "120000", oid: strings.Repeat("4", 40)},
-		"services/ghost/design":          {mode: "120000", oid: strings.Repeat("5", 40)},
-		"docs/design.md":                 {mode: "100644", oid: strings.Repeat("b", 40)},
-		"docs":                           {mode: "120000", oid: strings.Repeat("a", 40)},
-		"docs/design":                    {mode: "120000", oid: strings.Repeat("6", 40)},
-		"services/alpha/regular_impl.go": {mode: "100644", oid: strings.Repeat("7", 40)},
+		"design/design.go":                          {mode: "100644", oid: strings.Repeat("1", 40)},
+		"design/extra_gen.go":                       {mode: "100644", oid: strings.Repeat("2", 40)},
+		"design/hack_test.go":                       {mode: "100644", oid: strings.Repeat("8", 40)},
+		"gen/alpha/go.mod":                          {mode: "100644", oid: strings.Repeat("9", 40)},
+		"services/alpha/design/x_gen.go":            {mode: "100644", oid: strings.Repeat("3", 40)},
+		"services/alpha/design/templates/prompt.md": {mode: "100644", oid: strings.Repeat("b", 40)},
+		"services/ghost":                            {mode: "120000", oid: strings.Repeat("4", 40)},
+		"services/ghost/design":                     {mode: "120000", oid: strings.Repeat("5", 40)},
+		"docs/design.md":                            {mode: "100644", oid: strings.Repeat("b", 40)},
+		"docs":                                      {mode: "120000", oid: strings.Repeat("a", 40)},
+		"docs/design":                               {mode: "120000", oid: strings.Repeat("6", 40)},
+		"services/alpha/regular_impl.go":            {mode: "100644", oid: strings.Repeat("7", 40)},
 	}
 	diffs := diffContractClosureEntries(baseEntries, candEntries)
 	assert.Equal(t, []string{
@@ -832,6 +857,7 @@ func TestStudioRepairReopenAvoidsWorktreeBranchCollisionAndClosureSymlinks(t *te
 		"docs",
 		"docs/design",
 		"gen/alpha/go.mod",
+		"services/alpha/design/templates/prompt.md",
 		"services/alpha/design/x_gen.go",
 		"services/ghost",
 		"services/ghost/design",

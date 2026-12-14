@@ -453,7 +453,7 @@ func stageModuleManifest(ctx context.Context, srcDir, dstDir string) (retErr err
 			goMod = string(raw)
 		}
 	}
-	return designeval.StageContractReplacements(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
+	return designeval.StageContractPackageInputs(ctx, dstDir, nil, map[string]string{"go.mod": goMod}, designeval.SourceFromRoot(root))
 }
 
 // Unwrap gives transports the service error they encode.

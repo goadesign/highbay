@@ -72,9 +72,10 @@ func AllowsSuiteReplacement(parent *modfile.File, replacement *modfile.Replace, 
 	return false
 }
 
-// StageContractReplacements installs source used by the authored design into
-// the stripped parent compiled beside a suite. The caller owns dir and source.
-func StageContractReplacements(
+// StageContractPackageInputs installs the embedded files and replacement
+// packages of the authored design into the stripped parent compiled beside
+// a suite. The caller owns dir and source.
+func StageContractPackageInputs(
 	ctx context.Context, dir string, files, manifests map[string]string, source ModuleSource,
 ) error {
 	mod, err := modfile.Parse("go.mod", []byte(manifests["go.mod"]), nil)
@@ -83,6 +84,9 @@ func StageContractReplacements(
 	}
 	if mod.Module == nil {
 		return errors.New("contract go.mod declares no module path")
+	}
+	if err := stageRootEmbeddedFiles(ctx, dir, files, source); err != nil {
+		return err
 	}
 	_, err = stageLocalReplacements(ctx, dir, mod, source, files, authoredDesignPatterns(files, "."))
 	return err
@@ -318,7 +322,10 @@ func (s *replacementStage) stagePackage(ctx context.Context, moduleDir, sub stri
 			embedPatterns = append(embedPatterns, pkg.EmbedPatterns...)
 		}
 	}
-	if err := s.stageEmbeddedFiles(ctx, moduleDir, dir, embedPatterns); err != nil {
+	err = selectEmbeddedFiles(ctx, s.source, dir, embedPatterns, func(name string) error {
+		return s.copyFile(moduleDir, name)
+	})
+	if err != nil {
 		return nil, err
 	}
 	s.imports[dir] = imports
@@ -333,10 +340,7 @@ func stagedGoFile(filename string) (*build.Package, error) {
 	if err != nil {
 		return nil, err
 	}
-	loader := build.Default
-	loader.UseAllFiles = true
-	loader.CgoEnabled = true
-	loader.ReadDir = func(string) ([]fs.FileInfo, error) { return []fs.FileInfo{info}, nil }
+	loader := oneGoFile(info)
 	return loader.ImportDir(filepath.Dir(filename), 0)
 }
 
@@ -441,17 +445,22 @@ func ignoredStagedFile(name string) (ignored bool, err error) {
 		return false, err
 	}
 	defer func() { err = errors.Join(err, file.Close()) }()
+	return ignoredGoHeader(file), nil
+}
+
+// ignoredGoHeader reads the leading build comments without loading the file body.
+func ignoredGoHeader(file io.Reader) (ignored bool) {
 	var header scanner.Scanner
 	header.Init(file)
 	header.Mode = scanner.ScanComments
 	for header.Scan() == scanner.Comment {
 		line := header.TokenText()
 		if constraint.IsGoBuild(line) {
-			return ignoredBuildLine(line), nil
+			return ignoredBuildLine(line)
 		}
 		ignored = ignored || ignoredBuildLine(line)
 	}
-	return ignored, nil
+	return ignored
 }
 
 // ignoredBuildLine recognizes the conventional build constraint for tools.

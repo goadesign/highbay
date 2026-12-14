@@ -102,9 +102,12 @@ func (c *ControlPlane) ReviseChange(
 		if err != nil {
 			return nil, err
 		}
-		prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
-		if err != nil {
-			return nil, err
+		prepared = snapshot.prepared
+		if prepared.commit == "" {
+			prepared, err = c.cards.prepareDesignCommit(ctx, snapshot.files)
+			if err != nil {
+				return nil, err
+			}
 		}
 	} else if latest.designCommit == "" {
 		if err := c.requireRefreshForModule(); err != nil {
@@ -661,6 +664,7 @@ func (c *ControlPlane) proposedRevisionItem(ctx context.Context, record storedCh
 	if err != nil {
 		return nil, fmt.Errorf("change card %q: %w", record.card.ChangeID, err)
 	}
+	changed = slices.DeleteFunc(changed, func(name string) bool { return !validProvenancePath(name) })
 	card := record.proposed.card
 	draftAnswers, pendingAnswers := record.answers.views(card.Ambiguities)
 	out := &genhighbay.ProposedRevision{
