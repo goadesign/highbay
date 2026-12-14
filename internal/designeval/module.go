@@ -43,6 +43,21 @@ type (
 		agreedDeps map[string]string
 	}
 
+	// designLoad records the code selected by Go and the authored diagram
+	// packages a legacy Model plugin may load by name.
+	designLoad struct {
+		modules     map[string]bool
+		diagram     []string
+		modelPlugin bool
+	}
+
+	// preparedHarness tells the runner which Go setup the compiled program needs.
+	preparedHarness struct {
+		goa         listedModule
+		designDeps  map[string]string
+		modelPlugin bool
+	}
+
 	// listedModule is one module of `go list -m -json all`.
 	listedModule struct {
 		// Path is the module path.
@@ -74,6 +89,8 @@ const (
 	// exact version the target selects so goa.design/model's own transitive
 	// dependencies never alter targets that do not import it.
 	harnessModelModule = "goa.design/model"
+	// The legacy Model plugin registers a generator that invokes Go again.
+	harnessModelPlugin = "goa.design/plugins/v3/model"
 	// harnessStoryModule is the portable Story DSL module. The harness imports
 	// and requires it only when the target's design packages load it, using
 	// the exact version the target selects.
@@ -109,21 +126,29 @@ const (
 func prepareHarnessModule(
 	ctx context.Context, gocmd goCommand, buildDir, logDir string,
 	input harnessTarget, evalMod *modfile.File, program harnessProgram, requireSystemMatrix bool,
-) (listedModule, map[string]string, error) {
+) (preparedHarness, error) {
 	target := input.module
 	targetDir := filepath.Join(buildDir, input.moduleDir)
+	designModule := target.Module.Mod.Path
+	diagramModule := designModule
+	diagramPattern := "./diagram/..."
+	if input.suiteParent != "" {
+		diagramModule = input.suiteParent
+		diagramPattern = input.suiteParent + "/diagram/..."
+	}
 	patterns := []string{"./design/..."}
 	if input.suiteParent == "" && len(input.contractPatterns) > 0 {
 		patterns = input.contractPatterns
 	}
-	loaded, err := gocmd.designModules(ctx, targetDir, filepath.Join(logDir, "target-load.log"), patterns...)
+	loaded, err := gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-load.log"),
+		designModule, diagramModule, patterns...)
 	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
+		return preparedHarness{}, fmt.Errorf("target module is incomplete or unresolvable: %w", err)
 	}
 	targetSumPath := filepath.Join(targetDir, "go.sum")
 	targetSum, err := os.ReadFile(targetSumPath)
 	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("read staged go.sum: %w", err)
+		return preparedHarness{}, fmt.Errorf("read staged go.sum: %w", err)
 	}
 	if input.suiteParent != "" {
 		// The suite's own imports have loaded with its original go.sum. The
@@ -132,43 +157,52 @@ func prepareHarnessModule(
 		// from the agreed parent in compiler-owned scratch before the check.
 		agreedSum, err := os.ReadFile(filepath.Join(buildDir, "target", "go.sum"))
 		if err != nil {
-			return listedModule{}, nil, fmt.Errorf("read agreed go.sum: %w", err)
+			return preparedHarness{}, fmt.Errorf("read agreed go.sum: %w", err)
 		}
 		targetSum = suiteDependencyChecksums(targetSum, agreedSum)
 		if err := os.WriteFile(targetSumPath, targetSum, 0o600); err != nil {
-			return listedModule{}, nil, fmt.Errorf("stage agreed checksums for eval: %w", err)
+			return preparedHarness{}, fmt.Errorf("stage agreed checksums for eval: %w", err)
+		}
+	}
+	if loaded.modelPlugin && !slices.Contains(patterns, diagramPattern) {
+		// A Model call names the diagram package without importing it.
+		// Resolve those packages with the same toolchain and module graph.
+		loaded, err = gocmd.loadDesign(ctx, targetDir, filepath.Join(logDir, "target-model.log"),
+			designModule, diagramModule, append(patterns, diagramPattern)...)
+		if err != nil {
+			return preparedHarness{}, fmt.Errorf("load the authored Model packages: %w", err)
 		}
 	}
 	for name, src := range program(loaded) {
 		src = strings.ReplaceAll(src, "{{DESIGN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/design"))
 		src = strings.ReplaceAll(src, "{{GEN_IMPORT}}", strconv.Quote(target.Module.Mod.Path+"/gen"))
 		if err := os.WriteFile(filepath.Join(buildDir, name), []byte(src), 0o600); err != nil {
-			return listedModule{}, nil, fmt.Errorf("write evaluator %s: %w", name, err)
+			return preparedHarness{}, fmt.Errorf("write evaluator %s: %w", name, err)
 		}
 	}
 	targetModules, err := gocmd.listModules(ctx, targetDir, filepath.Join(logDir, "target-modules.log"), "-mod=readonly")
 	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("list target modules: %w", err)
+		return preparedHarness{}, fmt.Errorf("list target modules: %w", err)
 	}
 
 	var designDeps map[string]string
 	if input.suiteParent != "" {
 		designDeps, err = verifySuiteDependencies(ctx, gocmd, targetDir, logDir, input, targetModules)
 		if err != nil {
-			return listedModule{}, nil, err
+			return preparedHarness{}, err
 		}
 		// The two module files locate the same staged parent via different
 		// relative paths. Its external dependencies are still version-checked.
-		delete(loaded, input.suiteParent)
+		delete(loaded.modules, input.suiteParent)
 	} else if requireSystemMatrix {
-		designDeps, err = designDependencyDigests(loaded, targetModules)
+		designDeps, err = designDependencyDigests(loaded.modules, targetModules)
 		if err != nil {
-			return listedModule{}, nil, err
+			return preparedHarness{}, err
 		}
 	}
 	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
 		if _, ok := requiredVersion(target, core); ok {
-			loaded[core] = true
+			loaded.modules[core] = true
 		}
 	}
 
@@ -181,7 +215,7 @@ func prepareHarnessModule(
 		func() error { return harness.AddReplace(targetPath, "", "./"+filepath.ToSlash(input.moduleDir), "") },
 	} {
 		if err := step(); err != nil {
-			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
+			return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	for _, core := range []string{harnessGoaModule, harnessGoaAIModule} {
@@ -194,23 +228,23 @@ func prepareHarnessModule(
 			version, ok = requiredVersion(evalMod, core)
 		}
 		if !ok {
-			return listedModule{}, nil, fmt.Errorf("evaluator go.mod does not require %s", core)
+			return preparedHarness{}, fmt.Errorf("evaluator go.mod does not require %s", core)
 		}
 		if err := harness.AddRequire(core, version); err != nil {
-			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
+			return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	for _, optional := range []string{harnessModelModule, harnessStoryModule} {
-		if !loaded[optional] {
+		if !loaded.modules[optional] {
 			continue
 		}
 		selected, ok := targetModules[optional]
 		if !ok || (!selected.Main && selected.Version == "") {
-			return listedModule{}, nil, fmt.Errorf("target module loads %s without a selected version", optional)
+			return preparedHarness{}, fmt.Errorf("target module loads %s without a selected version", optional)
 		}
 		if !selected.Main {
 			if err := harness.AddRequire(optional, selected.Version); err != nil {
-				return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
+				return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
 			}
 		}
 	}
@@ -223,58 +257,82 @@ func prepareHarnessModule(
 			newPath = "./target"
 		}
 		if err := harness.AddReplace(r.Old.Path, r.Old.Version, newPath, r.New.Version); err != nil {
-			return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
+			return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
 		}
 	}
 	formatted, err := harness.Format()
 	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("format harness go.mod: %w", err)
+		return preparedHarness{}, fmt.Errorf("format harness go.mod: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(buildDir, "go.mod"), formatted, 0o600); err != nil {
-		return listedModule{}, nil, fmt.Errorf("write harness go.mod: %w", err)
+		return preparedHarness{}, fmt.Errorf("write harness go.mod: %w", err)
 	}
 	if err := os.WriteFile(filepath.Join(buildDir, "go.sum"), targetSum, 0o600); err != nil {
-		return listedModule{}, nil, fmt.Errorf("write harness go.sum: %w", err)
+		return preparedHarness{}, fmt.Errorf("write harness go.sum: %w", err)
 	}
 	if err := gocmd.run(ctx, buildDir, filepath.Join(logDir, "harness-load.log"), "list", "-mod=mod", "-deps", "."); err != nil {
-		return listedModule{}, nil, fmt.Errorf("resolve evaluator dependencies: %w", err)
+		return preparedHarness{}, fmt.Errorf("resolve evaluator dependencies: %w", err)
 	}
 	harnessModules, err := gocmd.listModules(ctx, buildDir, filepath.Join(logDir, "harness-modules.log"), "-mod=readonly")
 	if err != nil {
-		return listedModule{}, nil, fmt.Errorf("list evaluator modules: %w", err)
+		return preparedHarness{}, fmt.Errorf("list evaluator modules: %w", err)
 	}
-	if err := sameVersions(loaded, targetModules, harnessModules); err != nil {
-		return listedModule{}, nil, err
+	if err := sameVersions(loaded.modules, targetModules, harnessModules); err != nil {
+		return preparedHarness{}, err
 	}
 	if requireSystemMatrix {
 		if err := CheckSystemModuleCompatibility(ctx, gocmd, buildDir, logDir, evalMod, harnessModules); err != nil {
-			return listedModule{}, nil, err
+			return preparedHarness{}, err
 		}
 	}
-	return harnessModules[harnessGoaModule], designDeps, nil
+	return preparedHarness{
+		goa:         harnessModules[harnessGoaModule],
+		designDeps:  designDeps,
+		modelPlugin: loaded.modelPlugin,
+	}, nil
 }
 
-// designModules returns the modules that provide a package the target's
+// loadDesign returns the modules that provide a package the target's
 // design packages load, directly or transitively. Loading uses -mod=readonly,
 // so a go.mod or go.sum missing a dependency or a checksum is an error. It
 // parses source and resolves imports but compiles and runs nothing.
-func (g goCommand) designModules(
-	ctx context.Context, targetDir, logPath string, patterns ...string,
-) (map[string]bool, error) {
+func (g goCommand) loadDesign(
+	ctx context.Context, targetDir, logPath, designModule, diagramModule string, patterns ...string,
+) (designLoad, error) {
 	out := logPath + ".txt"
-	args := []string{"list", "-mod=readonly", "-deps", "-f", "{{with .Module}}{{.Path}}{{end}}"}
+	// Only the root design's transitive imports can register the validator.
+	// The other authored packages still contribute to the dependency graph.
+	const template = "{{if .Module}}{{.Module.Path}} {{.ImportPath}} {{.Name}}" +
+		"{{if eq .ImportPath %q}}{{range .Deps}}{{if eq . %q}} model{{end}}{{end}}{{end}}{{end}}"
+	row := fmt.Sprintf(template, designModule+"/design", harnessModelPlugin)
+	args := []string{"list", "-mod=readonly", "-deps", "-f", row}
 	if err := g.runTo(ctx, targetDir, logPath, out, append(args, patterns...)...); err != nil {
-		return nil, err
+		return designLoad{}, err
 	}
 	raw, err := os.ReadFile(out)
 	if err != nil {
-		return nil, err
+		return designLoad{}, err
 	}
-	mods := map[string]bool{}
-	for _, line := range strings.Fields(string(raw)) {
-		mods[line] = true
+	loaded := designLoad{modules: map[string]bool{}}
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 {
+			continue
+		}
+		module, pkg, name := fields[0], fields[1], fields[2]
+		loaded.modules[module] = true
+		if len(fields) == 4 {
+			loaded.modelPlugin = true
+		}
+		diagram := diagramModule + "/diagram"
+		if module == diagramModule && name != "main" &&
+			(pkg == diagram || strings.HasPrefix(pkg, diagram+"/")) &&
+			!strings.Contains(pkg+"/", "/internal/") {
+			loaded.diagram = append(loaded.diagram, pkg)
+		}
 	}
-	return mods, nil
+	slices.Sort(loaded.diagram)
+	return loaded, nil
 }
 
 // sameVersions requires every module in loaded, other than the target

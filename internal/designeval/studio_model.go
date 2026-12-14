@@ -14,7 +14,7 @@ import (
 
 // bindModel resolves exact Goa service names to Model containers before
 // inspecting relationships, so ambiguous or absent owners are diagnosable.
-func (c *studioCompiler) bindModel(raw json.RawMessage) error {
+func (c *studioCompiler) bindModel(raw json.RawMessage, diagnostics map[string]string) error {
 	var design mdl.Design
 	var nodes []studioNode
 	if len(raw) > 0 {
@@ -40,6 +40,9 @@ func (c *studioCompiler) bindModel(raw json.RawMessage) error {
 	for _, item := range c.out.ServiceContracts {
 		matches := owners[item.ServiceKey]
 		if len(matches) != 1 {
+			if len(matches) == 0 && diagnostics[item.ServiceKey] != "" {
+				continue
+			}
 			msg := fmt.Sprintf("Bind Goa service %q to one Model Container by passing the service to Container().", item.ServiceKey)
 			if len(matches) > 1 {
 				msg = fmt.Sprintf("Goa service %q is referenced by %d Model containers. Select one owning container.", item.ServiceKey, len(matches))

@@ -83,6 +83,8 @@ type (
 		Result
 		// ModelJSON is the Model serialization itself, with no Highbay envelope.
 		ModelJSON json.RawMessage `json:"model_json,omitempty"`
+		// ModelDiagnostics describes bindings Highbay could not reconcile.
+		ModelDiagnostics map[string]string `json:"model_diagnostics,omitempty"`
 		// StoryLayer captures causal Story declarations and Pulse contract names.
 		StoryLayer evaluatedStoryLayer `json:"story_layer"`
 		// Services contains the declared transports and their mounted operations.
@@ -231,7 +233,7 @@ type (
 
 	// harnessProgram returns the main package files by name for the target's
 	// loaded module set, with {{DESIGN_IMPORT}} and {{GEN_IMPORT}} placeholders.
-	harnessProgram func(loaded map[string]bool) map[string]string
+	harnessProgram func(loaded designLoad) map[string]string
 
 	// Evaluator evaluates design snapshots for one owner, such as a
 	// ControlPlane or one `highbay preview` or `highbay diff` command. Its
@@ -462,10 +464,11 @@ func generate(
 		return strings.HasPrefix(pattern, "./services/")
 	})
 	_, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(loaded map[string]bool) map[string]string {
-			model := studioDiagram && loaded[harnessModelModule]
+		func(loaded designLoad) map[string]string {
+			model := studioDiagram && loaded.modules[harnessModelModule]
 			return generateProgram(studioGeneration{
-				model: model, clients: model && studioServices, pulse: loaded[harnessStoryModule],
+				model: model, clients: model && studioServices, pulse: loaded.modules[harnessStoryModule],
+				legacyModel: loaded,
 			})
 		},
 		programExecution{
@@ -541,14 +544,9 @@ func evaluate(
 func evaluateWithMatrix(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
 ) (evaluatedDesign, map[string]string, error) {
-	if err := validateModelBinding(files); err != nil {
-		return evaluatedDesign{}, nil, &phaseError{
-			phase: phaseCheckFiles, err: &snapshotValidationError{err: err},
-		}
-	}
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, files, workDir, buildCacheDir,
-		func(loaded map[string]bool) map[string]string {
+		func(loaded designLoad) map[string]string {
 			return evaluateProgram(loaded, requireSystemMatrix)
 		},
 		programExecution{
@@ -660,7 +658,7 @@ func runProgram(
 	}
 	gocmd := goCommand{bin: filepath.Join(tc.goroot, "bin", "go")}
 	phase = phaseLoadModules
-	_, deps, err := prepareHarnessModule(
+	prepared, err := prepareHarnessModule(
 		ctx, gocmd, buildDir, logDir, input, evalMod, program, execution.requireSystemMatrix,
 	)
 	if err != nil {
@@ -716,11 +714,19 @@ func runProgram(
 		return nil, fmt.Errorf("pin design evaluator binary: %w", err)
 	}
 	logPath := filepath.Join(tmpDir, "designeval.log")
+	// Suite declaration evaluation runs the DSL without invoking Goa generators.
+	legacyValidation := prepared.modelPlugin && (execution.suiteBase == nil || execution.isGeneration)
+	usesGo := execution.isGeneration || legacyValidation
 	// Run calls the runner only after admitting the artifact, so a failure
 	// before the program starts keeps the phase above.
 	evaluate := func(cmd *exec.Cmd) error {
 		phase = phaseEvaluateDSL
-		if execution.isGeneration {
+		if legacyValidation {
+			// The legacy validator resolves Model's import path relative to
+			// the staged module and runs Go inside this same process group.
+			cmd.Dir = targetDir
+		}
+		if usesGo {
 			// Like BuildModule, generation gives Go explicit working paths.
 			// Without HOME, its telemetry reporter cannot detach and write
 			// under the evaluation directory after we remove it.
@@ -733,6 +739,8 @@ func runProgram(
 	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
 	if execution.isGeneration {
 		spec.Args = append(spec.Args, "-module", targetDir)
+	}
+	if usesGo {
 		spec.Env = generatorEnv(tc, buildCacheDir, "")
 	}
 	runErr := candidate.Run(ctx, art, spec, evaluate)
@@ -773,7 +781,7 @@ func runProgram(
 			"GOMODCACHE="+tc.modCache, "GOCACHE="+buildCacheDir, "GOENV=off",
 		)
 	}
-	return deps, collect(output)
+	return prepared.designDeps, collect(output)
 }
 
 // generatorEnv lets Goa locate the Go tool and the selected protobuf
