@@ -40,6 +40,16 @@ export function hasDesignComparison(snapshot: StudioSnapshot): boolean {
   return snapshot.compared_with !== "none" || snapshot.embedded_design_changes !== undefined;
 }
 
+// designChecked reports whether the shown design has been through a check:
+// its latest refresh succeeded, or the page is showing the last checked
+// design because the newest draft could not be evaluated (stale). Empty
+// tabs claim absence only when this holds; a first check still running or
+// failed has produced no evaluated design to be absent from.
+export function designChecked(snapshot: StudioSnapshot): boolean {
+  return snapshot.stale || snapshot.refresh_state === "succeeded" ||
+    snapshot.refresh_state === "succeeded_with_diagnostics";
+}
+
 // tabHasContent reports whether one Current design tab has anything to show.
 // InspectView uses it to choose the landing tab, and each tab's own empty
 // state keys off the same answer, so the landing choice and the empty state

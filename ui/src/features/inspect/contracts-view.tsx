@@ -1,7 +1,7 @@
 // Contracts shows every evaluated service, event stream, job pool, exposure, and
 // named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
-import { tabHasContent } from "../../domain/design-path";
+import { designChecked, tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
@@ -130,7 +130,7 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
   if (!hasAnyContracts) {
     return (
       <div className="ct-body">
-        <p className="ct-none">{snapshot.refresh_state === "none"
+        <p className="ct-none">{!designChecked(snapshot)
           ? "Contracts appear once Highbay has checked this design."
           : "This design has no service contracts."}</p>
       </div>

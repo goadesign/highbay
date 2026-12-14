@@ -2,7 +2,7 @@
 // alongside one focused flow's steps, humanized branches, concrete examples,
 // and a sequence diagram only when the flow spans multiple services or actors.
 import React, { useMemo, useState } from "react";
-import { tabHasContent } from "../../domain/design-path";
+import { designChecked, tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot, RevisionDecision } from "../../types";
@@ -192,7 +192,7 @@ export function FlowsView({
   if (!tabHasContent(snapshot, "overview")) {
     return (
       <div className="fl-body">
-        <p className="fl-none">{snapshot.refresh_state === "none"
+        <p className="fl-none">{!designChecked(snapshot)
           ? "Flows appear once Highbay has checked this design."
           : "Flows describe how a request moves through your services. The Architect adds them when a change needs one."}</p>
       </div>

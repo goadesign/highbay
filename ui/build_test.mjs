@@ -12568,6 +12568,7 @@ const noopNavigate = () => {};
 test("empty flows tab shows one explanation and no search chrome", async () => {
   const snapshot = {
     flows: [], areas: [], service_contracts: [], decisions: [], model_json: undefined, trace_ticks: [],
+    refresh_state: "succeeded",
   };
   const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
     "src/features/inspect/flows-view.tsx", "FlowsView",
@@ -12582,6 +12583,8 @@ test("empty flows tab shows one explanation and no search chrome", async () => {
     await rerender({ snapshot: { ...snapshot, refresh_state: "none" }, address: inspectAddress, onNavigate: noopNavigate });
     assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
     assert.doesNotMatch(rootElement.textContent, /Architect adds them/);
+    await rerender({ snapshot: { ...snapshot, refresh_state: "running" }, address: inspectAddress, onNavigate: noopNavigate });
+    assert.match(rootElement.textContent, /Flows appear once Highbay has checked this design\./);
   } finally { await cleanup(); }
 });
 
@@ -12602,8 +12605,8 @@ test("populated flows tab keeps its filter", async () => {
 
 test("empty contracts tab shows one line and no search chrome", async () => {
   const snapshot = {
-    service_contracts: [], pulse_streams: [], pulse_pools: [],
-    changes: [], compared_with: "none", design_docs: { files: [], source_files: {} },
+    service_contracts: [], pulse_streams: [], pulse_pools: [], refresh_state: "succeeded",
+    changes: [], compared_with: "none", design_docs: { files: [], source_files: {}, markdown_files: {} },
   };
   const { text, rootElement, cleanup } = await renderInspectComponent(
     "src/features/inspect/contracts-view.tsx", "ContractsView",
@@ -12699,7 +12702,7 @@ test("empty architecture tab shows one line and the services list", async () => 
     service_contracts: [{ service_key: "orders", title: "Orders" }],
     pulse_streams: [], pulse_pools: [], changes: [], compared_with: "none",
     design_docs: { files: [], source_files: {}, markdown_files: {} },
-    repository_documents: undefined, diagnostics: [], refresh_state: "idle", stale: false,
+    repository_documents: undefined, diagnostics: [], refresh_state: "succeeded", stale: false,
     embedded_design_changes: undefined, subject_kind: "repository_head", trace_ticks: [],
   };
   const { text, rootElement, cleanup, rerender } = await renderInspectComponent(
@@ -12722,22 +12725,37 @@ test("empty architecture tab shows one line and the services list", async () => 
     });
     assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
     assert.doesNotMatch(rootElement.textContent, /Architect adds the system's services/);
+    await rerender({
+      snapshot: { ...snapshot, refresh_state: "running" }, request: {}, onRefresh: () => {},
+      position: { kind: "architecture" }, subject: undefined, onNavigate: () => {},
+    });
+    assert.match(rootElement.textContent, /The architecture diagram appears once Highbay has checked this design\./);
   } finally { await cleanup(); }
 });
 
-test("never-checked contracts tab says contracts follow the check", async () => {
-  const snapshot = {
+test("contracts empty line follows whether the design was checked", async () => {
+  const base = {
     service_contracts: [], pulse_streams: [], pulse_pools: [],
-    changes: [], compared_with: "none", refresh_state: "none",
+    changes: [], compared_with: "none",
     design_docs: { files: [], source_files: {}, markdown_files: {} },
   };
-  const { text, rootElement, cleanup } = await renderInspectComponent(
-    "src/features/inspect/contracts-view.tsx", "ContractsView",
-    { snapshot, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
-  );
-  try {
-    assert.match(text, /Contracts appear once Highbay has checked this design\./);
-    assert.doesNotMatch(text, /This design has no service contracts\./);
-    assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box before the check");
-  } finally { await cleanup(); }
+  // Absence is only claimed for a checked design: a succeeded refresh, or
+  // a stale page still showing the last checked design after a failed one.
+  const cases = [
+    [{ refresh_state: "none" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "running" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "failed" }, "Contracts appear once Highbay has checked this design."],
+    [{ refresh_state: "failed", stale: true }, "This design has no service contracts."],
+    [{ refresh_state: "succeeded_with_diagnostics" }, "This design has no service contracts."],
+  ];
+  for (const [over, line] of cases) {
+    const { text, rootElement, cleanup } = await renderInspectComponent(
+      "src/features/inspect/contracts-view.tsx", "ContractsView",
+      { snapshot: { ...base, ...over }, position: { kind: "contracts" }, address: inspectAddress, onNavigate: noopNavigate },
+    );
+    try {
+      assert.ok(text.includes(line), JSON.stringify(over) + " shows: " + line);
+      assert.equal(rootElement.querySelector('input[placeholder="Filter contracts…"]'), null, "no filter box"); // eslint-disable-line
+    } finally { await cleanup(); }
+  }
 });

@@ -1,6 +1,6 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { architectureViews, designChangePosition, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
+import { architectureViews, designChangePosition, designChecked, designPath, diagramChanges, firstContentDesignPosition, hasDesignComparison, highlightedPath, tabHasContent } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
@@ -357,7 +357,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
       )}
       {view === undefined ? (
         <>
-          <p>{architectureEmpty ? (snapshot.refresh_state === "none"
+          <p>{architectureEmpty ? (!designChecked(snapshot)
             ? "The architecture diagram appears once Highbay has checked this design."
             : "The architecture diagram appears once the Architect adds the system's services to the design.")
             : "This diagram is unavailable in the selected design."}</p>
