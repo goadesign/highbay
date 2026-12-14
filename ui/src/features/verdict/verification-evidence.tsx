@@ -70,6 +70,7 @@ export function VerificationEvidencePanel({
           <CheckAgainButton onCheckAgain={onCheckAgain} pending={pending}
             currentRunID={currentResult?.runID} resultRunID={result.run_id} />
         )}
+        <CopyTechnicalDetails result={result} />
       </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
       {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
@@ -246,15 +247,14 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
   </div>;
 }
 
-// VerificationRecord keeps the observed report's inputs separate from the
-// optional saved approval. Commit and digest values are engineering detail:
-// nothing shows them at rest, and one Copy action puts them on the clipboard
-// as plain text for whoever needs a value (ui/AGENTS.md forbids hiding content
-// behind an in-place expander). The environment already rides beside the
-// scenario counts above, so no card repeats it.
-function VerificationRecord({ result }: { result: VerificationReviewResult }) {
-  const { approval, binary_digests: digests } = result.review;
-  const saved = approval.state === "recorded" ? approval : approval.state === "unverified" ? approval.approval : undefined;
+// CopyTechnicalDetails puts a run's engineering fingerprints (check ID,
+// commits, report digest, service-binary digests) on the clipboard as plain
+// text for whoever needs a value. Nothing renders them at rest: ui/AGENTS.md
+// forbids hiding content behind an in-place expander, and nobody reads
+// digests on screen. The action sits in the run header row beside the other
+// run controls, with no heading of its own.
+function CopyTechnicalDetails({ result }: { result: VerificationReviewResult }) {
+  const { binary_digests: digests } = result.review;
   const completed = result.state.type === "completed" ? result.state.value : undefined;
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -285,18 +285,20 @@ function VerificationRecord({ result }: { result: VerificationReviewResult }) {
       // The clipboard is unavailable here; nothing was copied and the label stays.
     }
   };
-  return <>
-    {saved === undefined ? null : <section className="verification-record surface-card">
-      <h2>Approval on record</h2>
-      {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
-    </section>}
-    <section className="verification-record">
-      <div className="section-heading">
-        <h2 className="stage-eyebrow">Technical details</h2>
-        <LinkButton variant="text" onClick={() => void copyTechnicalDetails()}>
-          {copied ? "Copied technical details" : "Copy technical details"}
-        </LinkButton>
-      </div>
-    </section>
-  </>;
+  return <LinkButton variant="text" onClick={() => void copyTechnicalDetails()}>
+    {copied ? "Copied technical details" : "Copy technical details"}
+  </LinkButton>;
+}
+
+// VerificationRecord shows the saved approval when the run has one. The
+// run's inputs are not repeated here: the environment rides beside the
+// scenario counts, and the fingerprints ride behind CopyTechnicalDetails.
+function VerificationRecord({ result }: { result: VerificationReviewResult }) {
+  const { approval } = result.review;
+  const saved = approval.state === "recorded" ? approval : approval.state === "unverified" ? approval.approval : undefined;
+  if (saved === undefined) return null;
+  return <section className="verification-record surface-card">
+    <h2>Approval on record</h2>
+    {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
+  </section>;
 }
