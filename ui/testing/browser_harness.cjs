@@ -1735,6 +1735,7 @@ async function runFirstBriefScenario(dt, input, facts) {
       if (!terminal || !resize) return false;
       const bounds = dock.getBoundingClientRect();
       return bounds.bottom <= innerHeight + 1 && terminal.offsetHeight >= innerHeight * 0.8 &&
+        dock.querySelector(".ui-dock-header").getClientRects().length === 0 &&
         getComputedStyle(resize).display === "none" && document.getElementById("highbay-terminal-back")?.offsetWidth > 0;
     })()`;
     if ((await until(tab, fullPhoneTerminal)).timed_out) throw new Error("Open terminal did not fill the phone panel immediately");

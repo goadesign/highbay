@@ -25,17 +25,16 @@ function measureWorkspaceDock(dock: HTMLElement | null, reportSize: (size: DockS
     return;
   }
   // New cards scroll within the height Activity had when it opened.
-  if (dock.matches('[data-state="open"]:not([data-terminal])') &&
+  if (dock.matches('[data-state="open"][data-tab="activity"]:not([data-terminal])') &&
       dock.style.getPropertyValue(openingHeight) === "") {
-    if (dock.dataset.tab === "activity") {
-      const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
-      const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
-      if (content === null || content === undefined || cards === null || cards === undefined) return;
+    const content = dock.querySelector<HTMLElement>(".ui-dock-content:not([hidden])");
+    const cards = content?.querySelector<HTMLElement>(".activity-panel-details");
+    if (content && cards) {
       // The list can overflow even while the dock is measuring its natural height.
       dock.style.setProperty(openingHeight, `${dockHeight - content.clientHeight + cards.scrollHeight}px`);
       dockHeight = dock.offsetHeight;
+      dock.style.setProperty(openingHeight, `${dockHeight}px`);
     }
-    dock.style.setProperty(openingHeight, `${dockHeight}px`);
   }
   host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
   if (dock.dataset.state !== "open" || dock.dataset.expanded === "true") return;
@@ -160,14 +159,15 @@ function DockPanel<T extends string>({
   const [size, setSize] = useState<DockSize>();
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, setSize), [pane]);
   useIsomorphicLayoutEffect(() => {
-    if (state !== "open") return;
-    pane.current?.style.removeProperty(openingHeight);
+    if (state === "closing") pane.current?.style.removeProperty(openingHeight);
     measureWorkspaceDock(pane.current, setSize);
-  }, [pane, state]);
+  }, [pane, state, value, terminal]);
 
   const commitHeight = useCallback((height: number | undefined) => {
     if (height === undefined) pane.current?.style.removeProperty(openingHeight);
-    else pane.current?.style.setProperty(openingHeight, `${height}px`);
+    else if (pane.current?.dataset.tab === "activity" && !pane.current.hasAttribute("data-terminal")) {
+      pane.current.style.setProperty(openingHeight, `${height}px`);
+    }
     onHeightChange(height);
     if (height === undefined) window.requestAnimationFrame(() => measureWorkspaceDock(pane.current, setSize));
   }, [pane, onHeightChange]);

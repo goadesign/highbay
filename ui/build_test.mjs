@@ -4242,11 +4242,11 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   }
 
   const requestTitles = [
-    { change_id: firstRequest, summary: "Show deliveries due today" },
+    { change_id: firstRequest, summary: "Add a pickup-window reminder" },
     { change_id: followingRequest, summary: "Add a pickup-window reminder" },
   ];
   for (const { change_id, summary } of requestTitles) {
-    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    const activityProps = {
       stageAgents: [],
       observed: [{
         subject: { type: "change", value: change_id },
@@ -4254,15 +4254,22 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
       }],
       workspace: { ...firstBuildWorkspace, team: { ...firstBuildWorkspace.team, roles: [baseRole] } },
       address: { kind: "change", id: firstRequest },
-      changes: requestTitles, serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      changes: requestTitles, serviceTitles: new Map(), disabled: false, disconnected: false,
+    };
+    const activity = renderToStaticMarkup(React.createElement(WorkspaceActivity, { ...activityProps, agents: { state: {} } }));
+    const opened = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+      ...activityProps, agents: { state: { open: true, tab: "activity", terminal: null }, mergedMessages: () => [] },
     }));
     const headline = activity.match(/<span class="activity-panel-line">(.+?)<\/button>/)?.[1];
     assert.ok(headline, "Activity renders a disclosure headline");
     assertAppearsBefore(headline, "<strong>Architect</strong>", "Checking the pickup workflow", "Actor and step lead");
     if (change_id === firstRequest) {
       assert.ok(!headline.includes(summary), "Activity leaves out the title of the request already on the page");
+      assert.ok(!opened.includes(summary), "The open card also leaves out the title already on the page");
     } else {
       assertAppearsBefore(headline, "Checking the pickup workflow", summary, "Another request follows the step");
+      assert.match(opened, /<a [^>]*href="[^"]*chg-next[^>]*>Add a pickup-window reminder<\/a>/,
+        "The open card links to another request with the same title");
     }
   }
 
@@ -7966,9 +7973,15 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     disconnect() { disconnected = true; }
   }
   const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+  const originalOffsetHeight = Object.getOwnPropertyDescriptor(dom.window.HTMLElement.prototype, "offsetHeight");
+  Object.defineProperty(dom.window.HTMLElement.prototype, "offsetHeight", {
+    configurable: true,
+    get() {
+      return this.id === "highbay-agents" ? dockHeight : originalOffsetHeight.get.call(this);
+    },
+  });
   dom.window.scrollBy = () => {};
   dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
-    if (this.id === "highbay-agents") return { height: dockHeight, width: 1200, top: 0, left: 0, bottom: dockHeight, right: 1200 };
     if (this.classList?.contains("goa-source-code")) return { height: 300, width: 700, top: 100, left: 0, bottom: 400, right: 700 };
     const lineNum = Number(this.getAttribute?.("data-line"));
     if (Number.isFinite(lineNum) && lineNum > 0) {

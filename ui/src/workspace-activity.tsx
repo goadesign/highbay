@@ -136,12 +136,11 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     const presented = rows.flatMap((actor) => {
       if (actor.type === "agent") {
         const agent = describeAgent(props, subject, actor.role, actor.value, latestChat.get(actor.role.handle));
-        if (title !== undefined && subject.type !== "project") {
+        if (title !== undefined && subject.type !== "project" && !onPage) {
           const destination: WorkspaceAddress = subject.type === "change" ? { kind: "change", id: subject.value }
             : subject.type === "build" ? { kind: "build" }
             : { kind: "verdict", id: subject.value.change_id, runID: subject.value.run_id };
-          agent.role.subject = onPage ? <span title={title}>{title}</span>
-            : <WorkspaceLink address={destination} title={title} variant="quiet" onNavigate={onNavigate}>{title}</WorkspaceLink>;
+          agent.role.subject = <WorkspaceLink address={destination} title={title} variant="quiet" onNavigate={onNavigate}>{title}</WorkspaceLink>;
         }
         return [agent];
       }
