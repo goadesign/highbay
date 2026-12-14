@@ -101,7 +101,7 @@ export function ProjectTabsHeader({
             Work
           </WorkspaceLink>
           <WorkspaceLink
-            address={{ kind: "project-design", design: { kind: "overview" } }}
+            address={{ kind: "project-design" }}
             current={activeTab === "design"}
             onNavigate={onNavigate}
           >

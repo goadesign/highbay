@@ -3,6 +3,7 @@
 // exact source ranges for inline edits.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
+import { tabHasContent } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { Transport } from "../../transport";
@@ -358,6 +359,17 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     return () => document.removeEventListener("selectionchange", rememberSelection);
   }, [onAsk, position.format]);
 
+  if (!tabHasContent(snapshot, "document")) {
+    return repositoryDocs?.state === "unavailable" ? (
+      <p className="inspect-status" role="status">
+        Repository docs could not be listed.{" "}
+        <Button variant="ghost" onClick={onRefresh}>Try again</Button>
+      </p>
+    ) : (
+      <p className="inspect-status">There's no design document here yet. The Architect writes one when a service changes.</p>
+    );
+  }
+
   return (
     <div className="doc-stage">
       <SplitPane
@@ -538,7 +550,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         ) : null}
         {text === undefined && repositoryPath === undefined && repositoryDocs?.state !== "unavailable" ? (
           <p>{position.file !== undefined ? "This file is unavailable in the selected design." :
-            referencePaths.length > 0 ? "Choose a repository document." : "There is no design document in this evaluation."}</p>
+            referencePaths.length > 0 ? "Choose a repository document." : "There's no design document here yet. The Architect writes one when a service changes."}</p>
         ) : null}
         {text === undefined || position.format === undefined ? rendered : editor === undefined || editable === undefined ? (
           <pre className="doc-markdown-source" tabIndex={0}><code>{sourceText(text, 0)}</code></pre>
