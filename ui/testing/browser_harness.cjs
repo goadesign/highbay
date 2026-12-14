@@ -362,6 +362,20 @@ async function settle(tab, select, min, stillOpen = () => false) {
   }
 }
 
+// Close a tab opened beside the workspace tab, then bring the workspace
+// tab back to the front and prove it is visible. Opening another tab
+// hides the workspace tab, and the page pauses following while hidden,
+// so later waits on live updates would time out until it is visible again.
+async function closeTab(dt, views, tab) {
+  await dt.send("Target.closeTarget", { targetId: tab.targetId });
+  if (tab !== views) {
+    await views.dt.send("Page.bringToFront", {}, views.sessionId);
+    if ((await until(views, "document.visibilityState === 'visible'")).timed_out) {
+      throw new Error("The workspace tab stayed hidden after a sibling tab closed");
+    }
+  }
+}
+
 function violationsSince(tab, count) {
   return until(tab, "window.__highbayViolations.length > " + count + " ? window.__highbayViolations.slice(" + count + ") : null");
 }
@@ -637,6 +651,19 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       if ((await until(views, "document.activeElement?.tagName === 'H2' && document.activeElement.closest('.dp') !== null")).timed_out) {
         throw new Error(name + ": opening the detail did not move focus to its heading");
       }
+      if (name === "detail-checks") {
+        // The open proposal's design was never evaluated, so its
+        // blocker's message carries the server's refresh_story
+        // instruction. The pane must show the person's sentence for
+        // that state, never the server's message.
+        const paneText = await evaluate(views, "document.querySelector('.dp')?.textContent ?? ''");
+        if (paneText.includes("system design has not been evaluated yet")) {
+          throw new Error("detail-checks: the pane showed the blocker's server message instead of the person's sentence");
+        }
+        if (!paneText.includes("Highbay hasn't checked the design yet.")) {
+          throw new Error("detail-checks: the pane did not show the person's sentence for the unevaluated design");
+        }
+      }
       await captureBriefScreens(views, input.capture_directory, name);
       await views.dt.send("Input.dispatchKeyEvent", {
         type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
@@ -806,7 +833,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       await evaluate(geometryTab, "document.getElementById('highbay-agents-toggle').click(), document.body.scrollTop = 0, true");
       await evaluate(geometryTab, "document.getElementById('detail-geometry-spacer')?.remove(), true");
     await evaluate(geometryTab, "window.scrollTo(0, 0), true");
-    await geometryTab.dt.send("Target.closeTarget", { targetId: geometryTab.targetId });
+    await closeTab(dt, views, geometryTab);
   }
   const vAfterChange = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeChange + ")");
   facts.selected = {
@@ -868,7 +895,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     requests: frameTab.requests,
     console: frameTab.console,
   };
-  await dt.send("Target.closeTarget", { targetId: frameTab.targetId });
+  await closeTab(dt, views, frameTab);
 
   // Other origins (same-site different port & cross-site localhost) attempting reads & confirms.
   facts.other_pages = [];
@@ -916,7 +943,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
       requests: otherTab.requests.slice(reqStart),
       console: otherTab.console,
     });
-    await dt.send("Target.closeTarget", { targetId: otherTab.targetId });
+    await closeTab(dt, views, otherTab);
   }
 
   // Exchange an explicitly opened new session without replacing the draft.
@@ -964,7 +991,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const usedTab = await openTab(dt);
   await navigate(usedTab, input.origin + "/views#link=" + cleanLink);
   const usedReported = await until(usedTab, "document.getElementById('highbay-link-used') !== null");
-  await dt.send("Target.closeTarget", { targetId: usedTab.targetId });
+  await closeTab(dt, views, usedTab);
 
   facts.link_recovery = {
     clean_reload: cleanReload,
@@ -987,20 +1014,12 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const siblingTab = await openTab(dt);
   await navigate(siblingTab, input.origin + "/views");
   const siblingSignedIn = await until(siblingTab, WORKSPACE_READY);
-  await dt.send("Target.closeTarget", { targetId: siblingTab.targetId });
+  await closeTab(dt, views, siblingTab);
 
   const otherPortTab = await openTab(dt);
   await navigate(otherPortTab, input.same_site_origin + "/blank");
   const otherPortStorage = await evaluate(otherPortTab, "localStorage.length");
-  await dt.send("Target.closeTarget", { targetId: otherPortTab.targetId });
-
-  // Opening the other-port tab hid the workspace tab, and the page pauses
-  // following while hidden, so bring it back to the front and prove it is
-  // visible before typing the draft the restart must preserve.
-  await views.dt.send("Page.bringToFront", {}, views.sessionId);
-  if ((await until(views, "document.visibilityState === 'visible'")).timed_out) {
-    throw new Error("The workspace tab stayed hidden after the other-port tab closed");
-  }
+  await closeTab(dt, views, otherPortTab);
 
   await evaluate(views, `(() => {
     const field = document.querySelector('textarea[name=brief]');
