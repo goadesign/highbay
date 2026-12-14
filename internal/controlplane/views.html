@@ -90762,7 +90762,7 @@ if (s.kind === "diagnostic") {
 let f = c(s, (b) => b.code !== "missing_service_doc" && b.code !== "compile_error");
 return f === void 0 ? "".concat(jqe, " ").concat(Lqe("agreement")) : dge(f, "agreement", i);
 }
-return s.message;
+return s.kind === "missing_flow_or_example" ? "The Architect adds or updates a finished flow for this change before Agreement." : s.message;
 });
 }
 function db(n, i) {

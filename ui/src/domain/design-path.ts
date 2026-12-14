@@ -135,10 +135,11 @@ export function designCheckPersonText(diagnostic: StudioDesignDiagnostic, where:
 // agreementCheckLines writes the Agreement dialog line for each blocker in
 // order. Diagnostic and missing-specification blockers render from the
 // matching snapshot diagnostic, matched within their family by target in
-// snapshot order (blockers carry no diagnostic code); every other kind
-// keeps the server's own person line. A diagnostic blocker whose
-// diagnostic is absent falls back to the agreement default sentence, so
-// the dialog never prints a blocker's raw message.
+// snapshot order (blockers carry no diagnostic code), and
+// missing_flow_or_example gets its own person line, so no diagnostic-family
+// blocker prints the server's message. A diagnostic blocker whose
+// diagnostic is absent falls back to the agreement default sentence. Every
+// other kind keeps the server's own person line.
 export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[], snapshot: StudioSnapshot): string[] {
   const used = new Set<number>();
   const match = (blocker: StudioAgreementBlocker, inFamily: (diagnostic: StudioDesignDiagnostic) => boolean) => {
@@ -158,6 +159,9 @@ export function agreementCheckLines(blockers: readonly StudioAgreementBlocker[],
       const diagnostic = match(blocker, (item) => item.code !== "missing_service_doc" && item.code !== "compile_error");
       return diagnostic === undefined ? `${unknownCheckSentence} ${designCheckActorLine("agreement")}` :
         designCheckPersonText(diagnostic, "agreement", snapshot);
+    }
+    if (blocker.kind === "missing_flow_or_example") {
+      return "The Architect adds or updates a finished flow for this change before Agreement.";
     }
     return blocker.message;
   });

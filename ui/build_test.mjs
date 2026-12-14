@@ -13112,6 +13112,7 @@ test("agreement dialog lines render diagnostics through person text, other kinds
     { kind: "diagnostic", target_key: "@service:orders", message: "RAW ANCHOR" },
     { kind: "defect", target_key: "rev-1", message: "The Architect must repair it." },
     { kind: "diagnostic", target_key: "orphan", message: "RAW ORPHAN" },
+    { kind: "missing_flow_or_example", message: "system design modifies no finished Flow relative to the base design; add or update a Studio Flow" },
   ];
   assert.deepEqual(agreementCheckLines(blockers, snapshot), [
     "The Architect will name the client package for Payments. The Architect is fixing it before Agreement.",
@@ -13119,5 +13120,10 @@ test("agreement dialog lines render diagnostics through person text, other kinds
     "A design document links to a section of Orders that doesn't exist yet. The Architect is fixing it before Agreement.",
     "The Architect must repair it.",
     "This design has a check that needs attention. The Architect is fixing it before Agreement.",
+    "The Architect adds or updates a finished flow for this change before Agreement.",
   ]);
+  for (const line of agreementCheckLines(blockers, snapshot)) {
+    assert.doesNotMatch(line, /RAW|system design|Studio Flow|base design|@|evaluated/,
+      "no dialog line for any design-checks kind carries server text");
+  }
 });
