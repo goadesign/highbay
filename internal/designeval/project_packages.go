@@ -14,7 +14,9 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
+	"text/scanner"
 
 	"github.com/goadesign/highbay/internal/importguard"
 )
@@ -31,26 +33,35 @@ type (
 	}
 )
 
-// UnpublishedDesignOnly reports the bootstrap case before the project has
-// application source or a generated service inventory. Go code belonging to
-// a separately nested module does not implement the parent project.
-func UnpublishedDesignOnly(paths map[string]bool) bool {
+// UnpublishedDesignOnly checks whether the commit has a service inventory or
+// application declarations in the project module. paths records which entries
+// are regular files. open reads a regular file from the same commit.
+func UnpublishedDesignOnly(
+	paths map[string]bool, open func(string) (io.ReadCloser, error),
+) (bool, error) {
 	if _, published := paths[importguard.InventoryPath]; published {
-		return false
+		return false, nil
 	}
-	for name := range paths {
-		if !IsApplicationGoSource(name) {
+	for name, regular := range paths {
+		if !isApplicationGoPath(name) {
 			continue
 		}
 		dir := path.Dir(name)
 		for dir != "." && !paths[path.Join(dir, "go.mod")] {
 			dir = path.Dir(dir)
 		}
-		if dir == "." {
-			return false
+		if dir != "." {
+			continue
+		}
+		if !regular {
+			return false, nil
+		}
+		application, err := declaresApplicationCode(name, open)
+		if err != nil || application {
+			return false, err
 		}
 	}
-	return true
+	return true, nil
 }
 
 // hasWorkingApplicationGo ends discovery at the first application source in
@@ -58,12 +69,24 @@ func UnpublishedDesignOnly(paths map[string]bool) bool {
 // directories that cannot supply that source.
 func hasWorkingApplicationGo(root *os.Root) (bool, error) {
 	found := false
+	open := func(name string) (io.ReadCloser, error) { return root.Open(name) }
 	err := fs.WalkDir(root.FS(), ".", func(name string, entry fs.DirEntry, err error) error {
 		if err != nil || name == "." {
 			return err
 		}
 		if !entry.IsDir() {
-			if IsApplicationGoSource(name) {
+			if !isApplicationGoPath(name) {
+				return nil
+			}
+			if !entry.Type().IsRegular() {
+				found = true
+				return fs.SkipAll
+			}
+			application, err := declaresApplicationCode(name, open)
+			if err != nil {
+				return err
+			}
+			if application {
 				found = true
 				return fs.SkipAll
 			}
@@ -83,6 +106,45 @@ func hasWorkingApplicationGo(root *os.Root) (bool, error) {
 		return nil
 	})
 	return found, err
+}
+
+// isApplicationGoPath selects Go source outside tests, design, generated
+// contracts, and dependency directories. The caller selects the project module.
+func isApplicationGoPath(name string) bool {
+	return strings.HasSuffix(name, ".go") && !strings.HasSuffix(name, "_test.go") &&
+		!hasHiddenOrTestdataSegment(name) && !slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool {
+		return part == "vendor" || part == "node_modules"
+	}) && !IsContractClosurePath(name)
+}
+
+// declaresApplicationCode finds the first Go declaration other than a package
+// or import clause. Dependency pins can use a build tag or an ordinary file.
+// Scanning tokens excludes keywords in comments and import strings and avoids
+// parsing application bodies after finding a declaration.
+func declaresApplicationCode(
+	name string, open func(string) (io.ReadCloser, error),
+) (application bool, retErr error) {
+	source, err := open(name)
+	if err != nil {
+		return false, fmt.Errorf("read application source %q: %w", name, err)
+	}
+	defer func() { retErr = errors.Join(retErr, source.Close()) }()
+
+	var lexer scanner.Scanner
+	lexer.Init(source)
+	lexer.Filename = name
+	lexer.Error = func(at *scanner.Scanner, message string) {
+		retErr = fmt.Errorf("scan application source at %s: %s", at.Position, message)
+	}
+	for token := lexer.Scan(); token != scanner.EOF && retErr == nil; token = lexer.Scan() {
+		if token == scanner.Ident {
+			switch lexer.TokenText() {
+			case "func", "type", "var", "const":
+				return true, nil
+			}
+		}
+	}
+	return false, retErr
 }
 
 // ReadProjectPackages lists package metadata from a staged commit without

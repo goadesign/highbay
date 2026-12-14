@@ -3,6 +3,7 @@
 package designeval
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -147,6 +148,49 @@ func TestResolveProjectServiceLocationsDoesNotReplaceAPublishedCommand(t *testin
 	})
 	assert.Empty(t, locations)
 	assert.ErrorIs(t, issues[service], ErrServiceImplementationMissing)
+}
+
+// A project's first services need explicit placement only after the project
+// has real application code.
+func TestDependencyPinsKeepAutomaticServicePlacement(t *testing.T) {
+	const dependencyPin = "package app\n\nimport _ \"example.com/tools/func\" // func pins a tool\n"
+	const service = "orders"
+	contracts := map[string]string{service: "example.com/project/gen/orders"}
+	for _, test := range []struct {
+		name        string
+		source      string
+		application bool
+	}{
+		{name: "tools build tag", source: "//go:build tools\n\n" + dependencyPin},
+		{name: "ordinary Go file", source: dependencyPin},
+		{name: "function", source: dependencyPin + "\nfunc run() {}\n", application: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dir := t.TempDir()
+			require.NoError(t, os.WriteFile(filepath.Join(dir, "tools.go"), []byte(test.source), 0o600))
+			root, err := os.OpenRoot(dir)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, root.Close()) })
+
+			application, err := hasWorkingApplicationGo(root)
+			require.NoError(t, err)
+			assert.Equal(t, test.application, application)
+			designOnly, err := UnpublishedDesignOnly(map[string]bool{"tools.go": true}, func(name string) (io.ReadCloser, error) {
+				return root.Open(name)
+			})
+			require.NoError(t, err)
+			assert.Equal(t, !test.application, designOnly)
+			locations, _, issues := ResolveProjectServiceLocations(
+				contracts, ProjectServiceLayout{UnpublishedDesignOnly: designOnly},
+			)
+			if test.application {
+				assert.ErrorContains(t, issues[service], "Declare both implementationPackage and commandPackage")
+				return
+			}
+			assert.Empty(t, issues)
+			assert.Equal(t, importguard.HighbayServiceLocation(service), locations[service])
+		})
+	}
 }
 
 // A reservation examines both of its directories and the entries that can

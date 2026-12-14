@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -87,7 +88,14 @@ func (c *ControlPlane) readCommittedServicePackages(
 	project := designeval.ProjectServiceLayout{
 		Occupied: func(importguard.ServiceLocation) (map[string]bool, error) { return occupied, nil },
 	}
-	if designeval.UnpublishedDesignOnly(occupied) {
+	blobs := gitread.NewBlobReader(ctx, repo)
+	designOnly, err := designeval.UnpublishedDesignOnly(occupied, func(name string) (io.ReadCloser, error) {
+		return blobs.Open(entries[name].oid)
+	})
+	if err := errors.Join(err, blobs.Close()); err != nil {
+		return designeval.ProjectServiceLayout{}, err
+	}
+	if designOnly {
 		project.UnpublishedDesignOnly = true
 		return project, nil
 	}
