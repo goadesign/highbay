@@ -431,35 +431,24 @@ func handoffFlow(first, second, third, title string) string {
 		first+"_"+second+"_area", first+"_"+third+"_area")
 }
 
-// downloadCacheProxy returns the GOPROXY value serving the primed module
-// cache's download directory as a file proxy, so fixture tidies answer
-// version queries from the cache only (GOPROXY=off refuses version queries
-// even when the module zip is already present). It falls back to "off" when
-// the module cache directory cannot be located.
-func downloadCacheProxy(ctx context.Context) string {
-	out, err := exec.CommandContext(ctx, "go", "env", "GOMODCACHE").Output()
-	if err != nil {
-		return "off"
-	}
-	cache := strings.TrimSpace(string(out))
-	if cache == "" {
-		return "off"
-	}
-	return "file://" + filepath.Join(cache, "cache", "download")
-}
-
 // command runs fixture-only Git or Go commands with stdin disconnected. Go
 // commands resolve modules only from the primed module cache (a file proxy
-// over its download directory, GONOSUMDB=*, GOPRIVATE/GONOPROXY cleared,
-// GOVCS=*:off refusing version-control fetches as a backstop; modprime
-// fills the cache, CI restores the archive), never from the network; a
-// failed Go command's error names the recovery step (prime the cache with
-// modprime, then retry).
+// over its download directory from testmodule.DownloadCacheProxy,
+// GONOSUMDB=*, GOPRIVATE/GONOPROXY cleared, GOVCS=*:off refusing
+// version-control fetches as a backstop; modprime fills the cache, CI
+// restores the archive), never from the network; a failed Go command's
+// error names the recovery step (prime the cache with modprime, then retry).
 func command(ctx context.Context, dir, executable string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, executable, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
-		"GOPROXY="+downloadCacheProxy(ctx), "GONOSUMDB=*", "GOVCS=*:off", "GOPRIVATE=", "GONOPROXY=")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
+	if executable == "go" {
+		proxy, err := testmodule.DownloadCacheProxy()
+		if err != nil {
+			return "", err
+		}
+		cmd.Env = append(cmd.Env, "GOPROXY="+proxy, "GONOSUMDB=*", "GOVCS=*:off", "GOPRIVATE=", "GONOPROXY=")
+	}
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		if executable == "go" {

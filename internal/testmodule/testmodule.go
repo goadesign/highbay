@@ -182,7 +182,11 @@ func tidyInDir(dir string, files map[string]string, offline bool) (map[string]st
 	tidy.Dir = dir
 	tidy.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local")
 	if offline {
-		tidy.Env = offlineTidyEnv(tidy.Env)
+		env, err := offlineTidyEnv(tidy.Env)
+		if err != nil {
+			return nil, err
+		}
+		tidy.Env = env
 	}
 	if b, err := tidy.CombinedOutput(); err != nil {
 		if offline {
@@ -213,16 +217,25 @@ func tidyInDir(dir string, files map[string]string, offline bool) (map[string]st
 // already wrote. GOPRIVATE and GONOPROXY are cleared: a private-pattern
 // match would bypass even a file-only proxy chain and fetch directly.
 // GOVCS=*:off is the backstop — it refuses every version-control fetch
-// whatever the other settings say.
-func offlineTidyEnv(env []string) []string {
+// whatever the other settings say. Locating the download directory returns
+// an error (see DownloadCacheProxy); there is no GOPROXY=off fallback.
+func offlineTidyEnv(env []string) ([]string, error) {
 	proxySeen, sumSeen, vcsSeen, privateSeen, noProxySeen := false, false, false, false, false
+	proxyEntry := ""
 	for i, entry := range env {
 		switch {
 		case strings.HasPrefix(entry, "GOPROXY="):
 			proxySeen = true
 			value := strings.TrimPrefix(entry, "GOPROXY=")
 			if value == "" || value == "off" || proxyValueIsNetwork(value) {
-				env[i] = downloadCacheProxyEnv()
+				if proxyEntry == "" {
+					proxy, err := DownloadCacheProxy()
+					if err != nil {
+						return nil, err
+					}
+					proxyEntry = "GOPROXY=" + proxy
+				}
+				env[i] = proxyEntry
 			}
 		case strings.HasPrefix(entry, "GONOSUMDB="):
 			sumSeen = true
@@ -239,7 +252,14 @@ func offlineTidyEnv(env []string) []string {
 		}
 	}
 	if !proxySeen {
-		env = append(env, downloadCacheProxyEnv())
+		if proxyEntry == "" {
+			proxy, err := DownloadCacheProxy()
+			if err != nil {
+				return nil, err
+			}
+			proxyEntry = "GOPROXY=" + proxy
+		}
+		env = append(env, proxyEntry)
 	}
 	if !sumSeen {
 		env = append(env, "GONOSUMDB=*")
@@ -253,23 +273,25 @@ func offlineTidyEnv(env []string) []string {
 	if !noProxySeen {
 		env = append(env, "GONOPROXY=")
 	}
-	return env
+	return env, nil
 }
 
-// downloadCacheProxyEnv returns the GOPROXY entry serving the primed module
-// cache's download directory as a file proxy, so offline tidies resolve
-// exact versions and version queries from the cache only. It falls back to
-// GOPROXY=off when the module cache directory cannot be located.
-func downloadCacheProxyEnv() string {
-	out, err := exec.Command("go", "env", "GOMODCACHE").Output()
+// DownloadCacheProxy returns the GOPROXY value that serves the primed module
+// cache's download directory as a file proxy, so offline fixture tidies
+// resolve exact versions and version queries from the cache only. It is the
+// one owner of the download-cache proxy for testmodule tidies and the
+// uxplayer fixture commands; callers return its error instead of falling
+// back to GOPROXY=off, which would refuse the version queries tidy issues
+// behind a misleading cache-miss error.
+func DownloadCacheProxy() (string, error) {
+	cache, err := goEnvValue("GOMODCACHE")
 	if err != nil {
-		return "GOPROXY=off"
+		return "", err
 	}
-	cache := strings.TrimSpace(string(out))
 	if cache == "" {
-		return "GOPROXY=off"
+		return "", fmt.Errorf("go env GOMODCACHE returned an empty path")
 	}
-	return "GOPROXY=file://" + filepath.Join(cache, "cache", "download")
+	return "file://" + filepath.Join(cache, "cache", "download"), nil
 }
 
 // proxyValueIsNetwork reports whether any entry of a GOPROXY value consults
