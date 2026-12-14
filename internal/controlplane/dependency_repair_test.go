@@ -165,5 +165,5 @@ var _ = Service("orders", func() {
 	require.NoError(t, err)
 	assert.Nil(t, studio.DependencyFloorBlock)
 	assert.Contains(t, []string{designeval.OutcomeSucceeded, designeval.OutcomeSucceededWithDiagnostics}, studio.RefreshState)
-	assert.NotEmpty(t, studio.ServiceContracts)
+	assert.Contains(t, studio.DesignDocs.SourceFiles[file], `Example(Val{"order_id": "order-1"})`)
 }
