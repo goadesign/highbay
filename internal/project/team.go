@@ -77,9 +77,8 @@ type (
 		View(context.Context, *genchorus.ViewPayload) (*genchorus.SwarmView, error)
 		PostMessage(context.Context, *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error)
 	}
-	// InstalledAgent pairs an installed coding client's public launch options
-	// with internal CLI switches discovered from the same help probe (such as
-	// Codex's --no-daemon isolation flag) so launch never re-probes the binary.
+	// InstalledAgent identifies a local executable. A successful launch option
+	// check fills its public options and its internal CLI switches together.
 	InstalledAgent struct {
 		Option     *genhighbay.InstalledAgentOption
 		LaunchArgs []string
@@ -95,8 +94,10 @@ type (
 		// ConnectChorus resolves the running Chorus server, starting it when
 		// none runs. The team resolves it again after a failed call.
 		ConnectChorus func(context.Context) (TeamChorus, error)
-		// InstalledAgents checks executable paths and launch switches without reading catalogs.
+		// InstalledAgents resolves executable paths without running installed clients.
 		InstalledAgents func(context.Context) ([]InstalledAgent, error)
+		// CheckAgentOptions reads launch switches for a selected executable.
+		CheckAgentOptions func(context.Context, InstalledAgent) (InstalledAgent, error)
 		// DiscoverAgents reads models and sign-in only when the user opens or refreshes the picker.
 		DiscoverAgents func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
 		// PrepareWorkerTrust pre-populates user-scoped folder trust and MCP tool

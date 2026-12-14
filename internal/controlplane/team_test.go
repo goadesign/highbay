@@ -491,13 +491,15 @@ func fixtureAgentOptions() []*genhighbay.InstalledAgentOption {
 	return []*genhighbay.InstalledAgentOption{
 		{Client: "codex", Program: "/fixture/codex", Title: "Codex", CatalogStatus: "reported", SignInStatus: "unknown",
 			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
-			ModelSupported: true, ThinkingSupported: true,
+			LaunchOptionsStatus: "reported",
+			ModelSupported:      true, ThinkingSupported: true,
 			YoloSupported: true, YoloEffect: &codexPermissions},
 		{Client: "claude", Program: "/fixture/claude", Title: "Claude Code", CatalogStatus: "reported", SignInStatus: "signed_out",
-			LoginCommand:   &login,
-			DefaultEfforts: []string{"low", "high"},
-			Models:         []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
-			ModelSupported: true, ThinkingSupported: true,
+			LoginCommand:        &login,
+			DefaultEfforts:      []string{"low", "high"},
+			Models:              []*genhighbay.InstalledAgentModel{{ID: "default", DisplayName: "Default", Efforts: []string{"low", "high"}}},
+			LaunchOptionsStatus: "reported",
+			ModelSupported:      true, ThinkingSupported: true,
 			YoloSupported: true, YoloEffect: &claudePermissions},
 	}
 }

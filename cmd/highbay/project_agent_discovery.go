@@ -14,7 +14,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 	"unicode"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -31,8 +30,6 @@ type codingClient struct {
 }
 
 const (
-	// agentDiscoveryTimeout bounds one read across all installed clients.
-	agentDiscoveryTimeout = 5 * time.Second
 	// claudeCatalogInput asks the CLI for options without submitting a prompt.
 	claudeCatalogInput = `{"type":"control_request","request_id":"highbay-discovery","request":{"subtype":"initialize"}}` + "\n"
 )
@@ -66,55 +63,42 @@ var (
 	effortOption = regexp.MustCompile(`--effort[^\n()]*(?:\n[ \t]+)?\((?:choices:[ \t]*)?([a-z0-9_, |\t-]+)\)`)
 )
 
-// installedAgents reads only the facts that agent launch and review need.
+// installedAgents establishes which supported executables are installed. A
+// later help probe can discover launch options without deciding presence.
 func (c teamCommands) installedAgents(ctx context.Context) ([]project.InstalledAgent, error) {
-	return c.readInstalledAgents(ctx, nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	var agents []project.InstalledAgent
+	for _, client := range codingClients {
+		if program := installedAgentProgram(client.names); program != "" {
+			agents = append(agents, project.InstalledAgent{Option: &genhighbay.InstalledAgentOption{
+				Client: client.key, Program: program, Title: client.title,
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
+				LaunchOptionsStatus: "unavailable", CatalogStatus: "unavailable", SignInStatus: "unknown",
+			}})
+		}
+	}
+	return agents, nil
 }
 
 // discoverAgents enriches the installed clients for an explicit picker read.
 func (c teamCommands) discoverAgents(ctx context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-	agents, err := c.readInstalledAgents(ctx, c.readAgentDiscovery)
+	agents, err := c.installedAgents(ctx)
 	if err != nil {
 		return nil, err
 	}
 	options := make([]*genhighbay.InstalledAgentOption, len(agents))
+	var probes sync.WaitGroup
 	for i, agent := range agents {
 		options[i] = agent.Option
-	}
-	return options, nil
-}
-
-// readInstalledAgents resolves each client once and reads them concurrently
-// under one deadline. The lightweight callers pass no catalog reader.
-func (c teamCommands) readInstalledAgents(
-	ctx context.Context, read func(context.Context, *genhighbay.InstalledAgentOption, string),
-) ([]project.InstalledAgent, error) {
-	bounded, cancel := context.WithTimeout(ctx, agentDiscoveryTimeout)
-	defer cancel()
-	agents := make([]project.InstalledAgent, len(codingClients))
-	var attempted int
-	var probes sync.WaitGroup
-	for index, client := range codingClients {
-		program := installedAgentProgram(client.names)
-		if program == "" {
-			continue
-		}
-		attempted++
-		probes.Go(func() {
-			agents[index] = c.readAgentFlags(bounded, client, program, read)
-		})
+		probes.Go(func() { c.readAgentDiscovery(ctx, agent) })
 	}
 	probes.Wait()
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	agents = slices.DeleteFunc(agents, func(agent project.InstalledAgent) bool {
-		return agent.Option == nil
-	})
-	if len(agents) == 0 && attempted > 0 {
-		return nil, errors.New("installed coding agents did not report their launch options")
-	}
-	return agents, nil
+	return options, nil
 }
 
 // installedAgentProgram picks the first absolute executable on PATH for a client.
@@ -127,16 +111,29 @@ func installedAgentProgram(names []string) string {
 	return ""
 }
 
-// readAgentFlags admits an executable with a usable help response, records any
-// internal isolation switches it advertises (such as Codex's --no-daemon), and
-// then lets the picker read details that never affect launch admission.
+// checkAgentOptions reads the selected executable's switches for launch or
+// preference admission. It never asks the client for account or model data.
+func (c teamCommands) checkAgentOptions(
+	ctx context.Context, agent project.InstalledAgent,
+) (project.InstalledAgent, error) {
+	checked, _, err := c.readAgentFlags(ctx, agent)
+	return checked, err
+}
+
+// readAgentFlags records advertised options and internal isolation switches
+// together. A failed probe leaves the installed executable visible.
 func (c teamCommands) readAgentFlags(
-	ctx context.Context, client codingClient, program string,
-	read func(context.Context, *genhighbay.InstalledAgentOption, string),
-) project.InstalledAgent {
+	ctx context.Context, agent project.InstalledAgent,
+) (project.InstalledAgent, string, error) {
+	option := agent.Option
+	index := slices.IndexFunc(codingClients, func(client codingClient) bool { return client.key == option.Client })
+	if index < 0 {
+		return agent, "", errors.New("unknown installed coding agent")
+	}
+	client, program := codingClients[index], option.Program
 	help, err := c.readAgentHelp(ctx, client.key, program, "--help")
 	if err != nil {
-		return project.InstalledAgent{}
+		return agent, "", err
 	}
 	if len(client.helpArgs) != 0 {
 		if commandHelp, err := c.readAgentHelp(ctx, client.key, program, client.helpArgs...); err == nil {
@@ -144,28 +141,20 @@ func (c teamCommands) readAgentFlags(
 		}
 	}
 	thinkingSupported := client.effortFlag != "" && helpContains(help, client.effortFlag)
-	var launchArgs []string
 	if client.key == "codex" {
 		thinkingSupported = thinkingSupported || helpContains(help, "-c")
 		if helpContains(help, "--no-daemon") {
-			launchArgs = []string{"--no-daemon"}
+			agent.LaunchArgs = []string{"--no-daemon"}
 		}
 	}
-	option := &genhighbay.InstalledAgentOption{
-		Client: client.key, Program: program, Title: client.title,
-		ModelSupported: helpContains(help, "--model"), ThinkingSupported: thinkingSupported,
-		YoloSupported:  client.yoloFlag != "" && helpContains(help, client.yoloFlag),
-		Models:         []*genhighbay.InstalledAgentModel{},
-		DefaultEfforts: []string{},
-		CatalogStatus:  "unavailable", SignInStatus: "unknown",
-	}
+	option.LaunchOptionsStatus = "reported"
+	option.ModelSupported = helpContains(help, "--model")
+	option.ThinkingSupported = thinkingSupported
+	option.YoloSupported = client.yoloFlag != "" && helpContains(help, client.yoloFlag)
 	if option.YoloSupported {
 		option.YoloEffect = &client.yoloEffect
 	}
-	if read != nil {
-		read(ctx, option, help)
-	}
-	return project.InstalledAgent{Option: option, LaunchArgs: launchArgs}
+	return agent, help, nil
 }
 
 // readAgentHelp reads switches from the client or the command used for launch.
@@ -181,15 +170,18 @@ func (c teamCommands) readAgentHelp(ctx context.Context, client, program string,
 // readAgentDiscovery reads models and authentication independently so either
 // result can be used when the other probe stalls or fails.
 func (c teamCommands) readAgentDiscovery(
-	ctx context.Context, option *genhighbay.InstalledAgentOption, help string,
+	ctx context.Context, agent project.InstalledAgent,
 ) {
-	if option.ThinkingSupported && (option.Client == "claude" || option.Client == "antigravity") {
-		option.DefaultEfforts = helpEfforts(help)
+	option := agent.Option
+	var signIn sync.WaitGroup
+	signIn.Go(func() { c.readAgentSignIn(ctx, option) })
+	if _, help, err := c.readAgentFlags(ctx, agent); err == nil {
+		if option.ThinkingSupported && (option.Client == "claude" || option.Client == "antigravity") {
+			option.DefaultEfforts = helpEfforts(help)
+		}
+		c.readAgentCatalog(ctx, option, help)
 	}
-	var probes sync.WaitGroup
-	probes.Go(func() { c.readAgentCatalog(ctx, option, help) })
-	probes.Go(func() { c.readAgentSignIn(ctx, option) })
-	probes.Wait()
+	signIn.Wait()
 }
 
 // readAgentCatalog selects the installed client's model discovery command.

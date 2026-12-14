@@ -439,9 +439,9 @@ type Service interface {
 	// Upgrade to a bidirectional WebSocket attached to a role's live herdr-core
 	// PTY with 256 KiB credit flow control.
 	AttachRoleTerminal(context.Context, *AttachRoleTerminalPayload, AttachRoleTerminalServerStream) (err error)
-	// Discover installed coding-agent executables and their supported options on
-	// demand. Only the user may call it; ordinary team reads never run discovery
-	// subprocesses.
+	// List installed coding-agent executables and check their launch options when
+	// the user opens or refreshes the picker. A failed option check is reported
+	// beside the executable.
 	ListTeamAgentOptions(context.Context) (res *ListTeamAgentOptionsResult, err error)
 	// Save the user's dismissal of one project notice without changing agent
 	// capability or startup behavior.
@@ -3324,6 +3324,9 @@ type InstalledAgentOption struct {
 	SignInStatus string
 	// The installed client's login command for the user to run in their terminal.
 	LoginCommand *string
+	// Whether Highbay could read this executable's launch switches. An executable
+	// remains installed when its switches could not be read.
+	LaunchOptionsStatus string
 	// Whether a model can be selected.
 	ModelSupported bool
 	// Whether the client accepts a reasoning effort switch at launch.
@@ -14874,6 +14877,9 @@ type jsonInstalledAgentOptionTransport struct {
 	SignInStatus *string `json:"sign_in_status"`
 	// The installed client's login command for the user to run in their terminal.
 	LoginCommand *string `json:"login_command,omitempty"`
+	// Whether Highbay could read this executable's launch switches. An executable
+	// remains installed when its switches could not be read.
+	LaunchOptionsStatus *string `json:"launch_options_status"`
 	// Whether a model can be selected.
 	ModelSupported *bool `json:"model_supported"`
 	// Whether the client accepts a reasoning effort switch at launch.
@@ -14910,6 +14916,9 @@ func validatejsonInstalledAgentOptionTransport(value *jsonInstalledAgentOptionTr
 	if value.SignInStatus == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sign_in_status", "body"))
 	}
+	if value.LaunchOptionsStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("launch_options_status", "body"))
+	}
 	if value.ModelSupported == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("model_supported", "body"))
 	}
@@ -14944,6 +14953,11 @@ func validatejsonInstalledAgentOptionTransport(value *jsonInstalledAgentOptionTr
 	if value.LoginCommand != nil {
 		if utf8.RuneCountInString(*value.LoginCommand) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.login_command", *value.LoginCommand, utf8.RuneCountInString(*value.LoginCommand), 1, true))
+		}
+	}
+	if value.LaunchOptionsStatus != nil {
+		if !(*value.LaunchOptionsStatus == "reported" || *value.LaunchOptionsStatus == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.launch_options_status", *value.LaunchOptionsStatus, []any{"reported", "unavailable"}))
 		}
 	}
 	return err
@@ -32086,6 +32100,9 @@ func validateInstalledAgentOptionOriginal(value *InstalledAgentOption) (err erro
 		if utf8.RuneCountInString(*value.LoginCommand) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.login_command", *value.LoginCommand, utf8.RuneCountInString(*value.LoginCommand), 1, true))
 		}
+	}
+	if !(value.LaunchOptionsStatus == "reported" || value.LaunchOptionsStatus == "unavailable") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.launch_options_status", value.LaunchOptionsStatus, []any{"reported", "unavailable"}))
 	}
 	return err
 }
@@ -63109,16 +63126,17 @@ func EncodeInstalledAgentOption(in *InstalledAgentOption) ([]byte, error) {
 	var body *jsonInstalledAgentOptionTransport
 	{
 		body = &jsonInstalledAgentOptionTransport{
-			Client:            &in.Client,
-			Program:           &in.Program,
-			Title:             &in.Title,
-			CatalogStatus:     &in.CatalogStatus,
-			SignInStatus:      &in.SignInStatus,
-			LoginCommand:      in.LoginCommand,
-			ModelSupported:    &in.ModelSupported,
-			ThinkingSupported: &in.ThinkingSupported,
-			YoloSupported:     &in.YoloSupported,
-			YoloEffect:        in.YoloEffect,
+			Client:              &in.Client,
+			Program:             &in.Program,
+			Title:               &in.Title,
+			CatalogStatus:       &in.CatalogStatus,
+			SignInStatus:        &in.SignInStatus,
+			LoginCommand:        in.LoginCommand,
+			LaunchOptionsStatus: &in.LaunchOptionsStatus,
+			ModelSupported:      &in.ModelSupported,
+			ThinkingSupported:   &in.ThinkingSupported,
+			YoloSupported:       &in.YoloSupported,
+			YoloEffect:          in.YoloEffect,
 		}
 		body.Models = make([]*jsonInstalledAgentModelTransport, len(in.Models))
 		for i, val := range in.Models {
@@ -63161,16 +63179,17 @@ func ValidateInstalledAgentOptionValue(in *InstalledAgentOption) error {
 	var body *jsonInstalledAgentOptionTransport
 	{
 		body = &jsonInstalledAgentOptionTransport{
-			Client:            &in.Client,
-			Program:           &in.Program,
-			Title:             &in.Title,
-			CatalogStatus:     &in.CatalogStatus,
-			SignInStatus:      &in.SignInStatus,
-			LoginCommand:      in.LoginCommand,
-			ModelSupported:    &in.ModelSupported,
-			ThinkingSupported: &in.ThinkingSupported,
-			YoloSupported:     &in.YoloSupported,
-			YoloEffect:        in.YoloEffect,
+			Client:              &in.Client,
+			Program:             &in.Program,
+			Title:               &in.Title,
+			CatalogStatus:       &in.CatalogStatus,
+			SignInStatus:        &in.SignInStatus,
+			LoginCommand:        in.LoginCommand,
+			LaunchOptionsStatus: &in.LaunchOptionsStatus,
+			ModelSupported:      &in.ModelSupported,
+			ThinkingSupported:   &in.ThinkingSupported,
+			YoloSupported:       &in.YoloSupported,
+			YoloEffect:          in.YoloEffect,
 		}
 		body.Models = make([]*jsonInstalledAgentModelTransport, len(in.Models))
 		for i, val := range in.Models {
@@ -63217,16 +63236,17 @@ func DecodeInstalledAgentOption(data []byte) (out *InstalledAgentOption, err err
 	}
 	{
 		out = &InstalledAgentOption{
-			Client:            *body.Client,
-			Program:           *body.Program,
-			Title:             *body.Title,
-			CatalogStatus:     *body.CatalogStatus,
-			SignInStatus:      *body.SignInStatus,
-			LoginCommand:      body.LoginCommand,
-			ModelSupported:    *body.ModelSupported,
-			ThinkingSupported: *body.ThinkingSupported,
-			YoloSupported:     *body.YoloSupported,
-			YoloEffect:        body.YoloEffect,
+			Client:              *body.Client,
+			Program:             *body.Program,
+			Title:               *body.Title,
+			CatalogStatus:       *body.CatalogStatus,
+			SignInStatus:        *body.SignInStatus,
+			LoginCommand:        body.LoginCommand,
+			LaunchOptionsStatus: *body.LaunchOptionsStatus,
+			ModelSupported:      *body.ModelSupported,
+			ThinkingSupported:   *body.ThinkingSupported,
+			YoloSupported:       *body.YoloSupported,
+			YoloEffect:          body.YoloEffect,
 		}
 		out.Models = make([]*InstalledAgentModel, len(body.Models))
 		for i, val := range body.Models {
@@ -126234,6 +126254,13 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "launch_options_status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether Highbay could read this executable's launch switches. An executable remains installed when its switches could not be read.",
+			); err != nil {
+				return err
+			}
 		case "login_command":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -126302,6 +126329,7 @@ func validateInstalledAgentOptionJSONValue(path string, value any, description s
 				"catalog_status",
 				"client",
 				"default_efforts",
+				"launch_options_status",
 				"login_command",
 				"model_supported",
 				"models",
@@ -151340,6 +151368,9 @@ func checkInstalledAgentOptionInstalledAgentOptionValue(in *InstalledAgentOption
 			if !utf8.ValidString(string(*in.LoginCommand)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "login_command", false))
 			}
+		}
+		if !utf8.ValidString(string(in.LaunchOptionsStatus)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "launch_options_status", false))
 		}
 		if in.YoloEffect != nil {
 			if !utf8.ValidString(string(*in.YoloEffect)) {

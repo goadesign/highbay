@@ -13257,6 +13257,9 @@ type InstalledAgentOptionResponseBody struct {
 	SignInStatus string `form:"sign_in_status" json:"sign_in_status" xml:"sign_in_status"`
 	// The installed client's login command for the user to run in their terminal.
 	LoginCommand *string `form:"login_command,omitempty" json:"login_command,omitempty" xml:"login_command,omitempty"`
+	// Whether Highbay could read this executable's launch switches. An executable
+	// remains installed when its switches could not be read.
+	LaunchOptionsStatus string `form:"launch_options_status" json:"launch_options_status" xml:"launch_options_status"`
 	// Whether a model can be selected.
 	ModelSupported bool `form:"model_supported" json:"model_supported" xml:"model_supported"`
 	// Whether the client accepts a reasoning effort switch at launch.
